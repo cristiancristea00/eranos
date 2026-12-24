@@ -365,6 +365,16 @@ Guide:
   `busy` while another call holds the lock. A call through a released handle
   throws `TypeError`.
 
+`package.json` installs two releases of TypeScript, as Microsoft advises:
+`@typescript/native` is TypeScript 7, whose `tsc` checks the types and writes
+the declarations, and `typescript` is version 6, whose compiler API
+typescript-eslint and TypeDoc read. Version 6 goes when both accept TypeScript
+7. The `overrides` give c8 and eslint-plugin-tsdoc releases of `glob`,
+`minimatch`, and typescript-eslint without known vulnerabilities; each goes when
+the package asks for such a release itself. TypeDoc keeps `minimatch` 10, whose
+two advisories concern patterns from strangers, because it calls a method that
+version 11 removed.
+
 ### Kotlin Multiplatform
 
 A Gradle build of three modules on OxiKT's plugin: `generated` holds the Kotlin

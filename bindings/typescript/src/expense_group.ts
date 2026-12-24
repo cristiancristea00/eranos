@@ -62,6 +62,9 @@ export interface ExpenseGroupOptions {
     readonly language?: Language;
 }
 
+/** A generated group: the calls its interface names, and the destructor that every generated object has besides. */
+type GeneratedGroup = internal.ExpenseGroupLike & Pick<internal.ExpenseGroup, 'uniffiDestroy'>;
+
 /**
  * A group of people who share expenses.
  *
@@ -82,7 +85,7 @@ export interface ExpenseGroupOptions {
 export class ExpenseGroup implements Disposable {
     private constructor(
         /** The generated group this one forwards to. */
-        private readonly handle: internal.ExpenseGroup,
+        private readonly handle: GeneratedGroup,
     ) {}
 
     /**
@@ -134,10 +137,8 @@ export class ExpenseGroup implements Disposable {
      * @returns A promise of the group
      */
     static async load(json: string, options?: CallOptions): Promise<ExpenseGroup> {
-        // The generated load names its object by the object's interface; the object is always the class.
-        return new ExpenseGroup(
-            (await awaiting((signal) => internal.loadExpenseGroupAsync(json, undefined, signal), options)) as internal.ExpenseGroup,
-        );
+        // The generated load names its object by the interface alone, which leaves the destructor out.
+        return new ExpenseGroup((await awaiting((signal) => internal.loadExpenseGroupAsync(json, undefined, signal), options)) as GeneratedGroup);
     }
 
     /**
@@ -150,7 +151,7 @@ export class ExpenseGroup implements Disposable {
      *   failures of entries that do not fit together
      */
     static loadSync(json: string): ExpenseGroup {
-        return new ExpenseGroup(calling(() => internal.ExpenseGroup.load(json)) as internal.ExpenseGroup);
+        return new ExpenseGroup(calling(() => internal.ExpenseGroup.load(json)) as GeneratedGroup);
     }
 
     /** Frees the group; every call after it throws, and freeing a freed group does nothing. */
