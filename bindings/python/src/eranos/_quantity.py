@@ -1,11 +1,13 @@
 """Hold quantities: how many units a line of a bill counts, a whole number or a decimal with four places."""
 
 import dataclasses
-from typing import ClassVar, final, override
+from typing import ClassVar, Final, final, override
 
-from eranos._crossing import fitting
+from eranos._crossing import assign, fitting
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
+
+__all__: Final[tuple[str, ...]] = ('Quantity', 'quantity_of')
 
 
 @final
@@ -18,7 +20,7 @@ class Quantity:
     and refuses a number that is not positive with ``MoneyError.InvalidQuantity``, in a ``MoneyError``.
     """
 
-    ten_thousandths: int
+    ten_thousandths: Final[int]
     """The quantity in ten-thousandths, 10000 for one unit and 4520 for 0.452."""
 
     ONE: ClassVar[Quantity]
@@ -27,7 +29,7 @@ class Quantity:
     def __post_init__(self) -> None:
         """Check the quantity with the library."""
         with library_errors():
-            generated.quantity_check(fitting(self.ten_thousandths, 64, 0))
+            generated.quantity_check(fitting(value=self.ten_thousandths, bits=64, refused=0))
 
     @classmethod
     def whole(cls, units: int) -> Quantity:
@@ -45,7 +47,7 @@ class Quantity:
 
         """
         with library_errors():
-            return cls(generated.quantity_from_whole(fitting(units, 64, 0)))
+            return quantity_of(generated.quantity_from_whole(fitting(value=units, bits=64, refused=0)))
 
     @classmethod
     def parse(cls, text: str) -> Quantity:
@@ -63,7 +65,7 @@ class Quantity:
 
         """
         with library_errors():
-            return cls(generated.quantity_parse(text))
+            return quantity_of(generated.quantity_parse(text))
 
     @classmethod
     def from_float(cls, value: float) -> Quantity:
@@ -83,7 +85,7 @@ class Quantity:
 
         """
         with library_errors():
-            return cls(generated.quantity_from_f64(value))
+            return quantity_of(generated.quantity_from_f64(value))
 
     @override
     def __str__(self) -> str:
@@ -97,5 +99,23 @@ class Quantity:
         return generated.quantity_format(self.ten_thousandths)
 
 
+def quantity_of(ten_thousandths: int) -> Quantity:
+    """
+    Make the quantity the library gave in ten-thousandths, without checking it.
+
+    Args:
+        ten_thousandths: The quantity in ten-thousandths.
+
+    Returns:
+        The quantity.
+
+    """
+    # The class's own constructor asks the library to check the number, for an app's input; the library's answers hold no other.
+    quantity: Final[Quantity] = object.__new__(Quantity)
+    assign(quantity, 'ten_thousandths', ten_thousandths)
+
+    return quantity
+
+
 # The class cannot hold an instance of itself until it is defined, so its one unit is made from the core once it is.
-Quantity.ONE = Quantity.whole(1)
+Quantity.ONE = Quantity.whole(units=1)

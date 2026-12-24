@@ -8,12 +8,13 @@ The port of the Rust example ``persistence``, which prints the same report.
 """
 
 import dataclasses
-from typing import ClassVar, final, override
+from typing import ClassVar, Final, final, override
 
 from eranos import (
     CalendarDate,
     CurrencyCode,
     EqualSplit,
+    EranosError,
     Expense,
     ExpenseGroup,
     LocalCost,
@@ -22,6 +23,7 @@ from eranos import (
     Money,
     Percentage,
     PercentageTip,
+    SettlementPlan,
     SettlementStrategy,
     Summary,
     TipRule,
@@ -32,18 +34,18 @@ from examples.report import Row, names, print_lines, print_table, refusal, secti
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class ComparisonRow(Row):
+class _ComparisonRow(Row):
     """A row of the table that compares a member's balance before saving and after loading."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Balance before saving', 'Balance after loading')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Balance before saving', 'Balance after loading')
 
-    name: str
+    name: Final[str]
     """The member's first name."""
 
-    before: str
+    before: Final[str]
     """The member's balance in the saved group."""
 
-    after: str
+    after: Final[str]
     """The member's balance in the loaded group."""
 
     @override
@@ -51,7 +53,7 @@ class ComparisonRow(Row):
         return self.name, self.before, self.after
 
 
-def balance(member: MemberId, summary: Summary) -> str:
+def _balance(*, member: MemberId, summary: Summary) -> str:
     """
     Write the balance of member in summary as the library does.
 
@@ -68,15 +70,16 @@ def balance(member: MemberId, summary: Summary) -> str:
 
 def main() -> None:
     """Print the report, checking its key numbers."""
-    euro = CurrencyCode('EUR')
-    day = CalendarDate(2026, 9, 23)
-    group = ExpenseGroup.create('Road trip', euro)
-    ana = group.add_member(Member.create(first_name='Ana'))
-    bob = group.add_member(Member.create(first_name='Bob'))
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    day: Final[CalendarDate] = CalendarDate(2026, 9, 23)
+    group: Final[ExpenseGroup] = ExpenseGroup.create(name='Road trip', currency=euro)
+    ana: Final[MemberId] = group.add_member(Member.create(first_name='Ana'))
+    bob: Final[MemberId] = group.add_member(Member.create(first_name='Bob'))
+
     group.add_expense(
         Expense.create(
             name='Fuel',
-            cost=LocalCost(Money.parse('70.00', euro)),
+            cost=LocalCost(Money.parse(text='70.00', currency=euro)),
             payers=EqualSplit((ana,)),
             split=WholeExpenseSplit(EqualSplit((ana, bob))),
             date=day,
@@ -85,11 +88,11 @@ def main() -> None:
     group.add_expense(
         Expense.create(
             name='Lunch',
-            cost=LocalCost(Money.parse('30.00', euro)),
+            cost=LocalCost(Money.parse(text='30.00', currency=euro)),
             payers=EqualSplit((bob,)),
             split=WholeExpenseSplit(EqualSplit((ana, bob))),
             date=day,
-            tip=TipRule(PercentageTip(Percentage.parse('10'))),
+            tip=TipRule(value=PercentageTip(Percentage.parse('10'))),
         )
     )
 
@@ -103,7 +106,7 @@ def main() -> None:
 
     section('1. The saved form')
     # Account details would be in clear text: store this in the platform's secure storage (Keychain, Keystore, or an encrypted database).
-    saved = group.save()
+    saved: Final[str] = group.save()
     print_lines(saved)
     print_lines(
         'Amounts are minor units with their currency, dates are YYYY-MM-DD, and the',
@@ -112,19 +115,29 @@ def main() -> None:
     )
 
     section('2. Loading it back')
-    loaded = ExpenseGroup.load(saved)
+    loaded: Final[ExpenseGroup] = ExpenseGroup.load(saved)
     print_lines(
         'Loading replays every entry through the same checks as adding it, then rebuilds',
         'the totals. The loaded group equals the saved one, and so do its balances:',
     )
-    before = group.summary()
-    after = loaded.summary()
+
+    before: Final[Summary] = group.summary()
+    after: Final[Summary] = loaded.summary()
+
     print_table(
-        ComparisonRow,
-        [ComparisonRow(name=names(group, (member,)), before=balance(member, before), after=balance(member, after)) for member in (ana, bob)],
-        1,
+        kind=_ComparisonRow,
+        rows=[
+            _ComparisonRow(
+                name=names(group=group, members=(member,)),
+                before=_balance(member=member, summary=before),
+                after=_balance(member=member, summary=after),
+            )
+            for member in (ana, bob)
+        ],
+        numbers_from=1,
     )
-    plan = loaded.settlement(SettlementStrategy.GREEDY)
+
+    plan: Final[SettlementPlan] = loaded.settlement(SettlementStrategy.Greedy)
     print_lines(f'Payments needed to settle the loaded group: {len(plan.payments)}.')
 
     section('3. A corrupted file is refused')
@@ -134,11 +147,13 @@ def main() -> None:
         'with into_expense_group replays every entry through the same checks as adding it,',
         'and refuses the file instead of producing balances that do not add up:',
     )
+
     # Ana's own entry is the first to name her: the members come before the expenses in the saved form, so the fuel
     # she paid is left naming an identifier no member has.
-    corrupted = saved.replace(ana, '0199a000-0000-7000-8000-00000000ffff', count=1)
-    refused = refusal(lambda: ExpenseGroup.load(corrupted))
+    corrupted: Final[str] = saved.replace(ana, '0199a000-0000-7000-8000-00000000ffff', count=1)
+    refused: Final[EranosError | None] = refusal(lambda: ExpenseGroup.load(corrupted))
     assert refused is not None, 'the file must be refused'
+
     print_lines(f'  error: {refused}')
 
     # A group is a handle, which compares by identity: the loaded one equals the saved one when it saves the same text.

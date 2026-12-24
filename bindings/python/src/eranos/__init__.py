@@ -7,13 +7,13 @@ settle them. Every amount is a whole number of minor units, and every division a
     from eranos import CalendarDate, CurrencyCode, EqualSplit, Expense, ExpenseGroup, LocalCost, Member, Money, WholeExpenseSplit
 
     euro = CurrencyCode('EUR')
-    group = ExpenseGroup.create('Flat', euro)
+    group = ExpenseGroup.create(name='Flat', currency=euro)
     ana = group.add_member(Member.create(first_name='Ana'))
     bob = group.add_member(Member.create(first_name='Bob'))
     group.add_expense(
         Expense.create(
             name='Dinner',
-            cost=LocalCost(Money(3000, euro)),
+            cost=LocalCost(Money(minor_units=3000, currency=euro)),
             payers=EqualSplit((ana,)),
             split=WholeExpenseSplit(EqualSplit((ana, bob))),
             date=CalendarDate(2026, 9, 23),
@@ -23,9 +23,12 @@ settle them. Every amount is a whole number of minor units, and every division a
 Every entry and every group has its identifier from the moment it is made: ``create`` generates it, and the class, or
 ``ExpenseGroup.create_with_id``, takes the app's own. Every call of a group comes in two forms: the one named for the call
 blocks while another call holds the group's lock, and its twin, whose name ends in ``_async``, is a coroutine. What the
-library refuses raises an ``EranosError``.
+library refuses raises an ``EranosError``. A call that takes several arguments takes them by keyword, but for
+a date and a time of day, which take their fields in the order ISO 8601 writes them.
 
 """
+
+from typing import Final
 
 from eranos._calendar import CalendarDate, TimeOfDay
 from eranos._contact import Email, Iban, Language, PhoneNumber, Username
@@ -149,7 +152,7 @@ The built-in category's, ``UNCATEGORISED``, is the nil UUID in that form, and th
 whatever their identifiers.
 """
 
-UNCATEGORISED = _identifiers.UNCATEGORISED
+UNCATEGORISED: Final[CategoryId] = _identifiers.UNCATEGORISED
 """
 The identifier of the built-in category, Uncategorised, which every group has and every expense is in until it is given another.
 
@@ -162,7 +165,7 @@ ExpenseId = _identifiers.ExpenseId
 TransferId = _identifiers.TransferId
 """The identifier of a transfer: the text the app gives it, or one ``generate_transfer_id`` returns, a UUID v7 in lowercase hyphenated form."""
 
-NO_TIP = _entries.NO_TIP
+NO_TIP: Final[TipRule] = _entries.NO_TIP
 """
 The no-tip rule, which an expense without a tip has.
 
@@ -172,7 +175,7 @@ shared equally is another rule, which the expense keeps.
 # ruff: enable[non-empty-init-module]
 
 
-__all__ = [
+__all__: Final[tuple[str, ...]] = (
     'NO_TIP',
     'UNCATEGORISED',
     'AmountsSplit',
@@ -282,4 +285,4 @@ __all__ = [
     'parse_expense_id',
     'parse_member_id',
     'parse_transfer_id',
-]
+)

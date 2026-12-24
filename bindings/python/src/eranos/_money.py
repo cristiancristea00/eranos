@@ -1,18 +1,24 @@
 """Hold amounts of money: whole numbers of minor units of a currency."""
 
 import dataclasses
-from typing import final, override
+from typing import Final, final, override
 
 # The module of errors, not its function: its conversions make amounts, so whichever of this module and it is imported
 # first finds the other partly run.
 from eranos import _errors
-from eranos._crossing import fitting
+from eranos._crossing import assign, fitting
 from eranos._currency_code import CurrencyCode, currency_of, generated_currency
 from eranos._internal import eranos as generated
 
+__all__: Final[tuple[str, ...]] = (
+    'Money',
+    'generated_money',
+    'money_of',
+)
+
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Money:
     """
     An amount: a whole number of minor units of a currency, cents for the euro.
@@ -22,10 +28,10 @@ class Money:
     of minor units. An amount made past that range is refused with ``MoneyError.Overflow``, in a ``MoneyError``.
     """
 
-    minor_units: int
+    minor_units: Final[int]
     """The amount in minor units, cents for the euro and none for the yen."""
 
-    currency: CurrencyCode
+    currency: Final[CurrencyCode]
     """The currency."""
 
     def __post_init__(self) -> None:
@@ -36,8 +42,8 @@ class Money:
             MoneyError: With ``MoneyError.Overflow``.
 
         """
-        if self.minor_units != fitting(self.minor_units, 64, 0):
-            raise _errors.MoneyError(_errors.MoneyError.Overflow(), 'value out of range')
+        if self.minor_units != fitting(value=self.minor_units, bits=64, refused=0):
+            raise _errors.MoneyError(failure=_errors.MoneyError.Overflow(), message='value out of range')
 
     @classmethod
     def zero(cls, currency: CurrencyCode) -> Money:
@@ -51,10 +57,10 @@ class Money:
             Zero minor units of the currency.
 
         """
-        return cls(0, currency)
+        return cls(minor_units=0, currency=currency)
 
     @classmethod
-    def parse(cls, text: str, currency: CurrencyCode) -> Money:
+    def parse(cls, *, text: str, currency: CurrencyCode) -> Money:
         """
         Parse the amount written text in currency: ``"12.50"``, ``"12.5"``, or ``"-3"``.
 
@@ -70,10 +76,10 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_parse(text, currency.code))
+            return money_of(generated.money_parse(text=text, code=currency.code))
 
     @classmethod
-    def from_float(cls, value: float, currency: CurrencyCode) -> Money:
+    def from_float(cls, *, value: float, currency: CurrencyCode) -> Money:
         """
         Convert the float value into an amount of currency, for an app that holds amounts as floats.
 
@@ -92,7 +98,7 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_from_f64(value, currency.code))
+            return money_of(generated.money_from_f64(value=value, code=currency.code))
 
     def plus(self, other: Money) -> Money:
         """
@@ -109,7 +115,7 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_add(generated_money(self), generated_money(other)))
+            return money_of(generated.money_add(left=generated_money(self), right=generated_money(other)))
 
     def minus(self, other: Money) -> Money:
         """
@@ -126,7 +132,7 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_subtract(generated_money(self), generated_money(other)))
+            return money_of(generated.money_subtract(left=generated_money(self), right=generated_money(other)))
 
     def is_zero(self) -> bool:
         """
@@ -211,7 +217,7 @@ class Money:
 
 def money_of(value: generated.Money) -> Money:
     """
-    Convert the amount the generated module holds as value.
+    Convert the amount the generated module holds as value, without checking its range.
 
     Args:
         value: The generated amount.
@@ -220,7 +226,12 @@ def money_of(value: generated.Money) -> Money:
         The amount.
 
     """
-    return Money(value.minor_units, currency_of(value.currency))
+    # The class's own constructor checks the range, for an app's input; the library's amounts are 64-bit integers already.
+    money: Final[Money] = object.__new__(Money)
+    assign(money, 'minor_units', value.minor_units)
+    assign(money, 'currency', currency_of(value.currency))
+
+    return money
 
 
 def generated_money(money: Money) -> generated.Money:

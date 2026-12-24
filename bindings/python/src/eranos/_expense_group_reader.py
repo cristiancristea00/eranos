@@ -1,9 +1,9 @@
 """Hold a read handle, which holds a group's shared lock for the reads of one report."""
 
 from types import TracebackType
-from typing import Self, final
+from typing import Final, Self, final
 
-from eranos._contact import Language
+from eranos._contact import Language, language_of
 from eranos._crossing import optional
 from eranos._currency_code import CurrencyCode, currency_of
 from eranos._entries import Category, Expense, Member, Transfer, category_of, expense_of, member_of, transfer_of
@@ -11,6 +11,7 @@ from eranos._errors import library_errors
 from eranos._identifiers import CategoryId, ExpenseId, ExpenseGroupId, MemberId, TransferId
 from eranos._internal import eranos as generated
 from eranos._money import Money, money_of
+from eranos._owning import SoleOwner
 from eranos._totals import (
     ExpenseShares,
     SettlementPlan,
@@ -22,11 +23,13 @@ from eranos._totals import (
     summary_of,
 )
 
+__all__: Final[tuple[str, ...]] = ('ExpenseGroupReader',)
+
 
 # One method per read of the library: the class is its surface.
 # ruff: ignore[too-many-public-methods]
 @final
-class ExpenseGroupReader:
+class ExpenseGroupReader(SoleOwner):
     """
     A read handle: it holds the group's shared lock until it is released, so the reads of one report see no change in between.
 
@@ -38,7 +41,7 @@ class ExpenseGroupReader:
             report(reader.summary(), reader.members())
     """
 
-    __slots__ = ('_handle',)
+    __slots__: Final[tuple[str, ...]] = ('_handle',)
 
     def __init__(self, handle: generated.ExpenseGroupReader) -> None:
         """
@@ -48,7 +51,7 @@ class ExpenseGroupReader:
             handle: The generated read handle.
 
         """
-        self._handle = handle
+        self._handle: Final[generated.ExpenseGroupReader] = handle
 
     def __enter__(self) -> Self:
         """
@@ -60,6 +63,8 @@ class ExpenseGroupReader:
         """
         return self
 
+    # A `with` statement calls it with these arguments.
+    # ruff: ignore[too-many-positional-arguments]
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         """
         Release the lock at the end of the block.
@@ -116,7 +121,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.category(category_id), category_of)
+            return optional(value=self._handle.category(category_id), convert=category_of)
 
     def currency(self) -> CurrencyCode:
         """
@@ -158,7 +163,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.expense(expense_id), expense_of)
+            return optional(value=self._handle.expense(expense_id), convert=expense_of)
 
     def expense_shares(self, expense_id: ExpenseId) -> ExpenseShares | None:
         """
@@ -174,7 +179,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.expense_shares(expense_id), expense_shares_of)
+            return optional(value=self._handle.expense_shares(expense_id), convert=expense_shares_of)
 
     def summary(self) -> Summary:
         """
@@ -216,7 +221,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.member(member_id), member_of)
+            return optional(value=self._handle.member(member_id), convert=member_of)
 
     def is_archived(self, member_id: MemberId) -> bool | None:
         """
@@ -291,7 +296,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.transfer(transfer_id), transfer_of)
+            return optional(value=self._handle.transfer(transfer_id), convert=transfer_of)
 
     def transfer_amount(self, transfer_id: TransferId) -> Money | None:
         """
@@ -307,7 +312,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.transfer_amount(transfer_id), money_of)
+            return optional(value=self._handle.transfer_amount(transfer_id), convert=money_of)
 
     def note(self) -> str | None:
         """
@@ -333,7 +338,7 @@ class ExpenseGroupReader:
 
         """
         with library_errors():
-            return optional(self._handle.language(), Language)
+            return optional(value=self._handle.language(), convert=language_of)
 
     def save(self) -> str:
         """

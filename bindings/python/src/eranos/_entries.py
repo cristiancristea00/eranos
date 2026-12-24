@@ -9,11 +9,11 @@ keeps its identifier. A variant, such as a split or a cost, is a union of datacl
 
 import dataclasses
 import enum
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final, Self, assert_never, final
 
 from eranos._calendar import CalendarDate, TimeOfDay, date_of, generated_date, generated_time, time_of
-from eranos._contact import Email, Iban, PhoneNumber, Username, generated_phone_number, iban_of, phone_number_of
+from eranos._contact import Email, Iban, PhoneNumber, Username, email_of, generated_phone_number, iban_of, phone_number_of, username_of
 from eranos._errors import library_errors
 from eranos._identifiers import (
     UNCATEGORISED,
@@ -28,45 +28,90 @@ from eranos._identifiers import (
 )
 from eranos._internal import eranos as generated
 from eranos._money import Money, generated_money, money_of
-from eranos._quantity import Quantity
-from eranos._ratios import ExchangeRate, Parts, Percentage
+from eranos._quantity import Quantity, quantity_of
+from eranos._ratios import ExchangeRate, Parts, Percentage, exchange_rate_of, parts_of, percentage_of
 from eranos._totals import Payment
 from eranos._crossing import variant
 
+__all__: Final[tuple[str, ...]] = (
+    'NO_TIP',
+    'AmountsSplit',
+    'Category',
+    'ConvertedCost',
+    'Cost',
+    'Discount',
+    'DiscountScope',
+    'DiscountValue',
+    'EqualSplit',
+    'Expense',
+    'ExpenseItem',
+    'ExpenseSplit',
+    'FixedDiscount',
+    'FixedTip',
+    'IbanPaymentAccountDetails',
+    'ItemisedExpenseSplit',
+    'LocalCost',
+    'Member',
+    'MemberAmount',
+    'MemberParts',
+    'MemberPercentage',
+    'PartsSplit',
+    'PaymentAccount',
+    'PaymentAccountDetails',
+    'PercentageDiscount',
+    'PercentageTip',
+    'PercentagesSplit',
+    'Split',
+    'TipDistribution',
+    'TipRule',
+    'TipValue',
+    'Transfer',
+    'UsernamePaymentAccountDetails',
+    'WholeExpenseSplit',
+    'category_of',
+    'expense_of',
+    'generated_category',
+    'generated_expense',
+    'generated_member',
+    'generated_transfer',
+    'member_of',
+    'transfer_of',
+)
+
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class MemberParts:
     """The parts one member pays in proportion to."""
 
-    member: MemberId
+    member: Final[MemberId]
     """The member."""
 
-    parts: Parts
+    parts: Final[Parts]
     """The member's parts."""
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class MemberPercentage:
     """The percentage one member pays."""
 
-    member: MemberId
+    member: Final[MemberId]
     """The member."""
 
-    percentage: Percentage
+    percentage: Final[Percentage]
     """The member's percentage."""
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class MemberAmount:
     """The exact amount one member pays of a split."""
 
-    member: MemberId
+    member: Final[MemberId]
     """The member."""
 
-    amount: Money
+    amount: Final[Money]
     """The amount."""
 
 
@@ -75,7 +120,7 @@ class MemberAmount:
 class EqualSplit:
     """Every member pays the same."""
 
-    members: tuple[MemberId, ...]
+    members: Final[tuple[MemberId, ...]]
     """The members the split divides among, in the order it lists them."""
 
 
@@ -84,7 +129,7 @@ class EqualSplit:
 class PartsSplit:
     """Every member pays in proportion to their parts."""
 
-    shares: tuple[MemberParts, ...]
+    shares: Final[tuple[MemberParts, ...]]
     """Each member's parts."""
 
     @property
@@ -98,7 +143,7 @@ class PartsSplit:
 class PercentagesSplit:
     """Every member pays a percentage; the percentages add up to 100 %."""
 
-    shares: tuple[MemberPercentage, ...]
+    shares: Final[tuple[MemberPercentage, ...]]
     """Each member's percentage."""
 
     @property
@@ -112,7 +157,7 @@ class PercentagesSplit:
 class AmountsSplit:
     """Every member pays an exact amount; the amounts add up to what they divide."""
 
-    shares: tuple[MemberAmount, ...]
+    shares: Final[tuple[MemberAmount, ...]]
     """Each member's amount."""
 
     @property
@@ -135,19 +180,19 @@ over to a member it picks from the expense's identifier.
 class LocalCost:
     """An amount in the group currency."""
 
-    amount: Money
+    amount: Final[Money]
     """The amount."""
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class ConvertedCost:
     """An amount in another currency than the group's, with the rate that converts it into the group currency."""
 
-    amount: Money
+    amount: Final[Money]
     """The amount, in its own currency."""
 
-    rate: ExchangeRate
+    rate: Final[ExchangeRate]
     """The rate into the group currency."""
 
 
@@ -160,7 +205,7 @@ type Cost = LocalCost | ConvertedCost
 class PercentageDiscount:
     """A discount of a percentage of what it reduces, at most 100 %."""
 
-    percentage: Percentage
+    percentage: Final[Percentage]
     """The percentage."""
 
 
@@ -169,7 +214,7 @@ class PercentageDiscount:
 class FixedDiscount:
     """A discount of a fixed amount, in the item's currency, at most what it reduces."""
 
-    amount: Money
+    amount: Final[Money]
     """The amount."""
 
 
@@ -181,15 +226,15 @@ type DiscountValue = PercentageDiscount | FixedDiscount
 class DiscountScope(enum.Enum):
     """What a discount is taken off."""
 
-    LINE = enum.auto()
+    Line = enum.auto()
     """The line total, the unit price times the quantity."""
 
-    UNIT = enum.auto()
+    Unit = enum.auto()
     """The price of each unit, before it is multiplied by the quantity."""
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Discount:
     """
     A discount off a line of an itemised bill: what it is worth and what it is taken off.
@@ -201,10 +246,10 @@ class Discount:
     whose total is zero.
     """
 
-    value: DiscountValue
+    value: Final[DiscountValue]
     """How the discount is expressed."""
 
-    scope: DiscountScope = DiscountScope.LINE
+    scope: Final[DiscountScope] = DiscountScope.Line
     """What the discount is taken off, the line total unless given."""
 
 
@@ -213,19 +258,19 @@ class Discount:
 class ExpenseItem:
     """A line of an itemised bill: quantity units of name at unit_price, less its discount, which split divides."""
 
-    name: str
+    name: Final[str]
     """What was bought."""
 
-    unit_price: Money
+    unit_price: Final[Money]
     """The price of one unit, in the expense's currency."""
 
-    split: Split
+    split: Final[Split]
     """How the line's total divides."""
 
-    quantity: Quantity = Quantity.ONE
+    quantity: Final[Quantity] = Quantity.ONE
     """How many units, ``Quantity.ONE`` unless given; a fractional quantity, such as 0.452 kg, has at most four decimal places."""
 
-    discount: Discount | None = None
+    discount: Final[Discount | None] = None
     """The discount off the line or off each unit, or none for a line at full price."""
 
     def line_total_before_discount(self) -> Money:
@@ -240,7 +285,7 @@ class ExpenseItem:
 
         """
         with library_errors():
-            return money_of(generated.expense_item_line_total_before_discount(generated_item(self)))
+            return money_of(generated.expense_item_line_total_before_discount(_generated_item(self)))
 
     def discount_amount(self) -> Money:
         """
@@ -253,7 +298,7 @@ class ExpenseItem:
 
         """
         with library_errors():
-            return money_of(generated.expense_item_discount_amount(generated_item(self)))
+            return money_of(generated.expense_item_discount_amount(_generated_item(self)))
 
     def line_total(self) -> Money:
         """
@@ -273,7 +318,7 @@ class ExpenseItem:
 
         """
         with library_errors():
-            return money_of(generated.expense_item_line_total(generated_item(self)))
+            return money_of(generated.expense_item_line_total(_generated_item(self)))
 
 
 @final
@@ -281,7 +326,7 @@ class ExpenseItem:
 class PercentageTip:
     """A tip of a percentage of the expense's amount."""
 
-    percentage: Percentage
+    percentage: Final[Percentage]
     """The percentage."""
 
 
@@ -290,7 +335,7 @@ class PercentageTip:
 class FixedTip:
     """A tip of a fixed amount, in the expense's currency."""
 
-    amount: Money
+    amount: Final[Money]
     """The amount."""
 
 
@@ -302,28 +347,40 @@ type TipValue = PercentageTip | FixedTip
 class TipDistribution(enum.Enum):
     """How a tip is shared among an expense's participants."""
 
-    PROPORTIONAL = enum.auto()
+    Proportional = enum.auto()
     """In proportion to each participant's share of the amount."""
 
-    EQUAL = enum.auto()
+    Equal = enum.auto()
     """The same for every participant with a share of the amount above zero."""
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class TipRule:
     """A tip on an expense: what it is worth and how it divides."""
 
-    value: TipValue
+    value: Final[TipValue]
     """What the tip is worth."""
 
-    distribution: TipDistribution = TipDistribution.PROPORTIONAL
+    distribution: Final[TipDistribution] = TipDistribution.Proportional
     """How the tip divides, in proportion to each participant's share unless given."""
 
 
 # An expense's tip defaults to the core's no-tip rule, which the module converts when it loads, so the tip's conversions
 # come before the expense.
-def generated_tip(tip: TipRule) -> generated.TipRule:
+_TIP_DISTRIBUTIONS: Final[Mapping[generated.TipDistribution, TipDistribution]] = {
+    generated.TipDistribution.PROPORTIONAL: TipDistribution.Proportional,
+    generated.TipDistribution.EQUAL: TipDistribution.Equal,
+}
+"""The way of sharing a tip that each of the generated module's is."""
+
+_GENERATED_TIP_DISTRIBUTIONS: Final[Mapping[TipDistribution, generated.TipDistribution]] = {
+    distribution: value for value, distribution in _TIP_DISTRIBUTIONS.items()
+}
+"""The generated module's way of sharing a tip that each of the layer's is."""
+
+
+def _generated_tip(tip: TipRule) -> generated.TipRule:
     """
     Convert tip into the tip the generated module holds.
 
@@ -336,22 +393,23 @@ def generated_tip(tip: TipRule) -> generated.TipRule:
     """
     match tip.value:
         case PercentageTip(percentage=percentage):
-            value = variant(generated.TipValue, generated.TipValue.PERCENTAGE(percentage.basis_points))
+            value = variant(kind=generated.TipValue, value=generated.TipValue.PERCENTAGE(percentage.basis_points))
         case FixedTip(amount=amount):
-            value = variant(generated.TipValue, generated.TipValue.FIXED(generated_money(amount)))
+            value = variant(kind=generated.TipValue, value=generated.TipValue.FIXED(generated_money(amount)))
         case _:
             assert_never(tip.value)
-    return generated.TipRule(value=value, distribution=generated.TipDistribution[tip.distribution.name])
+
+    return generated.TipRule(value=value, distribution=_GENERATED_TIP_DISTRIBUTIONS[tip.distribution])
 
 
-_TIP_VALUES: dict[type[object], Callable[[Any], TipValue]] = {
-    generated.TipValue.PERCENTAGE: lambda value: PercentageTip(Percentage(value.basis_points)),
+_TIP_VALUES: Final[Mapping[type[object], Callable[[Any], TipValue]]] = {
+    generated.TipValue.PERCENTAGE: lambda value: PercentageTip(percentage_of(value.basis_points)),
     generated.TipValue.FIXED: lambda value: FixedTip(money_of(value.amount)),
 }
 """The tip's value of each case of the generated tip's value, by its class."""
 
 
-def tip_of(value: generated.TipRule) -> TipRule:
+def _tip_of(value: generated.TipRule) -> TipRule:
     """
     Convert the tip the generated module holds as value.
 
@@ -362,10 +420,10 @@ def tip_of(value: generated.TipRule) -> TipRule:
         The tip.
 
     """
-    return TipRule(_TIP_VALUES[type(value.value)](value.value), TipDistribution[value.distribution.name])
+    return TipRule(value=_TIP_VALUES[type(value.value)](value.value), distribution=_TIP_DISTRIBUTIONS[value.distribution])
 
 
-NO_TIP: Final[TipRule] = tip_of(generated.tip_rule_none())
+NO_TIP: Final[TipRule] = _tip_of(generated.tip_rule_none())
 
 
 @final
@@ -373,7 +431,7 @@ NO_TIP: Final[TipRule] = tip_of(generated.tip_rule_none())
 class WholeExpenseSplit:
     """An expense divided as a whole, by one split."""
 
-    split: Split
+    split: Final[Split]
     """How the amount divides."""
 
     def participants(self) -> tuple[MemberId, ...]:
@@ -394,7 +452,7 @@ class WholeExpenseSplit:
 class ItemisedExpenseSplit:
     """An expense divided line by line, each item by its own split."""
 
-    items: tuple[ExpenseItem, ...]
+    items: Final[tuple[ExpenseItem, ...]]
     """The lines of the bill."""
 
     def participants(self) -> tuple[MemberId, ...]:
@@ -427,7 +485,7 @@ def _participants(split: ExpenseSplit) -> tuple[MemberId, ...]:
 
     """
     with library_errors():
-        return tuple(MemberId(member) for member in generated.expense_split_participants(generated_expense_split(split)))
+        return tuple(map(MemberId, generated.expense_split_participants(_generated_expense_split(split))))
 
 
 @final
@@ -439,34 +497,34 @@ class Expense:
     The class takes the expense's identifier, the app's own or one ``generate_expense_id`` returns, and ``create`` generates it.
     """
 
-    id: ExpenseId
+    id: Final[ExpenseId]
     """The identifier, the app's own or a generated one."""
 
-    name: str
+    name: Final[str]
     """What it was."""
 
-    cost: Cost
+    cost: Final[Cost]
     """What it cost."""
 
-    payers: Split
+    payers: Final[Split]
     """Who paid, and how much each."""
 
-    split: ExpenseSplit
+    split: Final[ExpenseSplit]
     """How it divides among the members who share it."""
 
-    date: CalendarDate
+    date: Final[CalendarDate]
     """The day it happened."""
 
-    tip: TipRule = NO_TIP
+    tip: Final[TipRule] = NO_TIP
     """Its tip, ``NO_TIP`` for an expense without one."""
 
-    time: TimeOfDay | None = None
+    time: Final[TimeOfDay | None] = None
     """The time of day it happened, or none."""
 
-    category: CategoryId = UNCATEGORISED
+    category: Final[CategoryId] = UNCATEGORISED
     """Its category, the built-in one's identifier, ``UNCATEGORISED``, until it is given another."""
 
-    note: str | None = None
+    note: Final[str | None] = None
     """A note on it, or none."""
 
     # One parameter per field of the expense but its identifier.
@@ -555,7 +613,7 @@ class Expense:
 
         """
         with library_errors():
-            return tuple(MemberId(member) for member in generated.expense_members(generated_expense(self)))
+            return tuple(map(MemberId, generated.expense_members(generated_expense(self))))
 
 
 @final
@@ -567,25 +625,25 @@ class Transfer:
     The class takes the transfer's identifier, the app's own or one ``generate_transfer_id`` returns, and ``create`` generates it.
     """
 
-    id: TransferId
+    id: Final[TransferId]
     """The identifier, the app's own or a generated one."""
 
-    sender: MemberId
+    sender: Final[MemberId]
     """The member who sent the money."""
 
-    receiver: MemberId
+    receiver: Final[MemberId]
     """The member who received the money."""
 
-    cost: Cost
+    cost: Final[Cost]
     """What was sent."""
 
-    date: CalendarDate
+    date: Final[CalendarDate]
     """The day it happened."""
 
-    time: TimeOfDay | None = None
+    time: Final[TimeOfDay | None] = None
     """The time of day it happened, or none."""
 
-    note: str | None = None
+    note: Final[str | None] = None
     """A note, or none."""
 
     # One parameter per field of the transfer but its identifier.
@@ -621,7 +679,7 @@ class Transfer:
         return cls(id=generate_transfer_id(), sender=sender, receiver=receiver, cost=cost, date=date, time=time, note=note)
 
     @classmethod
-    def from_payment(cls, payment: Payment, date: CalendarDate, *, time: TimeOfDay | None = None, note: str | None = None) -> Self:
+    def from_payment(cls, *, payment: Payment, date: CalendarDate, time: TimeOfDay | None = None, note: str | None = None) -> Self:
         """
         Record payment of a settlement as a transfer made on date, under an identifier ``generate_transfer_id`` generates.
 
@@ -638,11 +696,11 @@ class Transfer:
             The transfer.
 
         """
-        return cls.from_payment_with_id(generate_transfer_id(), payment, date, time=time, note=note)
+        return cls.from_payment_with_id(transfer_id=generate_transfer_id(), payment=payment, date=date, time=time, note=note)
 
     @classmethod
     def from_payment_with_id(
-        cls, transfer_id: TransferId, payment: Payment, date: CalendarDate, *, time: TimeOfDay | None = None, note: str | None = None
+        cls, *, transfer_id: TransferId, payment: Payment, date: CalendarDate, time: TimeOfDay | None = None, note: str | None = None
     ) -> Self:
         """
         Record payment of a settlement as a transfer made on date, under transfer_id, as ``from_payment`` does.
@@ -666,7 +724,7 @@ class Transfer:
 class IbanPaymentAccountDetails:
     """A bank account, by its IBAN."""
 
-    iban: Iban
+    iban: Final[Iban]
     """The IBAN."""
 
 
@@ -675,7 +733,7 @@ class IbanPaymentAccountDetails:
 class UsernamePaymentAccountDetails:
     """An account in a payment app, by its username."""
 
-    username: Username
+    username: Final[Username]
     """The username."""
 
 
@@ -684,14 +742,14 @@ type PaymentAccountDetails = IbanPaymentAccountDetails | UsernamePaymentAccountD
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class PaymentAccount:
     """An account a member is paid into, with its label."""
 
-    name: str
+    name: Final[str]
     """The account's label, such as ``"Bank"``."""
 
-    details: PaymentAccountDetails
+    details: Final[PaymentAccountDetails]
     """How the member is paid."""
 
 
@@ -704,22 +762,22 @@ class Member:
     The class takes the member's identifier, the app's own or one ``generate_member_id`` returns, and ``create`` generates it.
     """
 
-    id: MemberId
+    id: Final[MemberId]
     """The identifier, the app's own or a generated one."""
 
-    first_name: str
+    first_name: Final[str]
     """The first name."""
 
-    last_name: str | None = None
+    last_name: Final[str | None] = None
     """The last name, or none."""
 
-    email: Email | None = None
+    email: Final[Email | None] = None
     """Their email address, or none."""
 
-    phone: PhoneNumber | None = None
+    phone: Final[PhoneNumber | None] = None
     """Their phone number, or none."""
 
-    accounts: tuple[PaymentAccount, ...] = ()
+    accounts: Final[tuple[PaymentAccount, ...]] = ()
     """The accounts they are paid into."""
 
     @classmethod
@@ -761,10 +819,10 @@ class Category:
     The class takes the category's identifier, the app's own or one ``generate_category_id`` returns, and ``create`` generates it.
     """
 
-    id: CategoryId
+    id: Final[CategoryId]
     """The identifier, the app's own or a generated one."""
 
-    name: str
+    name: Final[str]
     """The name."""
 
     @classmethod
@@ -785,7 +843,7 @@ class Category:
         return cls(id=generate_category_id(), name=name)
 
 
-def generated_split(split: Split) -> generated.Split:
+def _generated_split(split: Split) -> generated.Split:
     """
     Convert split into the split the generated module holds.
 
@@ -798,42 +856,46 @@ def generated_split(split: Split) -> generated.Split:
     """
     match split:
         case EqualSplit(members=members):
-            return variant(generated.Split, generated.Split.EQUAL(list(members)))
+            return variant(kind=generated.Split, value=generated.Split.EQUAL(list(members)))
         case PartsSplit(shares=shares):
             return variant(
-                generated.Split,
-                generated.Split.PARTS([generated.MemberParts(member=share.member, hundredths=share.parts.hundredths) for share in shares]),
+                kind=generated.Split,
+                value=generated.Split.PARTS([generated.MemberParts(member=share.member, hundredths=share.parts.hundredths) for share in shares]),
             )
         case PercentagesSplit(shares=shares):
             return variant(
-                generated.Split,
-                generated.Split.PERCENTAGES(
+                kind=generated.Split,
+                value=generated.Split.PERCENTAGES(
                     [generated.MemberPercentage(member=share.member, basis_points=share.percentage.basis_points) for share in shares]
                 ),
             )
         case AmountsSplit(shares=shares):
             return variant(
-                generated.Split,
-                generated.Split.AMOUNTS([generated.MemberAmount(member=share.member, amount=generated_money(share.amount)) for share in shares]),
+                kind=generated.Split,
+                value=generated.Split.AMOUNTS(
+                    [generated.MemberAmount(member=share.member, amount=generated_money(share.amount)) for share in shares]
+                ),
             )
         case _:
             assert_never(split)
 
 
-_SPLITS: dict[type[object], Callable[[Any], Split]] = {
-    generated.Split.EQUAL: lambda value: EqualSplit(tuple(MemberId(member) for member in value.members)),
-    generated.Split.PARTS: lambda value: PartsSplit(tuple(MemberParts(MemberId(share.member), Parts(share.hundredths)) for share in value.shares)),
+_SPLITS: Final[Mapping[type[object], Callable[[Any], Split]]] = {
+    generated.Split.EQUAL: lambda value: EqualSplit(tuple(map(MemberId, value.members))),
+    generated.Split.PARTS: lambda value: PartsSplit(
+        tuple(MemberParts(member=MemberId(share.member), parts=parts_of(share.hundredths)) for share in value.shares)
+    ),
     generated.Split.PERCENTAGES: lambda value: PercentagesSplit(
-        tuple(MemberPercentage(MemberId(share.member), Percentage(share.basis_points)) for share in value.shares)
+        tuple(MemberPercentage(member=MemberId(share.member), percentage=percentage_of(share.basis_points)) for share in value.shares)
     ),
     generated.Split.AMOUNTS: lambda value: AmountsSplit(
-        tuple(MemberAmount(MemberId(share.member), money_of(share.amount)) for share in value.shares)
+        tuple(MemberAmount(member=MemberId(share.member), amount=money_of(share.amount)) for share in value.shares)
     ),
 }
 """The split of each case of the generated split, by its class."""
 
 
-def split_of(value: generated.Split) -> Split:
+def _split_of(value: generated.Split) -> Split:
     """
     Convert the split the generated module holds as value.
 
@@ -847,7 +909,7 @@ def split_of(value: generated.Split) -> Split:
     return _SPLITS[type(value)](value)
 
 
-def generated_cost(cost: Cost) -> generated.Cost:
+def _generated_cost(cost: Cost) -> generated.Cost:
     """
     Convert cost into the cost the generated module holds.
 
@@ -860,21 +922,21 @@ def generated_cost(cost: Cost) -> generated.Cost:
     """
     match cost:
         case LocalCost(amount=amount):
-            return variant(generated.Cost, generated.Cost.LOCAL(generated_money(amount)))
+            return variant(kind=generated.Cost, value=generated.Cost.LOCAL(generated_money(amount)))
         case ConvertedCost(amount=amount, rate=rate):
-            return variant(generated.Cost, generated.Cost.CONVERTED(generated_money(amount), str(rate)))
+            return variant(kind=generated.Cost, value=generated.Cost.CONVERTED(amount=generated_money(amount), rate=str(rate)))
         case _:
             assert_never(cost)
 
 
-_COSTS: dict[type[object], Callable[[Any], Cost]] = {
+_COSTS: Final[Mapping[type[object], Callable[[Any], Cost]]] = {
     generated.Cost.LOCAL: lambda value: LocalCost(money_of(value.amount)),
-    generated.Cost.CONVERTED: lambda value: ConvertedCost(money_of(value.amount), ExchangeRate(value.rate)),
+    generated.Cost.CONVERTED: lambda value: ConvertedCost(amount=money_of(value.amount), rate=exchange_rate_of(value.rate)),
 }
 """The cost of each case of the generated cost, by its class."""
 
 
-def cost_of(value: generated.Cost) -> Cost:
+def _cost_of(value: generated.Cost) -> Cost:
     """
     Convert the cost the generated module holds as value.
 
@@ -888,7 +950,17 @@ def cost_of(value: generated.Cost) -> Cost:
     return _COSTS[type(value)](value)
 
 
-def generated_discount(discount: Discount) -> generated.Discount:
+_DISCOUNT_SCOPES: Final[Mapping[generated.DiscountScope, DiscountScope]] = {
+    generated.DiscountScope.LINE: DiscountScope.Line,
+    generated.DiscountScope.UNIT: DiscountScope.Unit,
+}
+"""The scope that each of the generated module's is."""
+
+_GENERATED_DISCOUNT_SCOPES: Final[Mapping[DiscountScope, generated.DiscountScope]] = {scope: value for value, scope in _DISCOUNT_SCOPES.items()}
+"""The generated module's scope that each of the layer's is."""
+
+
+def _generated_discount(discount: Discount) -> generated.Discount:
     """
     Convert discount into the discount the generated module holds.
 
@@ -901,22 +973,23 @@ def generated_discount(discount: Discount) -> generated.Discount:
     """
     match discount.value:
         case PercentageDiscount(percentage=percentage):
-            value = variant(generated.DiscountValue, generated.DiscountValue.PERCENTAGE(percentage.basis_points))
+            value = variant(kind=generated.DiscountValue, value=generated.DiscountValue.PERCENTAGE(percentage.basis_points))
         case FixedDiscount(amount=amount):
-            value = variant(generated.DiscountValue, generated.DiscountValue.FIXED(generated_money(amount)))
+            value = variant(kind=generated.DiscountValue, value=generated.DiscountValue.FIXED(generated_money(amount)))
         case _:
             assert_never(discount.value)
-    return generated.Discount(value=value, scope=generated.DiscountScope[discount.scope.name])
+
+    return generated.Discount(value=value, scope=_GENERATED_DISCOUNT_SCOPES[discount.scope])
 
 
-_DISCOUNT_VALUES: dict[type[object], Callable[[Any], DiscountValue]] = {
-    generated.DiscountValue.PERCENTAGE: lambda value: PercentageDiscount(Percentage(value.basis_points)),
+_DISCOUNT_VALUES: Final[Mapping[type[object], Callable[[Any], DiscountValue]]] = {
+    generated.DiscountValue.PERCENTAGE: lambda value: PercentageDiscount(percentage_of(value.basis_points)),
     generated.DiscountValue.FIXED: lambda value: FixedDiscount(money_of(value.amount)),
 }
 """The discount's value of each case of the generated discount's value, by its class."""
 
 
-def discount_of(value: generated.Discount) -> Discount:
+def _discount_of(value: generated.Discount) -> Discount:
     """
     Convert the discount the generated module holds as value.
 
@@ -927,10 +1000,10 @@ def discount_of(value: generated.Discount) -> Discount:
         The discount.
 
     """
-    return Discount(_DISCOUNT_VALUES[type(value.value)](value.value), DiscountScope[value.scope.name])
+    return Discount(value=_DISCOUNT_VALUES[type(value.value)](value.value), scope=_DISCOUNT_SCOPES[value.scope])
 
 
-def generated_item(item: ExpenseItem) -> generated.ExpenseItem:
+def _generated_item(item: ExpenseItem) -> generated.ExpenseItem:
     """
     Convert item into the item the generated module holds.
 
@@ -944,13 +1017,13 @@ def generated_item(item: ExpenseItem) -> generated.ExpenseItem:
     return generated.ExpenseItem(
         name=item.name,
         unit_price=generated_money(item.unit_price),
-        split=generated_split(item.split),
+        split=_generated_split(item.split),
         quantity=item.quantity.ten_thousandths,
-        discount=None if item.discount is None else generated_discount(item.discount),
+        discount=None if item.discount is None else _generated_discount(item.discount),
     )
 
 
-def item_of(value: generated.ExpenseItem) -> ExpenseItem:
+def _item_of(value: generated.ExpenseItem) -> ExpenseItem:
     """
     Convert the item the generated module holds as value.
 
@@ -964,13 +1037,13 @@ def item_of(value: generated.ExpenseItem) -> ExpenseItem:
     return ExpenseItem(
         name=value.name,
         unit_price=money_of(value.unit_price),
-        split=split_of(value.split),
-        quantity=Quantity(value.quantity),
-        discount=None if value.discount is None else discount_of(value.discount),
+        split=_split_of(value.split),
+        quantity=quantity_of(value.quantity),
+        discount=None if value.discount is None else _discount_of(value.discount),
     )
 
 
-def generated_expense_split(split: ExpenseSplit) -> generated.ExpenseSplit:
+def _generated_expense_split(split: ExpenseSplit) -> generated.ExpenseSplit:
     """
     Convert split into the expense split the generated module holds.
 
@@ -983,16 +1056,16 @@ def generated_expense_split(split: ExpenseSplit) -> generated.ExpenseSplit:
     """
     match split:
         case WholeExpenseSplit(split=whole):
-            return variant(generated.ExpenseSplit, generated.ExpenseSplit.WHOLE(generated_split(whole)))
+            return variant(kind=generated.ExpenseSplit, value=generated.ExpenseSplit.WHOLE(_generated_split(whole)))
         case ItemisedExpenseSplit(items=items):
-            return variant(generated.ExpenseSplit, generated.ExpenseSplit.ITEMISED([generated_item(item) for item in items]))
+            return variant(kind=generated.ExpenseSplit, value=generated.ExpenseSplit.ITEMISED([_generated_item(item) for item in items]))
         case _:
             assert_never(split)
 
 
-_EXPENSE_SPLITS: dict[type[object], Callable[[Any], ExpenseSplit]] = {
-    generated.ExpenseSplit.WHOLE: lambda value: WholeExpenseSplit(split_of(value.split)),
-    generated.ExpenseSplit.ITEMISED: lambda value: ItemisedExpenseSplit(tuple(item_of(item) for item in value.items)),
+_EXPENSE_SPLITS: Final[Mapping[type[object], Callable[[Any], ExpenseSplit]]] = {
+    generated.ExpenseSplit.WHOLE: lambda value: WholeExpenseSplit(_split_of(value.split)),
+    generated.ExpenseSplit.ITEMISED: lambda value: ItemisedExpenseSplit(tuple(_item_of(item) for item in value.items)),
 }
 """The expense split of each case of the generated expense split, by its class."""
 
@@ -1011,11 +1084,11 @@ def generated_expense(expense: Expense) -> generated.Expense:
     return generated.Expense(
         id=expense.id,
         name=expense.name,
-        cost=generated_cost(expense.cost),
-        payers=generated_split(expense.payers),
-        split=generated_expense_split(expense.split),
+        cost=_generated_cost(expense.cost),
+        payers=_generated_split(expense.payers),
+        split=_generated_expense_split(expense.split),
         date=generated_date(expense.date),
-        tip=generated_tip(expense.tip),
+        tip=_generated_tip(expense.tip),
         time=None if expense.time is None else generated_time(expense.time),
         category=expense.category,
         note=expense.note,
@@ -1036,11 +1109,11 @@ def expense_of(value: generated.Expense) -> Expense:
     return Expense(
         id=ExpenseId(value.id),
         name=value.name,
-        cost=cost_of(value.cost),
-        payers=split_of(value.payers),
+        cost=_cost_of(value.cost),
+        payers=_split_of(value.payers),
         split=_EXPENSE_SPLITS[type(value.split)](value.split),
         date=date_of(value.date),
-        tip=tip_of(value.tip),
+        tip=_tip_of(value.tip),
         time=None if value.time is None else time_of(value.time),
         category=CategoryId(value.category),
         note=value.note,
@@ -1062,7 +1135,7 @@ def generated_transfer(transfer: Transfer) -> generated.Transfer:
         id=transfer.id,
         sender=transfer.sender,
         receiver=transfer.receiver,
-        cost=generated_cost(transfer.cost),
+        cost=_generated_cost(transfer.cost),
         date=generated_date(transfer.date),
         time=None if transfer.time is None else generated_time(transfer.time),
         note=transfer.note,
@@ -1084,14 +1157,14 @@ def transfer_of(value: generated.Transfer) -> Transfer:
         id=TransferId(value.id),
         sender=MemberId(value.sender),
         receiver=MemberId(value.receiver),
-        cost=cost_of(value.cost),
+        cost=_cost_of(value.cost),
         date=date_of(value.date),
         time=None if value.time is None else time_of(value.time),
         note=value.note,
     )
 
 
-def generated_account(account: PaymentAccount) -> generated.PaymentAccount:
+def _generated_account(account: PaymentAccount) -> generated.PaymentAccount:
     """
     Convert account into the account the generated module holds.
 
@@ -1104,17 +1177,20 @@ def generated_account(account: PaymentAccount) -> generated.PaymentAccount:
     """
     match account.details:
         case IbanPaymentAccountDetails(iban=iban):
-            details = variant(generated.PaymentAccountDetails, generated.PaymentAccountDetails.IBAN(str(iban), iban.country_code))
+            details = variant(
+                kind=generated.PaymentAccountDetails, value=generated.PaymentAccountDetails.IBAN(iban=str(iban), country_code=iban.country_code)
+            )
         case UsernamePaymentAccountDetails(username=username):
-            details = variant(generated.PaymentAccountDetails, generated.PaymentAccountDetails.USERNAME(str(username)))
+            details = variant(kind=generated.PaymentAccountDetails, value=generated.PaymentAccountDetails.USERNAME(str(username)))
         case _:
             assert_never(account.details)
+
     return generated.PaymentAccount(name=account.name, details=details)
 
 
-_PAYMENT_ACCOUNT_DETAILS: dict[type[object], Callable[[Any], PaymentAccountDetails]] = {
-    generated.PaymentAccountDetails.IBAN: lambda value: IbanPaymentAccountDetails(iban_of(value.iban, value.country_code)),
-    generated.PaymentAccountDetails.USERNAME: lambda value: UsernamePaymentAccountDetails(Username(value.username)),
+_PAYMENT_ACCOUNT_DETAILS: Final[Mapping[type[object], Callable[[Any], PaymentAccountDetails]]] = {
+    generated.PaymentAccountDetails.IBAN: lambda value: IbanPaymentAccountDetails(iban_of(iban=value.iban, country_code=value.country_code)),
+    generated.PaymentAccountDetails.USERNAME: lambda value: UsernamePaymentAccountDetails(username_of(value.username)),
 }
 """The account details of each case of the generated account details, by its class."""
 
@@ -1136,7 +1212,7 @@ def generated_member(member: Member) -> generated.Member:
         last_name=member.last_name,
         email=None if member.email is None else str(member.email),
         phone=None if member.phone is None else generated_phone_number(member.phone),
-        accounts=[generated_account(account) for account in member.accounts],
+        accounts=[_generated_account(account) for account in member.accounts],
     )
 
 
@@ -1155,9 +1231,11 @@ def member_of(value: generated.Member) -> Member:
         id=MemberId(value.id),
         first_name=value.first_name,
         last_name=value.last_name,
-        email=None if value.email is None else Email(value.email),
+        email=None if value.email is None else email_of(value.email),
         phone=None if value.phone is None else phone_number_of(value.phone),
-        accounts=tuple(PaymentAccount(account.name, _PAYMENT_ACCOUNT_DETAILS[type(account.details)](account.details)) for account in value.accounts),
+        accounts=tuple(
+            PaymentAccount(name=account.name, details=_PAYMENT_ACCOUNT_DETAILS[type(account.details)](account.details)) for account in value.accounts
+        ),
     )
 
 

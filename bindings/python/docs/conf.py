@@ -3,6 +3,8 @@
 import pathlib
 import sys
 import typing
+from collections.abc import Sequence
+from typing import Final
 
 from docutils import nodes
 from sphinx.addnodes import pending_xref
@@ -14,16 +16,16 @@ from sphinx.pycode import ModuleAnalyzer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'src'))
 
-project = 'eranos'
-extensions = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon']
-napoleon_google_docstring = True
-napoleon_numpy_docstring = False
-autodoc_member_order = 'bysource'
-autodoc_typehints = 'signature'
-html_theme = 'alabaster'
+project: Final[str] = 'eranos'
+extensions: Final[list[str]] = ['sphinx.ext.autodoc', 'sphinx.ext.napoleon']
+napoleon_google_docstring: Final[bool] = True
+napoleon_numpy_docstring: Final[bool] = False
+autodoc_member_order: Final[str] = 'bysource'
+autodoc_typehints: Final[str] = 'signature'
+html_theme: Final[str] = 'alabaster'
 # The build runs offline, with no inventory of Python's own documentation to link its types to, and the generated
 # module's types are not part of the package's interface.
-nitpick_ignore = [
+nitpick_ignore: Final[Sequence[tuple[str, str]]] = [
     ('py:class', name)
     for name in (
         'collections.abc.Iterable',
@@ -34,12 +36,14 @@ nitpick_ignore = [
 ]
 
 
-def public(app: Sphinx, environment: BuildEnvironment, node: pending_xref, content: nodes.TextElement) -> nodes.reference | None:
+# Sphinx calls the handler with these arguments.
+# ruff: ignore[too-many-positional-arguments]
+def _public(application: Sphinx, environment: BuildEnvironment, node: pending_xref, content: nodes.TextElement) -> nodes.reference | None:
     """
     Resolve a reference to a name of one of the package's private modules as the name the package exports.
 
     Args:
-        app: The application.
+        application: The application.
         environment: The build's environment.
         node: The reference.
         content: What the reference shows.
@@ -48,14 +52,18 @@ def public(app: Sphinx, environment: BuildEnvironment, node: pending_xref, conte
         The resolved reference, or none for a name the package does not export.
 
     """
-    target = node.get('reftarget', '')
+    target: Final[str] = str(node.get('reftarget', failobj=''))
+
     if not target.startswith('eranos._'):
         return None
-    exported = f'eranos.{target.rsplit(".", 1)[-1]}'
-    return environment.get_domain('py').resolve_xref(environment, node['refdoc'], app.builder, node['reftype'], exported, node, content)
+
+    exported: Final[str] = f'eranos.{target.rsplit(sep=".", maxsplit=1)[-1]}'
+
+    # By position: Sphinx's Python domain and the base of the domains name the fourth parameter differently.
+    return environment.get_domain('py').resolve_xref(environment, node['refdoc'], application.builder, node['reftype'], exported, node, content)
 
 
-def defining_module(value: object) -> str | None:
+def _defining_module(value: object) -> str | None:
     """
     Name the private module that defines value, if it is a union of the package's, whose docstring sits beside it there.
 
@@ -66,18 +74,19 @@ def defining_module(value: object) -> str | None:
         The module's name, or none for anything else.
 
     """
-    module = value.__module__ if isinstance(value, typing.TypeAliasType) else None
+    module: Final[str | None] = value.__module__ if isinstance(value, typing.TypeAliasType) else None
+
     return module if module is not None and module.startswith('eranos._') else None
 
 
 # Sphinx calls the handler with these arguments.
 # ruff: ignore[too-many-arguments, too-many-positional-arguments]
-def included(app: Sphinx, what: str, name: str, value: object, skip: bool, options: Options) -> bool | None:
+def _included(application: Sphinx, what: str, name: str, value: object, skip: bool, options: Options) -> bool | None:
     """
     Keep the package's unions, which autodoc takes for undocumented imports.
 
     Args:
-        app: The application.
+        application: The application.
         what: The kind of the object that holds the member.
         name: The member's name.
         value: The member.
@@ -88,17 +97,17 @@ def included(app: Sphinx, what: str, name: str, value: object, skip: bool, optio
         False for a union, and none to leave the choice to autodoc.
 
     """
-    return False if defining_module(value) is not None else None
+    return False if _defining_module(value) is not None else None
 
 
 # Sphinx calls the handler with these arguments.
 # ruff: ignore[too-many-arguments, too-many-positional-arguments]
-def documented(app: Sphinx, what: str, name: str, value: object, options: Options, lines: list[str]) -> None:
+def _documented(application: Sphinx, what: str, name: str, value: object, options: Options, lines: list[str]) -> None:
     """
     Take the docstring of a union from beside its definition, in the private module that defines it.
 
     Args:
-        app: The application.
+        application: The application.
         what: The kind of the object.
         name: Its full name.
         value: The object.
@@ -106,20 +115,21 @@ def documented(app: Sphinx, what: str, name: str, value: object, options: Option
         lines: Its docstring's lines, which this replaces.
 
     """
-    module = defining_module(value)
+    module: Final[str | None] = _defining_module(value)
+
     if module is not None:
-        found = ModuleAnalyzer.for_module(module).find_attr_docs().get(('', name.rsplit('.', 1)[-1]))
+        found: Final[Sequence[str] | None] = ModuleAnalyzer.for_module(module).find_attr_docs().get(('', name.rsplit(sep='.', maxsplit=1)[-1]))
         lines[:] = list(found or [])
 
 
-def setup(app: Sphinx) -> None:
+def setup(application: Sphinx) -> None:
     """
     Document the package's unions, and resolve the private modules' names as the package's.
 
     Args:
-        app: The application.
+        application: The application.
 
     """
-    app.connect('autodoc-skip-member', included)
-    app.connect('autodoc-process-docstring', documented)
-    app.connect('missing-reference', public)
+    application.connect(event='autodoc-skip-member', callback=_included)
+    application.connect(event='autodoc-process-docstring', callback=_documented)
+    application.connect(event='missing-reference', callback=_public)

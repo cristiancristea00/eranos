@@ -2,21 +2,32 @@
 
 import dataclasses
 from collections.abc import Iterable
-from typing import final, override
+from typing import Final, final, override
 
-from eranos._checked import CheckedText
-from eranos._crossing import fitting
+from eranos._checked import CheckedText, checked_text_of
+from eranos._crossing import assign, fitting
 from eranos._currency_code import CurrencyCode
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
 from eranos._money import Money, generated_money, money_of
+
+__all__: Final[tuple[str, ...]] = (
+    'CurrencyRate',
+    'ExchangeRate',
+    'Parts',
+    'Percentage',
+    'exchange_rate_of',
+    'generated_rates',
+    'parts_of',
+    'percentage_of',
+)
 
 
 @final
 class ExchangeRate(CheckedText):
     """The rate that converts an amount in one currency into another: a positive decimal, as the library writes it."""
 
-    __slots__ = ()
+    __slots__: Final[tuple[str, ...]] = ()
 
     def __init__(self, text: str) -> None:
         """
@@ -51,9 +62,9 @@ class ExchangeRate(CheckedText):
 
         """
         with library_errors():
-            return cls(generated.exchange_rate_from_f64(value))
+            return exchange_rate_of(generated.exchange_rate_from_f64(value))
 
-    def convert(self, amount: Money, currency: CurrencyCode) -> Money:
+    def convert(self, *, amount: Money, currency: CurrencyCode) -> Money:
         """
         Convert amount at this rate into currency, rounded to its minor unit, halves away from zero.
 
@@ -68,7 +79,7 @@ class ExchangeRate(CheckedText):
 
         """
         with library_errors():
-            return money_of(generated.exchange_rate_convert(str(self), generated_money(amount), currency.code))
+            return money_of(generated.exchange_rate_convert(rate=str(self), amount=generated_money(amount), code=currency.code))
 
 
 @final
@@ -81,13 +92,13 @@ class Percentage:
     a ``MoneyError``.
     """
 
-    basis_points: int
+    basis_points: Final[int]
     """The percentage in basis points, 1250 for 12.5 %."""
 
     def __post_init__(self) -> None:
         """Check the percentage with the library."""
         with library_errors():
-            generated.percentage_check(fitting(self.basis_points, 32, -1))
+            generated.percentage_check(fitting(value=self.basis_points, bits=32, refused=-1))
 
     @classmethod
     def parse(cls, text: str) -> Percentage:
@@ -105,7 +116,7 @@ class Percentage:
 
         """
         with library_errors():
-            return cls(generated.percentage_parse(text))
+            return percentage_of(generated.percentage_parse(text))
 
     @classmethod
     def from_float(cls, value: float) -> Percentage:
@@ -126,7 +137,7 @@ class Percentage:
 
         """
         with library_errors():
-            return cls(generated.percentage_from_f64(value))
+            return percentage_of(generated.percentage_from_f64(value))
 
     @override
     def __str__(self) -> str:
@@ -150,13 +161,13 @@ class Parts:
     ``MoneyError.InvalidParts``, in a ``MoneyError``.
     """
 
-    hundredths: int
+    hundredths: Final[int]
     """The parts in hundredths, 50 for half a part."""
 
     def __post_init__(self) -> None:
         """Check the parts with the library."""
         with library_errors():
-            generated.parts_check(fitting(self.hundredths, 32, 0))
+            generated.parts_check(fitting(value=self.hundredths, bits=32, refused=0))
 
     @classmethod
     def parse(cls, text: str) -> Parts:
@@ -174,7 +185,7 @@ class Parts:
 
         """
         with library_errors():
-            return cls(generated.parts_parse(text))
+            return parts_of(generated.parts_parse(text))
 
     @classmethod
     def from_float(cls, value: float) -> Parts:
@@ -194,7 +205,7 @@ class Parts:
 
         """
         with library_errors():
-            return cls(generated.parts_from_f64(value))
+            return parts_of(generated.parts_from_f64(value))
 
     @override
     def __str__(self) -> str:
@@ -209,15 +220,65 @@ class Parts:
 
 
 @final
-@dataclasses.dataclass(frozen=True, slots=True)
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class CurrencyRate:
     """The rate into a new group currency of an amount in currency."""
 
-    currency: CurrencyCode
+    currency: Final[CurrencyCode]
     """The currency the rate converts from."""
 
-    rate: ExchangeRate
+    rate: Final[ExchangeRate]
     """The rate."""
+
+
+def exchange_rate_of(text: str) -> ExchangeRate:
+    """
+    Convert the exchange rate the generated module holds as text, without parsing it.
+
+    Args:
+        text: The rate as the library wrote it.
+
+    Returns:
+        The rate.
+
+    """
+    return checked_text_of(kind=ExchangeRate, text=text)
+
+
+def percentage_of(basis_points: int) -> Percentage:
+    """
+    Make the percentage the library gave in basis points, without checking it.
+
+    Args:
+        basis_points: The percentage in basis points.
+
+    Returns:
+        The percentage.
+
+    """
+    # The class's own constructor asks the library to check the number, for an app's input; the library's answers hold no other.
+    percentage: Final[Percentage] = object.__new__(Percentage)
+    assign(percentage, 'basis_points', basis_points)
+
+    return percentage
+
+
+def parts_of(hundredths: int) -> Parts:
+    """
+    Make the parts the library gave in hundredths, without checking them.
+
+    Args:
+        hundredths: The parts in hundredths.
+
+    Returns:
+        The parts.
+
+    """
+    # The class's own constructor asks the library to check the number, for an app's input; the library's answers hold no other.
+    parts: Final[Parts] = object.__new__(Parts)
+    assign(parts, 'hundredths', hundredths)
+
+    return parts
 
 
 def generated_rates(rates: Iterable[CurrencyRate]) -> list[generated.CurrencyRate]:

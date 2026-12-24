@@ -3,12 +3,12 @@
 import copy
 import dataclasses
 from collections.abc import Callable
-from typing import ClassVar, assert_never, final, override
+from typing import ClassVar, Final, assert_never, final, override
 
 from eranos import (
     UNCATEGORISED,
-    PaymentAccount,
     Category,
+    CategoryId,
     CurrencyCode,
     Email,
     EranosError,
@@ -18,6 +18,9 @@ from eranos import (
     IbanPaymentAccountDetails,
     Language,
     Member,
+    MemberId,
+    PaymentAccount,
+    PaymentAccountDetails,
     PhoneNumber,
     Username,
     UsernamePaymentAccountDetails,
@@ -26,18 +29,24 @@ from eranos import (
 from examples.grand_tour.tour import Categories, People, RefusalRow, cell
 from examples.report import Row, message, print_lines, print_table, refusal, section
 
+__all__: Final[tuple[str, ...]] = (
+    'add_categories',
+    'members',
+    'the_group',
+)
+
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class DetailRow(Row):
+class _DetailRow(Row):
     """A row of the table of the group's details."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Detail', 'Value')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Detail', 'Value')
 
-    detail: str
+    detail: Final[str]
     """Which detail it is."""
 
-    value: str
+    value: Final[str]
     """The detail's value."""
 
     @override
@@ -47,21 +56,21 @@ class DetailRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class MemberRow(Row):
+class _MemberRow(Row):
     """A row of the table of members: a member's full name, contact details, and accounts."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Email', 'Phone', 'Accounts')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Email', 'Phone', 'Accounts')
 
-    name: str
+    name: Final[str]
     """The member's full name."""
 
-    email: str
+    email: Final[str]
     """The member's email, or nothing."""
 
-    phone: str
+    phone: Final[str]
     """The member's phone number, grouped for reading, or nothing."""
 
-    accounts: str
+    accounts: Final[str]
     """The member's accounts, a line each."""
 
     @override
@@ -71,18 +80,18 @@ class MemberRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class CheckRow(Row):
+class _CheckRow(Row):
     """A row of the table of what the library checks in a member's details."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Input', 'Checked as', 'Result')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Input', 'Checked as', 'Result')
 
-    input: str
+    input: Final[str]
     """The text checked, in quotes."""
 
-    kind: str
+    kind: Final[str]
     """What the text is checked as, such as ``"IBAN"``."""
 
-    result: str
+    result: Final[str]
     """The value as the library writes it, or the library's message."""
 
     @override
@@ -99,21 +108,26 @@ def the_group() -> ExpenseGroup:
 
     """
     section('1. The group')
-    group = ExpenseGroup.create('Lisbon', CurrencyCode('EUR'), note='A week by the Atlantic', language=Language('pt-pt'))
-    blank = refusal(lambda: group.set_name('   '))
+    group: Final[ExpenseGroup] = ExpenseGroup.create(
+        name='Lisbon', currency=CurrencyCode('EUR'), note='A week by the Atlantic', language=Language('pt-pt')
+    )
+    blank: Final[EranosError | None] = refusal(lambda: group.set_name('   '))
+
     group.set_name('Lisbon and Porto')
     group.set_note('A week by the Atlantic, with a day in Porto')
-    language = group.language()
-    tag = '' if language is None else str(language)
+
+    language: Final[Language | None] = group.language()
+    tag: Final[str] = '' if language is None else str(language)
+
     print_table(
-        DetailRow,
-        [
-            DetailRow(detail='Name', value=group.name()),
-            DetailRow(detail='Currency', value=str(group.currency())),
-            DetailRow(detail='Language', value=tag),
-            DetailRow(detail='Description', value=group.note() or ''),
+        kind=_DetailRow,
+        rows=[
+            _DetailRow(detail='Name', value=group.name()),
+            _DetailRow(detail='Currency', value=str(group.currency())),
+            _DetailRow(detail='Language', value=tag),
+            _DetailRow(detail='Description', value=group.note() or ''),
         ],
-        2,
+        numbers_from=2,
     )
     print_lines(
         'The group started as Lisbon and was renamed when a day in Porto joined the plan.',
@@ -127,6 +141,7 @@ def the_group() -> ExpenseGroup:
     assert blank.failure == ExpenseGroupError.EmptyName()
     assert group.name() == 'Lisbon and Porto'
     assert tag == 'pt-PT'
+
     return group
 
 
@@ -141,7 +156,8 @@ def _describe(account: PaymentAccount) -> str:
         The note, such as ``"Revolut, username @ana"``.
 
     """
-    details = account.details
+    details: Final[PaymentAccountDetails] = account.details
+
     match details:
         case IbanPaymentAccountDetails(iban=iban):
             return f'{account.name}, IBAN {iban}'
@@ -160,9 +176,9 @@ def _print_members(group: ExpenseGroup) -> None:
 
     """
     print_table(
-        MemberRow,
-        [
-            MemberRow(
+        kind=_MemberRow,
+        rows=[
+            _MemberRow(
                 name=' '.join(part for part in (member.first_name, member.last_name) if part is not None),
                 email='' if member.email is None else str(member.email),
                 phone='' if member.phone is None else member.phone.international,
@@ -170,11 +186,11 @@ def _print_members(group: ExpenseGroup) -> None:
             )
             for member in group.members()
         ],
-        4,
+        numbers_from=4,
     )
 
 
-def _outcome[Value](make: Callable[[], Value], shown: Callable[[Value], str]) -> str:
+def _outcome[Value](*, make: Callable[[], Value], shown: Callable[[Value], str]) -> str:
     """
     Write ``valid:`` with what shown writes of the value make returns, or ``refused:`` with the library's message.
 
@@ -187,13 +203,14 @@ def _outcome[Value](make: Callable[[], Value], shown: Callable[[Value], str]) ->
 
     """
     try:
-        value = make()
+        value: Final[Value] = make()
     except EranosError as error:
         return f'refused: {error}'
+
     return f'valid: {shown(value)}'
 
 
-def _iban(text: str) -> CheckRow:
+def _iban(text: str) -> _CheckRow:
     """
     Check text as an IBAN.
 
@@ -204,10 +221,12 @@ def _iban(text: str) -> CheckRow:
         The row of the check.
 
     """
-    return CheckRow(input=f'"{text}"', kind='IBAN', result=_outcome(lambda: Iban(text), lambda iban: f'{iban}, country {iban.country_code}'))
+    return _CheckRow(
+        input=f'"{text}"', kind='IBAN', result=_outcome(make=lambda: Iban(text), shown=lambda iban: f'{iban}, country {iban.country_code}')
+    )
 
 
-def _phone(text: str) -> CheckRow:
+def _phone(text: str) -> _CheckRow:
     """
     Check text as a phone number.
 
@@ -218,8 +237,10 @@ def _phone(text: str) -> CheckRow:
         The row of the check.
 
     """
-    return CheckRow(
-        input=f'"{text}"', kind='phone', result=_outcome(lambda: PhoneNumber(text), lambda phone: f'{phone.international}, stored as {phone.e164}')
+    return _CheckRow(
+        input=f'"{text}"',
+        kind='phone',
+        result=_outcome(make=lambda: PhoneNumber(text), shown=lambda phone: f'{phone.international}, stored as {phone.e164}'),
     )
 
 
@@ -237,17 +258,17 @@ def _validation(group: ExpenseGroup) -> None:
         'numbering plan. Required text must not be blank:',
     )
     print_table(
-        CheckRow,
-        [
+        kind=_CheckRow,
+        rows=[
             _iban('ro49 aaaa 1b31 0075 9384 0000'),
             _iban('RO49 AAAA 1B31 0075 9384 0001'),
-            CheckRow(input='"ana..popescu@example.com"', kind='email', result=_outcome(lambda: Email('ana..popescu@example.com'), str)),
+            _CheckRow(input='"ana..popescu@example.com"', kind='email', result=_outcome(make=lambda: Email('ana..popescu@example.com'), shown=str)),
             _phone('+351 912 345 678'),
             _phone('+40 612 345 678'),
-            CheckRow(input='"   "', kind='username', result=_outcome(lambda: Username('   '), str)),
-            CheckRow(input='"  "', kind='first name', result=_outcome(lambda: group.add_member(Member.create(first_name='  ')), str)),
+            _CheckRow(input='"   "', kind='username', result=_outcome(make=lambda: Username('   '), shown=str)),
+            _CheckRow(input='"  "', kind='first name', result=_outcome(make=lambda: group.add_member(Member.create(first_name='  ')), shown=str)),
         ],
-        3,
+        numbers_from=3,
     )
 
 
@@ -263,28 +284,31 @@ def members(group: ExpenseGroup) -> People:
 
     """
     section('2. Members')
-    ana = group.add_member(
+    ana: Final[MemberId] = group.add_member(
         Member.create(
             first_name='Ana',
             last_name='Popescu',
             email=Email('ana@example.com'),
             phone=PhoneNumber('+40 712 345 678'),
             accounts=(
-                PaymentAccount('ING', IbanPaymentAccountDetails(Iban('RO49 AAAA 1B31 0075 9384 0000'))),
-                PaymentAccount('Revolut', UsernamePaymentAccountDetails(Username('@ana'))),
+                PaymentAccount(name='ING', details=IbanPaymentAccountDetails(Iban('RO49 AAAA 1B31 0075 9384 0000'))),
+                PaymentAccount(name='Revolut', details=UsernamePaymentAccountDetails(Username('@ana'))),
             ),
         )
     )
-    bob = group.add_member(Member.create(first_name='Bob'))
-    carol = group.add_member(Member.create(first_name='Carol'))
-    dan = group.add_member(Member.create(first_name='Dan'))
-    eva = group.add_member(Member.create(first_name='Eva'))
-    filip = group.add_member(Member.create(first_name='Filip'))
+    bob: Final[MemberId] = group.add_member(Member.create(first_name='Bob'))
+    carol: Final[MemberId] = group.add_member(Member.create(first_name='Carol'))
+    dan: Final[MemberId] = group.add_member(Member.create(first_name='Dan'))
+    eva: Final[MemberId] = group.add_member(Member.create(first_name='Eva'))
+    filip: Final[MemberId] = group.add_member(Member.create(first_name='Filip'))
+
     # An edit starts from a copy of the member, which keeps its identifier.
-    stored = group.member(bob)
+    stored: Final[Member | None] = group.member(bob)
     assert stored is not None, 'Bob is a member'
-    edited = copy.replace(stored, last_name='Ionescu', email=Email('bob@example.com'))
-    before = group.replace_member(edited)
+
+    edited: Final[Member] = copy.replace(stored, last_name='Ionescu', email=Email('bob@example.com'))
+    before: Final[Member] = group.replace_member(edited)
+
     _print_members(group)
     print_lines(
         'Only a first name is required. Ana gave every detail; Bob added his last name and',
@@ -296,9 +320,11 @@ def members(group: ExpenseGroup) -> People:
 
     assert before.last_name is None
     assert group.member(bob) == edited
-    found = group.member(ana)
+
+    found: Final[Member | None] = group.member(ana)
     assert found is not None
     assert len(found.accounts) == 2
+
     return People(ana=ana, bob=bob, carol=carol, dan=dan, eva=eva, filip=filip)
 
 
@@ -314,19 +340,24 @@ def add_categories(group: ExpenseGroup) -> Categories:
 
     """
     section('3. Categories')
-    food = group.add_category(Category.create(name='Food'))
+    food: Final[CategoryId] = group.add_category(Category.create(name='Food'))
+
     # An app that keeps its categories elsewhere gives them its own keys.
-    lodging = group.add_category(Category(id=parse_category_id('lodging'), name='Lodging'))
-    transport = group.add_category(Category.create(name='Transport'))
-    homonym = refusal(lambda: group.add_category(Category.create(name='FOOD')))
-    stored = group.category(transport)
+    lodging: Final[CategoryId] = group.add_category(Category(id=parse_category_id('lodging'), name='Lodging'))
+    transport: Final[CategoryId] = group.add_category(Category.create(name='Transport'))
+    homonym: Final[EranosError | None] = refusal(lambda: group.add_category(Category.create(name='FOOD')))
+    stored: Final[Category | None] = group.category(transport)
     assert stored is not None, 'Transport was added'
+
     group.replace_category(copy.replace(stored, name='Getting around'))
-    uncategorised = group.category(UNCATEGORISED)
+
+    uncategorised: Final[Category | None] = group.category(UNCATEGORISED)
     assert uncategorised is not None, 'every group has the built-in category'
-    other = copy.replace(uncategorised, name='Other')
-    built_in = refusal(lambda: group.replace_category(other))
-    listed = ', '.join(category.name for category in group.categories())
+
+    other: Final[Category] = copy.replace(uncategorised, name='Other')
+    built_in: Final[EranosError | None] = refusal(lambda: group.replace_category(other))
+    listed: Final[str] = ', '.join(category.name for category in group.categories())
+
     print_lines(
         'Every group has the built-in Uncategorised; this one adds Food, Lodging, under the',
         'identifier lodging that the app gives it, and Transport, then renames Transport, which',
@@ -335,21 +366,23 @@ def add_categories(group: ExpenseGroup) -> Categories:
         'Names are compared caselessly, and the built-in category keeps its name:',
     )
     print_table(
-        RefusalRow,
-        [
+        kind=RefusalRow,
+        rows=[
             RefusalRow(change='Add a category named FOOD', error=message(homonym)),
             RefusalRow(change='Rename Uncategorised to Other', error=message(built_in)),
         ],
-        2,
+        numbers_from=2,
     )
 
     assert isinstance(homonym, ExpenseGroupError)
     assert homonym.failure == ExpenseGroupError.DuplicateCategoryName(existing=food)
     assert isinstance(built_in, ExpenseGroupError)
     assert built_in.failure == ExpenseGroupError.BuiltInCategory()
-    renamed = group.category(transport)
+
+    renamed: Final[Category | None] = group.category(transport)
     assert renamed is not None
     assert renamed.name == 'Getting around'
     assert lodging == 'lodging'
     assert [category.id for category in group.categories()] == [UNCATEGORISED, food, transport, lodging]
+
     return Categories(food=food, lodging=lodging, transport=transport)

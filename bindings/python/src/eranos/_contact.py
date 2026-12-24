@@ -1,17 +1,32 @@
 """Hold the ways to reach and pay a member, and the language a group is shown in, which the library checks."""
 
-from typing import final, override
+from typing import Final, final, override
 
-from eranos._checked import CheckedText
+from eranos._checked import CheckedText, checked_text_of
+from eranos._crossing import assign
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
+
+__all__: Final[tuple[str, ...]] = (
+    'Email',
+    'Iban',
+    'Language',
+    'PhoneNumber',
+    'Username',
+    'email_of',
+    'generated_phone_number',
+    'iban_of',
+    'language_of',
+    'phone_number_of',
+    'username_of',
+)
 
 
 @final
 class Email(CheckedText):
     """An email address, checked by the library's rules, as entered but without surrounding whitespace."""
 
-    __slots__ = ()
+    __slots__: Final[tuple[str, ...]] = ()
 
     def __init__(self, text: str) -> None:
         """
@@ -38,7 +53,7 @@ class PhoneNumber(CheckedText):
     both their forms are.
     """
 
-    __slots__ = ('_international',)
+    __slots__: Final[tuple[str, ...]] = ('_international',)
 
     def __init__(self, text: str) -> None:
         """
@@ -52,27 +67,10 @@ class PhoneNumber(CheckedText):
 
         """
         with library_errors():
-            number = generated.phone_number_parse(text)
+            number: Final[generated.PhoneNumber] = generated.phone_number_parse(text)
+
         super().__init__(number.e164)
-        self._international = number.international
-
-    @classmethod
-    def _of(cls, e164: str, international: str) -> PhoneNumber:
-        """
-        Make the number the library gave in its two forms, without parsing it.
-
-        Args:
-            e164: The number in E.164 form.
-            international: The number in international form.
-
-        Returns:
-            The number.
-
-        """
-        phone: PhoneNumber = object.__new__(cls)
-        phone._text = e164
-        phone._international = international
-        return phone
+        self._international: Final[str] = number.international
 
     @property
     def e164(self) -> str:
@@ -130,7 +128,7 @@ class Iban(CheckedText):
     code calls nothing. Two IBANs are equal when their text and their country code are.
     """
 
-    __slots__ = ('_country_code',)
+    __slots__: Final[tuple[str, ...]] = ('_country_code',)
 
     def __init__(self, text: str) -> None:
         """
@@ -144,27 +142,10 @@ class Iban(CheckedText):
 
         """
         with library_errors():
-            iban = generated.iban_parse(text)
+            iban: Final[generated.Iban] = generated.iban_parse(text)
+
         super().__init__(iban.iban)
-        self._country_code = iban.country_code
-
-    @classmethod
-    def _of(cls, iban: str, country_code: str) -> Iban:
-        """
-        Make the IBAN the library gave with its country code, without parsing it.
-
-        Args:
-            iban: The IBAN in its electronic form.
-            country_code: Its country code.
-
-        Returns:
-            The IBAN.
-
-        """
-        account: Iban = object.__new__(cls)
-        account._text = iban
-        account._country_code = country_code
-        return account
+        self._country_code: Final[str] = iban.country_code
 
     @property
     def country_code(self) -> str:
@@ -201,7 +182,7 @@ class Iban(CheckedText):
 class Username(CheckedText):
     """The username of an account in a payment app, as entered but without surrounding whitespace."""
 
-    __slots__ = ()
+    __slots__: Final[tuple[str, ...]] = ()
 
     def __init__(self, text: str) -> None:
         """
@@ -221,7 +202,7 @@ class Username(CheckedText):
 class Language(CheckedText):
     """A language as a BCP 47 tag, in its canonical form, such as ``"pt-PT"``."""
 
-    __slots__ = ()
+    __slots__: Final[tuple[str, ...]] = ()
 
     def __init__(self, text: str) -> None:
         """
@@ -237,6 +218,20 @@ class Language(CheckedText):
             super().__init__(generated.language_parse(text))
 
 
+def email_of(text: str) -> Email:
+    """
+    Convert the email address the generated module holds as text, without parsing it.
+
+    Args:
+        text: The address as the library wrote it.
+
+    Returns:
+        The address.
+
+    """
+    return checked_text_of(kind=Email, text=text)
+
+
 def phone_number_of(number: generated.PhoneNumber) -> PhoneNumber:
     """
     Convert the phone number the generated module holds as number, without parsing it.
@@ -249,7 +244,10 @@ def phone_number_of(number: generated.PhoneNumber) -> PhoneNumber:
 
     """
     # The class's own constructor parses text, for an app's input; the library's answers already carry both forms.
-    return PhoneNumber._of(number.e164, number.international)  # ruff: ignore[private-member-access]
+    phone: Final[PhoneNumber] = checked_text_of(kind=PhoneNumber, text=number.e164)
+    assign(phone, '_international', number.international)
+
+    return phone
 
 
 def generated_phone_number(phone: PhoneNumber) -> generated.PhoneNumber:
@@ -266,7 +264,7 @@ def generated_phone_number(phone: PhoneNumber) -> generated.PhoneNumber:
     return generated.PhoneNumber(e164=phone.e164, international=phone.international)
 
 
-def iban_of(iban: str, country_code: str) -> Iban:
+def iban_of(*, iban: str, country_code: str) -> Iban:
     """
     Convert the IBAN and the country code the generated module holds, without parsing the IBAN.
 
@@ -279,4 +277,35 @@ def iban_of(iban: str, country_code: str) -> Iban:
 
     """
     # The class's own constructor parses text, for an app's input; the library's answers already carry the country code.
-    return Iban._of(iban, country_code)  # ruff: ignore[private-member-access]
+    account: Final[Iban] = checked_text_of(kind=Iban, text=iban)
+    assign(account, '_country_code', country_code)
+
+    return account
+
+
+def username_of(text: str) -> Username:
+    """
+    Convert the username the generated module holds as text, without parsing it.
+
+    Args:
+        text: The username as the library wrote it.
+
+    Returns:
+        The username.
+
+    """
+    return checked_text_of(kind=Username, text=text)
+
+
+def language_of(text: str) -> Language:
+    """
+    Convert the language tag the generated module holds as text, without parsing it.
+
+    Args:
+        text: The tag in its canonical form.
+
+    Returns:
+        The language.
+
+    """
+    return checked_text_of(kind=Language, text=text)

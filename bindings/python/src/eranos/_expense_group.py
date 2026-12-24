@@ -2,10 +2,10 @@
 
 from collections.abc import Iterable
 from types import TracebackType
-from typing import Self, final
+from typing import Final, Self, final
 
 from eranos._awaiting import answered, granted
-from eranos._contact import Language
+from eranos._contact import Language, language_of
 from eranos._crossing import optional
 from eranos._currency_code import CurrencyCode, currency_of
 from eranos._entries import (
@@ -28,6 +28,7 @@ from eranos._expense_group_writer import ExpenseGroupWriter
 from eranos._identifiers import CategoryId, ExpenseId, ExpenseGroupId, MemberId, TransferId, generate_expense_group_id
 from eranos._internal import eranos as generated
 from eranos._money import Money, money_of
+from eranos._owning import SoleOwner
 from eranos._ratios import CurrencyRate, generated_rates
 from eranos._totals import (
     ExpenseShares,
@@ -40,11 +41,13 @@ from eranos._totals import (
     summary_of,
 )
 
+__all__: Final[tuple[str, ...]] = ('ExpenseGroup',)
+
 
 # One method per call of the library, twice over: the class is its surface.
 # ruff: ignore[too-many-public-methods]
 @final
-class ExpenseGroup:
+class ExpenseGroup(SoleOwner):
     """
     A group of people who share expenses.
 
@@ -52,7 +55,7 @@ class ExpenseGroup:
     group's lock; its twin, whose name ends in ``_async``, is a coroutine that waits for the lock without blocking the
     event loop, and cancelling its task cancels the call::
 
-        group = ExpenseGroup.create('Flat', CurrencyCode('EUR'))
+        group = ExpenseGroup.create(name='Flat', currency=CurrencyCode('EUR'))
         ana = group.add_member(Member.create(first_name='Ana'))
         bob = await group.add_member_async(Member.create(first_name='Bob'))
 
@@ -60,10 +63,11 @@ class ExpenseGroup:
     result, and the request to cancel stays in ``Task.cancelling()``.
 
     Reads share the lock and run together; a change takes it alone, after the reads in progress. A group is a context
-    manager: leaving its block frees it, and every call after that raises ``RuntimeError``.
+    manager: leaving its block frees it, and every call after that raises ``RuntimeError``. It refuses to be copied or
+    pickled, with ``TypeError``: loading what save writes makes another group.
     """
 
-    __slots__ = ('_handle',)
+    __slots__: Final[tuple[str, ...]] = ('_handle',)
 
     def __init__(self, handle: generated.ExpenseGroup) -> None:
         """
@@ -76,7 +80,7 @@ class ExpenseGroup:
         self._handle: generated.ExpenseGroup | None = handle
 
     @classmethod
-    def create(cls, name: str, currency: CurrencyCode, *, note: str | None = None, language: Language | None = None) -> Self:
+    def create(cls, *, name: str, currency: CurrencyCode, note: str | None = None, language: Language | None = None) -> Self:
         """
         Make a group with no members and no entries, called name, whose totals are in currency, under a generated identifier.
 
@@ -93,16 +97,16 @@ class ExpenseGroup:
             The group.
 
         """
-        return cls.create_with_id(generate_expense_group_id(), name, currency, note=note, language=language)
+        return cls.create_with_id(id=generate_expense_group_id(), name=name, currency=currency, note=note, language=language)
 
     @classmethod
     def create_with_id(
         cls,
+        *,
         # Named id, as every entry's identifier is, though the name shadows the builtin.
         id: ExpenseGroupId,  # ruff: ignore[builtin-argument-shadowing]
         name: str,
         currency: CurrencyCode,
-        *,
         note: str | None = None,
         language: Language | None = None,
     ) -> Self:
@@ -123,7 +127,9 @@ class ExpenseGroup:
             The group.
 
         """
-        details = generated.NewExpenseGroup(id=id, name=name, currency=currency.code, note=note, language=None if language is None else str(language))
+        details: Final[generated.NewExpenseGroup] = generated.NewExpenseGroup(
+            id=id, name=name, currency=currency.code, note=note, language=None if language is None else str(language)
+        )
         with library_errors():
             return cls(generated.ExpenseGroup(details))
 
@@ -162,7 +168,8 @@ class ExpenseGroup:
         """
         with library_errors():
             # The generated load names its result by the object's protocol; the object is always the class.
-            loaded = await answered(generated.load_expense_group_async, json)
+            loaded: Final[generated.ExpenseGroup] = await answered(generated.load_expense_group_async, json)
+
         return cls(loaded)
 
     def __enter__(self) -> Self:
@@ -175,6 +182,8 @@ class ExpenseGroup:
         """
         return self
 
+    # A `with` statement calls it with these arguments.
+    # ruff: ignore[too-many-positional-arguments]
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         """
         Free the group at the end of its block; every call after it raises ``RuntimeError``.
@@ -199,8 +208,9 @@ class ExpenseGroup:
 
         """
         if self._handle is None:
-            message = 'the group was freed'
+            message: Final[str] = 'the group was freed'
             raise RuntimeError(message)
+
         return self._handle
 
     def read(self) -> ExpenseGroupReader:
@@ -313,7 +323,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().category(category_id), category_of)
+            return optional(value=self._generated().category(category_id), convert=category_of)
 
     async def category_async(self, category_id: CategoryId) -> Category | None:
         """
@@ -329,7 +339,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().category_async, category_id), category_of)
+            return optional(value=await answered(self._generated().category_async, category_id), convert=category_of)
 
     def add_category(self, category: Category) -> CategoryId:
         """
@@ -453,7 +463,7 @@ class ExpenseGroup:
         with library_errors():
             return currency_of(await answered(self._generated().currency_async))
 
-    def change_currency(self, currency: CurrencyCode, rates: Iterable[CurrencyRate]) -> None:
+    def change_currency(self, *, currency: CurrencyCode, rates: Iterable[CurrencyRate]) -> None:
         """
         Move the group to currency, converting every entry with the rate rates give its currency.
 
@@ -467,9 +477,9 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            self._generated().change_currency(currency.code, generated_rates(rates))
+            self._generated().change_currency(currency=currency.code, rates=generated_rates(rates))
 
-    async def change_currency_async(self, currency: CurrencyCode, rates: Iterable[CurrencyRate]) -> None:
+    async def change_currency_async(self, *, currency: CurrencyCode, rates: Iterable[CurrencyRate]) -> None:
         """
         Move the group to currency, converting every entry with the rate rates give its currency.
 
@@ -518,7 +528,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().expense(expense_id), expense_of)
+            return optional(value=self._generated().expense(expense_id), convert=expense_of)
 
     async def expense_async(self, expense_id: ExpenseId) -> Expense | None:
         """
@@ -534,7 +544,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().expense_async, expense_id), expense_of)
+            return optional(value=await answered(self._generated().expense_async, expense_id), convert=expense_of)
 
     def expense_shares(self, expense_id: ExpenseId) -> ExpenseShares | None:
         """
@@ -550,7 +560,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().expense_shares(expense_id), expense_shares_of)
+            return optional(value=self._generated().expense_shares(expense_id), convert=expense_shares_of)
 
     async def expense_shares_async(self, expense_id: ExpenseId) -> ExpenseShares | None:
         """
@@ -566,7 +576,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().expense_shares_async, expense_id), expense_shares_of)
+            return optional(value=await answered(self._generated().expense_shares_async, expense_id), convert=expense_shares_of)
 
     def add_expense(self, expense: Expense) -> ExpenseId:
         """
@@ -725,7 +735,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().member(member_id), member_of)
+            return optional(value=self._generated().member(member_id), convert=member_of)
 
     async def member_async(self, member_id: MemberId) -> Member | None:
         """
@@ -741,7 +751,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().member_async, member_id), member_of)
+            return optional(value=await answered(self._generated().member_async, member_id), convert=member_of)
 
     def is_archived(self, member_id: MemberId) -> bool | None:
         """
@@ -1045,7 +1055,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().transfer(transfer_id), transfer_of)
+            return optional(value=self._generated().transfer(transfer_id), convert=transfer_of)
 
     async def transfer_async(self, transfer_id: TransferId) -> Transfer | None:
         """
@@ -1061,7 +1071,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().transfer_async, transfer_id), transfer_of)
+            return optional(value=await answered(self._generated().transfer_async, transfer_id), convert=transfer_of)
 
     def transfer_amount(self, transfer_id: TransferId) -> Money | None:
         """
@@ -1077,7 +1087,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(self._generated().transfer_amount(transfer_id), money_of)
+            return optional(value=self._generated().transfer_amount(transfer_id), convert=money_of)
 
     async def transfer_amount_async(self, transfer_id: TransferId) -> Money | None:
         """
@@ -1093,7 +1103,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().transfer_amount_async, transfer_id), money_of)
+            return optional(value=await answered(self._generated().transfer_amount_async, transfer_id), convert=money_of)
 
     def add_transfer(self, transfer: Transfer) -> TransferId:
         """
@@ -1245,7 +1255,7 @@ class ExpenseGroup:
             The language, or none.
 
         """
-        return optional(self._generated().language(), Language)
+        return optional(value=self._generated().language(), convert=language_of)
 
     async def language_async(self) -> Language | None:
         """
@@ -1256,7 +1266,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await answered(self._generated().language_async), Language)
+            return optional(value=await answered(self._generated().language_async), convert=language_of)
 
     def set_language(self, language: Language | None) -> None:
         """

@@ -3,22 +3,26 @@
 import dataclasses
 import functools
 from collections.abc import Iterable
-from typing import ClassVar, assert_never, final, override
+from typing import ClassVar, Final, assert_never, final, override
 
 from eranos import (
     UNCATEGORISED,
+    Category,
     CategoryTotal,
     CurrencyCode,
     CurrencyRate,
+    EranosError,
     ExchangeRate,
-    GetsBackBalance,
     ExpenseGroup,
     ExpenseGroupError,
+    GetsBackBalance,
     Member,
     MemberId,
+    MemberSummary,
     Money,
     OwesBalance,
     SettledBalance,
+    SettlementPlan,
     SettlementStrategy,
     Summary,
     Transfer,
@@ -37,27 +41,34 @@ from examples.grand_tour.tour import (
 )
 from examples.report import Row, message, print_lines, print_table, refusal, section
 
+__all__: Final[tuple[str, ...]] = (
+    'new_currency',
+    'removing_a_category',
+    'settling_up',
+    'summary',
+)
+
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class MemberCategoryRow(Row):
+class _MemberCategoryRow(Row):
     """A row of the table of each member's consumption per category."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Food', 'Lodging', 'Getting around', 'Uncategorised')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Food', 'Lodging', 'Getting around', 'Uncategorised')
 
-    name: str
+    name: Final[str]
     """The member's first name."""
 
-    food: Money
+    food: Final[Money]
     """What the member consumed in Food."""
 
-    lodging: Money
+    lodging: Final[Money]
     """What the member consumed in Lodging."""
 
-    transport: Money
+    transport: Final[Money]
     """What the member consumed in Getting around, which the group added as Transport."""
 
-    uncategorised: Money
+    uncategorised: Final[Money]
     """What the member consumed in the built-in category."""
 
     @override
@@ -67,18 +78,18 @@ class MemberCategoryRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class StrategyRow(Row):
+class _StrategyRow(Row):
     """A row of the table of the strategies: a strategy, the strategy the settlement names, and the number of payments of its plan."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Strategy', 'Computed by', 'Payments')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Strategy', 'Computed by', 'Payments')
 
-    strategy: str
+    strategy: Final[str]
     """The name of the strategy asked for."""
 
-    computed_by: str
+    computed_by: Final[str]
     """The name of the strategy the settlement names: the one asked for, or the one whose plan the adaptive strategy chose."""
 
-    payments: int
+    payments: Final[int]
     """The number of payments of the settlement's plan."""
 
     @override
@@ -86,7 +97,7 @@ class StrategyRow(Row):
         return self.strategy, self.computed_by, str(self.payments)
 
 
-def _add_up(currency: CurrencyCode, amounts: Iterable[Money]) -> Money:
+def _add_up(*, currency: CurrencyCode, amounts: Iterable[Money]) -> Money:
     """
     Add up amounts, all in currency, with the library's checks.
 
@@ -98,10 +109,10 @@ def _add_up(currency: CurrencyCode, amounts: Iterable[Money]) -> Money:
         The sum, zero for no amounts.
 
     """
-    return functools.reduce(Money.plus, amounts, Money.zero(currency))
+    return functools.reduce(Money.plus, amounts, initial=Money.zero(currency))
 
 
-def _by_category(summary: Summary, member: MemberId) -> tuple[CategoryTotal, ...]:
+def _by_category(*, summary: Summary, member: MemberId) -> tuple[CategoryTotal, ...]:
     """
     Find what member consumed in each category.
 
@@ -116,7 +127,7 @@ def _by_category(summary: Summary, member: MemberId) -> tuple[CategoryTotal, ...
     return next((entry.totals for entry in summary.member_category_totals if entry.member == member), ())
 
 
-def _consumption_row(member: Member, summary: Summary, categories: Categories) -> MemberCategoryRow:
+def _consumption_row(*, member: Member, summary: Summary, categories: Categories) -> _MemberCategoryRow:
     """
     Write the row of member among the consumptions per category.
 
@@ -129,16 +140,16 @@ def _consumption_row(member: Member, summary: Summary, categories: Categories) -
         The row: the member's first name and what they consumed in each category.
 
     """
-    return MemberCategoryRow(
+    return _MemberCategoryRow(
         name=member.first_name,
-        food=summary.member_category_total(member.id, categories.food),
-        lodging=summary.member_category_total(member.id, categories.lodging),
-        transport=summary.member_category_total(member.id, categories.transport),
-        uncategorised=summary.member_category_total(member.id, UNCATEGORISED),
+        food=summary.member_category_total(member_id=member.id, category_id=categories.food),
+        lodging=summary.member_category_total(member_id=member.id, category_id=categories.lodging),
+        transport=summary.member_category_total(member_id=member.id, category_id=categories.transport),
+        uncategorised=summary.member_category_total(member_id=member.id, category_id=UNCATEGORISED),
     )
 
 
-def summary(group: ExpenseGroup, people: People, categories: Categories) -> None:
+def summary(*, group: ExpenseGroup, people: People, categories: Categories) -> None:
     """
     Print section 8: what the group spent, each member's totals, and the spending per category.
 
@@ -149,7 +160,7 @@ def summary(group: ExpenseGroup, people: People, categories: Categories) -> None
 
     """
     section('8. The summary')
-    summary = group.summary()
+    summary: Final[Summary] = group.summary()
     print_lines(
         f'The group spent {summary.total_spent} in all. For each member, what they paid, what they',
         'consumed, the transfers they sent and received, and what is left:',
@@ -158,11 +169,17 @@ def summary(group: ExpenseGroup, people: People, categories: Categories) -> None
     print_lines('The spending per category:')
     print_categories(group)
     print_lines("And each member's consumption per category:")
-    zero = Money.zero(group.currency())
-    print_table(MemberCategoryRow, [_consumption_row(member, summary, categories) for member in group.members()], 1)
+
+    zero: Final[Money] = Money.zero(group.currency())
+    print_table(
+        kind=_MemberCategoryRow,
+        rows=[_consumption_row(member=member, summary=summary, categories=categories) for member in group.members()],
+        numbers_from=1,
+    )
 
     assert summary.total_spent == eur('1222.90')
-    ana = summary.member(people.ana)
+
+    ana: Final[MemberSummary] = summary.member(people.ana)
     assert ana.paid == eur('890.00')
     assert ana.received == eur('140.00')
     assert summary.member(people.bob).sent == eur('20.00')
@@ -172,12 +189,14 @@ def summary(group: ExpenseGroup, people: People, categories: Categories) -> None
     assert summary.category_total(categories.lodging) == eur('800.00')
     assert summary.category_total(categories.transport) == eur('188.50')
     assert summary.category_total(UNCATEGORISED) == eur('60.00')
+
     for found in summary.members:
-        assert _add_up(zero.currency, (entry.total for entry in _by_category(summary, found.member))) == found.share
-    assert _add_up(zero.currency, (found.net for found in summary.members)).minor_units == 0
+        assert _add_up(currency=zero.currency, amounts=(entry.total for entry in _by_category(summary=summary, member=found.member))) == found.share
+
+    assert _add_up(currency=zero.currency, amounts=(found.net for found in summary.members)).minor_units == 0
 
 
-def removing_a_category(group: ExpenseGroup, categories: Categories) -> None:
+def removing_a_category(*, group: ExpenseGroup, categories: Categories) -> None:
     """
     Print section 9: remove a category, whose expenses move to the built-in one, which cannot be removed.
 
@@ -187,8 +206,9 @@ def removing_a_category(group: ExpenseGroup, categories: Categories) -> None:
 
     """
     section('9. Removing a category')
-    removed = group.remove_category(categories.transport)
-    built_in = refusal(lambda: group.remove_category(UNCATEGORISED))
+    removed: Final[Category] = group.remove_category(categories.transport)
+    built_in: Final[EranosError | None] = refusal(lambda: group.remove_category(UNCATEGORISED))
+
     print_lines(
         f'Removing {removed.name} moves its expenses to Uncategorised and the category',
         'totals with them; no balance changes. The built-in category cannot be removed:',
@@ -203,7 +223,7 @@ def removing_a_category(group: ExpenseGroup, categories: Categories) -> None:
     assert all(expense.category != categories.transport for expense in group.expenses())
 
 
-def new_currency(group: ExpenseGroup, people: People) -> None:
+def new_currency(*, group: ExpenseGroup, people: People) -> None:
     """
     Print section 10: move the group to lei, with the rate of the euro, and show every entry converted again.
 
@@ -213,17 +233,18 @@ def new_currency(group: ExpenseGroup, people: People) -> None:
 
     """
     section('10. A new currency')
-    euro = CurrencyCode('EUR')
-    leu = CurrencyCode('RON')
-    missing = refusal(lambda: group.change_currency(leu, ()))
-    group.change_currency(leu, (CurrencyRate(euro, ExchangeRate('5')),))
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    leu: Final[CurrencyCode] = CurrencyCode('RON')
+    missing: Final[EranosError | None] = refusal(lambda: group.change_currency(currency=leu, rates=()))
+
+    group.change_currency(currency=leu, rates=(CurrencyRate(currency=euro, rate=ExchangeRate('5')),))
     print_lines(
         'Home again, the group moves its books to RON. The change needs a rate into RON',
         'for every other currency in use, here only EUR, or it is refused:',
         f'  error: {message(missing)}',
         'Entries in EUR take the new rate, and the RON parking and cash become local:',
     )
-    print_entries(group, lambda _: True)
+    print_entries(group=group, shown=lambda _: True)
     print_lines(
         'Each entry keeps its currency and converts at the new rate. At 5 every share',
         'converts exactly, so each balance is five times what it was. The trip cost',
@@ -231,7 +252,7 @@ def new_currency(group: ExpenseGroup, people: People) -> None:
     )
     print_balances(group)
 
-    summary = group.summary()
+    summary: Final[Summary] = group.summary()
     assert isinstance(missing, ExpenseGroupError)
     assert missing.failure == ExpenseGroupError.MissingExchangeRate(currency=euro)
     assert group.currency() == leu
@@ -252,13 +273,13 @@ def _strategy_name(strategy: SettlementStrategy) -> str:
 
     """
     match strategy:
-        case SettlementStrategy.ADAPTIVE:
+        case SettlementStrategy.Adaptive:
             return 'Adaptive'
-        case SettlementStrategy.MINIMUM_TRANSFERS:
+        case SettlementStrategy.MinimumTransfers:
             return 'MinimumTransfers'
-        case SettlementStrategy.GREEDY:
+        case SettlementStrategy.Greedy:
             return 'Greedy'
-        case SettlementStrategy.DIRECT:
+        case SettlementStrategy.Direct:
             return 'Direct'
         case _:
             assert_never(strategy)
@@ -273,38 +294,48 @@ def settling_up(group: ExpenseGroup) -> None:
 
     """
     section('11. Settling up')
-    counts: list[StrategyRow] = []
+    counts: Final[list[_StrategyRow]] = []
+
     for strategy in SettlementStrategy:
         settlement = group.settlement(strategy)
+
         # The group's open balances are well within the adaptive strategy's limit, so it settles them exactly.
-        computed_by = SettlementStrategy.MINIMUM_TRANSFERS if strategy is SettlementStrategy.ADAPTIVE else strategy
+        computed_by = SettlementStrategy.MinimumTransfers if strategy is SettlementStrategy.Adaptive else strategy
         assert settlement.strategy == computed_by
+
         counts.append(
-            StrategyRow(
+            _StrategyRow(
                 strategy=_strategy_name(strategy),
                 computed_by=_strategy_name(settlement.strategy),
                 payments=len(settlement.payments),
             )
         )
+
     print_lines(
         'Each strategy turns the balances into payments: the direct one pays back every',
         "pair's own debts, greedy pays the largest amounts first, the minimum one finds",
         'the fewest payments, and the adaptive one finds the fewest while that is quick',
         "and greedy's beyond, naming the strategy whose plan it chose.",
     )
-    print_table(StrategyRow, counts, 2)
-    plan = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS)
+    print_table(kind=_StrategyRow, rows=counts, numbers_from=2)
+
+    plan: Final[SettlementPlan] = group.settlement(SettlementStrategy.MinimumTransfers)
     print_lines('The group follows the minimum plan:')
     print_table(
-        PaymentRow,
-        [PaymentRow(sender=name(group, payment.sender), receiver=name(group, payment.receiver), amount=payment.amount) for payment in plan.payments],
-        2,
+        kind=PaymentRow,
+        rows=[
+            PaymentRow(sender=name(group=group, member=payment.sender), receiver=name(group=group, member=payment.receiver), amount=payment.amount)
+            for payment in plan.payments
+        ],
+        numbers_from=2,
     )
+
     for payment in plan.payments:
-        group.add_transfer(Transfer.from_payment(payment, october(7)))
+        group.add_transfer(Transfer.from_payment(payment=payment, date=october(day=7)))
+
     print_lines('Each payment, once made, is recorded as a transfer, and every balance is settled:')
     print_balances(group)
 
-    assert len(group.settlement(SettlementStrategy.GREEDY).payments) == 0
+    assert len(group.settlement(SettlementStrategy.Greedy).payments) == 0
     assert len(plan.payments) == 4
     assert all(found.balance == SettledBalance() for found in group.summary().members)

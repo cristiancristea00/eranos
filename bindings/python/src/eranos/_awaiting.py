@@ -41,7 +41,7 @@ async def _settled[*Arguments, Answer](
 
     Args:
         call: The generated call, which takes a cancellation last.
-        arguments: What the call takes before it.
+        arguments: What the call takes before it, by position, since each generated call names its own.
 
     Returns:
         The settled call.
@@ -75,7 +75,7 @@ async def answered[*Arguments, Answer](
 
     Args:
         call: The generated call, which takes a cancellation last.
-        arguments: What the call takes before it.
+        arguments: What the call takes before it, by position, since each generated call names its own.
 
     Returns:
         The library's answer.

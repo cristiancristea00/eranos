@@ -1,9 +1,21 @@
 """Print what every port prints its report with: the headings and the tables of the Rust examples, and the helpers the ports share."""
 
-from collections.abc import Callable, Iterable
-from typing import ClassVar, Protocol, assert_never
+from collections.abc import Callable, Iterable, Sequence
+from typing import ClassVar, Final, Protocol, assert_never
 
 from eranos import EranosError, ExpenseGroup, MemberId
+
+__all__: Final[tuple[str, ...]] = (
+    'Row',
+    'message',
+    'names',
+    'print_lines',
+    'print_table',
+    'refusal',
+    'section',
+    'status',
+    'title',
+)
 
 
 def print_lines(*lines: str) -> None:
@@ -64,7 +76,7 @@ class Row(Protocol):
         ...
 
 
-def print_table[R: Row](kind: type[R], rows: Iterable[R], numbers_from: int) -> None:
+def print_table[TableRow: Row](*, kind: type[TableRow], rows: Iterable[TableRow], numbers_from: int) -> None:
     """
     Print rows under the headings of kind with rounded borders, as the Rust examples' tables are printed.
 
@@ -77,25 +89,30 @@ def print_table[R: Row](kind: type[R], rows: Iterable[R], numbers_from: int) -> 
         numbers_from: The first column whose cells are right-aligned.
 
     """
-    table = [[cell.split('\n') for cell in row] for row in (kind.HEADERS, *(row.cells() for row in rows))]
-    widths = [max(len(line) for row in table for line in row[column]) for column in range(len(kind.HEADERS))]
+    table: Final[Sequence[list[list[str]]]] = [[cell.split('\n') for cell in row] for row in (kind.HEADERS, *(row.cells() for row in rows))]
+    widths: Final[Sequence[int]] = [max(len(line) for row in table for line in row[column]) for column in range(len(kind.HEADERS))]
 
-    def border(left: str, middle: str, right: str) -> str:
+    def border(*, left: str, middle: str, right: str) -> str:
         return left + middle.join('─' * (width + 2) for width in widths) + right
 
-    def aligned(column: int, text: str) -> str:
+    def aligned(*, column: int, text: str) -> str:
         return text.rjust(widths[column]) if numbers_from <= column else text.ljust(widths[column])
 
     def lines(row: list[list[str]]) -> list[str]:
-        height = max(len(cell) for cell in row)
-        padded = [cell + [''] * (height - len(cell)) for cell in row]
-        return ['│' + ''.join(f' {aligned(column, cell[index])} │' for column, cell in enumerate(padded)) for index in range(height)]
+        height: Final[int] = max(len(cell) for cell in row)
+        padded: Final[Sequence[list[str]]] = [cell + [''] * (height - len(cell)) for cell in row]
 
-    header, *body = table
-    print_lines(border('╭', '┬', '╮'), *lines(header), border('├', '┼', '┤'), *(line for row in body for line in lines(row)), border('╰', '┴', '╯'))
+        return ['│' + ''.join(f' {aligned(column=column, text=cell[index])} │' for column, cell in enumerate(padded)) for index in range(height)]
+
+    header: Final[Sequence[str]] = lines(table[0])
+    body: Final[Sequence[str]] = [line for row in table[1:] for line in lines(row)]
+
+    print_lines(
+        border(left='╭', middle='┬', right='╮'), *header, border(left='├', middle='┼', right='┤'), *body, border(left='╰', middle='┴', right='╯')
+    )
 
 
-def names(group: ExpenseGroup, members: Iterable[MemberId]) -> str:
+def names(*, group: ExpenseGroup, members: Iterable[MemberId]) -> str:
     """
     Join the first names of members in group with commas, writing ``?`` for one the group does not hold.
 
@@ -125,6 +142,7 @@ def refusal(change: Callable[[], object]) -> EranosError | None:
         change()
     except EranosError as error:
         return error
+
     return None
 
 

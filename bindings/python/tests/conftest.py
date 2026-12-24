@@ -2,7 +2,7 @@
 
 import dataclasses
 from collections.abc import Iterator
-from typing import final
+from typing import Final, final
 
 import pytest
 
@@ -25,50 +25,55 @@ from eranos import (
     WholeExpenseSplit,
 )
 
+__all__: Final[tuple[str, ...]] = (
+    'Flat',
+    'flat',
+)
+
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
 class Flat:
     """A group of two, Ana and Bob, with a category, an expense, and a transfer, and the identifiers they were made with."""
 
-    group: ExpenseGroup
+    group: Final[ExpenseGroup]
     """The group."""
 
-    euro: CurrencyCode
+    euro: Final[CurrencyCode]
     """The group currency."""
 
-    day: CalendarDate
+    day: Final[CalendarDate]
     """The day of every entry."""
 
-    ana: MemberId
+    ana: Final[MemberId]
     """Ana, who paid the dinner and received the repayment."""
 
-    bob: MemberId
+    bob: Final[MemberId]
     """Bob, who shared the dinner and sent the repayment."""
 
-    food: CategoryId
+    food: Final[CategoryId]
     """The food category, which the dinner is in."""
 
-    dinner: ExpenseId
+    dinner: Final[ExpenseId]
     """The dinner of 30.00 EUR that Ana paid for the two of them."""
 
-    repayment: TransferId
+    repayment: Final[TransferId]
     """The 10.00 EUR that Bob sent Ana."""
 
-    def euros(self, minor_units: int) -> Money:
+    def euros(self, cents: int) -> Money:
         """
-        Make an amount of euros.
+        Make an amount of euros from its cents.
 
         Args:
-            minor_units: The cents.
+            cents: The amount in cents.
 
         Returns:
             The amount.
 
         """
-        return Money(minor_units, self.euro)
+        return Money(minor_units=cents, currency=self.euro)
 
-    def expense(self, name: str, payer: MemberId, members: tuple[MemberId, ...]) -> Expense:
+    def expense(self, *, name: str, payer: MemberId, members: tuple[MemberId, ...]) -> Expense:
         """
         Make an expense of 30.00 EUR, called name, that payer paid and members share equally, under a generated identifier.
 
@@ -82,7 +87,11 @@ class Flat:
 
         """
         return Expense.create(
-            name=name, cost=LocalCost(self.euros(3000)), payers=EqualSplit((payer,)), split=WholeExpenseSplit(EqualSplit(members)), date=self.day
+            name=name,
+            cost=LocalCost(self.euros(cents=3000)),
+            payers=EqualSplit((payer,)),
+            split=WholeExpenseSplit(EqualSplit(members)),
+            date=self.day,
         )
 
 
@@ -95,21 +104,25 @@ def flat() -> Iterator[Flat]:
         The flat, whose group is freed after the test.
 
     """
-    euro = CurrencyCode('EUR')
-    day = CalendarDate(2026, 9, 23)
-    with ExpenseGroup.create('Flat', euro, note='Rent', language=Language('pt-pt')) as group:
-        ana = group.add_member(Member.create(first_name='Ana'))
-        bob = group.add_member(Member.create(first_name='Bob'))
-        food = group.add_category(Category.create(name='Food'))
-        dinner = group.add_expense(
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    day: Final[CalendarDate] = CalendarDate(2026, 9, 23)
+
+    with ExpenseGroup.create(name='Flat', currency=euro, note='Rent', language=Language('pt-pt')) as group:
+        ana: Final[MemberId] = group.add_member(Member.create(first_name='Ana'))
+        bob: Final[MemberId] = group.add_member(Member.create(first_name='Bob'))
+        food: Final[CategoryId] = group.add_category(Category.create(name='Food'))
+        dinner: Final[ExpenseId] = group.add_expense(
             Expense.create(
                 name='Dinner',
-                cost=LocalCost(Money(3000, euro)),
+                cost=LocalCost(Money(minor_units=3000, currency=euro)),
                 payers=EqualSplit((ana,)),
                 split=WholeExpenseSplit(EqualSplit((ana, bob))),
                 date=day,
                 category=food,
             )
         )
-        repayment = group.add_transfer(Transfer.create(sender=bob, receiver=ana, cost=LocalCost(Money(1000, euro)), date=day))
+        repayment: Final[TransferId] = group.add_transfer(
+            Transfer.create(sender=bob, receiver=ana, cost=LocalCost(Money(minor_units=1000, currency=euro)), date=day)
+        )
+
         yield Flat(group=group, euro=euro, day=day, ana=ana, bob=bob, food=food, dinner=dinner, repayment=repayment)

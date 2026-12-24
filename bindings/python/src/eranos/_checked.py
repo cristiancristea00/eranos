@@ -1,6 +1,10 @@
 """Hold text that the library checked and wrote in its canonical form."""
 
-from typing import override
+from typing import Final, final, override
+
+from eranos._crossing import assign
+
+__all__: Final[tuple[str, ...]] = ('CheckedText', 'checked_text_of')
 
 
 class CheckedText:
@@ -21,7 +25,7 @@ class CheckedText:
             text: The text as the library wrote it.
 
         """
-        self._text = text
+        self._text: Final[str] = text
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -48,6 +52,7 @@ class CheckedText:
         """
         return hash((type(self), self._text))
 
+    @final
     @override
     def __repr__(self) -> str:
         """
@@ -69,3 +74,23 @@ class CheckedText:
 
         """
         return self._text
+
+
+def checked_text_of[Text: CheckedText](*, kind: type[Text], text: str) -> Text:
+    """
+    Make the value of kind that the library gave as text, without checking it.
+
+    The constructor of kind checks text, for an app's input; the library's answers are checked and canonical already.
+
+    Args:
+        kind: The kind of text.
+        text: The text as the library wrote it.
+
+    Returns:
+        The value.
+
+    """
+    value: Final[Text] = object.__new__(kind)
+    assign(value, '_text', text)
+
+    return value

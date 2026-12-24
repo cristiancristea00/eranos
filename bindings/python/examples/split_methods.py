@@ -7,16 +7,18 @@ The port of the Rust example ``split_methods``, which prints the same report.
 
 import dataclasses
 from collections.abc import Mapping
-from typing import ClassVar, final, override
+from typing import ClassVar, Final, final, override
 
 from eranos import (
     AmountsSplit,
     CalendarDate,
     CurrencyCode,
     EqualSplit,
+    EranosError,
     Expense,
-    ExpenseId,
     ExpenseGroup,
+    ExpenseId,
+    ExpenseShares,
     LocalCost,
     Member,
     MemberAmount,
@@ -28,6 +30,7 @@ from eranos import (
     PartsSplit,
     Percentage,
     PercentagesSplit,
+    Summary,
     WholeExpenseSplit,
 )
 from examples.report import Row, names, print_lines, print_table, refusal, section, title
@@ -35,21 +38,21 @@ from examples.report import Row, names, print_lines, print_table, refusal, secti
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class ShareRow(Row):
+class _ShareRow(Row):
     """A row of the table of how one expense divides: a member's rule, what they paid, and what they consumed."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Rule', 'Paid', 'Consumed')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Rule', 'Paid', 'Consumed')
 
-    name: str
+    name: Final[str]
     """The member's first name."""
 
-    rule: str
+    rule: Final[str]
     """The rule the member's share follows."""
 
-    paid: Money
+    paid: Final[Money]
     """What the member paid."""
 
-    consumed: Money
+    consumed: Final[Money]
     """What the member consumed."""
 
     @override
@@ -59,21 +62,21 @@ class ShareRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class TotalRow(Row):
+class _TotalRow(Row):
     """A row of the table of the holiday in total: what a member paid and consumed, and where they stand."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Balance')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Balance')
 
-    name: str
+    name: Final[str]
     """The member's first name."""
 
-    paid: Money
+    paid: Final[Money]
     """What the member paid."""
 
-    consumed: Money
+    consumed: Final[Money]
     """What the member consumed."""
 
-    balance: str
+    balance: Final[str]
     """Where the member stands."""
 
     @override
@@ -83,23 +86,23 @@ class TotalRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class Family:
+class _Family:
     """The family and the day every expense happened."""
 
-    ana: MemberId
+    ana: Final[MemberId]
     """Ana, a parent."""
 
-    bob: MemberId
+    bob: Final[MemberId]
     """Bob, a parent."""
 
-    mia: MemberId
+    mia: Final[MemberId]
     """Mia, their daughter, who counts as half an adult."""
 
-    day: CalendarDate
+    day: Final[CalendarDate]
     """The day every expense happened."""
 
 
-def euros(text: str) -> Money:
+def _euros(text: str) -> Money:
     """
     Parse the amount written text, in euros.
 
@@ -110,10 +113,10 @@ def euros(text: str) -> Money:
         The amount.
 
     """
-    return Money.parse(text, CurrencyCode('EUR'))
+    return Money.parse(text=text, currency=CurrencyCode('EUR'))
 
 
-def report(group: ExpenseGroup, expense_id: ExpenseId, rules: Mapping[MemberId, str]) -> None:
+def _report(*, group: ExpenseGroup, expense_id: ExpenseId, rules: Mapping[MemberId, str]) -> None:
     """
     Print how one expense divides: every involved member's rule, what they paid, and what they consumed.
 
@@ -123,22 +126,26 @@ def report(group: ExpenseGroup, expense_id: ExpenseId, rules: Mapping[MemberId, 
         rules: The rule each member's share follows.
 
     """
-    expense = group.expense(expense_id)
-    shares = group.expense_shares(expense_id)
+    expense: Final[Expense | None] = group.expense(expense_id)
+    shares: Final[ExpenseShares | None] = group.expense_shares(expense_id)
+
     if expense is None or shares is None:
         return
+
     print_lines(f'{expense.name}, {shares.total}:')
     print_table(
-        ShareRow,
-        [
-            ShareRow(name=names(group, (share.member,)), rule=rules.get(share.member, '(payer only)'), paid=share.paid, consumed=share.share)
+        kind=_ShareRow,
+        rows=[
+            _ShareRow(
+                name=names(group=group, members=(share.member,)), rule=rules.get(share.member, '(payer only)'), paid=share.paid, consumed=share.share
+            )
             for share in shares.members
         ],
-        2,
+        numbers_from=2,
     )
 
 
-def thirds(family: Family) -> dict[MemberId, str]:
+def _thirds(family: _Family) -> dict[MemberId, str]:
     """
     Name the rule of each member of an expense the family shares equally.
 
@@ -152,7 +159,7 @@ def thirds(family: Family) -> dict[MemberId, str]:
     return dict.fromkeys((family.ana, family.bob, family.mia), 'an equal third')
 
 
-def equally(group: ExpenseGroup, family: Family) -> None:
+def _equally(*, group: ExpenseGroup, family: _Family) -> None:
     """
     Print an expense the family shares equally, whose leftover cent one member pays.
 
@@ -167,19 +174,20 @@ def equally(group: ExpenseGroup, family: Family) -> None:
         'leftover cent; which member it is rotates from expense to expense, so over a trip',
         'nobody always pays it.',
     )
-    taxi = group.add_expense(
+
+    taxi: Final[ExpenseId] = group.add_expense(
         Expense.create(
             name='Taxi',
-            cost=LocalCost(euros('10.00')),
+            cost=LocalCost(_euros('10.00')),
             payers=EqualSplit((family.ana,)),
             split=WholeExpenseSplit(EqualSplit((family.ana, family.bob, family.mia))),
             date=family.day,
         )
     )
-    report(group, taxi, thirds(family))
+    _report(group=group, expense_id=taxi, rules=_thirds(family))
 
 
-def by_percentage(group: ExpenseGroup, family: Family) -> None:
+def _by_percentage(*, group: ExpenseGroup, family: _Family) -> None:
     """
     Print an expense the family divides by percentage.
 
@@ -193,27 +201,28 @@ def by_percentage(group: ExpenseGroup, family: Family) -> None:
         'Everyone pays a percentage of the amount; the percentages must add up to exactly',
         "100 %. Mia's room is smaller, so she takes 20 %.",
     )
-    rent = group.add_expense(
+
+    rent: Final[ExpenseId] = group.add_expense(
         Expense.create(
             name='Flat',
-            cost=LocalCost(euros('500.00')),
+            cost=LocalCost(_euros('500.00')),
             payers=EqualSplit((family.bob,)),
             split=WholeExpenseSplit(
                 PercentagesSplit(
                     (
-                        MemberPercentage(family.ana, Percentage.parse('40')),
-                        MemberPercentage(family.bob, Percentage.parse('40')),
-                        MemberPercentage(family.mia, Percentage.parse('20')),
+                        MemberPercentage(member=family.ana, percentage=Percentage.parse('40')),
+                        MemberPercentage(member=family.bob, percentage=Percentage.parse('40')),
+                        MemberPercentage(member=family.mia, percentage=Percentage.parse('20')),
                     )
                 )
             ),
             date=family.day,
         )
     )
-    report(group, rent, {family.ana: '40%', family.bob: '40%', family.mia: '20%'})
+    _report(group=group, expense_id=rent, rules={family.ana: '40%', family.bob: '40%', family.mia: '20%'})
 
 
-def by_parts(group: ExpenseGroup, family: Family) -> ExpenseId:
+def _by_parts(*, group: ExpenseGroup, family: _Family) -> ExpenseId:
     """
     Print an expense the family divides by parts, half a part for the child.
 
@@ -230,28 +239,30 @@ def by_parts(group: ExpenseGroup, family: Family) -> ExpenseId:
         'Everyone pays in proportion to their parts. Mia, a child, counts as half an adult:',
         '2.5 parts in total, so one part is 125.00 / 2.5 = 50.00.',
     )
-    food = group.add_expense(
+
+    food: Final[ExpenseId] = group.add_expense(
         Expense.create(
             name='Food',
-            cost=LocalCost(euros('125.00')),
+            cost=LocalCost(_euros('125.00')),
             payers=EqualSplit((family.ana,)),
             split=WholeExpenseSplit(
                 PartsSplit(
                     (
-                        MemberParts(family.ana, Parts.parse('1')),
-                        MemberParts(family.bob, Parts.parse('1')),
-                        MemberParts(family.mia, Parts.parse('0.5')),
+                        MemberParts(member=family.ana, parts=Parts.parse('1')),
+                        MemberParts(member=family.bob, parts=Parts.parse('1')),
+                        MemberParts(member=family.mia, parts=Parts.parse('0.5')),
                     )
                 )
             ),
             date=family.day,
         )
     )
-    report(group, food, {family.ana: '1 part', family.bob: '1 part', family.mia: '0.5 parts'})
+    _report(group=group, expense_id=food, rules={family.ana: '1 part', family.bob: '1 part', family.mia: '0.5 parts'})
+
     return food
 
 
-def by_amounts(group: ExpenseGroup, family: Family) -> None:
+def _by_amounts(*, group: ExpenseGroup, family: _Family) -> None:
     """
     Print an expense the family divides by exact amounts.
 
@@ -262,27 +273,28 @@ def by_amounts(group: ExpenseGroup, family: Family) -> None:
     """
     section('4. By exact amounts')
     print_lines('Everyone pays a fixed amount, such as a ticket price; the amounts must add up to', 'exactly the expense amount.')
-    tickets = group.add_expense(
+
+    tickets: Final[ExpenseId] = group.add_expense(
         Expense.create(
             name='Museum',
-            cost=LocalCost(euros('35.00')),
+            cost=LocalCost(_euros('35.00')),
             payers=EqualSplit((family.bob,)),
             split=WholeExpenseSplit(
                 AmountsSplit(
                     (
-                        MemberAmount(family.ana, euros('15.00')),
-                        MemberAmount(family.bob, euros('15.00')),
-                        MemberAmount(family.mia, euros('5.00')),
+                        MemberAmount(member=family.ana, amount=_euros('15.00')),
+                        MemberAmount(member=family.bob, amount=_euros('15.00')),
+                        MemberAmount(member=family.mia, amount=_euros('5.00')),
                     )
                 )
             ),
             date=family.day,
         )
     )
-    report(group, tickets, {family.ana: '15.00 EUR', family.bob: '15.00 EUR', family.mia: '5.00 EUR'})
+    _report(group=group, expense_id=tickets, rules={family.ana: '15.00 EUR', family.bob: '15.00 EUR', family.mia: '5.00 EUR'})
 
 
-def several_payers(group: ExpenseGroup, family: Family) -> None:
+def _several_payers(*, group: ExpenseGroup, family: _Family) -> None:
     """
     Print an expense that two members paid, each an exact amount, and the family shares equally.
 
@@ -296,19 +308,20 @@ def several_payers(group: ExpenseGroup, family: Family) -> None:
         'The dinner bill went on two cards: Ana paid 50.00 and Bob 40.00. The payers are',
         'divided with the same methods as the participants.',
     )
-    dinner = group.add_expense(
+
+    dinner: Final[ExpenseId] = group.add_expense(
         Expense.create(
             name='Dinner',
-            cost=LocalCost(euros('90.00')),
-            payers=AmountsSplit((MemberAmount(family.ana, euros('50.00')), MemberAmount(family.bob, euros('40.00')))),
+            cost=LocalCost(_euros('90.00')),
+            payers=AmountsSplit((MemberAmount(member=family.ana, amount=_euros('50.00')), MemberAmount(member=family.bob, amount=_euros('40.00')))),
             split=WholeExpenseSplit(EqualSplit((family.ana, family.bob, family.mia))),
             date=family.day,
         )
     )
-    report(group, dinner, thirds(family))
+    _report(group=group, expense_id=dinner, rules=_thirds(family))
 
 
-def mistakes(group: ExpenseGroup, family: Family) -> None:
+def _mistakes(*, group: ExpenseGroup, family: _Family) -> None:
     """
     Print how the library refuses a split whose percentages add up to 90 %.
 
@@ -321,21 +334,28 @@ def mistakes(group: ExpenseGroup, family: Family) -> None:
     """
     section('6. Mistakes are refused')
     print_lines('A percentage split that adds up to 90 % is refused when the expense is built:')
-    invalid = Expense.create(
+
+    invalid: Final[Expense] = Expense.create(
         name='Invalid',
-        cost=LocalCost(euros('10.00')),
+        cost=LocalCost(_euros('10.00')),
         payers=EqualSplit((family.ana,)),
         split=WholeExpenseSplit(
-            PercentagesSplit((MemberPercentage(family.ana, Percentage.parse('60')), MemberPercentage(family.bob, Percentage.parse('30'))))
+            PercentagesSplit(
+                (
+                    MemberPercentage(member=family.ana, percentage=Percentage.parse('60')),
+                    MemberPercentage(member=family.bob, percentage=Percentage.parse('30')),
+                )
+            )
         ),
         date=family.day,
     )
-    refused = refusal(lambda: group.add_expense(invalid))
+    refused: Final[EranosError | None] = refusal(lambda: group.add_expense(invalid))
     assert refused is not None, 'the split must be refused'
+
     print_lines(f'  error: {refused}')
 
 
-def print_totals(group: ExpenseGroup) -> None:
+def _print_totals(group: ExpenseGroup) -> None:
     """
     Print what each member paid and consumed over the holiday, and where they stand.
 
@@ -344,23 +364,23 @@ def print_totals(group: ExpenseGroup) -> None:
 
     """
     section('7. The holiday in total')
-    summary = group.summary()
+    summary: Final[Summary] = group.summary()
     print_lines(f'{summary.total_spent} spent over five expenses:')
     print_table(
-        TotalRow,
-        [
-            TotalRow(name=member.first_name, paid=found.paid, consumed=found.share, balance=str(found.balance))
+        kind=_TotalRow,
+        rows=[
+            _TotalRow(name=member.first_name, paid=found.paid, consumed=found.share, balance=str(found.balance))
             for member in group.members()
             for found in (summary.member(member.id),)
         ],
-        1,
+        numbers_from=1,
     )
 
 
 def main() -> None:
     """Print the report, checking its key numbers."""
-    group = ExpenseGroup.create('Family holiday', CurrencyCode('EUR'))
-    family = Family(
+    group: Final[ExpenseGroup] = ExpenseGroup.create(name='Family holiday', currency=CurrencyCode('EUR'))
+    family: Final[_Family] = _Family(
         ana=group.add_member(Member.create(first_name='Ana')),
         bob=group.add_member(Member.create(first_name='Bob')),
         mia=group.add_member(Member.create(first_name='Mia')),
@@ -373,18 +393,19 @@ def main() -> None:
         'different split method; whatever the method, the shares add up to exactly the',
         'amount, to the cent.',
     )
-    equally(group, family)
-    by_percentage(group, family)
-    food = by_parts(group, family)
-    by_amounts(group, family)
-    several_payers(group, family)
-    mistakes(group, family)
-    print_totals(group)
+    _equally(group=group, family=family)
+    _by_percentage(group=group, family=family)
+
+    food: Final[ExpenseId] = _by_parts(group=group, family=family)
+    _by_amounts(group=group, family=family)
+    _several_payers(group=group, family=family)
+    _mistakes(group=group, family=family)
+    _print_totals(group)
 
     # Parts: 125.00 over 2.5 parts is 50.00 per part.
-    shares = group.expense_shares(food)
+    shares: Final[ExpenseShares | None] = group.expense_shares(food)
     assert shares is not None, 'food was added'
-    assert next((share.share for share in shares.members if share.member == family.mia), None) == euros('25.00')
+    assert next((share.share for share in shares.members if share.member == family.mia), None) == _euros('25.00')
 
 
 if __name__ == '__main__':

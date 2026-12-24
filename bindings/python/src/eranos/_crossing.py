@@ -1,10 +1,27 @@
 """Cross values to and from the generated module where its types say less than its values hold."""
 
 from collections.abc import Callable
-from typing import Final
+from typing import Any, Final
+
+__all__: Final[tuple[str, ...]] = (
+    'assign',
+    'fitting',
+    'optional',
+    'variant',
+)
 
 
-def variant[Kind](kind: type[Kind], value: object) -> Kind:
+assign: Final[Callable[[object, str, Any], None]] = object.__setattr__
+"""
+Assign a value's attribute by its name, past a frozen dataclass's refusal and without the class's constructor.
+
+The functions that convert what the library gives make their value with ``object.__new__`` and fill it with this, as the constructor
+of a frozen dataclass does, so no check that the class makes of an app's input runs again on the library's answer. Its arguments go by
+position, since ``object.__setattr__`` accepts no keywords, and a function that did would add a call for each field of each value read.
+"""
+
+
+def variant[Kind](*, kind: type[Kind], value: object) -> Kind:
     """
     Narrow value, a case of the generated data enum kind, to the enum.
 
@@ -20,10 +37,11 @@ def variant[Kind](kind: type[Kind], value: object) -> Kind:
 
     """
     assert isinstance(value, kind)
+
     return value
 
 
-def optional[Value, Converted](value: Value | None, convert: Callable[[Value], Converted]) -> Converted | None:
+def optional[Value, Converted](*, value: Value | None, convert: Callable[[Value], Converted]) -> Converted | None:
     """
     Convert value with convert, if present.
 
@@ -38,7 +56,7 @@ def optional[Value, Converted](value: Value | None, convert: Callable[[Value], C
     return None if value is None else convert(value)
 
 
-def fitting(value: int, bits: int, refused: int) -> int:
+def fitting(*, value: int, bits: int, refused: int) -> int:
     """
     Give value as the library can take it.
 

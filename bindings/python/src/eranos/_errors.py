@@ -1,10 +1,10 @@
 """Report why a call failed: an error per module of the library, each holding what the module reports."""
 
 import asyncio
-import contextlib
 import dataclasses
 import enum
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Mapping
+from types import TracebackType
 from typing import Any, Final, final, override
 
 # The modules of currencies and amounts, not their classes: each calls into the library through library_errors, so
@@ -12,6 +12,39 @@ from typing import Any, Final, final, override
 from eranos import _currency_code, _money
 from eranos._identifiers import CategoryId, ExpenseId, MemberId, TransferId
 from eranos._internal import eranos as generated
+
+__all__: Final[tuple[str, ...]] = (
+    'CalendarError',
+    'CalendarFailure',
+    'CategoryError',
+    'CategoryFailure',
+    'ContactError',
+    'ContactFailure',
+    'EranosError',
+    'ExpenseError',
+    'ExpenseFailure',
+    'ExpenseGroupError',
+    'ExpenseGroupFailure',
+    'IbanReason',
+    'IdError',
+    'IdFailure',
+    'InvalidJsonError',
+    'LanguageError',
+    'LanguageFailure',
+    'MemberError',
+    'MemberFailure',
+    'MismatchedField',
+    'MismatchedRecordError',
+    'MoneyError',
+    'MoneyFailure',
+    'PaymentAccountError',
+    'PaymentAccountFailure',
+    'SettlementError',
+    'SettlementFailure',
+    'TransferError',
+    'TransferFailure',
+    'library_errors',
+)
 
 
 class EranosError(Exception):
@@ -35,6 +68,7 @@ class EranosError(Exception):
     ``asyncio.CancelledError``.
     """
 
+    @final
     @override
     def __reduce__(self) -> tuple[Callable[..., EranosError], tuple[object, ...]]:
         """
@@ -50,6 +84,8 @@ class EranosError(Exception):
         return _restored, (type(self), str(self), vars(self))
 
 
+# Pickle and copy call it with the arguments that `EranosError.__reduce__` lists, by position.
+# ruff: ignore[too-many-positional-arguments]
 def _restored[Error: EranosError](kind: type[Error], message: str, held: dict[str, object]) -> Error:
     """
     Make an error of kind again from what one held.
@@ -93,7 +129,7 @@ class IdError(EranosError):
     class SurroundingWhitespace:
         """An identifier that starts or ends with whitespace."""
 
-    def __init__(self, failure: IdFailure, message: str) -> None:
+    def __init__(self, *, failure: IdFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -103,7 +139,7 @@ class IdError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: IdFailure = failure
+        self.failure: Final[IdFailure] = failure
         """What the module reports."""
 
 
@@ -141,14 +177,14 @@ class PaymentAccountError(EranosError):
             """A country code without an entry in the SWIFT IBAN registry."""
 
         @final
-        @dataclasses.dataclass(frozen=True, slots=True)
+        @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
         class WrongLength:
             """The wrong number of characters for the country."""
 
-            expected: int
+            expected: Final[int]
             """How many characters the country's IBANs have."""
 
-            found: int
+            found: Final[int]
             """How many characters the IBAN has."""
 
         @final
@@ -165,7 +201,7 @@ class PaymentAccountError(EranosError):
         class InvalidChecksum:
             """The check digits are 00, 01, or 99, which ISO 13616 never issues, or the ISO 7064 mod-97 check failed: the number contains a typo."""
 
-        reason: IbanReason
+        reason: Final[IbanReason]
         """The check the IBAN failed."""
 
     @final
@@ -173,7 +209,7 @@ class PaymentAccountError(EranosError):
     class EmptyUsername:
         """A username that is blank."""
 
-    def __init__(self, failure: PaymentAccountFailure, message: str) -> None:
+    def __init__(self, *, failure: PaymentAccountFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -183,7 +219,7 @@ class PaymentAccountError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: PaymentAccountFailure = failure
+        self.failure: Final[PaymentAccountFailure] = failure
         """What the module reports."""
 
 
@@ -216,7 +252,7 @@ class CalendarError(EranosError):
     class InvalidTime:
         """A time of day that does not exist, has seconds, or is not ISO 8601 text."""
 
-    def __init__(self, failure: CalendarFailure, message: str) -> None:
+    def __init__(self, *, failure: CalendarFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -226,7 +262,7 @@ class CalendarError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: CalendarFailure = failure
+        self.failure: Final[CalendarFailure] = failure
         """What the module reports."""
 
 
@@ -243,7 +279,7 @@ class CategoryError(EranosError):
     class EmptyName:
         """A name that is blank."""
 
-    def __init__(self, failure: CategoryFailure, message: str) -> None:
+    def __init__(self, *, failure: CategoryFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -253,7 +289,7 @@ class CategoryError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: CategoryFailure = failure
+        self.failure: Final[CategoryFailure] = failure
         """What the module reports."""
 
 
@@ -279,7 +315,7 @@ class ContactError(EranosError):
     class InvalidPhoneNumber:
         """A phone number that does not start with ``+``, holds a letter or an extension, or is not valid in its country's numbering plan."""
 
-    def __init__(self, failure: ContactFailure, message: str) -> None:
+    def __init__(self, *, failure: ContactFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -289,7 +325,7 @@ class ContactError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: ContactFailure = failure
+        self.failure: Final[ContactFailure] = failure
         """What the module reports."""
 
 
@@ -307,25 +343,25 @@ class MoneyError(EranosError):
         """An amount that is not a decimal number."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class TooManyDecimals:
         """An amount with more decimal places than its currency has."""
 
-        currency: _currency_code.CurrencyCode
+        currency: Final[_currency_code.CurrencyCode]
         """The currency."""
 
-        allowed: int
+        allowed: Final[int]
         """How many decimal places the currency has."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class CurrencyMismatch:
         """Arithmetic between amounts of two different currencies."""
 
-        left: _currency_code.CurrencyCode
+        left: Final[_currency_code.CurrencyCode]
         """The currency of the first amount."""
 
-        right: _currency_code.CurrencyCode
+        right: Final[_currency_code.CurrencyCode]
         """The currency of the second amount."""
 
     @final
@@ -363,7 +399,7 @@ class MoneyError(EranosError):
     class Overflow:
         """A number or a result that does not fit its range."""
 
-    def __init__(self, failure: MoneyFailure, message: str) -> None:
+    def __init__(self, *, failure: MoneyFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -373,7 +409,7 @@ class MoneyError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: MoneyFailure = failure
+        self.failure: Final[MoneyFailure] = failure
         """What the module reports."""
 
 
@@ -401,7 +437,7 @@ class MemberError(EranosError):
     class EmptyFirstName:
         """A first name that is blank."""
 
-    def __init__(self, failure: MemberFailure, message: str) -> None:
+    def __init__(self, *, failure: MemberFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -411,7 +447,7 @@ class MemberError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: MemberFailure = failure
+        self.failure: Final[MemberFailure] = failure
         """What the module reports."""
 
 
@@ -434,14 +470,14 @@ class ExpenseError(EranosError):
         """The amount or unit price is zero or negative."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class CurrencyMismatch:
         """An amount inside the expense is in a different currency."""
 
-        expected: _currency_code.CurrencyCode
+        expected: Final[_currency_code.CurrencyCode]
         """The expense's currency."""
 
-        found: _currency_code.CurrencyCode
+        found: Final[_currency_code.CurrencyCode]
         """The currency of the amount inside it."""
 
     @final
@@ -454,7 +490,7 @@ class ExpenseError(EranosError):
     class DuplicateMember:
         """A member appears more than once in one split."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The member who appears more than once."""
 
     @final
@@ -462,18 +498,18 @@ class ExpenseError(EranosError):
     class NonPositiveShare:
         """A member's percentage or amount is zero or negative."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The member whose share is zero or negative."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class AmountsDoNotAddUp:
         """The amounts of a split do not add up to the amount being split."""
 
-        expected: _money.Money
+        expected: Final[_money.Money]
         """The amount being split."""
 
-        actual: _money.Money
+        actual: Final[_money.Money]
         """What the amounts add up to."""
 
     @final
@@ -481,7 +517,7 @@ class ExpenseError(EranosError):
     class PercentagesDoNotAddUp:
         """The percentages of a split do not add up to exactly 100 %."""
 
-        total_basis_points: int
+        total_basis_points: Final[int]
         """What the percentages add up to, in basis points."""
 
     @final
@@ -495,14 +531,14 @@ class ExpenseError(EranosError):
         """An item whose name is blank."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class ItemsDoNotAddUp:
         """The item line totals do not add up to the expense amount."""
 
-        expected: _money.Money
+        expected: Final[_money.Money]
         """The expense amount."""
 
-        actual: _money.Money
+        actual: Final[_money.Money]
         """What the line totals add up to."""
 
     @final
@@ -530,7 +566,7 @@ class ExpenseError(EranosError):
     class Overflow:
         """A total that does not fit the range of an amount."""
 
-    def __init__(self, failure: ExpenseFailure, message: str) -> None:
+    def __init__(self, *, failure: ExpenseFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -540,7 +576,7 @@ class ExpenseError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: ExpenseFailure = failure
+        self.failure: Final[ExpenseFailure] = failure
         """What the module reports."""
 
 
@@ -574,10 +610,10 @@ class SettlementError(EranosError):
     class OutOfMemory:
         """The exact solver needs 2ⁿ bytes for ``n`` open balances, and that table does not fit in the address space or the allocator refused it."""
 
-        balances: int
+        balances: Final[int]
         """How many open balances the plan has."""
 
-    def __init__(self, failure: SettlementFailure, message: str) -> None:
+    def __init__(self, *, failure: SettlementFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -587,7 +623,7 @@ class SettlementError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: SettlementFailure = failure
+        self.failure: Final[SettlementFailure] = failure
         """What the module reports."""
 
 
@@ -609,7 +645,7 @@ class TransferError(EranosError):
     class NonPositiveAmount:
         """The amount is zero or negative."""
 
-    def __init__(self, failure: TransferFailure, message: str) -> None:
+    def __init__(self, *, failure: TransferFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -619,7 +655,7 @@ class TransferError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: TransferFailure = failure
+        self.failure: Final[TransferFailure] = failure
         """What the module reports."""
 
 
@@ -636,7 +672,7 @@ class ExpenseGroupError(EranosError):
     class UnsupportedFormat:
         """A saved group in a format this version does not read: a newer one, whose fields it would drop, or an earlier one."""
 
-        format: int
+        format: Final[int]
         """The format the saved group names."""
 
     @final
@@ -653,7 +689,7 @@ class ExpenseGroupError(EranosError):
         Its cost is local, or a currency change gave no rate for its currency.
         """
 
-        currency: _currency_code.CurrencyCode
+        currency: Final[_currency_code.CurrencyCode]
         """The currency without a rate."""
 
     @final
@@ -666,7 +702,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateExchangeRate:
         """The same currency appears twice among the rates of a currency change."""
 
-        currency: _currency_code.CurrencyCode
+        currency: Final[_currency_code.CurrencyCode]
         """The currency that appears twice."""
 
     @final
@@ -674,7 +710,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateMember:
         """A member with this ID already exists."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The identifier another member has."""
 
     @final
@@ -682,7 +718,7 @@ class ExpenseGroupError(EranosError):
     class UnknownMember:
         """No member with this ID."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The identifier no member has."""
 
     @final
@@ -690,21 +726,21 @@ class ExpenseGroupError(EranosError):
     class ArchivedMember:
         """An archived member cannot join a new expense."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The archived member."""
 
     @final
-    @dataclasses.dataclass(frozen=True, slots=True)
+    @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
     class MemberInUse:
         """The member is still referenced and cannot be removed; archive it instead."""
 
-        member: MemberId
+        member: Final[MemberId]
         """The member."""
 
-        expenses: tuple[ExpenseId, ...]
+        expenses: Final[tuple[ExpenseId, ...]]
         """The expenses that name the member."""
 
-        transfers: tuple[TransferId, ...]
+        transfers: Final[tuple[TransferId, ...]]
         """The transfers that name the member."""
 
     @final
@@ -712,7 +748,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateCategory:
         """A category with this ID already exists."""
 
-        category: CategoryId
+        category: Final[CategoryId]
         """The identifier another category has."""
 
     @final
@@ -720,7 +756,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateCategoryName:
         """Another category already has this name, compared by Unicode canonical caseless matching."""
 
-        existing: CategoryId
+        existing: Final[CategoryId]
         """The category that has the name."""
 
     @final
@@ -728,7 +764,7 @@ class ExpenseGroupError(EranosError):
     class UnknownCategory:
         """No category with this ID."""
 
-        category: CategoryId
+        category: Final[CategoryId]
         """The identifier no category has."""
 
     @final
@@ -741,7 +777,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateExpense:
         """An expense with this ID already exists."""
 
-        expense: ExpenseId
+        expense: Final[ExpenseId]
         """The identifier another expense has."""
 
     @final
@@ -749,7 +785,7 @@ class ExpenseGroupError(EranosError):
     class UnknownExpense:
         """No expense with this ID."""
 
-        expense: ExpenseId
+        expense: Final[ExpenseId]
         """The identifier no expense has."""
 
     @final
@@ -757,7 +793,7 @@ class ExpenseGroupError(EranosError):
     class DuplicateTransfer:
         """A transfer with this ID already exists."""
 
-        transfer: TransferId
+        transfer: Final[TransferId]
         """The identifier another transfer has."""
 
     @final
@@ -765,7 +801,7 @@ class ExpenseGroupError(EranosError):
     class UnknownTransfer:
         """No transfer with this ID."""
 
-        transfer: TransferId
+        transfer: Final[TransferId]
         """The identifier no transfer has."""
 
     @final
@@ -778,7 +814,7 @@ class ExpenseGroupError(EranosError):
     class Overflow:
         """A total would leave the range of an amount."""
 
-    def __init__(self, failure: ExpenseGroupFailure, message: str) -> None:
+    def __init__(self, *, failure: ExpenseGroupFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -788,7 +824,7 @@ class ExpenseGroupError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: ExpenseGroupFailure = failure
+        self.failure: Final[ExpenseGroupFailure] = failure
         """What the module reports."""
 
 
@@ -825,7 +861,7 @@ class LanguageError(EranosError):
     class InvalidLanguage:
         """A language tag that is not a Unicode BCP 47 locale identifier (UTS #35)."""
 
-    def __init__(self, failure: LanguageFailure, message: str) -> None:
+    def __init__(self, *, failure: LanguageFailure, message: str) -> None:
         """
         Make the error of failure, which the library words as message.
 
@@ -835,7 +871,7 @@ class LanguageError(EranosError):
 
         """
         super().__init__(message)
-        self.failure: LanguageFailure = failure
+        self.failure: Final[LanguageFailure] = failure
         """What the module reports."""
 
 
@@ -847,13 +883,13 @@ type LanguageFailure = LanguageError.InvalidLanguage
 class MismatchedField(enum.Enum):
     """The field of a record that the library derives from the record's other fields, and which a record gave another way."""
 
-    IBAN_COUNTRY_CODE = enum.auto()
+    IbanCountryCode = enum.auto()
     """The country code of an IBAN, which the library derives from the IBAN."""
 
-    PHONE_INTERNATIONAL = enum.auto()
+    PhoneInternational = enum.auto()
     """The international form of a phone number, which the library writes from its E.164 form."""
 
-    CURRENCY_DETAILS = enum.auto()
+    CurrencyDetails = enum.auto()
     """
     The name, numeric code, or decimal places of a currency, which the library holds for its code.
 
@@ -865,7 +901,7 @@ class MismatchedField(enum.Enum):
 class MismatchedRecordError(EranosError):
     """A record whose derived text is not what the library derives from its other fields, so it names no value the library writes."""
 
-    def __init__(self, message: str, *, field: MismatchedField) -> None:
+    def __init__(self, *, message: str, field: MismatchedField) -> None:
         """
         Make the error of a record that gave field another way, which the library words as message.
 
@@ -875,7 +911,7 @@ class MismatchedRecordError(EranosError):
 
         """
         super().__init__(message)
-        self.field = field
+        self.field: Final[MismatchedField] = field
         """The field whose text is not the library's."""
 
 
@@ -887,7 +923,7 @@ class InvalidJsonError(EranosError):
     The message names the fault, but never the text there, which can hold an account number.
     """
 
-    def __init__(self, message: str, *, line: int, column: int) -> None:
+    def __init__(self, *, message: str, line: int, column: int) -> None:
         """
         Make the error of a saved group that stops being one at line and column, which the library words as message.
 
@@ -898,23 +934,23 @@ class InvalidJsonError(EranosError):
 
         """
         super().__init__(message)
-        self.line = line
+        self.line: Final[int] = line
         """The line where the text stops being a saved group, from 1."""
-        self.column = column
+        self.column: Final[int] = column
         """The column where the text stops being a saved group, from 1."""
 
 
 # What the generated module reports, converted by its class: a table per module's failures, and one of the errors, whose keys a
 # test checks against every class the generator wrote.
 
-_ID_FAILURES: dict[generated.IdFailure, IdFailure] = {
+_ID_FAILURES: Final[Mapping[generated.IdFailure, IdFailure]] = {
     generated.IdFailure.EMPTY: IdError.Empty(),
     generated.IdFailure.TOO_LONG: IdError.TooLong(),
     generated.IdFailure.CONTROL_CHARACTER: IdError.ControlCharacter(),
     generated.IdFailure.SURROUNDING_WHITESPACE: IdError.SurroundingWhitespace(),
 }
 
-_IBAN_REASONS: dict[type[object], Callable[[Any], IbanReason]] = {
+_IBAN_REASONS: Final[Mapping[type[object], Callable[[Any], IbanReason]]] = {
     generated.IbanReason.INVALID_CHARACTER: lambda _: PaymentAccountError.InvalidIban.InvalidCharacter(),
     generated.IbanReason.INVALID_FORMAT: lambda _: PaymentAccountError.InvalidIban.InvalidFormat(),
     generated.IbanReason.UNKNOWN_COUNTRY: lambda _: PaymentAccountError.InvalidIban.UnknownCountry(),
@@ -923,7 +959,7 @@ _IBAN_REASONS: dict[type[object], Callable[[Any], IbanReason]] = {
     generated.IbanReason.INVALID_CHECKSUM: lambda _: PaymentAccountError.InvalidIban.InvalidChecksum(),
 }
 
-_PAYMENT_ACCOUNT_FAILURES: dict[type[object], Callable[[Any], PaymentAccountFailure]] = {
+_PAYMENT_ACCOUNT_FAILURES: Final[Mapping[type[object], Callable[[Any], PaymentAccountFailure]]] = {
     generated.PaymentAccountFailure.EMPTY_NAME: lambda _: PaymentAccountError.EmptyName(),
     generated.PaymentAccountFailure.INVALID_IBAN: lambda failure: PaymentAccountError.InvalidIban(
         reason=_IBAN_REASONS[type(failure.reason)](failure.reason)
@@ -931,21 +967,21 @@ _PAYMENT_ACCOUNT_FAILURES: dict[type[object], Callable[[Any], PaymentAccountFail
     generated.PaymentAccountFailure.EMPTY_USERNAME: lambda _: PaymentAccountError.EmptyUsername(),
 }
 
-_CALENDAR_FAILURES: dict[generated.CalendarFailure, CalendarFailure] = {
+_CALENDAR_FAILURES: Final[Mapping[generated.CalendarFailure, CalendarFailure]] = {
     generated.CalendarFailure.INVALID_DATE: CalendarError.InvalidDate(),
     generated.CalendarFailure.INVALID_TIME: CalendarError.InvalidTime(),
 }
 
-_CATEGORY_FAILURES: dict[generated.CategoryFailure, CategoryFailure] = {
+_CATEGORY_FAILURES: Final[Mapping[generated.CategoryFailure, CategoryFailure]] = {
     generated.CategoryFailure.EMPTY_NAME: CategoryError.EmptyName(),
 }
 
-_CONTACT_FAILURES: dict[generated.ContactFailure, ContactFailure] = {
+_CONTACT_FAILURES: Final[Mapping[generated.ContactFailure, ContactFailure]] = {
     generated.ContactFailure.INVALID_EMAIL: ContactError.InvalidEmail(),
     generated.ContactFailure.INVALID_PHONE_NUMBER: ContactError.InvalidPhoneNumber(),
 }
 
-_MONEY_FAILURES: dict[type[object], Callable[[Any], MoneyFailure]] = {
+_MONEY_FAILURES: Final[Mapping[type[object], Callable[[Any], MoneyFailure]]] = {
     generated.MoneyFailure.INVALID_AMOUNT: lambda _: MoneyError.InvalidAmount(),
     generated.MoneyFailure.TOO_MANY_DECIMALS: lambda failure: MoneyError.TooManyDecimals(
         currency=_currency_code.currency_of(failure.currency), allowed=failure.allowed
@@ -962,11 +998,11 @@ _MONEY_FAILURES: dict[type[object], Callable[[Any], MoneyFailure]] = {
     generated.MoneyFailure.OVERFLOW: lambda _: MoneyError.Overflow(),
 }
 
-_MEMBER_FAILURES: dict[generated.MemberFailure, MemberFailure] = {
+_MEMBER_FAILURES: Final[Mapping[generated.MemberFailure, MemberFailure]] = {
     generated.MemberFailure.EMPTY_FIRST_NAME: MemberError.EmptyFirstName(),
 }
 
-_EXPENSE_FAILURES: dict[type[object], Callable[[Any], ExpenseFailure]] = {
+_EXPENSE_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseFailure]]] = {
     generated.ExpenseFailure.EMPTY_NAME: lambda _: ExpenseError.EmptyName(),
     generated.ExpenseFailure.NON_POSITIVE_AMOUNT: lambda _: ExpenseError.NonPositiveAmount(),
     generated.ExpenseFailure.CURRENCY_MISMATCH: lambda failure: ExpenseError.CurrencyMismatch(
@@ -993,16 +1029,16 @@ _EXPENSE_FAILURES: dict[type[object], Callable[[Any], ExpenseFailure]] = {
     generated.ExpenseFailure.OVERFLOW: lambda _: ExpenseError.Overflow(),
 }
 
-_SETTLEMENT_FAILURES: dict[type[object], Callable[[Any], SettlementFailure]] = {
+_SETTLEMENT_FAILURES: Final[Mapping[type[object], Callable[[Any], SettlementFailure]]] = {
     generated.SettlementFailure.OUT_OF_MEMORY: lambda failure: SettlementError.OutOfMemory(balances=failure.balances),
 }
 
-_TRANSFER_FAILURES: dict[generated.TransferFailure, TransferFailure] = {
+_TRANSFER_FAILURES: Final[Mapping[generated.TransferFailure, TransferFailure]] = {
     generated.TransferFailure.SAME_MEMBER: TransferError.SameMember(),
     generated.TransferFailure.NON_POSITIVE_AMOUNT: TransferError.NonPositiveAmount(),
 }
 
-_EXPENSE_GROUP_FAILURES: dict[type[object], Callable[[Any], ExpenseGroupFailure]] = {
+_EXPENSE_GROUP_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseGroupFailure]]] = {
     generated.ExpenseGroupFailure.UNSUPPORTED_FORMAT: lambda failure: ExpenseGroupError.UnsupportedFormat(format=failure.format),
     generated.ExpenseGroupFailure.EMPTY_NAME: lambda _: ExpenseGroupError.EmptyName(),
     generated.ExpenseGroupFailure.MISSING_EXCHANGE_RATE: lambda failure: ExpenseGroupError.MissingExchangeRate(
@@ -1034,50 +1070,82 @@ _EXPENSE_GROUP_FAILURES: dict[type[object], Callable[[Any], ExpenseGroupFailure]
     generated.ExpenseGroupFailure.OVERFLOW: lambda _: ExpenseGroupError.Overflow(),
 }
 
-_LANGUAGE_FAILURES: dict[generated.LanguageFailure, LanguageFailure] = {
+_LANGUAGE_FAILURES: Final[Mapping[generated.LanguageFailure, LanguageFailure]] = {
     generated.LanguageFailure.INVALID_LANGUAGE: LanguageError.InvalidLanguage(),
 }
 
-_MISMATCHED_FIELDS: dict[generated.MismatchedField, MismatchedField] = {
-    generated.MismatchedField.IBAN_COUNTRY_CODE: MismatchedField.IBAN_COUNTRY_CODE,
-    generated.MismatchedField.PHONE_INTERNATIONAL: MismatchedField.PHONE_INTERNATIONAL,
-    generated.MismatchedField.CURRENCY_DETAILS: MismatchedField.CURRENCY_DETAILS,
+_MISMATCHED_FIELDS: Final[Mapping[generated.MismatchedField, MismatchedField]] = {
+    generated.MismatchedField.IBAN_COUNTRY_CODE: MismatchedField.IbanCountryCode,
+    generated.MismatchedField.PHONE_INTERNATIONAL: MismatchedField.PhoneInternational,
+    generated.MismatchedField.CURRENCY_DETAILS: MismatchedField.CurrencyDetails,
 }
 
-_ERRORS: dict[type[object], Callable[[Any], BaseException]] = {
-    generated.EranosError.Id: lambda error: IdError(_ID_FAILURES[error.failure], error.detail),
+_ERRORS: Final[Mapping[type[object], Callable[[Any], BaseException]]] = {
+    generated.EranosError.Id: lambda error: IdError(failure=_ID_FAILURES[error.failure], message=error.detail),
     generated.EranosError.PaymentAccount: lambda error: PaymentAccountError(
-        _PAYMENT_ACCOUNT_FAILURES[type(error.failure)](error.failure), error.detail
+        failure=_PAYMENT_ACCOUNT_FAILURES[type(error.failure)](error.failure), message=error.detail
     ),
-    generated.EranosError.Calendar: lambda error: CalendarError(_CALENDAR_FAILURES[error.failure], error.detail),
-    generated.EranosError.Category: lambda error: CategoryError(_CATEGORY_FAILURES[error.failure], error.detail),
-    generated.EranosError.Contact: lambda error: ContactError(_CONTACT_FAILURES[error.failure], error.detail),
-    generated.EranosError.Money: lambda error: MoneyError(_MONEY_FAILURES[type(error.failure)](error.failure), error.detail),
-    generated.EranosError.Member: lambda error: MemberError(_MEMBER_FAILURES[error.failure], error.detail),
-    generated.EranosError.Expense: lambda error: ExpenseError(_EXPENSE_FAILURES[type(error.failure)](error.failure), error.detail),
-    generated.EranosError.Settlement: lambda error: SettlementError(_SETTLEMENT_FAILURES[type(error.failure)](error.failure), error.detail),
-    generated.EranosError.Transfer: lambda error: TransferError(_TRANSFER_FAILURES[error.failure], error.detail),
-    generated.EranosError.ExpenseGroup: lambda error: ExpenseGroupError(_EXPENSE_GROUP_FAILURES[type(error.failure)](error.failure), error.detail),
-    generated.EranosError.Language: lambda error: LanguageError(_LANGUAGE_FAILURES[error.failure], error.detail),
-    generated.EranosError.MismatchedRecord: lambda error: MismatchedRecordError(error.detail, field=_MISMATCHED_FIELDS[error.field]),
-    generated.EranosError.InvalidJson: lambda error: InvalidJsonError(error.detail, line=error.line, column=error.column),
+    generated.EranosError.Calendar: lambda error: CalendarError(failure=_CALENDAR_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.Category: lambda error: CategoryError(failure=_CATEGORY_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.Contact: lambda error: ContactError(failure=_CONTACT_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.Money: lambda error: MoneyError(failure=_MONEY_FAILURES[type(error.failure)](error.failure), message=error.detail),
+    generated.EranosError.Member: lambda error: MemberError(failure=_MEMBER_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.Expense: lambda error: ExpenseError(failure=_EXPENSE_FAILURES[type(error.failure)](error.failure), message=error.detail),
+    generated.EranosError.Settlement: lambda error: SettlementError(
+        failure=_SETTLEMENT_FAILURES[type(error.failure)](error.failure), message=error.detail
+    ),
+    generated.EranosError.Transfer: lambda error: TransferError(failure=_TRANSFER_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.ExpenseGroup: lambda error: ExpenseGroupError(
+        failure=_EXPENSE_GROUP_FAILURES[type(error.failure)](error.failure), message=error.detail
+    ),
+    generated.EranosError.Language: lambda error: LanguageError(failure=_LANGUAGE_FAILURES[error.failure], message=error.detail),
+    generated.EranosError.MismatchedRecord: lambda error: MismatchedRecordError(message=error.detail, field=_MISMATCHED_FIELDS[error.field]),
+    generated.EranosError.InvalidJson: lambda error: InvalidJsonError(message=error.detail, line=error.line, column=error.column),
     generated.EranosError.Cancelled: lambda error: asyncio.CancelledError(error.detail),
     generated.EranosError.Released: lambda error: RuntimeError(error.detail),
 }
 
 
-@contextlib.contextmanager
-def library_errors() -> Iterator[None]:
+@final
+class _LibraryErrors:
+    """
+    The block in which what the library reports becomes this package's error.
+
+    Every call of the library runs inside it, so it is a class, which a call enters without the generator that
+    ``contextlib.contextmanager`` makes for each block.
+    """
+
+    __slots__: Final[tuple[str, ...]] = ()
+
+    def __enter__(self) -> None:
+        """Enter the block."""
+
+    # A `with` statement calls it with these arguments.
+    # ruff: ignore[too-many-positional-arguments]
+    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
+        """
+        Raise the library's error that ends the block as this package's, and let any other pass.
+
+        Args:
+            kind: The class of the error that ends the block, or none.
+            error: The error that ends the block, or none.
+            trace: The error's traceback, or none.
+
+        """
+        if isinstance(error, generated.EranosError):
+            raise _ERRORS[type(error)](error) from None
+
+
+_LIBRARY_ERRORS: Final[_LibraryErrors] = _LibraryErrors()
+"""The block's context manager, which holds nothing, so every call shares it, on any thread and inside another's block."""
+
+
+def library_errors() -> _LibraryErrors:
     """
     Raise what the library reports inside the block as this package's error.
 
-    Yields:
-        Nothing: the block runs inside it.
+    Returns:
+        The block's context manager.
 
     """
-    try:
-        yield
-    # ty reads the generated module's second definition of the name, the container its cases are made in, and not the
-    # exception the module binds the name to afterwards.
-    except generated.EranosError as error:  # ty: ignore[invalid-exception-caught]
-        raise _ERRORS[type(error)](error) from None
+    return _LIBRARY_ERRORS

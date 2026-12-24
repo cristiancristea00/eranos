@@ -6,7 +6,8 @@ The port of the Rust example ``multi_currency``, which prints the same report.
 """
 
 import dataclasses
-from typing import ClassVar, assert_never, final, override
+from collections.abc import Sequence
+from typing import ClassVar, Final, assert_never, final, override
 
 from eranos import (
     Balance,
@@ -18,13 +19,14 @@ from eranos import (
     EqualSplit,
     ExchangeRate,
     Expense,
-    GetsBackBalance,
     ExpenseGroup,
+    GetsBackBalance,
     LocalCost,
     Member,
     MemberId,
     Money,
     SettledBalance,
+    Summary,
     Transfer,
     WholeExpenseSplit,
 )
@@ -33,24 +35,24 @@ from examples.report import Row, names, print_lines, print_table, section, title
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class EntryRow(Row):
+class _EntryRow(Row):
     """A row of the table of entries: an expense or a transfer, as entered and in the group currency."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
 
-    name: str
+    name: Final[str]
     """What the entry was."""
 
-    payer: str
+    payer: Final[str]
     """Who paid it."""
 
-    original: Money
+    original: Final[Money]
     """The entry's amount as entered."""
 
-    rate: ExchangeRate
+    rate: Final[ExchangeRate]
     """The rate the entry was entered at."""
 
-    converted: Money
+    converted: Final[Money]
     """The entry's amount in the group currency."""
 
     @override
@@ -60,27 +62,27 @@ class EntryRow(Row):
 
 @final
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class BalanceRow(Row):
+class _BalanceRow(Row):
     """A row of the table of balances: what a member paid, consumed, sent, and received, and where they stand."""
 
-    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
+    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
 
-    name: str
+    name: Final[str]
     """The member's first name."""
 
-    paid: Money
+    paid: Final[Money]
     """What the member paid."""
 
-    consumed: Money
+    consumed: Final[Money]
     """What the member consumed."""
 
-    sent: Money
+    sent: Final[Money]
     """What the member sent in transfers."""
 
-    received: Money
+    received: Final[Money]
     """What the member received in transfers."""
 
-    balance: Balance
+    balance: Final[Balance]
     """Where the member stands."""
 
     @override
@@ -88,7 +90,7 @@ class BalanceRow(Row):
         return self.name, str(self.paid), str(self.consumed), str(self.sent), str(self.received), str(self.balance)
 
 
-def rate(cost: Cost) -> ExchangeRate:
+def _rate(cost: Cost) -> ExchangeRate:
     """
     Find the rate cost was entered at: 1 for a cost in the group currency.
 
@@ -108,7 +110,7 @@ def rate(cost: Cost) -> ExchangeRate:
             assert_never(cost)
 
 
-def balance(group: ExpenseGroup, member: MemberId) -> Balance | None:
+def _balance(*, group: ExpenseGroup, member: MemberId) -> Balance | None:
     """
     Find where member stands in group.
 
@@ -123,7 +125,7 @@ def balance(group: ExpenseGroup, member: MemberId) -> Balance | None:
     return group.summary().member(member).balance
 
 
-def print_entries(group: ExpenseGroup) -> None:
+def _print_entries(group: ExpenseGroup) -> None:
     """
     Print every expense and transfer, as entered and in the group currency.
 
@@ -131,31 +133,32 @@ def print_entries(group: ExpenseGroup) -> None:
         group: The group.
 
     """
-    zero = Money.zero(group.currency())
-    expenses = [
-        EntryRow(
+    zero: Final[Money] = Money.zero(group.currency())
+    expenses: Final[Sequence[_EntryRow]] = [
+        _EntryRow(
             name=expense.name,
-            payer=names(group, expense.payers.members),
+            payer=names(group=group, members=expense.payers.members),
             original=expense.total(),
-            rate=rate(expense.cost),
+            rate=_rate(expense.cost),
             converted=shares.total if (shares := group.expense_shares(expense.id)) is not None else zero,
         )
         for expense in group.expenses()
     ]
-    transfers = [
-        EntryRow(
-            name=f'Transfer to {names(group, (transfer.receiver,))}',
-            payer=names(group, (transfer.sender,)),
+    transfers: Final[Sequence[_EntryRow]] = [
+        _EntryRow(
+            name=f'Transfer to {names(group=group, members=(transfer.receiver,))}',
+            payer=names(group=group, members=(transfer.sender,)),
             original=transfer.cost.amount,
-            rate=rate(transfer.cost),
+            rate=_rate(transfer.cost),
             converted=amount if (amount := group.transfer_amount(transfer.id)) is not None else zero,
         )
         for transfer in group.transfers()
     ]
-    print_table(EntryRow, [*expenses, *transfers], 2)
+
+    print_table(kind=_EntryRow, rows=[*expenses, *transfers], numbers_from=2)
 
 
-def print_balances(group: ExpenseGroup) -> None:
+def _print_balances(group: ExpenseGroup) -> None:
     """
     Print what each member paid, consumed, sent, and received, and where they stand.
 
@@ -163,11 +166,11 @@ def print_balances(group: ExpenseGroup) -> None:
         group: The group.
 
     """
-    summary = group.summary()
+    summary: Final[Summary] = group.summary()
     print_table(
-        BalanceRow,
-        [
-            BalanceRow(
+        kind=_BalanceRow,
+        rows=[
+            _BalanceRow(
                 name=member.first_name,
                 paid=found.paid,
                 consumed=found.share,
@@ -178,11 +181,11 @@ def print_balances(group: ExpenseGroup) -> None:
             for member in group.members()
             for found in (summary.member(member.id),)
         ],
-        1,
+        numbers_from=1,
     )
 
 
-def expenses(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
+def _expenses(*, group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
     """
     Add the fuel in RON, the dinner in HUF, and the ferry in EUR, and print them.
 
@@ -193,11 +196,11 @@ def expenses(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
 
     """
     section('1. Expenses in three currencies')
-    both = WholeExpenseSplit(EqualSplit((ana, bob)))
+    both: Final[WholeExpenseSplit] = WholeExpenseSplit(EqualSplit((ana, bob)))
     group.add_expense(
         Expense.create(
             name='Fuel',
-            cost=ConvertedCost(Money.parse('400.00', CurrencyCode('RON')), ExchangeRate('0.2')),
+            cost=ConvertedCost(amount=Money.parse(text='400.00', currency=CurrencyCode('RON')), rate=ExchangeRate('0.2')),
             payers=EqualSplit((ana,)),
             split=both,
             date=CalendarDate(2026, 8, 1),
@@ -206,7 +209,7 @@ def expenses(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
     group.add_expense(
         Expense.create(
             name='Dinner',
-            cost=ConvertedCost(Money.parse('24000.00', CurrencyCode('HUF')), ExchangeRate('0.0025')),
+            cost=ConvertedCost(amount=Money.parse(text='24000.00', currency=CurrencyCode('HUF')), rate=ExchangeRate('0.0025')),
             payers=EqualSplit((bob,)),
             split=both,
             date=CalendarDate(2026, 8, 2),
@@ -215,20 +218,20 @@ def expenses(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
     group.add_expense(
         Expense.create(
             name='Ferry',
-            cost=LocalCost(Money.parse('60.00', CurrencyCode('EUR'))),
+            cost=LocalCost(Money.parse(text='60.00', currency=CurrencyCode('EUR'))),
             payers=EqualSplit((bob,)),
             split=both,
             date=CalendarDate(2026, 8, 3),
         )
     )
-    print_entries(group)
+    _print_entries(group)
     print_lines(
         f"The rate says how many {group.currency()} one unit of the entry's currency is worth: 400.00 RON at",
         '0.2 is 80.00 EUR. The ferry was paid in the group currency, a local cost at 1.',
     )
 
 
-def repayment(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
+def _repayment(*, group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
     """
     Add Ana's repayment to Bob, in cash and in RON, and print the balances it settles.
 
@@ -239,10 +242,10 @@ def repayment(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
 
     """
     section('3. A repayment in cash, in another currency')
-    cash = Transfer.create(
+    cash: Final[Transfer] = Transfer.create(
         sender=ana,
         receiver=bob,
-        cost=ConvertedCost(Money.parse('100.00', CurrencyCode('RON')), ExchangeRate('0.2')),
+        cost=ConvertedCost(amount=Money.parse(text='100.00', currency=CurrencyCode('RON')), rate=ExchangeRate('0.2')),
         date=CalendarDate(2026, 8, 4),
         note='Cash at the border',
     )
@@ -251,10 +254,10 @@ def repayment(group: ExpenseGroup, ana: MemberId, bob: MemberId) -> None:
         'Ana pays Bob 100.00 RON in cash, which at 0.2 is exactly the 20.00 EUR she owed.',
         f'Transfers move balances but are not spending, so the total stays at {group.summary().total_spent}:',
     )
-    print_balances(group)
+    _print_balances(group)
 
 
-def new_currency(group: ExpenseGroup) -> None:
+def _new_currency(group: ExpenseGroup) -> None:
     """
     Move the group's books from EUR to RON, and print the entries and the balances again.
 
@@ -269,20 +272,23 @@ def new_currency(group: ExpenseGroup) -> None:
         'take the new rate; entries already in RON become local costs, at 1.',
     )
     group.change_currency(
-        CurrencyCode('RON'),
-        (CurrencyRate(CurrencyCode('EUR'), ExchangeRate('5')), CurrencyRate(CurrencyCode('HUF'), ExchangeRate('0.0125'))),
+        currency=CurrencyCode('RON'),
+        rates=(
+            CurrencyRate(currency=CurrencyCode('EUR'), rate=ExchangeRate('5')),
+            CurrencyRate(currency=CurrencyCode('HUF'), rate=ExchangeRate('0.0125')),
+        ),
     )
-    print_entries(group)
+    _print_entries(group)
     print_lines(f'In {group.currency()}, the trip cost {group.summary().total_spent}, and everyone is still settled:')
-    print_balances(group)
+    _print_balances(group)
 
 
 def main() -> None:
     """Print the report, checking its key numbers."""
-    euro = CurrencyCode('EUR')
-    group = ExpenseGroup.create('Danube road trip', euro)
-    ana = group.add_member(Member.create(first_name='Ana'))
-    bob = group.add_member(Member.create(first_name='Bob'))
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    group: Final[ExpenseGroup] = ExpenseGroup.create(name='Danube road trip', currency=euro)
+    ana: Final[MemberId] = group.add_member(Member.create(first_name='Ana'))
+    bob: Final[MemberId] = group.add_member(Member.create(first_name='Bob'))
 
     title(f'{group.name()}: expenses in several currencies')
     print_lines(
@@ -290,23 +296,24 @@ def main() -> None:
         'expense in another currency carries the exchange rate used when it was entered,',
         'and is converted once, rounding half away from zero to the cent.',
     )
-    expenses(group, ana, bob)
+    _expenses(group=group, ana=ana, bob=bob)
 
     section('2. Balances')
     print_lines(
         f'The group spent {group.summary().total_spent}. Bob paid 120.00 of it but consumed half, so he gets back the',
         'difference:',
     )
-    print_balances(group)
-    assert balance(group, bob) == GetsBackBalance(Money.parse('20.00', euro))
+    _print_balances(group)
+    assert _balance(group=group, member=bob) == GetsBackBalance(Money.parse(text='20.00', currency=euro))
 
-    repayment(group, ana, bob)
-    assert balance(group, bob) == SettledBalance()
+    _repayment(group=group, ana=ana, bob=bob)
+    assert _balance(group=group, member=bob) == SettledBalance()
 
-    new_currency(group)
+    _new_currency(group)
+
     # 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
-    assert group.summary().total_spent == Money.parse('1000.00', CurrencyCode('RON'))
-    assert balance(group, bob) == SettledBalance()
+    assert group.summary().total_spent == Money.parse(text='1000.00', currency=CurrencyCode('RON'))
+    assert _balance(group=group, member=bob) == SettledBalance()
 
 
 if __name__ == '__main__':

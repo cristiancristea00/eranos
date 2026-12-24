@@ -78,6 +78,12 @@ lines-between-types = 1
 max-doc-length = 150
 max-line-length = 150
 
+[lint.pylint]
+
+# A definition takes several arguments by keyword only, so no call can give two amounts or two identifiers in the wrong
+# order. Ruff counts neither `self` nor `cls`, and leaves out a method that `@override` marks, whose base fixes its form.
+max-positional-args = 1
+
 [format]
 
 quote-style = "single"
