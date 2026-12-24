@@ -2,50 +2,50 @@
 // fixed when they are entered, and the group later moves its books to RON. The port of the Rust example `multi_currency`,
 // which prints the same report.
 
-import Eranos
-import Report
+private import Eranos
+private import Report
 
-struct EntryRow: TableRow {
-    static let headers = ["Entry", "Paid by", "Entered as", "Rate", "In the group currency"]
+private struct EntryRow: TableRow {
+    fileprivate static let headers = ["Entry", "Paid by", "Entered as", "Rate", "In the group currency"]
 
-    let name: String
-    let payer: String
-    let original: Money
-    let rate: ExchangeRate
-    let converted: Money
+    fileprivate let name: String
+    fileprivate let payer: String
+    fileprivate let original: Money
+    fileprivate let rate: ExchangeRate
+    fileprivate let converted: Money
 
-    var cells: [String] {
-        [name, payer, "\(original)", "\(rate)", "\(converted)"]
+    fileprivate var cells: [String] {
+        [self.name, self.payer, "\(self.original)", "\(self.rate)", "\(self.converted)"]
     }
 }
 
-struct BalanceRow: TableRow {
-    static let headers = ["Member", "Paid", "Consumed", "Sent", "Received", "Balance"]
+private struct BalanceRow: TableRow {
+    fileprivate static let headers = ["Member", "Paid", "Consumed", "Sent", "Received", "Balance"]
 
-    let name: String
-    let paid: Money
-    let consumed: Money
-    let sent: Money
-    let received: Money
-    let balance: Balance
+    fileprivate let name: String
+    fileprivate let paid: Money
+    fileprivate let consumed: Money
+    fileprivate let sent: Money
+    fileprivate let received: Money
+    fileprivate let balance: Balance
 
-    var cells: [String] {
-        [name, "\(paid)", "\(consumed)", "\(sent)", "\(received)", "\(balance)"]
+    fileprivate var cells: [String] {
+        [self.name, "\(self.paid)", "\(self.consumed)", "\(self.sent)", "\(self.received)", "\(self.balance)"]
     }
 }
 
-let euro = try CurrencyCode(code: "EUR")
-let forint = try CurrencyCode(code: "HUF")
-let leu = try CurrencyCode(code: "RON")
+private let euro: CurrencyCode = try .init(code: "EUR")
+private let forint: CurrencyCode = try .init(code: "HUF")
+private let leu: CurrencyCode = try .init(code: "RON")
 
 /// The first name of `member` in `group`, or `?` for one the group does not hold.
-func name(_ group: ExpenseGroup, _ member: Member.ID) throws(EranosError) -> String {
+private func name(_ group: ExpenseGroup, _ member: Member.ID) throws(EranosError) -> String {
     try names(group, [member])
 }
 
 /// Every expense and transfer, as entered and in the group currency.
-func printEntries(_ group: ExpenseGroup) throws(EranosError) {
-    let zero = Money.zero(in: group.currency)
+private func printEntries(_ group: ExpenseGroup) throws(EranosError) {
+    let zero: Money = .zero(in: group.currency)
     let expenses = try group.expenses().map { expense throws(EranosError) in
         EntryRow(
             name: expense.name,
@@ -64,24 +64,26 @@ func printEntries(_ group: ExpenseGroup) throws(EranosError) {
             converted: try group.amount(of: transfer.id) ?? zero
         )
     }
+
     printTable(expenses + transfers, numbersFrom: 2)
 }
 
 /// The rate `cost` was entered at: 1 for a cost in the group currency.
-func rate(of cost: Cost) throws(EranosError) -> ExchangeRate {
+private func rate(of cost: Cost) throws(EranosError) -> ExchangeRate {
     switch cost {
     case .local:
-        try ExchangeRate(parsing: "1")
+        try .init(parsing: "1")
     case let .converted(_, rate):
         rate
     }
 }
 
-func printBalances(_ group: ExpenseGroup) throws(EranosError) {
+private func printBalances(_ group: ExpenseGroup) throws(EranosError) {
     let summary = group.summary
     printTable(
         group.members().map { member in
             let totals = summary.member(withID: member.id)
+
             return BalanceRow(
                 name: member.firstName,
                 paid: totals.paid,
@@ -95,34 +97,34 @@ func printBalances(_ group: ExpenseGroup) throws(EranosError) {
     )
 }
 
-func expenses(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws(EranosError) {
+private func expenses(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws(EranosError) {
     section("1. Expenses in three currencies")
-    let both = Split.equal([ana, bob])
+    let both: Split = .equal([ana, bob])
     _ = try group.add(
         Expense(
             name: "Fuel",
-            cost: .converted(try Money(parsing: "400.00", in: leu), rate: try ExchangeRate(parsing: "0.2")),
+            cost: .converted(try .init(parsing: "400.00", in: leu), rate: try .init(parsing: "0.2")),
             payers: .equal([ana]),
             split: .whole(both),
-            date: try CalendarDate(year: 2026, month: 8, day: 1)
+            date: try .init(year: 2026, month: 8, day: 1)
         )
     )
     _ = try group.add(
         Expense(
             name: "Dinner",
-            cost: .converted(try Money(parsing: "24000.00", in: forint), rate: try ExchangeRate(parsing: "0.0025")),
+            cost: .converted(try .init(parsing: "24000.00", in: forint), rate: try .init(parsing: "0.0025")),
             payers: .equal([bob]),
             split: .whole(both),
-            date: try CalendarDate(year: 2026, month: 8, day: 2)
+            date: try .init(year: 2026, month: 8, day: 2)
         )
     )
     _ = try group.add(
         Expense(
             name: "Ferry",
-            cost: .local(try Money(parsing: "60.00", in: euro)),
+            cost: .local(try .init(parsing: "60.00", in: euro)),
             payers: .equal([bob]),
             split: .whole(both),
-            date: try CalendarDate(year: 2026, month: 8, day: 3)
+            date: try .init(year: 2026, month: 8, day: 3)
         )
     )
     try printEntries(group)
@@ -132,14 +134,14 @@ func expenses(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws(
         """)
 }
 
-func repayment(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws(EranosError) {
+private func repayment(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws(EranosError) {
     section("3. A repayment in cash, in another currency")
     _ = try group.add(
         Transfer(
             sender: ana,
             receiver: bob,
-            cost: .converted(try Money(parsing: "100.00", in: leu), rate: try ExchangeRate(parsing: "0.2")),
-            date: try CalendarDate(year: 2026, month: 8, day: 4),
+            cost: .converted(try .init(parsing: "100.00", in: leu), rate: try .init(parsing: "0.2")),
+            date: try .init(year: 2026, month: 8, day: 4),
             note: "Cash at the border"
         )
     )
@@ -150,21 +152,21 @@ func repayment(_ group: ExpenseGroup, _ ana: Member.ID, _ bob: Member.ID) throws
     try printBalances(group)
 }
 
-func newCurrency(_ group: ExpenseGroup) throws(EranosError) {
+private func newCurrency(_ group: ExpenseGroup) throws(EranosError) {
     section("4. Moving the books to another currency")
     print("""
         Changing the group currency needs a rate into the new currency for every other
         currency in use: 1 EUR = 5 RON and 1 HUF = 0.0125 RON. Entries in those currencies
         take the new rate; entries already in RON become local costs, at 1.
         """)
-    try group.changeCurrency(to: leu, rates: [euro: try ExchangeRate(parsing: "5"), forint: try ExchangeRate(parsing: "0.0125")])
+    try group.changeCurrency(to: leu, rates: [euro: try .init(parsing: "5"), forint: try .init(parsing: "0.0125")])
     try printEntries(group)
     print("In \(group.currency), the trip cost \(group.summary.totalSpent), and everyone is still settled:")
     try printBalances(group)
 }
 
-func main() throws(EranosError) {
-    let group = try ExpenseGroup(name: "Danube road trip", currency: euro)
+private func main() throws(EranosError) {
+    let group: ExpenseGroup = try .init(name: "Danube road trip", currency: euro)
     let ana = try group.add(Member(firstName: "Ana"))
     let bob = try group.add(Member(firstName: "Bob"))
 
@@ -183,20 +185,25 @@ func main() throws(EranosError) {
         difference:
         """)
     try printBalances(group)
-    let owed = try Money(parsing: "20.00", in: euro)
+
+    let owed: Money = try .init(parsing: "20.00", in: euro)
     let afterExpenses = group.summary
-    precondition(Balance.getsBack(owed) == afterExpenses.member(withID: bob).balance)
+
+    precondition(.getsBack(owed) == afterExpenses.member(withID: bob).balance)
 
     try repayment(group, ana, bob)
+
     let afterRepayment = group.summary
-    precondition(Balance.settled == afterRepayment.member(withID: bob).balance)
+    precondition(.settled == afterRepayment.member(withID: bob).balance)
 
     try newCurrency(group)
+
     // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
-    let spent = try Money(parsing: "1000.00", in: leu)
+    let spent: Money = try .init(parsing: "1000.00", in: leu)
     let afterChange = group.summary
+
     precondition(spent == afterChange.totalSpent)
-    precondition(Balance.settled == afterChange.member(withID: bob).balance)
+    precondition(.settled == afterChange.member(withID: bob).balance)
 }
 
 try main()

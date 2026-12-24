@@ -1,36 +1,37 @@
 // Saving and loading a group as JSON. The saved form holds the entries only; loading replays them through the group's
 // checks and recomputes every total. The port of the Rust example `persistence`, which prints the same report.
 
-import Eranos
-import Report
+private import Eranos
+private import Report
 
-struct ComparisonRow: TableRow {
-    static let headers = ["Member", "Balance before saving", "Balance after loading"]
+private struct ComparisonRow: TableRow {
+    fileprivate static let headers = ["Member", "Balance before saving", "Balance after loading"]
 
-    let name: String
-    let before: String
-    let after: String
+    fileprivate let name: String
+    fileprivate let before: String
+    fileprivate let after: String
 
-    var cells: [String] {
-        [name, before, after]
+    fileprivate var cells: [String] {
+        [self.name, self.before, self.after]
     }
 }
 
-func main() throws(EranosError) {
-    let euro = try CurrencyCode(code: "EUR")
-    let day = try CalendarDate(year: 2026, month: 9, day: 23)
-    let group = try ExpenseGroup(name: "Road trip", currency: euro)
+private func main() throws(EranosError) {
+    let euro: CurrencyCode = try .init(code: "EUR")
+    let day: CalendarDate = try .init(year: 2026, month: 9, day: 23)
+    let group: ExpenseGroup = try .init(name: "Road trip", currency: euro)
     let ana = try group.add(Member(firstName: "Ana"))
     let bob = try group.add(Member(firstName: "Bob"))
-    _ = try group.add(Expense(name: "Fuel", cost: .local(Money(parsing: "70.00", in: euro)), payers: .equal([ana]), split: .whole(.equal([ana, bob])), date: day))
+
+    _ = try group.add(Expense(name: "Fuel", cost: .local(.init(parsing: "70.00", in: euro)), payers: .equal([ana]), split: .whole(.equal([ana, bob])), date: day))
     _ = try group.add(
         Expense(
             name: "Lunch",
-            cost: .local(Money(parsing: "30.00", in: euro)),
+            cost: .local(.init(parsing: "30.00", in: euro)),
             payers: .equal([bob]),
             split: .whole(.equal([ana, bob])),
             date: day,
-            tip: TipRule(value: .percentage(try Percentage(parsing: "10")))
+            tip: .init(value: .percentage(try .init(parsing: "10")))
         )
     )
 
@@ -54,13 +55,15 @@ func main() throws(EranosError) {
         """)
 
     section("2. Loading it back")
-    let loaded = try ExpenseGroup.load(saved)
+    let loaded: ExpenseGroup = try .load(saved)
     print("""
         Loading replays every entry through the same checks as adding it, then rebuilds
         the totals. The loaded group equals the saved one, and so do its balances:
         """)
+
     let before = group.summary
     let after = loaded.summary
+
     printTable(
         try [ana, bob].map { member throws(EranosError) in
             ComparisonRow(
@@ -71,6 +74,7 @@ func main() throws(EranosError) {
         },
         numbersFrom: 1
     )
+
     let plan = try loaded.settlement(by: .greedy)
     print("Payments needed to settle the loaded group: \(plan.payments.count).")
 
@@ -81,9 +85,11 @@ func main() throws(EranosError) {
         with into_expense_group replays every entry through the same checks as adding it,
         and refuses the file instead of producing balances that do not add up:
         """)
+
     // Ana's own entry is the first to name her: the members come before the expenses in the saved form, so the fuel she
     // paid is left naming an identifier no member has.
     let corrupted = saved.replacing(ana.rawValue, with: "0199a000-0000-7000-8000-00000000ffff", maxReplacements: 1)
+
     do {
         _ = try ExpenseGroup.load(corrupted)
         preconditionFailure("the file must be refused")

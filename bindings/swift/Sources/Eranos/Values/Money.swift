@@ -13,11 +13,11 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The amount as the library writes it: "12.50 EUR".
     public var description: String {
-        EranosGenerated.moneyFormat(money: generated)
+        EranosGenerated.moneyFormat(money: self.generated)
     }
 
-    var generated: EranosGenerated.Money {
-        .init(minorUnits: minorUnits, currency: currency.generated)
+    internal var generated: EranosGenerated.Money {
+        .init(minorUnits: self.minorUnits, currency: self.currency.generated)
     }
 
     /// The amount of `minorUnits` minor units of `currency`.
@@ -52,28 +52,28 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
         self.init(money)
     }
 
-    init(_ money: EranosGenerated.Money) {
-        self.init(minorUnits: money.minorUnits, currency: CurrencyCode(money.currency))
+    internal init(_ money: EranosGenerated.Money) {
+        self.init(minorUnits: money.minorUnits, currency: .init(money.currency))
     }
 
     /// Zero in `currency`.
     public static func zero(in currency: CurrencyCode) -> Self {
-        Self(minorUnits: 0, currency: currency)
+        .init(minorUnits: 0, currency: currency)
     }
 
     /// Whether the amount is zero.
     public var isZero: Bool {
-        0 == minorUnits
+        0 == self.minorUnits
     }
 
     /// Whether the amount is above zero.
     public var isPositive: Bool {
-        0 < minorUnits
+        0 < self.minorUnits
     }
 
     /// Whether the amount is below zero.
     public var isNegative: Bool {
-        0 > minorUnits
+        0 > self.minorUnits
     }
 
     /// This amount plus `other`.
@@ -82,15 +82,17 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     ///   ``MoneyFailure/currencyMismatch(left:right:)`` for amounts in two currencies, and
     ///   ``MoneyFailure/overflow`` for a sum out of range.
     public func adding(_ other: Self) throws(EranosError) -> Self {
-        let sum = try converting { try EranosGenerated.moneyAdd(left: generated, right: other.generated) }
-        return Self(sum)
+        let sum = try converting { try EranosGenerated.moneyAdd(left: self.generated, right: other.generated) }
+
+        return .init(sum)
     }
 
     /// This amount minus `other`.
     ///
     /// - Throws: As ``adding(_:)`` does.
     public func subtracting(_ other: Self) throws(EranosError) -> Self {
-        let difference = try converting { try EranosGenerated.moneySubtract(left: generated, right: other.generated) }
-        return Self(difference)
+        let difference = try converting { try EranosGenerated.moneySubtract(left: self.generated, right: other.generated) }
+
+        return .init(difference)
     }
 }

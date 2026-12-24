@@ -8,7 +8,7 @@ internal import EranosGenerated
 /// so a task never blocks a thread of the pool:
 ///
 /// ```swift
-/// let group = try ExpenseGroup(name: "Flat", currency: CurrencyCode(code: "EUR"))
+/// let group: ExpenseGroup = try .init(name: "Flat", currency: .init(code: "EUR"))
 /// let ana = try group.add(Member(firstName: "Ana"))   // synchronous code
 /// let bob = try await group.add(Member(firstName: "Bob"))   // asynchronous code
 /// ```
@@ -19,7 +19,7 @@ public final class ExpenseGroup: Sendable {
     /// The identifier of a group.
     public typealias ID = Identifier<ExpenseGroup> // swiftlint:disable:this type_name
 
-    let handle: EranosGenerated.ExpenseGroup
+    internal let handle: EranosGenerated.ExpenseGroup
 
     /// A new group with no members and no entries, under `id`, which the app gives: its own, or one
     /// ``Identifier/generate()`` makes; ``init(name:currency:note:language:)`` generates it.
@@ -33,14 +33,14 @@ public final class ExpenseGroup: Sendable {
         note: String? = nil,
         language: Language? = nil
     ) throws(EranosError) {
-        let group = NewExpenseGroup(
+        let group: NewExpenseGroup = .init(
             id: id.rawValue,
             name: name,
             currency: currency.code,
             note: note,
             language: language?.description
         )
-        handle = try converting { try EranosGenerated.ExpenseGroup(group: group) }
+        self.handle = try converting { try .init(group: group) }
     }
 
     /// A new group with no members and no entries, under an identifier ``Identifier/generate()``
@@ -67,9 +67,10 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: ``EranosError/invalidJSON(line:column:detail:)`` for text that is not the saved
     ///   form, ``EranosError/expenseGroup(_:detail:)`` with ``ExpenseGroupFailure/unsupportedFormat(format:)`` for a
     ///   format this release cannot read, and the failures of entries that do not fit together.
-    public static func load(_ json: String) throws(EranosError) -> ExpenseGroup {
+    public static func load(_ json: String) throws(EranosError) -> Self {
         let handle = try converting { try EranosGenerated.ExpenseGroup.load(json: json) }
-        return ExpenseGroup(handle: handle)
+
+        return .init(handle: handle)
     }
 
     /// The group saved as `json`, loaded through the checks that adding its entries makes.
@@ -78,11 +79,12 @@ public final class ExpenseGroup: Sendable {
     ///
     /// - Throws: As the synchronous form does, and ``EranosError/cancelled(detail:)`` when the task
     ///   is cancelled first.
-    public static func load(_ json: String) async throws(EranosError) -> ExpenseGroup {
+    public static func load(_ json: String) async throws(EranosError) -> Self {
         let handle = try await converting { cancellation in
             try await EranosGenerated.loadExpenseGroupAsync(json: json, cancellation: cancellation)
         }
-        return ExpenseGroup(handle: handle)
+
+        return .init(handle: handle)
     }
 
     /// A read handle, which holds the shared lock until it is released or freed.
@@ -90,8 +92,9 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: Nothing on the platforms the package builds for: the call it makes can fail only on wasm,
     ///   where another call can hold the lock.
     public func read() throws(EranosError) -> ExpenseGroupReader {
-        let reader = try converting { try handle.read() }
-        return ExpenseGroupReader(reader)
+        let reader = try converting { try self.handle.read() }
+
+        return .init(reader)
     }
 
     /// A read handle, which holds the shared lock until it is released or freed.
@@ -100,10 +103,11 @@ public final class ExpenseGroup: Sendable {
     ///
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     public func read() async throws(EranosError) -> ExpenseGroupReader {
-        let reader = try await converting { [handle] cancellation in
-            try await handle.readAsync(cancellation: cancellation)
+        let reader = try await converting { cancellation in
+            try await self.handle.readAsync(cancellation: cancellation)
         }
-        return ExpenseGroupReader(reader)
+
+        return .init(reader)
     }
 
     /// Runs `body` with a read handle, and releases it when `body` returns or throws, so that
@@ -111,10 +115,11 @@ public final class ExpenseGroup: Sendable {
     ///
     /// - Throws: As `read()` does, and what `body` throws.
     public func withRead<Value>(_ body: (ExpenseGroupReader) throws(EranosError) -> Value) throws(EranosError) -> Value {
-        let reader = try read()
+        let reader = try self.read()
         defer {
             reader.release()
         }
+
         return try body(reader)
     }
 
@@ -126,10 +131,11 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first, and what
     ///   `body` throws.
     public func withRead<Value>(_ body: (ExpenseGroupReader) async throws(EranosError) -> Value) async throws(EranosError) -> Value {
-        let reader = try await read()
+        let reader = try await self.read()
         defer {
             reader.release()
         }
+
         return try await body(reader)
     }
 
@@ -140,8 +146,9 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: Nothing on the platforms the package builds for: the call it makes can fail only on wasm,
     ///   where another call can hold the lock.
     public func write() throws(EranosError) -> ExpenseGroupWriter {
-        let writer = try converting { try handle.write() }
-        return ExpenseGroupWriter(writer)
+        let writer = try converting { try self.handle.write() }
+
+        return .init(writer)
     }
 
     /// A write handle, which holds the exclusive lock until it is released or freed, so that its
@@ -151,10 +158,11 @@ public final class ExpenseGroup: Sendable {
     ///
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     public func write() async throws(EranosError) -> ExpenseGroupWriter {
-        let writer = try await converting { [handle] cancellation in
-            try await handle.writeAsync(cancellation: cancellation)
+        let writer = try await converting { cancellation in
+            try await self.handle.writeAsync(cancellation: cancellation)
         }
-        return ExpenseGroupWriter(writer)
+
+        return .init(writer)
     }
 
     /// Runs `body` with a write handle, and releases it when `body` returns or throws, so that no
@@ -162,10 +170,11 @@ public final class ExpenseGroup: Sendable {
     ///
     /// - Throws: As `write()` does, and what `body` throws.
     public func withWrite<Value>(_ body: (ExpenseGroupWriter) throws(EranosError) -> Value) throws(EranosError) -> Value {
-        let writer = try write()
+        let writer = try self.write()
         defer {
             writer.release()
         }
+
         return try body(writer)
     }
 
@@ -177,10 +186,11 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first, and what
     ///   `body` throws.
     public func withWrite<Value>(_ body: (ExpenseGroupWriter) async throws(EranosError) -> Value) async throws(EranosError) -> Value {
-        let writer = try await write()
+        let writer = try await self.write()
         defer {
             writer.release()
         }
+
         return try await body(writer)
     }
 
@@ -195,10 +205,11 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: As `read()` does, and what `body` throws.
     @_disfavoredOverload
     public func withRead<Value>(_ body: (ExpenseGroupReader) throws -> Value) throws -> Value {
-        let reader = try read()
+        let reader = try self.read()
         defer {
             reader.release()
         }
+
         return try body(reader)
     }
 
@@ -211,10 +222,11 @@ public final class ExpenseGroup: Sendable {
     ///   `body` throws.
     @_disfavoredOverload
     public func withRead<Value>(_ body: (ExpenseGroupReader) async throws -> Value) async throws -> Value {
-        let reader = try await read()
+        let reader = try await self.read()
         defer {
             reader.release()
         }
+
         return try await body(reader)
     }
 
@@ -224,10 +236,11 @@ public final class ExpenseGroup: Sendable {
     /// - Throws: As `write()` does, and what `body` throws.
     @_disfavoredOverload
     public func withWrite<Value>(_ body: (ExpenseGroupWriter) throws -> Value) throws -> Value {
-        let writer = try write()
+        let writer = try self.write()
         defer {
             writer.release()
         }
+
         return try body(writer)
     }
 
@@ -240,10 +253,11 @@ public final class ExpenseGroup: Sendable {
     ///   `body` throws.
     @_disfavoredOverload
     public func withWrite<Value>(_ body: (ExpenseGroupWriter) async throws -> Value) async throws -> Value {
-        let writer = try await write()
+        let writer = try await self.write()
         defer {
             writer.release()
         }
+
         return try await body(writer)
     }
 }

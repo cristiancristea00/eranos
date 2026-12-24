@@ -3,9 +3,9 @@
 // import, over the code UniFFI generates from the library and the library
 // itself, an XCFramework that `cargo xtask` builds.
 
-import PackageDescription
+private import PackageDescription
 
-let package = Package(
+private let package = Package(
     name: "Eranos",
     platforms: [
         .iOS(.v17),
@@ -27,7 +27,13 @@ let package = Package(
         .target(name: "EranosGenerated", dependencies: ["EranosFFI"]),
         .target(name: "Eranos", dependencies: ["EranosGenerated"]),
         // The tests build values of the generated code, to convert every one the library can
-        // send and to reach the fallbacks for values it never sends.
-        .testTarget(name: "EranosTests", dependencies: ["Eranos", "EranosGenerated"])
+        // send and to reach the fallbacks for values it never sends. The entry point SwiftPM
+        // generates for them imports Testing without an access level, which the compiler refuses
+        // beside the tests' `private import` unless an import without one is internal.
+        .testTarget(
+            name: "EranosTests",
+            dependencies: ["Eranos", "EranosGenerated"],
+            swiftSettings: [.enableUpcomingFeature("InternalImportsByDefault")]
+        )
     ]
 )

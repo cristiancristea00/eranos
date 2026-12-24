@@ -1,216 +1,216 @@
 // The rows of the tour's tables: a type for each table of the Rust example, with its headings and its column order.
 
-import Eranos
-import Report
+internal import Eranos
+private import Report
 
-struct DetailRow: TableRow {
-    static let headers = ["Detail", "Value"]
+internal struct DetailRow: TableRow {
+    internal static let headers = ["Detail", "Value"]
 
-    let detail: String
-    let value: String
+    internal let detail: String
+    internal let value: String
 
-    var cells: [String] {
-        [detail, value]
+    internal var cells: [String] {
+        [self.detail, self.value]
     }
 }
 
-struct MemberRow: TableRow {
-    static let headers = ["Member", "Email", "Phone", "Accounts"]
+internal struct MemberRow: TableRow {
+    internal static let headers = ["Member", "Email", "Phone", "Accounts"]
 
-    let name: String
-    let email: String
-    let phone: String
-    let accounts: String
+    internal let name: String
+    internal let email: String
+    internal let phone: String
+    internal let accounts: String
 
-    var cells: [String] {
-        [name, email, phone, accounts]
+    internal var cells: [String] {
+        [self.name, self.email, self.phone, self.accounts]
     }
 }
 
-struct CheckRow: TableRow {
-    static let headers = ["Input", "Checked as", "Result"]
+internal struct CheckRow: TableRow {
+    internal static let headers = ["Input", "Checked as", "Result"]
 
-    let input: String
-    let kind: String
-    let result: String
+    internal let input: String
+    internal let kind: String
+    internal let result: String
 
-    var cells: [String] {
-        [input, kind, result]
+    internal var cells: [String] {
+        [self.input, self.kind, self.result]
     }
 }
 
-struct RefusalRow: TableRow {
-    static let headers = ["Change", "Refused with"]
+internal struct RefusalRow: TableRow {
+    internal static let headers = ["Change", "Refused with"]
 
-    let change: String
-    let error: String
+    internal let change: String
+    internal let error: String
 
-    var cells: [String] {
-        [change, error]
+    internal var cells: [String] {
+        [self.change, self.error]
     }
 }
 
-struct ShareRow: TableRow {
-    static let headers = ["Expense", "Split", "Member", "Paid", "Consumed"]
+internal struct ShareRow: TableRow {
+    internal static let headers = ["Expense", "Split", "Member", "Paid", "Consumed"]
 
-    let expense: String
-    let how: String
-    let members: String
-    let paid: String
-    let consumed: String
+    internal let expense: String
+    internal let how: String
+    internal let members: String
+    internal let paid: String
+    internal let consumed: String
 
-    var cells: [String] {
-        [expense, how, members, paid, consumed]
+    internal var cells: [String] {
+        [self.expense, self.how, self.members, self.paid, self.consumed]
     }
 }
 
-struct ItemRow: TableRow {
-    static let headers = ["Item", "Shared by", "Quantity", "Unit price", "Line total"]
+internal struct ItemRow: TableRow {
+    internal static let headers = ["Item", "Shared by", "Quantity", "Unit price", "Line total"]
 
-    let name: String
-    let sharedBy: String
-    let quantity: Quantity
-    let unitPrice: Money
-    let lineTotal: Money
+    internal let name: String
+    internal let sharedBy: String
+    internal let quantity: Quantity
+    internal let unitPrice: Money
+    internal let lineTotal: Money
 
-    var cells: [String] {
-        [name, sharedBy, "\(quantity)", "\(unitPrice)", "\(lineTotal)"]
+    internal var cells: [String] {
+        [self.name, self.sharedBy, "\(self.quantity)", "\(self.unitPrice)", "\(self.lineTotal)"]
     }
 }
 
-struct EntryRow: TableRow {
-    static let headers = ["Entry", "Paid by", "Entered as", "Rate", "In the group currency"]
+internal struct EntryRow: TableRow {
+    internal static let headers = ["Entry", "Paid by", "Entered as", "Rate", "In the group currency"]
 
-    let name: String
-    let payer: String
-    let original: Money
-    let rate: ExchangeRate
-    let converted: Money
+    internal let name: String
+    internal let payer: String
+    internal let original: Money
+    internal let rate: ExchangeRate
+    internal let converted: Money
 
-    var cells: [String] {
-        [name, payer, "\(original)", "\(rate)", "\(converted)"]
+    internal var cells: [String] {
+        [self.name, self.payer, "\(self.original)", "\(self.rate)", "\(self.converted)"]
     }
 }
 
-struct EditRow: TableRow {
-    static let headers = ["Entry", "Edit"]
+internal struct EditRow: TableRow {
+    internal static let headers = ["Entry", "Edit"]
 
-    let entry: String
-    let edit: String
+    internal let entry: String
+    internal let edit: String
 
-    var cells: [String] {
-        [entry, edit]
+    internal var cells: [String] {
+        [self.entry, self.edit]
     }
 }
 
-struct BalanceRow: TableRow {
-    static let headers = ["Member", "Paid", "Consumed", "Sent", "Received", "Balance"]
+internal struct BalanceRow: TableRow {
+    internal static let headers = ["Member", "Paid", "Consumed", "Sent", "Received", "Balance"]
 
-    let name: String
-    let paid: Money
-    let consumed: Money
-    let sent: Money
-    let received: Money
-    let balance: Balance
+    internal let name: String
+    internal let paid: Money
+    internal let consumed: Money
+    internal let sent: Money
+    internal let received: Money
+    internal let balance: Balance
 
-    var cells: [String] {
-        [name, "\(paid)", "\(consumed)", "\(sent)", "\(received)", "\(balance)"]
+    internal var cells: [String] {
+        [self.name, "\(self.paid)", "\(self.consumed)", "\(self.sent)", "\(self.received)", "\(self.balance)"]
     }
 }
 
-struct StatusRow: TableRow {
-    static let headers = ["Member", "Status", "Balance"]
+internal struct StatusRow: TableRow {
+    internal static let headers = ["Member", "Status", "Balance"]
 
-    let name: String
-    let status: String
-    let balance: Balance
+    internal let name: String
+    internal let status: String
+    internal let balance: Balance
 
-    var cells: [String] {
-        [name, status, "\(balance)"]
+    internal var cells: [String] {
+        [self.name, self.status, "\(self.balance)"]
     }
 }
 
-struct CategoryRow: TableRow {
-    static let headers = ["Category", "Expenses", "Total"]
+internal struct CategoryRow: TableRow {
+    internal static let headers = ["Category", "Expenses", "Total"]
 
-    let name: String
-    let expenses: Int
-    let total: Money
+    internal let name: String
+    internal let expenses: Int
+    internal let total: Money
 
-    var cells: [String] {
-        [name, "\(expenses)", "\(total)"]
+    internal var cells: [String] {
+        [self.name, "\(self.expenses)", "\(self.total)"]
     }
 }
 
-struct MemberCategoryRow: TableRow {
-    static let headers = ["Member", "Food", "Lodging", "Getting around", "Uncategorised"]
+internal struct MemberCategoryRow: TableRow {
+    internal static let headers = ["Member", "Food", "Lodging", "Getting around", "Uncategorised"]
 
-    let name: String
-    let food: Money
-    let lodging: Money
-    let transport: Money
-    let uncategorised: Money
+    internal let name: String
+    internal let food: Money
+    internal let lodging: Money
+    internal let transport: Money
+    internal let uncategorised: Money
 
-    var cells: [String] {
-        [name, "\(food)", "\(lodging)", "\(transport)", "\(uncategorised)"]
+    internal var cells: [String] {
+        [self.name, "\(self.food)", "\(self.lodging)", "\(self.transport)", "\(self.uncategorised)"]
     }
 }
 
-struct StrategyRow: TableRow {
-    static let headers = ["Strategy", "Computed by", "Payments"]
+internal struct StrategyRow: TableRow {
+    internal static let headers = ["Strategy", "Computed by", "Payments"]
 
-    let strategy: String
-    let computedBy: String
-    let payments: Int
+    internal let strategy: String
+    internal let computedBy: String
+    internal let payments: Int
 
-    var cells: [String] {
-        [strategy, computedBy, "\(payments)"]
+    internal var cells: [String] {
+        [self.strategy, self.computedBy, "\(self.payments)"]
     }
 }
 
-struct PaymentRow: TableRow {
-    static let headers = ["From", "To", "Amount"]
+internal struct PaymentRow: TableRow {
+    internal static let headers = ["From", "To", "Amount"]
 
-    let sender: String
-    let receiver: String
-    let amount: Money
+    internal let sender: String
+    internal let receiver: String
+    internal let amount: Money
 
-    var cells: [String] {
-        [sender, receiver, "\(amount)"]
+    internal var cells: [String] {
+        [self.sender, self.receiver, "\(self.amount)"]
     }
 }
 
-struct LoadRow: TableRow {
-    static let headers = ["Change to the file", "Message"]
+internal struct LoadRow: TableRow {
+    internal static let headers = ["Change to the file", "Message"]
 
-    let change: String
-    let message: String
+    internal let change: String
+    internal let message: String
 
-    var cells: [String] {
-        [change, message]
+    internal var cells: [String] {
+        [self.change, self.message]
     }
 }
 
-struct CurrencyRow: TableRow {
-    static let headers = ["Code", "Name", "Numeric code", "Decimal places"]
+internal struct CurrencyRow: TableRow {
+    internal static let headers = ["Code", "Name", "Numeric code", "Decimal places"]
 
-    let code: String
-    let name: String
-    let numericCode: Int
-    let decimalPlaces: Int
+    internal let code: String
+    internal let name: String
+    internal let numericCode: Int
+    internal let decimalPlaces: Int
 
-    var cells: [String] {
-        [code, name, "\(numericCode)", "\(decimalPlaces)"]
+    internal var cells: [String] {
+        [self.code, self.name, "\(self.numericCode)", "\(self.decimalPlaces)"]
     }
 }
 
-struct ValueRow: TableRow {
-    static let headers = ["Input", "Result"]
+internal struct ValueRow: TableRow {
+    internal static let headers = ["Input", "Result"]
 
-    let input: String
-    let result: String
+    internal let input: String
+    internal let result: String
 
-    var cells: [String] {
-        [input, result]
+    internal var cells: [String] {
+        [self.input, self.result]
     }
 }

@@ -31,7 +31,7 @@ public enum Split: Hashable, Sendable, Codable {
         }
     }
 
-    var generated: EranosGenerated.Split {
+    internal var generated: EranosGenerated.Split {
         switch self {
         case let .equal(members):
             .equal(members: members.map(\.rawValue))
@@ -44,10 +44,10 @@ public enum Split: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ split: EranosGenerated.Split) {
+    internal init(_ split: EranosGenerated.Split) {
         switch split {
         case let .equal(members):
-            self = .equal(members.map { Member.ID(rawValue: $0) })
+            self = .equal(members.map { .init(rawValue: $0) })
         case let .parts(shares):
             self = .parts(shares.map(MemberParts.init))
         case let .percentages(shares):
@@ -66,8 +66,8 @@ public struct MemberAmount: Hashable, Sendable, Codable {
     /// The amount.
     public var amount: Money
 
-    var generated: EranosGenerated.MemberAmount {
-        .init(member: member.rawValue, amount: amount.generated)
+    fileprivate var generated: EranosGenerated.MemberAmount {
+        .init(member: self.member.rawValue, amount: self.amount.generated)
     }
 
     /// The share of `member`, who pays `amount`.
@@ -76,8 +76,8 @@ public struct MemberAmount: Hashable, Sendable, Codable {
         self.amount = amount
     }
 
-    init(_ share: EranosGenerated.MemberAmount) {
-        self.init(member: Member.ID(rawValue: share.member), amount: Money(share.amount))
+    fileprivate init(_ share: EranosGenerated.MemberAmount) {
+        self.init(member: .init(rawValue: share.member), amount: .init(share.amount))
     }
 }
 
@@ -89,8 +89,8 @@ public struct MemberParts: Hashable, Sendable, Codable {
     /// The member's parts.
     public var parts: Parts
 
-    var generated: EranosGenerated.MemberParts {
-        .init(member: member.rawValue, hundredths: parts.generated)
+    fileprivate var generated: EranosGenerated.MemberParts {
+        .init(member: self.member.rawValue, hundredths: self.parts.generated)
     }
 
     /// The share of `member`, who pays in proportion to `parts`.
@@ -99,8 +99,8 @@ public struct MemberParts: Hashable, Sendable, Codable {
         self.parts = parts
     }
 
-    init(_ share: EranosGenerated.MemberParts) {
-        self.init(member: Member.ID(rawValue: share.member), parts: Parts(known: share.hundredths))
+    fileprivate init(_ share: EranosGenerated.MemberParts) {
+        self.init(member: .init(rawValue: share.member), parts: .init(known: share.hundredths))
     }
 }
 
@@ -112,8 +112,8 @@ public struct MemberPercentage: Hashable, Sendable, Codable {
     /// The member's percentage.
     public var percentage: Percentage
 
-    var generated: EranosGenerated.MemberPercentage {
-        .init(member: member.rawValue, basisPoints: percentage.generated)
+    fileprivate var generated: EranosGenerated.MemberPercentage {
+        .init(member: self.member.rawValue, basisPoints: self.percentage.generated)
     }
 
     /// The share of `member`, who pays `percentage`.
@@ -122,7 +122,7 @@ public struct MemberPercentage: Hashable, Sendable, Codable {
         self.percentage = percentage
     }
 
-    init(_ share: EranosGenerated.MemberPercentage) {
-        self.init(member: Member.ID(rawValue: share.member), percentage: Percentage(known: share.basisPoints))
+    fileprivate init(_ share: EranosGenerated.MemberPercentage) {
+        self.init(member: .init(rawValue: share.member), percentage: .init(known: share.basisPoints))
     }
 }

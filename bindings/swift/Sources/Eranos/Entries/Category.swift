@@ -16,8 +16,8 @@ public struct Category: Hashable, Sendable, Identifiable, Codable {
     /// The name, which no other category of the group shares.
     public var name: String
 
-    var generated: EranosGenerated.Category {
-        .init(id: id.rawValue, name: name)
+    internal var generated: EranosGenerated.Category {
+        .init(id: self.id.rawValue, name: self.name)
     }
 
     /// A category called `name`, under `id`, which the app gives: its own, or one
@@ -33,8 +33,8 @@ public struct Category: Hashable, Sendable, Identifiable, Codable {
         self.init(id: .generate(), name: name)
     }
 
-    init(_ category: EranosGenerated.Category) {
-        self.init(id: ID(rawValue: category.id), name: category.name)
+    internal init(_ category: EranosGenerated.Category) {
+        self.init(id: .init(rawValue: category.id), name: category.name)
     }
 }
 
@@ -49,6 +49,6 @@ public extension Identifier where Entity == Category {
     /// expense is in until it is given another: the text of the nil UUID,
     /// `00000000-0000-0000-0000-000000000000`.
     static var uncategorised: Self {
-        Self(rawValue: uncategorisedText)
+        .init(rawValue: uncategorisedText)
     }
 }

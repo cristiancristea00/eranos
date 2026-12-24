@@ -1,4 +1,4 @@
-internal import EranosGenerated
+private import EranosGenerated
 
 /// How many units a line of a bill counts: a positive decimal with four decimal places, 0.452 kg
 /// as 4 520 ten-thousandths.
@@ -11,14 +11,14 @@ public struct Quantity: Hashable, Sendable, Comparable, Codable, CustomStringCon
     // One unit is 10 000 ten-thousandths, the scale of every quantity the core's records hold;
     // the core has no helper that answers it.
     /// One unit, 10 000 ten-thousandths: the quantity of an item that is not given another.
-    public static let one = Self(known: 10_000)
+    public static let one: Self = .init(known: 10_000)
 
     /// The quantity in ten-thousandths: 15 000 for 1.5.
     public let tenThousandths: Int64
 
     /// The quantity as the library writes it, without trailing zeros: "0.452", "1.5", or "3".
     public var description: String {
-        EranosGenerated.quantityFormat(tenThousandths: tenThousandths)
+        EranosGenerated.quantityFormat(tenThousandths: self.tenThousandths)
     }
 
     /// The quantity of `tenThousandths` ten-thousandths of a unit.
@@ -35,7 +35,7 @@ public struct Quantity: Hashable, Sendable, Comparable, Codable, CustomStringCon
     /// - Throws: ``EranosError/money(_:detail:)`` with ``MoneyFailure/invalidQuantity`` for a
     ///   number that is not positive, and for one whose ten-thousandths do not fit an `Int64`.
     public init(whole units: Int64) throws(EranosError) {
-        tenThousandths = try converting { try EranosGenerated.quantityFromWhole(units: units) }
+        self.tenThousandths = try converting { try EranosGenerated.quantityFromWhole(units: units) }
     }
 
     /// The quantity written `text`: "2", "1.5", or "0.452".
@@ -44,7 +44,7 @@ public struct Quantity: Hashable, Sendable, Comparable, Codable, CustomStringCon
     ///   that is not a positive decimal with at most four decimal places, without a sign or an
     ///   exponent, and for a quantity whose ten-thousandths do not fit an `Int64`.
     public init(parsing text: String) throws(EranosError) {
-        tenThousandths = try converting { try EranosGenerated.quantityParse(text: text) }
+        self.tenThousandths = try converting { try EranosGenerated.quantityParse(text: text) }
     }
 
     /// The quantity of the double `value`: 0.45205 is 0.4521.
@@ -57,11 +57,11 @@ public struct Quantity: Hashable, Sendable, Comparable, Codable, CustomStringCon
     ///   infinities, and ``MoneyFailure/invalidQuantity`` for a value that rounds to zero or below,
     ///   as 0.00004 does, and one whose ten-thousandths do not fit an `Int64`.
     public init(_ value: Double) throws(EranosError) {
-        tenThousandths = try converting { try EranosGenerated.quantityFromF64(value: value) }
+        self.tenThousandths = try converting { try EranosGenerated.quantityFromF64(value: value) }
     }
 
     /// The quantity of `tenThousandths`, a number the library gave.
-    init(known tenThousandths: Int64) {
+    internal init(known tenThousandths: Int64) {
         self.tenThousandths = tenThousandths
     }
 
@@ -71,13 +71,13 @@ public struct Quantity: Hashable, Sendable, Comparable, Codable, CustomStringCon
     ///   positive.
     public init(from decoder: any Decoder) throws {
         let tenThousandths = try decoder.singleValueContainer().decode(Int64.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(tenThousandths: tenThousandths) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(tenThousandths: tenThousandths) }
     }
 
     /// Writes the ten-thousandths to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(tenThousandths)
+        try container.encode(self.tenThousandths)
     }
 
     /// Whether `left` is less than `right`.

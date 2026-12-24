@@ -4,9 +4,9 @@
 // between tasks. Every section checks its key numbers. The port of the Rust example `grand_tour`, which prints the
 // same report.
 
-import Eranos
+private import Eranos
 
-func main() async throws(EranosError) {
+private func main() async throws(EranosError) {
     print("Lisbon and Porto: a grand tour of eranos")
     print("════════════════════════════════════════")
     print("""
@@ -14,10 +14,12 @@ func main() async throws(EranosError) {
         section below uses another part of the library, from creating the group to saving
         it, and checks its key numbers.
         """)
+
     let group = try theGroup()
     let people = try members(group)
     let categories = try addCategories(group)
     let seafood = try expenses(group, people, categories)
+
     try anotherCurrency(group, people, categories)
     try edits(group, people, categories, seafood)
     try comingsAndGoings(group, people)

@@ -31,15 +31,15 @@ public struct Transfer: Hashable, Sendable, Identifiable, Codable {
     /// A note on the transfer.
     public var note: String?
 
-    var generated: EranosGenerated.Transfer {
+    internal var generated: EranosGenerated.Transfer {
         .init(
-            id: id.rawValue,
-            sender: sender.rawValue,
-            receiver: receiver.rawValue,
-            cost: cost.generated,
-            date: date.generated,
-            time: time?.generated,
-            note: note
+            id: self.id.rawValue,
+            sender: self.sender.rawValue,
+            receiver: self.receiver.rawValue,
+            cost: self.cost.generated,
+            date: self.date.generated,
+            time: self.time?.generated,
+            note: self.note
         )
     }
 
@@ -92,13 +92,13 @@ public struct Transfer: Hashable, Sendable, Identifiable, Codable {
         self.init(id: .generate(), payment: payment, date: date, time: time, note: note)
     }
 
-    init(_ transfer: EranosGenerated.Transfer) {
+    internal init(_ transfer: EranosGenerated.Transfer) {
         self.init(
-            id: ID(rawValue: transfer.id),
-            sender: Member.ID(rawValue: transfer.sender),
-            receiver: Member.ID(rawValue: transfer.receiver),
-            cost: Cost(transfer.cost),
-            date: CalendarDate(transfer.date),
+            id: .init(rawValue: transfer.id),
+            sender: .init(rawValue: transfer.sender),
+            receiver: .init(rawValue: transfer.receiver),
+            cost: .init(transfer.cost),
+            date: .init(transfer.date),
             time: transfer.time.map(TimeOfDay.init),
             note: transfer.note
         )

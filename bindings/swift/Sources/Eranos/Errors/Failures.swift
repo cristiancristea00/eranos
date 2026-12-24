@@ -16,12 +16,12 @@ public enum PaymentAccountFailure: Sendable, Hashable {
 }
 
 extension PaymentAccountFailure {
-    init(_ failure: EranosGenerated.PaymentAccountFailure) {
+    internal init(_ failure: EranosGenerated.PaymentAccountFailure) {
         switch failure {
         case .emptyName:
             self = .emptyName
         case let .invalidIban(reason):
-            self = .invalidIBAN(IBANReason(reason))
+            self = .invalidIBAN(.init(reason))
         case .emptyUsername:
             self = .emptyUsername
         }
@@ -38,7 +38,7 @@ public enum CalendarFailure: Sendable, Hashable {
 }
 
 extension CalendarFailure {
-    init(_ failure: EranosGenerated.CalendarFailure) {
+    internal init(_ failure: EranosGenerated.CalendarFailure) {
         switch failure {
         case .invalidDate:
             self = .invalidDate
@@ -55,7 +55,7 @@ public enum CategoryFailure: Sendable, Hashable {
 }
 
 extension CategoryFailure {
-    init(_ failure: EranosGenerated.CategoryFailure) {
+    internal init(_ failure: EranosGenerated.CategoryFailure) {
         switch failure {
         case .emptyName:
             self = .emptyName
@@ -75,7 +75,7 @@ public enum ContactFailure: Sendable, Hashable {
 }
 
 extension ContactFailure {
-    init(_ failure: EranosGenerated.ContactFailure) {
+    internal init(_ failure: EranosGenerated.ContactFailure) {
         switch failure {
         case .invalidEmail:
             self = .invalidEmail
@@ -137,30 +137,30 @@ public enum ExpenseFailure: Sendable, Hashable {
 }
 
 extension ExpenseFailure {
-    init(_ failure: EranosGenerated.ExpenseFailure) {
+    internal init(_ failure: EranosGenerated.ExpenseFailure) {
         switch failure {
         case .emptyName:
             self = .emptyName
         case .nonPositiveAmount:
             self = .nonPositiveAmount
         case let .currencyMismatch(expected, found):
-            self = .currencyMismatch(expected: CurrencyCode(expected), found: CurrencyCode(found))
+            self = .currencyMismatch(expected: .init(expected), found: .init(found))
         case .emptySplit:
             self = .emptySplit
         case let .duplicateMember(member):
-            self = .duplicateMember(Member.ID(rawValue: member))
+            self = .duplicateMember(.init(rawValue: member))
         case let .nonPositiveShare(member):
-            self = .nonPositiveShare(Member.ID(rawValue: member))
+            self = .nonPositiveShare(.init(rawValue: member))
         case let .amountsDoNotAddUp(expected, actual):
-            self = .amountsDoNotAddUp(expected: Money(expected), actual: Money(actual))
+            self = .amountsDoNotAddUp(expected: .init(expected), actual: .init(actual))
         case let .percentagesDoNotAddUp(totalBasisPoints):
-            self = .percentagesDoNotAddUp(totalBasisPoints: Int(totalBasisPoints))
+            self = .percentagesDoNotAddUp(totalBasisPoints: .init(totalBasisPoints))
         case .noItems:
             self = .noItems
         case .emptyItemName:
             self = .emptyItemName
         case let .itemsDoNotAddUp(expected, actual):
-            self = .itemsDoNotAddUp(expected: Money(expected), actual: Money(actual))
+            self = .itemsDoNotAddUp(expected: .init(expected), actual: .init(actual))
         case .negativeDiscount:
             self = .negativeDiscount
         case .discountAboveHundredPercent:
@@ -239,42 +239,42 @@ public enum ExpenseGroupFailure: Sendable, Hashable {
 }
 
 extension ExpenseGroupFailure {
-    init(_ failure: EranosGenerated.ExpenseGroupFailure) {
+    internal init(_ failure: EranosGenerated.ExpenseGroupFailure) {
         switch failure {
         case let .unsupportedFormat(format):
-            self = .unsupportedFormat(format: Int(format))
+            self = .unsupportedFormat(format: .init(format))
         case .emptyName:
             self = .emptyName
         case let .missingExchangeRate(currency):
-            self = .missingExchangeRate(CurrencyCode(currency))
+            self = .missingExchangeRate(.init(currency))
         case .unexpectedExchangeRate:
             self = .unexpectedExchangeRate
         case let .duplicateExchangeRate(currency):
-            self = .duplicateExchangeRate(CurrencyCode(currency))
+            self = .duplicateExchangeRate(.init(currency))
         case let .duplicateMember(member):
-            self = .duplicateMember(Member.ID(rawValue: member))
+            self = .duplicateMember(.init(rawValue: member))
         case let .unknownMember(member):
-            self = .unknownMember(Member.ID(rawValue: member))
+            self = .unknownMember(.init(rawValue: member))
         case let .archivedMember(member):
-            self = .archivedMember(Member.ID(rawValue: member))
+            self = .archivedMember(.init(rawValue: member))
         case let .memberInUse(member, expenses, transfers):
-            self = .memberInUse(member: Member.ID(rawValue: member), expenses: expenses.map { Expense.ID(rawValue: $0) }, transfers: transfers.map { Transfer.ID(rawValue: $0) })
+            self = .memberInUse(member: .init(rawValue: member), expenses: expenses.map { .init(rawValue: $0) }, transfers: transfers.map { .init(rawValue: $0) })
         case let .duplicateCategory(category):
-            self = .duplicateCategory(Category.ID(rawValue: category))
+            self = .duplicateCategory(.init(rawValue: category))
         case let .duplicateCategoryName(existing):
-            self = .duplicateCategoryName(Category.ID(rawValue: existing))
+            self = .duplicateCategoryName(.init(rawValue: existing))
         case let .unknownCategory(category):
-            self = .unknownCategory(Category.ID(rawValue: category))
+            self = .unknownCategory(.init(rawValue: category))
         case .builtInCategory:
             self = .builtInCategory
         case let .duplicateExpense(expense):
-            self = .duplicateExpense(Expense.ID(rawValue: expense))
+            self = .duplicateExpense(.init(rawValue: expense))
         case let .unknownExpense(expense):
-            self = .unknownExpense(Expense.ID(rawValue: expense))
+            self = .unknownExpense(.init(rawValue: expense))
         case let .duplicateTransfer(transfer):
-            self = .duplicateTransfer(Transfer.ID(rawValue: transfer))
+            self = .duplicateTransfer(.init(rawValue: transfer))
         case let .unknownTransfer(transfer):
-            self = .unknownTransfer(Transfer.ID(rawValue: transfer))
+            self = .unknownTransfer(.init(rawValue: transfer))
         case .busy:
             self = .busy
         case .overflow:
@@ -299,7 +299,7 @@ public enum IDFailure: Sendable, Hashable {
 }
 
 extension IDFailure {
-    init(_ failure: EranosGenerated.IdFailure) {
+    internal init(_ failure: EranosGenerated.IdFailure) {
         switch failure {
         case .empty:
             self = .empty
@@ -320,7 +320,7 @@ public enum LanguageFailure: Sendable, Hashable {
 }
 
 extension LanguageFailure {
-    init(_ failure: EranosGenerated.LanguageFailure) {
+    internal init(_ failure: EranosGenerated.LanguageFailure) {
         switch failure {
         case .invalidLanguage:
             self = .invalidLanguage
@@ -335,7 +335,7 @@ public enum MemberFailure: Sendable, Hashable {
 }
 
 extension MemberFailure {
-    init(_ failure: EranosGenerated.MemberFailure) {
+    internal init(_ failure: EranosGenerated.MemberFailure) {
         switch failure {
         case .emptyFirstName:
             self = .emptyFirstName
@@ -379,14 +379,14 @@ public enum MoneyFailure: Sendable, Hashable {
 }
 
 extension MoneyFailure {
-    init(_ failure: EranosGenerated.MoneyFailure) {
+    internal init(_ failure: EranosGenerated.MoneyFailure) {
         switch failure {
         case .invalidAmount:
             self = .invalidAmount
         case let .tooManyDecimals(currency, allowed):
-            self = .tooManyDecimals(currency: CurrencyCode(currency), allowed: Int(allowed))
+            self = .tooManyDecimals(currency: .init(currency), allowed: .init(allowed))
         case let .currencyMismatch(left, right):
-            self = .currencyMismatch(left: CurrencyCode(left), right: CurrencyCode(right))
+            self = .currencyMismatch(left: .init(left), right: .init(right))
         case .unknownCurrency:
             self = .unknownCurrency
         case .invalidExchangeRate:
@@ -413,10 +413,10 @@ public enum SettlementFailure: Sendable, Hashable {
 }
 
 extension SettlementFailure {
-    init(_ failure: EranosGenerated.SettlementFailure) {
+    internal init(_ failure: EranosGenerated.SettlementFailure) {
         switch failure {
         case let .outOfMemory(balances):
-            self = .outOfMemory(balances: Int(balances))
+            self = .outOfMemory(balances: .init(balances))
         }
     }
 }
@@ -431,7 +431,7 @@ public enum TransferFailure: Sendable, Hashable {
 }
 
 extension TransferFailure {
-    init(_ failure: EranosGenerated.TransferFailure) {
+    internal init(_ failure: EranosGenerated.TransferFailure) {
         switch failure {
         case .sameMember:
             self = .sameMember
@@ -464,7 +464,7 @@ public enum IBANReason: Sendable, Hashable {
     case invalidChecksum
 }
 
-extension IBANReason {
+private extension IBANReason {
     init(_ reason: EranosGenerated.IbanReason) {
         switch reason {
         case .invalidCharacter:
@@ -474,7 +474,7 @@ extension IBANReason {
         case .unknownCountry:
             self = .unknownCountry
         case let .wrongLength(expected, found):
-            self = .wrongLength(expected: Int(expected), found: Int(found))
+            self = .wrongLength(expected: .init(expected), found: .init(found))
         case .invalidStructure:
             self = .invalidStructure
         case .invalidChecksum:
@@ -498,7 +498,7 @@ public enum MismatchedField: Sendable, Hashable {
 }
 
 extension MismatchedField {
-    init(_ field: EranosGenerated.MismatchedField) {
+    internal init(_ field: EranosGenerated.MismatchedField) {
         switch field {
         case .ibanCountryCode:
             self = .ibanCountryCode

@@ -21,7 +21,7 @@ public extension Money {
     /// The decimal holds the minor units with as many decimal places as the currency has, so it
     /// is exact.
     var decimalValue: Decimal {
-        Decimal(sign: 0 > minorUnits ? .minus : .plus, exponent: -currency.decimalPlaces, significand: Decimal(minorUnits.magnitude))
+        .init(sign: 0 > self.minorUnits ? .minus : .plus, exponent: -self.currency.decimalPlaces, significand: Decimal(self.minorUnits.magnitude))
     }
 }
 
@@ -35,12 +35,13 @@ public extension CalendarDate {
         guard let year = components.year, let month = components.month, let day = components.day else {
             throw invalidDate()
         }
+
         try self.init(year: year, month: month, day: day)
     }
 
     /// The date's year, month, and day, as the components of a date with no calendar or time zone.
     var dateComponents: DateComponents {
-        DateComponents(year: year, month: month, day: day)
+        .init(year: self.year, month: self.month, day: self.day)
     }
 }
 
@@ -53,11 +54,12 @@ public extension TimeOfDay {
         guard let hour = components.hour, let minute = components.minute else {
             throw invalidTime()
         }
+
         try self.init(hour: hour, minute: minute)
     }
 
     /// The time's hour and minute, as the components of a time with no calendar or time zone.
     var dateComponents: DateComponents {
-        DateComponents(hour: hour, minute: minute)
+        .init(hour: self.hour, minute: self.minute)
     }
 }

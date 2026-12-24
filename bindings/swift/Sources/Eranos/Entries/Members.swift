@@ -28,14 +28,14 @@ public struct Member: Hashable, Sendable, Identifiable, Codable {
     /// Where the member can be paid, in the order they were given.
     public var accounts: [PaymentAccount]
 
-    var generated: EranosGenerated.Member {
+    internal var generated: EranosGenerated.Member {
         .init(
-            id: id.rawValue,
-            firstName: firstName,
-            lastName: lastName,
-            email: email?.description,
-            phone: phone?.generated,
-            accounts: accounts.map(\.generated)
+            id: self.id.rawValue,
+            firstName: self.firstName,
+            lastName: self.lastName,
+            email: self.email?.description,
+            phone: self.phone?.generated,
+            accounts: self.accounts.map(\.generated)
         )
     }
 
@@ -77,13 +77,13 @@ public struct Member: Hashable, Sendable, Identifiable, Codable {
         )
     }
 
-    init(_ member: EranosGenerated.Member) {
+    internal init(_ member: EranosGenerated.Member) {
         self.init(
-            id: ID(rawValue: member.id),
+            id: .init(rawValue: member.id),
             firstName: member.firstName,
             lastName: member.lastName,
-            email: member.email.map { Email(known: $0) },
-            phone: member.phone.map { PhoneNumber($0) },
+            email: member.email.map { .init(known: $0) },
+            phone: member.phone.map { .init($0) },
             accounts: member.accounts.map(PaymentAccount.init)
         )
     }
@@ -97,8 +97,8 @@ public struct PaymentAccount: Hashable, Sendable, Codable {
     /// The IBAN or the username.
     public var details: PaymentAccountDetails
 
-    var generated: EranosGenerated.PaymentAccount {
-        .init(name: name, details: details.generated)
+    fileprivate var generated: EranosGenerated.PaymentAccount {
+        .init(name: self.name, details: self.details.generated)
     }
 
     /// The account labelled `name`, at `details`.
@@ -107,8 +107,8 @@ public struct PaymentAccount: Hashable, Sendable, Codable {
         self.details = details
     }
 
-    init(_ account: EranosGenerated.PaymentAccount) {
-        self.init(name: account.name, details: PaymentAccountDetails(account.details))
+    fileprivate init(_ account: EranosGenerated.PaymentAccount) {
+        self.init(name: account.name, details: .init(account.details))
     }
 }
 
@@ -120,7 +120,7 @@ public enum PaymentAccountDetails: Hashable, Sendable, Codable {
     /// A username in a payment app.
     case username(Username)
 
-    var generated: EranosGenerated.PaymentAccountDetails {
+    internal var generated: EranosGenerated.PaymentAccountDetails {
         switch self {
         case let .iban(iban):
             .iban(iban: iban.description, countryCode: iban.countryCode)
@@ -129,12 +129,12 @@ public enum PaymentAccountDetails: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ details: EranosGenerated.PaymentAccountDetails) {
+    internal init(_ details: EranosGenerated.PaymentAccountDetails) {
         switch details {
         case let .iban(iban, countryCode):
-            self = .iban(IBAN(EranosGenerated.Iban(iban: iban, countryCode: countryCode)))
+            self = .iban(.init(EranosGenerated.Iban(iban: iban, countryCode: countryCode)))
         case let .username(username):
-            self = .username(Username(known: username))
+            self = .username(.init(known: username))
         }
     }
 }

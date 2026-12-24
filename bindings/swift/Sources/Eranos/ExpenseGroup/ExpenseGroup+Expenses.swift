@@ -1,18 +1,18 @@
-internal import EranosGenerated
+private import EranosGenerated
 
 // The group's expenses.
 public extension ExpenseGroup {
     /// Every expense, in identifier order, which is creation order for generated identifiers.
     func expenses() -> [Expense] {
-        handle.expenses().map(Expense.init)
+        self.handle.expenses().map(Expense.init)
     }
 
     /// Every expense, in identifier order, which is creation order for generated identifiers.
     ///
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     func expenses() async throws(EranosError) -> [Expense] {
-        try await converting { [handle] cancellation in
-            try await handle.expensesAsync(cancellation: cancellation).map(Expense.init)
+        try await converting { cancellation in
+            try await self.handle.expensesAsync(cancellation: cancellation).map(Expense.init)
         }
     }
 
@@ -20,7 +20,7 @@ public extension ExpenseGroup {
     ///
     /// - Throws: ``EranosError/id(_:detail:)`` for an identifier that is not one.
     func expense(withID id: Expense.ID) throws(EranosError) -> Expense? {
-        try converting { try handle.expense(id: id.rawValue).map(Expense.init) }
+        try converting { try self.handle.expense(id: id.rawValue).map(Expense.init) }
     }
 
     /// The expense with the identifier `id`, if the group holds it.
@@ -28,8 +28,8 @@ public extension ExpenseGroup {
     /// - Throws: ``EranosError/id(_:detail:)`` for an identifier that is not one;
     ///   ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     func expense(withID id: Expense.ID) async throws(EranosError) -> Expense? {
-        try await converting { [handle] cancellation in
-            try await handle.expenseAsync(id: id.rawValue, cancellation: cancellation).map(Expense.init)
+        try await converting { cancellation in
+            try await self.handle.expenseAsync(id: id.rawValue, cancellation: cancellation).map(Expense.init)
         }
     }
 
@@ -38,7 +38,7 @@ public extension ExpenseGroup {
     ///
     /// - Throws: ``EranosError/id(_:detail:)`` for an identifier that is not one.
     func shares(of id: Expense.ID) throws(EranosError) -> ExpenseShares? {
-        try converting { try handle.expenseShares(id: id.rawValue).map(ExpenseShares.init) }
+        try converting { try self.handle.expenseShares(id: id.rawValue).map(ExpenseShares.init) }
     }
 
     /// How the expense with the identifier `id` divides, in the group currency, if the group holds
@@ -47,8 +47,8 @@ public extension ExpenseGroup {
     /// - Throws: ``EranosError/id(_:detail:)`` for an identifier that is not one;
     ///   ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     func shares(of id: Expense.ID) async throws(EranosError) -> ExpenseShares? {
-        try await converting { [handle] cancellation in
-            try await handle.expenseSharesAsync(id: id.rawValue, cancellation: cancellation).map(ExpenseShares.init)
+        try await converting { cancellation in
+            try await self.handle.expenseSharesAsync(id: id.rawValue, cancellation: cancellation).map(ExpenseShares.init)
         }
     }
 
@@ -61,7 +61,7 @@ public extension ExpenseGroup {
     ///   ``ExpenseGroupFailure/unknownMember(_:)``, or ``ExpenseGroupFailure/archivedMember(_:)``.
     @discardableResult
     func add(_ expense: Expense) throws(EranosError) -> Expense.ID {
-        try converting { Expense.ID(rawValue: try handle.addExpense(expense: expense.generated)) }
+        try converting { .init(rawValue: try self.handle.addExpense(expense: expense.generated)) }
     }
 
     /// Adds `expense` under its identifier, and returns the identifier.
@@ -74,8 +74,8 @@ public extension ExpenseGroup {
     ///   ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     @discardableResult
     func add(_ expense: Expense) async throws(EranosError) -> Expense.ID {
-        try await converting { [handle] cancellation in
-            Expense.ID(rawValue: try await handle.addExpenseAsync(expense: expense.generated, cancellation: cancellation))
+        try await converting { cancellation in
+            .init(rawValue: try await self.handle.addExpenseAsync(expense: expense.generated, cancellation: cancellation))
         }
     }
 
@@ -85,7 +85,7 @@ public extension ExpenseGroup {
     ///   an identifier the group does not hold, and the failures of adding one.
     @discardableResult
     func replace(_ expense: Expense) throws(EranosError) -> Expense {
-        try converting { Expense(try handle.replaceExpense(expense: expense.generated)) }
+        try converting { .init(try self.handle.replaceExpense(expense: expense.generated)) }
     }
 
     /// Replaces the expense that `expense` names by its identifier, and returns it as it was.
@@ -95,8 +95,8 @@ public extension ExpenseGroup {
     ///   ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     @discardableResult
     func replace(_ expense: Expense) async throws(EranosError) -> Expense {
-        try await converting { [handle] cancellation in
-            Expense(try await handle.replaceExpenseAsync(expense: expense.generated, cancellation: cancellation))
+        try await converting { cancellation in
+            .init(try await self.handle.replaceExpenseAsync(expense: expense.generated, cancellation: cancellation))
         }
     }
 
@@ -105,7 +105,7 @@ public extension ExpenseGroup {
     /// - Throws: ``EranosError/expenseGroup(_:detail:)`` with ``ExpenseGroupFailure/unknownExpense(_:)``.
     @discardableResult
     func remove(_ id: Expense.ID) throws(EranosError) -> Expense {
-        try converting { Expense(try handle.removeExpense(id: id.rawValue)) }
+        try converting { .init(try self.handle.removeExpense(id: id.rawValue)) }
     }
 
     /// Removes the expense with the identifier `id` and returns it.
@@ -114,8 +114,8 @@ public extension ExpenseGroup {
     ///   ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     @discardableResult
     func remove(_ id: Expense.ID) async throws(EranosError) -> Expense {
-        try await converting { [handle] cancellation in
-            Expense(try await handle.removeExpenseAsync(id: id.rawValue, cancellation: cancellation))
+        try await converting { cancellation in
+            .init(try await self.handle.removeExpenseAsync(id: id.rawValue, cancellation: cancellation))
         }
     }
 }

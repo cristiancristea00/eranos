@@ -1,18 +1,18 @@
-internal import EranosGenerated
+private import EranosGenerated
 
 // The group's totals and its settlements.
 public extension ExpenseGroup {
     /// The group's totals.
     var summary: Summary {
-        Summary(handle.summary())
+        .init(self.handle.summary())
     }
 
     /// The group's totals.
     ///
     /// - Throws: ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     func summary() async throws(EranosError) -> Summary {
-        try await converting { [handle] cancellation in
-            Summary(try await handle.summaryAsync(cancellation: cancellation))
+        try await converting { cancellation in
+            .init(try await self.handle.summaryAsync(cancellation: cancellation))
         }
     }
 
@@ -21,7 +21,7 @@ public extension ExpenseGroup {
     /// - Throws: ``EranosError/settlement(_:detail:)`` with ``SettlementFailure/outOfMemory(balances:)`` for
     ///   an exact plan of more open balances than the table fits.
     func settlement(by strategy: SettlementStrategy) throws(EranosError) -> SettlementPlan {
-        try converting { SettlementPlan(try handle.settlement(strategy: strategy.generated)) }
+        try converting { .init(try self.handle.settlement(strategy: strategy.generated)) }
     }
 
     /// The payments that settle every balance by `strategy`.
@@ -30,8 +30,8 @@ public extension ExpenseGroup {
     ///   ``SettlementFailure/outOfMemory(balances:)`` for an exact plan of more open balances than
     ///   the table fits; ``EranosError/cancelled(detail:)`` when the task is cancelled first.
     func settlement(by strategy: SettlementStrategy) async throws(EranosError) -> SettlementPlan {
-        try await converting { [handle] cancellation in
-            SettlementPlan(try await handle.settlementAsync(strategy: strategy.generated, cancellation: cancellation))
+        try await converting { cancellation in
+            .init(try await self.handle.settlementAsync(strategy: strategy.generated, cancellation: cancellation))
         }
     }
 }

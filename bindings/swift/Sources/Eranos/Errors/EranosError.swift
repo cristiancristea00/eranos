@@ -98,41 +98,41 @@ public enum EranosError: Error, Sendable, Hashable {
 extension EranosError: LocalizedError {
     /// The library's message.
     public var errorDescription: String? {
-        detail
+        self.detail
     }
 }
 
 extension EranosError {
-    init(_ error: EranosGenerated.EranosError) {
+    internal init(_ error: EranosGenerated.EranosError) {
         switch error {
         case let .Id(failure, detail):
-            self = .id(IDFailure(failure), detail: detail)
+            self = .id(.init(failure), detail: detail)
         case let .PaymentAccount(failure, detail):
-            self = .paymentAccount(PaymentAccountFailure(failure), detail: detail)
+            self = .paymentAccount(.init(failure), detail: detail)
         case let .Calendar(failure, detail):
-            self = .calendar(CalendarFailure(failure), detail: detail)
+            self = .calendar(.init(failure), detail: detail)
         case let .Category(failure, detail):
-            self = .category(CategoryFailure(failure), detail: detail)
+            self = .category(.init(failure), detail: detail)
         case let .Contact(failure, detail):
-            self = .contact(ContactFailure(failure), detail: detail)
+            self = .contact(.init(failure), detail: detail)
         case let .Money(failure, detail):
-            self = .money(MoneyFailure(failure), detail: detail)
+            self = .money(.init(failure), detail: detail)
         case let .Member(failure, detail):
-            self = .member(MemberFailure(failure), detail: detail)
+            self = .member(.init(failure), detail: detail)
         case let .Expense(failure, detail):
-            self = .expense(ExpenseFailure(failure), detail: detail)
+            self = .expense(.init(failure), detail: detail)
         case let .Settlement(failure, detail):
-            self = .settlement(SettlementFailure(failure), detail: detail)
+            self = .settlement(.init(failure), detail: detail)
         case let .Transfer(failure, detail):
-            self = .transfer(TransferFailure(failure), detail: detail)
+            self = .transfer(.init(failure), detail: detail)
         case let .ExpenseGroup(failure, detail):
-            self = .expenseGroup(ExpenseGroupFailure(failure), detail: detail)
+            self = .expenseGroup(.init(failure), detail: detail)
         case let .Language(failure, detail):
-            self = .language(LanguageFailure(failure), detail: detail)
+            self = .language(.init(failure), detail: detail)
         case let .MismatchedRecord(field, detail):
-            self = .mismatchedRecord(MismatchedField(field), detail: detail)
+            self = .mismatchedRecord(.init(field), detail: detail)
         case let .InvalidJson(line, column, detail):
-            self = .invalidJSON(line: Int(line), column: Int(column), detail: detail)
+            self = .invalidJSON(line: .init(line), column: .init(column), detail: detail)
         case let .Cancelled(detail):
             self = .cancelled(detail: detail)
         case let .Released(detail):

@@ -1,9 +1,9 @@
 // Sections 8 to 11 of the tour: the summary, removing a category, a new group currency, and settling up.
 
-import Eranos
-import Report
+internal import Eranos
+private import Report
 
-func summary(_ group: ExpenseGroup, _ people: People, _ categories: Categories) throws(EranosError) {
+internal func summary(_ group: ExpenseGroup, _ people: People, _ categories: Categories) throws(EranosError) {
     section("8. The summary")
     let summary = group.summary
     print("""
@@ -14,10 +14,12 @@ func summary(_ group: ExpenseGroup, _ people: People, _ categories: Categories) 
     print("The spending per category:")
     try printCategories(group)
     print("And each member's consumption per category:")
-    let zero = Money.zero(in: group.currency)
+
+    let zero: Money = .zero(in: group.currency)
     printTable(
         group.members().map { member in
             let total = { (category: Category.ID) in summary.memberCategoryTotal(of: member.id, in: category) }
+
             return MemberCategoryRow(
                 name: member.firstName,
                 food: total(categories.food),
@@ -31,28 +33,32 @@ func summary(_ group: ExpenseGroup, _ people: People, _ categories: Categories) 
 
     let member = { (id: Member.ID) in summary.member(withID: id) }
     let category = { (id: Category.ID) in summary.categoryTotal(of: id) }
+
     expect(try eur("1222.90"), summary.totalSpent, "the total spent")
     expect(try eur("890.00"), member(people.ana).paid, "what Ana paid")
     expect(try eur("140.00"), member(people.ana).received, "what Ana received")
     expect(try eur("20.00"), member(people.bob).sent, "what Bob sent")
-    expect(Balance.getsBack(try eur("12.55")), member(people.dan).balance, "Dan's balance")
-    expect(Balance.owes(try eur("42.60")), member(people.eva).balance, "Eva's balance")
+    expect(.getsBack(try eur("12.55")), member(people.dan).balance, "Dan's balance")
+    expect(.owes(try eur("42.60")), member(people.eva).balance, "Eva's balance")
     expect(try eur("174.40"), category(categories.food), "the food")
     expect(try eur("800.00"), category(categories.lodging), "the lodging")
     expect(try eur("188.50"), category(categories.transport), "the transport")
     expect(try eur("60.00"), category(.uncategorised), "the uncategorised spending")
+
     for totals in summary.members {
         let byCategory = summary.memberCategoryTotals.first { entry in entry.member == totals.member }?.totals ?? []
         expect(try sum(zero.currency, byCategory.map(\.total)), totals.share, "a member's consumption by category")
     }
+
     let net = try sum(zero.currency, summary.members.map(\.net))
     precondition(0 == net.minorUnits, "the balances add up to zero")
 }
 
-func removingACategory(_ group: ExpenseGroup, _ categories: Categories) throws(EranosError) {
+internal func removingACategory(_ group: ExpenseGroup, _ categories: Categories) throws(EranosError) {
     section("9. Removing a category")
     let removed = try group.remove(categories.transport)
-    let builtIn = Result { () throws(EranosError) in try group.remove(Category.ID.uncategorised) }
+    let builtIn: Result<Category, EranosError> = .init { () throws(EranosError) in try group.remove(Category.ID.uncategorised) }
+
     print("""
         Removing \(removed.name) moves its expenses to Uncategorised and the category
         totals with them; no balance changes. The built-in category cannot be removed:
@@ -63,19 +69,22 @@ func removingACategory(_ group: ExpenseGroup, _ categories: Categories) throws(E
     guard case .failure(.expenseGroup(.builtInCategory, _)) = builtIn else {
         preconditionFailure("the built-in category stays")
     }
+
     let transport = try group.category(withID: categories.transport)
     precondition(nil == transport, "Transport is removed")
     expect(try eur("248.50"), group.summary.categoryTotal(of: .uncategorised), "the uncategorised spending")
+
     let moved = group.expenses().allSatisfy { expense in expense.category != categories.transport }
     precondition(moved, "no expense is in Transport")
 }
 
-func newCurrency(_ group: ExpenseGroup, _ people: People) throws(EranosError) {
+internal func newCurrency(_ group: ExpenseGroup, _ people: People) throws(EranosError) {
     section("10. A new currency")
-    let euro = try CurrencyCode(code: "EUR")
-    let leu = try CurrencyCode(code: "RON")
-    let missing = Result { () throws(EranosError) in try group.changeCurrency(to: leu, rates: [:]) }
-    try group.changeCurrency(to: leu, rates: [euro: try ExchangeRate(parsing: "5")])
+    let euro: CurrencyCode = try .init(code: "EUR")
+    let leu: CurrencyCode = try .init(code: "RON")
+    let missing: Result<Void, EranosError> = .init { () throws(EranosError) in try group.changeCurrency(to: leu, rates: [:]) }
+
+    try group.changeCurrency(to: leu, rates: [euro: try .init(parsing: "5")])
     print("""
         Home again, the group moves its books to RON. The change needs a rate into RON
         for every other currency in use, here only EUR, or it is refused:
@@ -93,15 +102,16 @@ func newCurrency(_ group: ExpenseGroup, _ people: People) throws(EranosError) {
     guard case .failure(.expenseGroup(.missingExchangeRate(euro), _)) = missing else {
         preconditionFailure("the amounts in EUR need a rate")
     }
+
     let summary = group.summary
     expect(leu, group.currency, "the new currency")
     expect(try ron("6114.50"), summary.totalSpent, "the total spent in RON")
-    expect(Balance.getsBack(try ron("62.75")), summary.member(withID: people.dan).balance, "Dan's balance in RON")
-    expect(Balance.owes(try ron("213.00")), summary.member(withID: people.eva).balance, "Eva's balance in RON")
+    expect(.getsBack(try ron("62.75")), summary.member(withID: people.dan).balance, "Dan's balance in RON")
+    expect(.owes(try ron("213.00")), summary.member(withID: people.eva).balance, "Eva's balance in RON")
 }
 
 /// The name of `strategy` as the apps show it.
-func strategyName(_ strategy: SettlementStrategy) -> String {
+private func strategyName(_ strategy: SettlementStrategy) -> String {
     switch strategy {
     case .adaptive:
         "Adaptive"
@@ -114,23 +124,27 @@ func strategyName(_ strategy: SettlementStrategy) -> String {
     }
 }
 
-func settlingUp(_ group: ExpenseGroup) throws(EranosError) {
+internal func settlingUp(_ group: ExpenseGroup) throws(EranosError) {
     section("11. Settling up")
     var counts: [StrategyRow] = []
+
     for strategy in SettlementStrategy.allCases {
         let settlement = try group.settlement(by: strategy)
         // The group's open balances are well within the adaptive strategy's limit, so it settles
         // them exactly.
         let computedBy: SettlementStrategy = .adaptive == strategy ? .minimumTransfers : strategy
+
         precondition(computedBy == settlement.strategy, "a settlement names the strategy whose plan it is")
+
         counts.append(
-            StrategyRow(
+            .init(
                 strategy: strategyName(strategy),
                 computedBy: strategyName(settlement.strategy),
                 payments: settlement.payments.count
             )
         )
     }
+
     print("""
         Each strategy turns the balances into payments: the direct one pays back every
         pair's own debts, greedy pays the largest amounts first, the minimum one finds
@@ -138,22 +152,26 @@ func settlingUp(_ group: ExpenseGroup) throws(EranosError) {
         and greedy's beyond, naming the strategy whose plan it chose.
         """)
     printTable(counts, numbersFrom: 2)
+
     let plan = try group.settlement(by: .minimumTransfers)
     print("The group follows the minimum plan:")
     printTable(
         try plan.payments.map { payment throws(EranosError) in PaymentRow(sender: try name(group, payment.sender), receiver: try name(group, payment.receiver), amount: payment.amount) },
         numbersFrom: 2
     )
+
     for payment in plan.payments {
         _ = try group.add(Transfer(payment: payment, date: try october(7)))
     }
+
     print("Each payment, once made, is recorded as a transfer, and every balance is settled:")
     try printBalances(group)
 
     let greedy = try group.settlement(by: .greedy)
     precondition(greedy.payments.isEmpty, "nothing is left to pay")
     precondition(4 == plan.payments.count, "the minimum plan has four payments")
+
     for totals in group.summary.members {
-        precondition(Balance.settled == totals.balance, "every balance is settled")
+        precondition(.settled == totals.balance, "every balance is settled")
     }
 }

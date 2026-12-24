@@ -1,6 +1,6 @@
 // What every example prints its report with: the headings and the tables of the Rust examples.
 
-import Eranos
+public import Eranos
 
 /// Prints `title` with a double line under it, as an example opens.
 public func title(_ title: String) {
@@ -37,16 +37,20 @@ public func printTable<Row: TableRow>(_ rows: [Row], numbersFrom: Int) {
         (0..<(row.map(\.count).max() ?? 1)).map { index in
             "│" + row.indices.map { column in
                 let text = index < row[column].count ? row[column][index] : ""
-                let padding = String(repeating: " ", count: widths[column] - text.count)
+                let padding: String = .init(repeating: " ", count: widths[column] - text.count)
+
                 return " " + (numbersFrom <= column ? padding + text : text + padding) + " "
             }
             .joined(separator: "│") + "│"
         }
     }
+
     var output = [border("╭", "┬", "╮")] + lines(headings) + [border("├", "┼", "┤")]
+
     for row in body {
         output += lines(row)
     }
+
     output.append(border("╰", "┴", "╯"))
     print(output.joined(separator: "\n"))
 }

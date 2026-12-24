@@ -7,7 +7,7 @@ public struct Email: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The address, as entered but without surrounding whitespace.
     public var description: String {
-        text
+        self.text
     }
 
     /// The address `decoder` holds as its text.
@@ -15,13 +15,13 @@ public struct Email: Hashable, Sendable, Codable, CustomStringConvertible {
     /// - Throws: `DecodingError.dataCorrupted` with the library's refusal of the text.
     public init(from decoder: any Decoder) throws {
         let text = try decoder.singleValueContainer().decode(String.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(text) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(text) }
     }
 
     /// Writes the address's text to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(text)
+        try container.encode(self.text)
     }
 
     /// The address written `text`.
@@ -33,7 +33,7 @@ public struct Email: Hashable, Sendable, Codable, CustomStringConvertible {
     }
 
     /// The address the library wrote as `text`.
-    init(known text: String) {
+    internal init(known text: String) {
         self.text = text
     }
 }
@@ -53,11 +53,11 @@ public struct PhoneNumber: Hashable, Sendable, Codable, CustomStringConvertible 
 
     /// The number in international form: "+40 712 345 678".
     public var description: String {
-        international
+        self.international
     }
 
-    var generated: EranosGenerated.PhoneNumber {
-        .init(e164: e164, international: international)
+    internal var generated: EranosGenerated.PhoneNumber {
+        .init(e164: self.e164, international: self.international)
     }
 
     /// The number written `text`, starting with `+` and the country code.
@@ -68,9 +68,9 @@ public struct PhoneNumber: Hashable, Sendable, Codable, CustomStringConvertible 
         self.init(phone)
     }
 
-    init(_ phone: EranosGenerated.PhoneNumber) {
-        e164 = phone.e164
-        international = phone.international
+    internal init(_ phone: EranosGenerated.PhoneNumber) {
+        self.e164 = phone.e164
+        self.international = phone.international
     }
 
     /// The number `decoder` holds in both forms.
@@ -81,11 +81,14 @@ public struct PhoneNumber: Hashable, Sendable, Codable, CustomStringConvertible 
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let e164 = try container.decode(String.self, forKey: .e164)
         let international = try container.decode(String.self, forKey: .international)
+
         self = try decoded(decoder) { () throws(EranosError) in
-            let phone = try Self(e164)
+            let phone: Self = try .init(e164)
+
             guard phone.international == international else {
                 throw .mismatchedRecord(.phoneInternational, detail: "the phone number's international form is not the one the library writes for it")
             }
+
             return phone
         }
     }
@@ -103,7 +106,7 @@ public struct IBAN: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The IBAN without spaces, in capitals: "RO49AAAA1B31007593840000".
     public var description: String {
-        text
+        self.text
     }
 
     /// The two-letter country code: "RO".
@@ -118,9 +121,9 @@ public struct IBAN: Hashable, Sendable, Codable, CustomStringConvertible {
         self.init(iban)
     }
 
-    init(_ iban: EranosGenerated.Iban) {
-        text = iban.iban
-        countryCode = iban.countryCode
+    internal init(_ iban: EranosGenerated.Iban) {
+        self.text = iban.iban
+        self.countryCode = iban.countryCode
     }
 
     /// The IBAN `decoder` holds with its country code.
@@ -131,11 +134,14 @@ public struct IBAN: Hashable, Sendable, Codable, CustomStringConvertible {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let text = try container.decode(String.self, forKey: .text)
         let countryCode = try container.decode(String.self, forKey: .countryCode)
+
         self = try decoded(decoder) { () throws(EranosError) in
-            let iban = try Self(text)
+            let iban: Self = try .init(text)
+
             guard iban.countryCode == countryCode else {
                 throw .mismatchedRecord(.ibanCountryCode, detail: "the IBAN's country code is not the one the library derives from it")
             }
+
             return iban
         }
     }
@@ -148,7 +154,7 @@ public struct Username: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The username, as entered but without surrounding whitespace.
     public var description: String {
-        text
+        self.text
     }
 
     /// The username `decoder` holds as its text.
@@ -156,13 +162,13 @@ public struct Username: Hashable, Sendable, Codable, CustomStringConvertible {
     /// - Throws: `DecodingError.dataCorrupted` with the library's refusal of the text.
     public init(from decoder: any Decoder) throws {
         let text = try decoder.singleValueContainer().decode(String.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(text) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(text) }
     }
 
     /// Writes the username's text to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(text)
+        try container.encode(self.text)
     }
 
     /// The username written `text`.
@@ -174,7 +180,7 @@ public struct Username: Hashable, Sendable, Codable, CustomStringConvertible {
     }
 
     /// The username the library wrote as `text`.
-    init(known text: String) {
+    internal init(known text: String) {
         self.text = text
     }
 }
@@ -186,7 +192,7 @@ public struct Language: Hashable, Sendable, Codable, CustomStringConvertible {
 
     /// The tag in its canonical case: "pt-PT".
     public var description: String {
-        text
+        self.text
     }
 
     /// The language `decoder` holds as its text.
@@ -194,13 +200,13 @@ public struct Language: Hashable, Sendable, Codable, CustomStringConvertible {
     /// - Throws: `DecodingError.dataCorrupted` with the library's refusal of the text.
     public init(from decoder: any Decoder) throws {
         let text = try decoder.singleValueContainer().decode(String.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(text) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(text) }
     }
 
     /// Writes the language's text to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(text)
+        try container.encode(self.text)
     }
 
     /// The language of the tag `text`, in any letter case: "pt-pt".
@@ -212,7 +218,7 @@ public struct Language: Hashable, Sendable, Codable, CustomStringConvertible {
     }
 
     /// The language the library wrote as `text`.
-    init(known text: String) {
+    internal init(known text: String) {
         self.text = text
     }
 }

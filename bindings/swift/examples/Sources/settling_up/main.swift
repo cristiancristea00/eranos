@@ -1,72 +1,72 @@
 // Settling up with each strategy on a group where they differ, then recording the chosen plan as transfers until
 // everyone is settled. The port of the Rust example `settling_up`, which prints the same report.
 
-import Eranos
-import Report
+private import Eranos
+private import Report
 
-struct ExpenseRow: TableRow {
-    static let headers = ["Expense", "Paid by", "Shared by", "Amount"]
+private struct ExpenseRow: TableRow {
+    fileprivate static let headers = ["Expense", "Paid by", "Shared by", "Amount"]
 
-    let name: String
-    let payer: String
-    let participants: String
-    let amount: Money
+    fileprivate let name: String
+    fileprivate let payer: String
+    fileprivate let participants: String
+    fileprivate let amount: Money
 
-    var cells: [String] {
-        [name, payer, participants, "\(amount)"]
+    fileprivate var cells: [String] {
+        [self.name, self.payer, self.participants, "\(self.amount)"]
     }
 }
 
-struct BalanceRow: TableRow {
-    static let headers = ["Member", "Paid", "Consumed", "Balance"]
+private struct BalanceRow: TableRow {
+    fileprivate static let headers = ["Member", "Paid", "Consumed", "Balance"]
 
-    let name: String
-    let paid: Money
-    let consumed: Money
-    let balance: Balance
+    fileprivate let name: String
+    fileprivate let paid: Money
+    fileprivate let consumed: Money
+    fileprivate let balance: Balance
 
-    var cells: [String] {
-        [name, "\(paid)", "\(consumed)", "\(balance)"]
+    fileprivate var cells: [String] {
+        [self.name, "\(self.paid)", "\(self.consumed)", "\(self.balance)"]
     }
 }
 
-struct PaymentRow: TableRow {
-    static let headers = ["From", "To", "Amount"]
+private struct PaymentRow: TableRow {
+    fileprivate static let headers = ["From", "To", "Amount"]
 
-    let sender: String
-    let receiver: String
-    let amount: Money
+    fileprivate let sender: String
+    fileprivate let receiver: String
+    fileprivate let amount: Money
 
-    var cells: [String] {
-        [sender, receiver, "\(amount)"]
+    fileprivate var cells: [String] {
+        [self.sender, self.receiver, "\(self.amount)"]
     }
 }
 
-struct StrategyRow: TableRow {
-    static let headers = ["Strategy", "Guarantee", "Cost", "Payments here"]
+private struct StrategyRow: TableRow {
+    fileprivate static let headers = ["Strategy", "Guarantee", "Cost", "Payments here"]
 
-    let strategy: String
-    let guarantee: String
-    let cost: String
-    let payments: Int
+    fileprivate let strategy: String
+    fileprivate let guarantee: String
+    fileprivate let cost: String
+    fileprivate let payments: Int
 
-    var cells: [String] {
-        [strategy, guarantee, cost, "\(payments)"]
+    fileprivate var cells: [String] {
+        [self.strategy, self.guarantee, self.cost, "\(self.payments)"]
     }
 }
 
 /// The number of payments of each strategy's plan.
-struct Counts: Equatable {
-    let adaptive: Int
-    let minimum: Int
-    let greedy: Int
-    let direct: Int
+private struct Counts: Equatable {
+    fileprivate let adaptive: Int
+    fileprivate let minimum: Int
+    fileprivate let greedy: Int
+    fileprivate let direct: Int
 }
 
-let euro = try CurrencyCode(code: "EUR")
+private let euro: CurrencyCode = try .init(code: "EUR")
 
 /// The name of `strategy` as the apps show it.
-func strategyName(_ strategy: SettlementStrategy) -> String {
+private func strategyName(_ strategy: SettlementStrategy) -> String {
     switch strategy {
     case .adaptive:
         "Adaptive"
@@ -80,30 +80,31 @@ func strategyName(_ strategy: SettlementStrategy) -> String {
 }
 
 /// Records an expense of `amount` EUR paid by `payer` and split equally.
-func spend(_ group: ExpenseGroup, _ name: String, _ amount: String, _ payer: Member.ID, _ participants: [Member.ID]) throws(EranosError) {
+private func spend(_ group: ExpenseGroup, _ name: String, _ amount: String, _ payer: Member.ID, _ participants: [Member.ID]) throws(EranosError) {
     _ = try group.add(
         Expense(
             name: name,
-            cost: .local(try Money(parsing: amount, in: euro)),
+            cost: .local(try .init(parsing: amount, in: euro)),
             payers: .equal([payer]),
             split: .whole(.equal(participants)),
-            date: try CalendarDate(year: 2026, month: 9, day: 20)
+            date: try .init(year: 2026, month: 9, day: 20)
         )
     )
 }
 
-func printBalances(_ group: ExpenseGroup) throws(EranosError) {
+private func printBalances(_ group: ExpenseGroup) throws(EranosError) {
     let summary = group.summary
     printTable(
         group.members().map { member in
             let totals = summary.member(withID: member.id)
+
             return BalanceRow(name: member.firstName, paid: totals.paid, consumed: totals.share, balance: totals.balance)
         },
         numbersFrom: 1
     )
 }
 
-func printPayments(_ group: ExpenseGroup, _ settlement: SettlementPlan) throws(EranosError) {
+private func printPayments(_ group: ExpenseGroup, _ settlement: SettlementPlan) throws(EranosError) {
     printTable(
         try settlement.payments.map { payment throws(EranosError) in
             PaymentRow(sender: try names(group, [payment.sender]), receiver: try names(group, [payment.receiver]), amount: payment.amount)
@@ -113,7 +114,7 @@ func printPayments(_ group: ExpenseGroup, _ settlement: SettlementPlan) throws(E
 }
 
 /// Prints each strategy's plan with what it promises; returns the number of payments of each.
-func strategies(_ group: ExpenseGroup) throws(EranosError) -> Counts {
+private func strategies(_ group: ExpenseGroup) throws(EranosError) -> Counts {
     section("3. Minimum transfers")
     let minimum = try group.settlement(by: .minimumTransfers)
     print("""
@@ -161,7 +162,8 @@ func strategies(_ group: ExpenseGroup) throws(EranosError) -> Counts {
         ],
         numbersFrom: 3
     )
-    return Counts(
+
+    return .init(
         adaptive: adaptive.payments.count,
         minimum: minimum.payments.count,
         greedy: greedy.payments.count,
@@ -171,29 +173,33 @@ func strategies(_ group: ExpenseGroup) throws(EranosError) -> Counts {
 
 /// Settles a group of 21 friends, more open balances than the adaptive strategy settles exactly, and prints which
 /// strategy's plan it took; returns the number of payments.
-func festival() throws(EranosError) -> Int {
+private func festival() throws(EranosError) -> Int {
     section("8. A larger group")
-    let group = try ExpenseGroup(name: "Festival", currency: euro)
+    let group: ExpenseGroup = try .init(name: "Festival", currency: euro)
     var friends: [Member.ID] = []
+
     for number in 1...21 {
         friends.append(try group.add(Member(firstName: "Friend \(number)")))
     }
+
     // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i² cents with nothing to round, and friend i's
     // balance is 21·i² − 3311 cents: never zero, and never the opposite of another's.
     for (number, payer) in zip(Int64(1)..., friends) {
         _ = try group.add(
             Expense(
                 name: "Round",
-                cost: .local(Money(minorUnits: 21 * number * number, currency: euro)),
+                cost: .local(.init(minorUnits: 21 * number * number, currency: euro)),
                 payers: .equal([payer]),
                 split: .whole(.equal(friends)),
-                date: try CalendarDate(year: 2026, month: 9, day: 18)
+                date: try .init(year: 2026, month: 9, day: 18)
             )
         )
     }
+
     let open = group.summary.members.count { member in 0 != member.net.minorUnits }
     let adaptive = try group.settlement(by: .adaptive)
     let greedy = try group.settlement(by: .greedy)
+
     print("""
         Twenty-one friends at a festival each bought one round for everyone, each round
         at another price, so all \(open) end with a balance and no two of them cancel out.
@@ -201,13 +207,14 @@ func festival() throws(EranosError) -> Int {
         plan \(strategyName(adaptive.strategy)) gives and says so: the same \(adaptive.payments.count) payments.
         """)
     precondition(21 == open)
-    precondition(SettlementStrategy.greedy == adaptive.strategy)
+    precondition(.greedy == adaptive.strategy)
     precondition(adaptive.payments == greedy.payments)
+
     return adaptive.payments.count
 }
 
-func main() throws(EranosError) {
-    let group = try ExpenseGroup(name: "Ski week", currency: euro)
+private func main() throws(EranosError) {
+    let group: ExpenseGroup = try .init(name: "Ski week", currency: euro)
     let ana = try group.add(Member(firstName: "Ana"))
     let bob = try group.add(Member(firstName: "Bob"))
     let carol = try group.add(Member(firstName: "Carol"))
@@ -248,9 +255,11 @@ func main() throws(EranosError) {
 
     section("9. Settling up for real")
     let plan = try group.settlement(by: .minimumTransfers)
+
     for payment in plan.payments {
-        _ = try group.add(Transfer(payment: payment, date: try CalendarDate(year: 2026, month: 9, day: 27)))
+        _ = try group.add(Transfer(payment: payment, date: try .init(year: 2026, month: 9, day: 27)))
     }
+
     print("""
         Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards
         every balance is zero and a new settlement has nothing left to pay:
@@ -260,12 +269,14 @@ func main() throws(EranosError) {
 
     // {Ana, Dan, Eva} and {Bob, Carol, Filip} each sum to zero, so four payments suffice, and the adaptive plan is that
     // one; greedy pays the largest amounts first and needs five; the unsimplified debts between pairs need seven.
-    precondition(Counts(adaptive: 4, minimum: 4, greedy: 5, direct: 7) == counts)
+    precondition(.init(adaptive: 4, minimum: 4, greedy: 5, direct: 7) == counts)
     // Greedy settles the festival's 21 balances in 19 payments.
     precondition(19 == festivalPayments)
+
     let summary = group.summary
+
     for member in [ana, bob, carol, dan, eva, filip] {
-        precondition(Balance.settled == summary.member(withID: member).balance)
+        precondition(.settled == summary.member(withID: member).balance)
     }
 }
 

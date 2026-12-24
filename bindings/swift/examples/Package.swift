@@ -2,9 +2,9 @@
 // The examples of eranos in Swift: each target ports the Rust example of its name and prints the same report,
 // which `cargo xtask gates` compares byte for byte on a build of the library whose identifiers count up.
 
-import PackageDescription
+private import PackageDescription
 
-let package = Package(
+private let package = Package(
     name: "EranosExamples",
     platforms: [.macOS(.v14)],
     dependencies: [.package(path: "..")],

@@ -1,50 +1,50 @@
 // What the sections of the tour share: the members and categories they name, the amounts and dates of the trip, and
 // the tables several sections print.
 
-import Eranos
-import Report
+internal import Eranos
+private import Report
 
 /// The members of the trip.
-struct People {
-    let ana: Member.ID
-    let bob: Member.ID
-    let carol: Member.ID
-    let dan: Member.ID
-    let eva: Member.ID
-    let filip: Member.ID
+internal struct People {
+    internal let ana: Member.ID
+    internal let bob: Member.ID
+    internal let carol: Member.ID
+    internal let dan: Member.ID
+    internal let eva: Member.ID
+    internal let filip: Member.ID
 }
 
 /// The categories the group adds to the built-in one.
-struct Categories {
-    let food: Category.ID
-    let lodging: Category.ID
-    let transport: Category.ID
+internal struct Categories {
+    internal let food: Category.ID
+    internal let lodging: Category.ID
+    internal let transport: Category.ID
 }
 
-func eur(_ text: String) throws(EranosError) -> Money {
-    try Money(parsing: text, in: CurrencyCode(code: "EUR"))
+internal func eur(_ text: String) throws(EranosError) -> Money {
+    try .init(parsing: text, in: .init(code: "EUR"))
 }
 
-func ron(_ text: String) throws(EranosError) -> Money {
-    try Money(parsing: text, in: CurrencyCode(code: "RON"))
+internal func ron(_ text: String) throws(EranosError) -> Money {
+    try .init(parsing: text, in: .init(code: "RON"))
 }
 
 /// A date of the trip, in October 2026.
-func october(_ date: Int) throws(EranosError) -> CalendarDate {
-    try CalendarDate(year: 2026, month: 10, day: date)
+internal func october(_ date: Int) throws(EranosError) -> CalendarDate {
+    try .init(year: 2026, month: 10, day: date)
 }
 
-func name(_ group: ExpenseGroup, _ member: Member.ID) throws(EranosError) -> String {
+internal func name(_ group: ExpenseGroup, _ member: Member.ID) throws(EranosError) -> String {
     try names(group, [member])
 }
 
 /// `lines`, one below the other in a table cell.
-func cell(_ lines: [String]) -> String {
+internal func cell(_ lines: [String]) -> String {
     lines.joined(separator: "\n")
 }
 
 /// "valid: …" with `shown` of the value `make` returns, or "refused: …" with the message.
-func outcome<Value>(_ make: () throws(EranosError) -> Value, _ shown: (Value) -> String) -> String {
+internal func outcome<Value>(_ make: () throws(EranosError) -> Value, _ shown: (Value) -> String) -> String {
     do {
         return "valid: \(shown(try make()))"
     } catch {
@@ -53,7 +53,7 @@ func outcome<Value>(_ make: () throws(EranosError) -> Value, _ shown: (Value) ->
 }
 
 /// The message of the error `result` holds, or "accepted".
-func message<Value>(_ result: Result<Value, EranosError>) -> String {
+internal func message<Value>(_ result: Result<Value, EranosError>) -> String {
     switch result {
     case let .failure(error):
         error.detail
@@ -63,34 +63,37 @@ func message<Value>(_ result: Result<Value, EranosError>) -> String {
 }
 
 /// The sum of `amounts`, all in `currency`.
-func sum(_ currency: CurrencyCode, _ amounts: [Money]) throws(EranosError) -> Money {
-    var total = Money.zero(in: currency)
+internal func sum(_ currency: CurrencyCode, _ amounts: [Money]) throws(EranosError) -> Money {
+    var total: Money = .zero(in: currency)
+
     for amount in amounts {
         total = try total.adding(amount)
     }
+
     return total
 }
 
 /// Stops the tour, naming `what`, unless `found` is `expected`.
-func expect<Value: Equatable>(_ expected: Value, _ found: Value?, _ what: String) {
+internal func expect<Value: Equatable>(_ expected: Value, _ found: Value?, _ what: String) {
     precondition(expected == found, what)
 }
 
 /// The rate `cost` was entered at: 1 for a cost in the group currency.
-func rate(of cost: Cost) throws(EranosError) -> ExchangeRate {
+internal func rate(of cost: Cost) throws(EranosError) -> ExchangeRate {
     switch cost {
     case .local:
-        try ExchangeRate(parsing: "1")
+        try .init(parsing: "1")
     case let .converted(_, rate):
         rate
     }
 }
 
-func printBalances(_ group: ExpenseGroup) throws(EranosError) {
+internal func printBalances(_ group: ExpenseGroup) throws(EranosError) {
     let summary = group.summary
     printTable(
         group.members().map { member in
             let totals = summary.member(withID: member.id)
+
             return BalanceRow(
                 name: member.firstName,
                 paid: totals.paid,
@@ -104,7 +107,7 @@ func printBalances(_ group: ExpenseGroup) throws(EranosError) {
     )
 }
 
-func printCategories(_ group: ExpenseGroup) throws(EranosError) {
+internal func printCategories(_ group: ExpenseGroup) throws(EranosError) {
     let expenses = group.expenses()
     printTable(
         try group.summary.categoryTotals.map { total throws(EranosError) in
@@ -119,8 +122,8 @@ func printCategories(_ group: ExpenseGroup) throws(EranosError) {
 }
 
 /// Every expense and transfer in a currency `shown` accepts, as entered and in the group currency.
-func printEntries(_ group: ExpenseGroup, _ shown: (CurrencyCode) -> Bool) throws(EranosError) {
-    let zero = Money.zero(in: group.currency)
+internal func printEntries(_ group: ExpenseGroup, _ shown: (CurrencyCode) -> Bool) throws(EranosError) {
+    let zero: Money = .zero(in: group.currency)
     let expenses = try group.expenses().filter { expense in shown(expense.cost.amount.currency) }.map { expense throws(EranosError) in
         EntryRow(
             name: expense.name,
@@ -139,5 +142,6 @@ func printEntries(_ group: ExpenseGroup, _ shown: (CurrencyCode) -> Bool) throws
             converted: try group.amount(of: transfer.id) ?? zero
         )
     }
+
     printTable(expenses + transfers, numbersFrom: 2)
 }

@@ -42,18 +42,18 @@ public struct Expense: Hashable, Sendable, Identifiable, Codable {
     /// A note on it.
     public var note: String?
 
-    var generated: EranosGenerated.Expense {
+    internal var generated: EranosGenerated.Expense {
         .init(
-            id: id.rawValue,
-            name: name,
-            cost: cost.generated,
-            payers: payers.generated,
-            split: split.generated,
-            date: date.generated,
-            tip: tip.generated,
-            time: time?.generated,
-            category: category.rawValue,
-            note: note
+            id: self.id.rawValue,
+            name: self.name,
+            cost: self.cost.generated,
+            payers: self.payers.generated,
+            split: self.split.generated,
+            date: self.date.generated,
+            tip: self.tip.generated,
+            time: self.time?.generated,
+            category: self.category.rawValue,
+            note: self.note
         )
     }
 
@@ -112,17 +112,17 @@ public struct Expense: Hashable, Sendable, Identifiable, Codable {
         )
     }
 
-    init(_ expense: EranosGenerated.Expense) {
+    internal init(_ expense: EranosGenerated.Expense) {
         self.init(
-            id: ID(rawValue: expense.id),
+            id: .init(rawValue: expense.id),
             name: expense.name,
-            cost: Cost(expense.cost),
-            payers: Split(expense.payers),
-            split: ExpenseSplit(expense.split),
-            date: CalendarDate(expense.date),
-            tip: TipRule(expense.tip),
+            cost: .init(expense.cost),
+            payers: .init(expense.payers),
+            split: .init(expense.split),
+            date: .init(expense.date),
+            tip: .init(expense.tip),
             time: expense.time.map(TimeOfDay.init),
-            category: Category.ID(rawValue: expense.category),
+            category: .init(rawValue: expense.category),
             note: expense.note
         )
     }
@@ -132,8 +132,9 @@ public struct Expense: Hashable, Sendable, Identifiable, Codable {
     /// - Throws: As ``tipAmount()`` does, and ``EranosError/money(_:detail:)`` with
     ///   ``MoneyFailure/overflow`` for a total out of range.
     public func total() throws(EranosError) -> Money {
-        let total = try converting { try EranosGenerated.expenseTotal(expense: generated) }
-        return Money(total)
+        let total = try converting { try EranosGenerated.expenseTotal(expense: self.generated) }
+
+        return .init(total)
     }
 
     /// The tip, in the expense's own currency.
@@ -142,8 +143,9 @@ public struct Expense: Hashable, Sendable, Identifiable, Codable {
     ///   for a fixed tip in another currency, and ``ExpenseFailure/negativeTip`` for a fixed tip
     ///   below zero.
     public func tipAmount() throws(EranosError) -> Money {
-        let amount = try converting { try EranosGenerated.expenseTipAmount(expense: generated) }
-        return Money(amount)
+        let amount = try converting { try EranosGenerated.expenseTipAmount(expense: self.generated) }
+
+        return .init(amount)
     }
 
     /// Every member the expense involves, as a payer or a participant, in identifier order.
@@ -151,8 +153,9 @@ public struct Expense: Hashable, Sendable, Identifiable, Codable {
     /// - Throws: ``EranosError/id(_:detail:)`` for a member whose identifier is not one, and the
     ///   failures of an item that does not build.
     public func members() throws(EranosError) -> [Member.ID] {
-        let members = try converting { try EranosGenerated.expenseMembers(expense: generated) }
-        return members.map { Member.ID(rawValue: $0) }
+        let members = try converting { try EranosGenerated.expenseMembers(expense: self.generated) }
+
+        return members.map { .init(rawValue: $0) }
     }
 }
 
@@ -175,7 +178,7 @@ public enum Cost: Hashable, Sendable, Codable {
         }
     }
 
-    var generated: EranosGenerated.Cost {
+    internal var generated: EranosGenerated.Cost {
         switch self {
         case let .local(amount):
             .local(amount: amount.generated)
@@ -184,12 +187,12 @@ public enum Cost: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ cost: EranosGenerated.Cost) {
+    internal init(_ cost: EranosGenerated.Cost) {
         switch cost {
         case let .local(amount):
-            self = .local(Money(amount))
+            self = .local(.init(amount))
         case let .converted(amount, rate):
-            self = .converted(Money(amount), rate: ExchangeRate(known: rate))
+            self = .converted(.init(amount), rate: .init(known: rate))
         }
     }
 }
@@ -202,7 +205,7 @@ public enum ExpenseSplit: Hashable, Sendable, Codable {
     /// Every line is divided by its own split; the lines add up to the amount.
     case itemised([ExpenseItem])
 
-    var generated: EranosGenerated.ExpenseSplit {
+    fileprivate var generated: EranosGenerated.ExpenseSplit {
         switch self {
         case let .whole(split):
             .whole(split: split.generated)
@@ -211,10 +214,10 @@ public enum ExpenseSplit: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ split: EranosGenerated.ExpenseSplit) {
+    fileprivate init(_ split: EranosGenerated.ExpenseSplit) {
         switch split {
         case let .whole(split):
-            self = .whole(Split(split))
+            self = .whole(.init(split))
         case let .itemised(items):
             self = .itemised(items.map(ExpenseItem.init))
         }
@@ -225,8 +228,9 @@ public enum ExpenseSplit: Hashable, Sendable, Codable {
     /// - Throws: ``EranosError/id(_:detail:)`` for a member whose identifier is not one, and the
     ///   failures of an item that does not build.
     public func participants() throws(EranosError) -> [Member.ID] {
-        let participants = try converting { try EranosGenerated.expenseSplitParticipants(split: generated) }
-        return participants.map { Member.ID(rawValue: $0) }
+        let participants = try converting { try EranosGenerated.expenseSplitParticipants(split: self.generated) }
+
+        return participants.map { .init(rawValue: $0) }
     }
 }
 
@@ -247,13 +251,13 @@ public struct ExpenseItem: Hashable, Sendable, Codable {
     /// The discount off the line or off each unit: none, a line at full price, unless given one.
     public var discount: Discount?
 
-    var generated: EranosGenerated.ExpenseItem {
+    internal var generated: EranosGenerated.ExpenseItem {
         .init(
-            name: name,
-            unitPrice: unitPrice.generated,
-            split: split.generated,
-            quantity: quantity.tenThousandths,
-            discount: discount?.generated
+            name: self.name,
+            unitPrice: self.unitPrice.generated,
+            split: self.split.generated,
+            quantity: self.quantity.tenThousandths,
+            discount: self.discount?.generated
         )
     }
 
@@ -267,12 +271,12 @@ public struct ExpenseItem: Hashable, Sendable, Codable {
         self.discount = discount
     }
 
-    init(_ item: EranosGenerated.ExpenseItem) {
+    internal init(_ item: EranosGenerated.ExpenseItem) {
         self.init(
             name: item.name,
-            unitPrice: Money(item.unitPrice),
-            split: Split(item.split),
-            quantity: Quantity(known: item.quantity),
+            unitPrice: .init(item.unitPrice),
+            split: .init(item.split),
+            quantity: .init(known: item.quantity),
             discount: item.discount.map(Discount.init)
         )
     }
@@ -283,8 +287,9 @@ public struct ExpenseItem: Hashable, Sendable, Codable {
     ///
     /// - Throws: As ``lineTotal()`` does.
     public func lineTotalBeforeDiscount() throws(EranosError) -> Money {
-        let total = try converting { try EranosGenerated.expenseItemLineTotalBeforeDiscount(item: generated) }
-        return Money(total)
+        let total = try converting { try EranosGenerated.expenseItemLineTotalBeforeDiscount(item: self.generated) }
+
+        return .init(total)
     }
 
     /// What the discount takes off the line, as the library computes it: the line's total before
@@ -292,8 +297,9 @@ public struct ExpenseItem: Hashable, Sendable, Codable {
     ///
     /// - Throws: As ``lineTotal()`` does.
     public func discountAmount() throws(EranosError) -> Money {
-        let amount = try converting { try EranosGenerated.expenseItemDiscountAmount(item: generated) }
-        return Money(amount)
+        let amount = try converting { try EranosGenerated.expenseItemDiscountAmount(item: self.generated) }
+
+        return .init(amount)
     }
 
     /// The line's total, as the library computes it: the unit price times the quantity, rounded
@@ -314,8 +320,9 @@ public struct ExpenseItem: Hashable, Sendable, Codable {
     ///   ``ExpenseFailure/amountsDoNotAddUp(expected:actual:)``, and ``ExpenseFailure/overflow`` for
     ///   a line total out of range.
     public func lineTotal() throws(EranosError) -> Money {
-        let total = try converting { try EranosGenerated.expenseItemLineTotal(item: generated) }
-        return Money(total)
+        let total = try converting { try EranosGenerated.expenseItemLineTotal(item: self.generated) }
+
+        return .init(total)
     }
 }
 
@@ -335,8 +342,8 @@ public struct Discount: Hashable, Sendable, Codable {
     /// What the discount is taken off: ``DiscountScope/line`` unless given another.
     public var scope: DiscountScope
 
-    var generated: EranosGenerated.Discount {
-        .init(value: value.generated, scope: scope.generated)
+    fileprivate var generated: EranosGenerated.Discount {
+        .init(value: self.value.generated, scope: self.scope.generated)
     }
 
     /// A discount of `value`, taken off `scope`, which is the line as a whole unless given.
@@ -345,8 +352,8 @@ public struct Discount: Hashable, Sendable, Codable {
         self.scope = scope
     }
 
-    init(_ discount: EranosGenerated.Discount) {
-        self.init(value: DiscountValue(discount.value), scope: DiscountScope(discount.scope))
+    fileprivate init(_ discount: EranosGenerated.Discount) {
+        self.init(value: .init(discount.value), scope: .init(discount.scope))
     }
 }
 
@@ -358,7 +365,7 @@ public enum DiscountValue: Hashable, Sendable, Codable {
     /// A fixed amount in the item's currency, at most what the discount reduces.
     case fixed(Money)
 
-    var generated: EranosGenerated.DiscountValue {
+    fileprivate var generated: EranosGenerated.DiscountValue {
         switch self {
         case let .percentage(percentage):
             .percentage(basisPoints: percentage.generated)
@@ -367,12 +374,12 @@ public enum DiscountValue: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ value: EranosGenerated.DiscountValue) {
+    fileprivate init(_ value: EranosGenerated.DiscountValue) {
         switch value {
         case let .percentage(basisPoints):
-            self = .percentage(Percentage(known: basisPoints))
+            self = .percentage(.init(known: basisPoints))
         case let .fixed(amount):
-            self = .fixed(Money(amount))
+            self = .fixed(.init(amount))
         }
     }
 }
@@ -385,7 +392,7 @@ public enum DiscountScope: Hashable, Sendable, Codable, CaseIterable {
     /// The price of each unit, before it is multiplied by the quantity.
     case unit
 
-    var generated: EranosGenerated.DiscountScope {
+    fileprivate var generated: EranosGenerated.DiscountScope {
         switch self {
         case .line:
             .line
@@ -394,7 +401,7 @@ public enum DiscountScope: Hashable, Sendable, Codable, CaseIterable {
         }
     }
 
-    init(_ scope: EranosGenerated.DiscountScope) {
+    fileprivate init(_ scope: EranosGenerated.DiscountScope) {
         switch scope {
         case .line:
             self = .line
@@ -408,7 +415,7 @@ public enum DiscountScope: Hashable, Sendable, Codable, CaseIterable {
 public struct TipRule: Hashable, Sendable, Codable {
     /// No tip: 0 % of the amount, shared proportionally, which an expense has until it is given
     /// another tip.
-    public static let noTip = Self(EranosGenerated.tipRuleNone())
+    public static let noTip: Self = .init(EranosGenerated.tipRuleNone())
 
     /// How the tip is expressed.
     public var value: TipValue
@@ -416,8 +423,8 @@ public struct TipRule: Hashable, Sendable, Codable {
     /// How the tip is shared among the participants.
     public var distribution: TipDistribution
 
-    var generated: EranosGenerated.TipRule {
-        .init(value: value.generated, distribution: distribution.generated)
+    fileprivate var generated: EranosGenerated.TipRule {
+        .init(value: self.value.generated, distribution: self.distribution.generated)
     }
 
     /// A tip of `value`, shared by `distribution`, which is in proportion to each share unless
@@ -427,8 +434,8 @@ public struct TipRule: Hashable, Sendable, Codable {
         self.distribution = distribution
     }
 
-    init(_ tip: EranosGenerated.TipRule) {
-        self.init(value: TipValue(tip.value), distribution: TipDistribution(tip.distribution))
+    fileprivate init(_ tip: EranosGenerated.TipRule) {
+        self.init(value: .init(tip.value), distribution: .init(tip.distribution))
     }
 }
 
@@ -440,7 +447,7 @@ public enum TipValue: Hashable, Sendable, Codable {
     /// A fixed amount in the expense's currency.
     case fixed(Money)
 
-    var generated: EranosGenerated.TipValue {
+    fileprivate var generated: EranosGenerated.TipValue {
         switch self {
         case let .percentage(percentage):
             .percentage(basisPoints: percentage.generated)
@@ -449,12 +456,12 @@ public enum TipValue: Hashable, Sendable, Codable {
         }
     }
 
-    init(_ value: EranosGenerated.TipValue) {
+    fileprivate init(_ value: EranosGenerated.TipValue) {
         switch value {
         case let .percentage(basisPoints):
-            self = .percentage(Percentage(known: basisPoints))
+            self = .percentage(.init(known: basisPoints))
         case let .fixed(amount):
-            self = .fixed(Money(amount))
+            self = .fixed(.init(amount))
         }
     }
 }
@@ -467,7 +474,7 @@ public enum TipDistribution: Hashable, Sendable, Codable, CaseIterable {
     /// The same for every participant with a share of the amount above zero.
     case equal
 
-    var generated: EranosGenerated.TipDistribution {
+    fileprivate var generated: EranosGenerated.TipDistribution {
         switch self {
         case .proportional:
             .proportional
@@ -476,7 +483,7 @@ public enum TipDistribution: Hashable, Sendable, Codable, CaseIterable {
         }
     }
 
-    init(_ distribution: EranosGenerated.TipDistribution) {
+    fileprivate init(_ distribution: EranosGenerated.TipDistribution) {
         switch distribution {
         case .proportional:
             self = .proportional

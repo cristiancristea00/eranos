@@ -1,12 +1,12 @@
-internal import EranosGenerated
+private import EranosGenerated
 
 /// The library's refusal of a percentage, in its words, which a test holds to the library's.
-func invalidPercentage() -> EranosError {
+private func invalidPercentage() -> EranosError {
     .money(.invalidPercentage, detail: "invalid percentage: expected a number with at most 2 decimal places")
 }
 
 /// The library's refusal of a number of parts, in its words, which a test holds to the library's.
-func invalidParts() -> EranosError {
+private func invalidParts() -> EranosError {
     .money(.invalidParts, detail: "invalid parts: expected a positive number with at most 2 decimal places")
 }
 
@@ -19,7 +19,7 @@ public struct ExchangeRate: Hashable, Sendable, Codable, CustomStringConvertible
 
     /// The rate as the library writes it: "4.97".
     public var description: String {
-        text
+        self.text
     }
 
     /// The rate written `text`: "4.97" or "0.2012".
@@ -36,13 +36,13 @@ public struct ExchangeRate: Hashable, Sendable, Codable, CustomStringConvertible
     ///   rate.
     public init(from decoder: any Decoder) throws {
         let text = try decoder.singleValueContainer().decode(String.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(parsing: text) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(parsing: text) }
     }
 
     /// Writes the rate's text to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(text)
+        try container.encode(self.text)
     }
 
     /// The rate of the double `value`: 4.9765 is "4.9765".
@@ -56,11 +56,11 @@ public struct ExchangeRate: Hashable, Sendable, Codable, CustomStringConvertible
     ///   infinities, and ``MoneyFailure/invalidExchangeRate`` for a value that is not positive at
     ///   18 decimal places or has more significant digits than fit in 64 bits.
     public init(_ value: Double) throws(EranosError) {
-        text = try converting { try EranosGenerated.exchangeRateFromF64(value: value) }
+        self.text = try converting { try EranosGenerated.exchangeRateFromF64(value: value) }
     }
 
     /// The rate the library wrote as `text`.
-    init(known text: String) {
+    internal init(known text: String) {
         self.text = text
     }
 
@@ -71,9 +71,10 @@ public struct ExchangeRate: Hashable, Sendable, Codable, CustomStringConvertible
     ///   out of range.
     public func convert(_ amount: Money, into currency: CurrencyCode) throws(EranosError) -> Money {
         let converted = try converting {
-            try EranosGenerated.exchangeRateConvert(rate: text, amount: amount.generated, code: currency.code)
+            try EranosGenerated.exchangeRateConvert(rate: self.text, amount: amount.generated, code: currency.code)
         }
-        return Money(converted)
+
+        return .init(converted)
     }
 }
 
@@ -87,12 +88,12 @@ public struct Percentage: Hashable, Sendable, Comparable, Codable, CustomStringC
 
     /// The percentage as the library writes it: "12.5%".
     public var description: String {
-        EranosGenerated.percentageFormat(basisPoints: generated)
+        EranosGenerated.percentageFormat(basisPoints: self.generated)
     }
 
     // Every initialiser keeps the basis points in the range of `Int32`.
-    var generated: Int32 {
-        Int32(basisPoints)
+    internal var generated: Int32 {
+        .init(self.basisPoints)
     }
 
     /// The percentage of `basisPoints` hundredths of a per cent.
@@ -111,13 +112,13 @@ public struct Percentage: Hashable, Sendable, Comparable, Codable, CustomStringC
     ///   not hold.
     public init(from decoder: any Decoder) throws {
         let basisPoints = try decoder.singleValueContainer().decode(Int.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(basisPoints: basisPoints) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(basisPoints: basisPoints) }
     }
 
     /// Writes the basis points to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(basisPoints)
+        try container.encode(self.basisPoints)
     }
 
     /// Whether `left` is less than `right`.
@@ -130,7 +131,7 @@ public struct Percentage: Hashable, Sendable, Comparable, Codable, CustomStringC
     /// - Throws: ``EranosError/money(_:detail:)`` with ``MoneyFailure/invalidPercentage`` for
     ///   text that is not a non-negative decimal with at most two decimal places.
     public init(parsing text: String) throws(EranosError) {
-        basisPoints = Int(try converting { try EranosGenerated.percentageParse(text: text) })
+        self.basisPoints = .init(try converting { try EranosGenerated.percentageParse(text: text) })
     }
 
     /// The percentage of the double `value`, a number of per cent: 12.345 is 12.35 %.
@@ -143,12 +144,12 @@ public struct Percentage: Hashable, Sendable, Comparable, Codable, CustomStringC
     ///   infinities, and ``MoneyFailure/invalidPercentage`` for a negative value and one whose
     ///   basis points do not fit an `Int32`.
     public init(_ value: Double) throws(EranosError) {
-        basisPoints = Int(try converting { try EranosGenerated.percentageFromF64(value: value) })
+        self.basisPoints = .init(try converting { try EranosGenerated.percentageFromF64(value: value) })
     }
 
     /// The percentage of `basisPoints`, a number the library gave.
-    init(known basisPoints: Int32) {
-        self.basisPoints = Int(basisPoints)
+    internal init(known basisPoints: Int32) {
+        self.basisPoints = .init(basisPoints)
     }
 }
 
@@ -163,12 +164,12 @@ public struct Parts: Hashable, Sendable, Comparable, Codable, CustomStringConver
 
     /// The parts as the library writes them: "0.5".
     public var description: String {
-        EranosGenerated.partsFormat(hundredths: generated)
+        EranosGenerated.partsFormat(hundredths: self.generated)
     }
 
     // Every initialiser keeps the hundredths in the range of `Int32`.
-    var generated: Int32 {
-        Int32(hundredths)
+    internal var generated: Int32 {
+        .init(self.hundredths)
     }
 
     /// The parts of `hundredths` hundredths.
@@ -187,13 +188,13 @@ public struct Parts: Hashable, Sendable, Comparable, Codable, CustomStringConver
     ///   not hold.
     public init(from decoder: any Decoder) throws {
         let hundredths = try decoder.singleValueContainer().decode(Int.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(hundredths: hundredths) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(hundredths: hundredths) }
     }
 
     /// Writes the hundredths to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(hundredths)
+        try container.encode(self.hundredths)
     }
 
     /// Whether `left` is less than `right`.
@@ -206,7 +207,7 @@ public struct Parts: Hashable, Sendable, Comparable, Codable, CustomStringConver
     /// - Throws: ``EranosError/money(_:detail:)`` with ``MoneyFailure/invalidParts`` for text
     ///   that is not a positive decimal with at most two decimal places.
     public init(parsing text: String) throws(EranosError) {
-        hundredths = Int(try converting { try EranosGenerated.partsParse(text: text) })
+        self.hundredths = .init(try converting { try EranosGenerated.partsParse(text: text) })
     }
 
     /// The parts of the double `value`: 1.005 is 1.01 parts.
@@ -219,11 +220,11 @@ public struct Parts: Hashable, Sendable, Comparable, Codable, CustomStringConver
     ///   infinities, and ``MoneyFailure/invalidParts`` for a value that rounds to zero or below,
     ///   as 0.004 does, and one whose hundredths do not fit an `Int32`.
     public init(_ value: Double) throws(EranosError) {
-        hundredths = Int(try converting { try EranosGenerated.partsFromF64(value: value) })
+        self.hundredths = .init(try converting { try EranosGenerated.partsFromF64(value: value) })
     }
 
     /// The parts of `hundredths`, a number the library gave.
-    init(known hundredths: Int32) {
-        self.hundredths = Int(hundredths)
+    internal init(known hundredths: Int32) {
+        self.hundredths = .init(hundredths)
     }
 }

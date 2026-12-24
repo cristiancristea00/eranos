@@ -1,46 +1,47 @@
 // Every way to divide an expense: equally, by percentage, by parts (including half a part for a child), by exact
 // amounts, and with several payers. The port of the Rust example `split_methods`, which prints the same report.
 
-import Eranos
-import Report
+private import Eranos
+private import Report
 
-struct ShareRow: TableRow {
-    static let headers = ["Member", "Rule", "Paid", "Consumed"]
+private struct ShareRow: TableRow {
+    fileprivate static let headers = ["Member", "Rule", "Paid", "Consumed"]
 
-    let name: String
-    let rule: String
-    let paid: Money
-    let consumed: Money
+    fileprivate let name: String
+    fileprivate let rule: String
+    fileprivate let paid: Money
+    fileprivate let consumed: Money
 
-    var cells: [String] {
-        [name, rule, "\(paid)", "\(consumed)"]
+    fileprivate var cells: [String] {
+        [self.name, self.rule, "\(self.paid)", "\(self.consumed)"]
     }
 }
 
-struct TotalRow: TableRow {
-    static let headers = ["Member", "Paid", "Consumed", "Balance"]
+private struct TotalRow: TableRow {
+    fileprivate static let headers = ["Member", "Paid", "Consumed", "Balance"]
 
-    let name: String
-    let paid: Money
-    let consumed: Money
-    let balance: String
+    fileprivate let name: String
+    fileprivate let paid: Money
+    fileprivate let consumed: Money
+    fileprivate let balance: String
 
-    var cells: [String] {
-        [name, "\(paid)", "\(consumed)", balance]
+    fileprivate var cells: [String] {
+        [self.name, "\(self.paid)", "\(self.consumed)", self.balance]
     }
 }
 
-let euro = try CurrencyCode(code: "EUR")
+private let euro: CurrencyCode = try .init(code: "EUR")
 
-func eur(_ text: String) throws(EranosError) -> Money {
-    try Money(parsing: text, in: euro)
+private func eur(_ text: String) throws(EranosError) -> Money {
+    try .init(parsing: text, in: euro)
 }
 
 /// Prints how one expense divides: every involved member's rule, what they paid, and what they consumed.
-func report(_ group: ExpenseGroup, _ id: Expense.ID, _ rules: [Member.ID: String]) throws(EranosError) {
+private func report(_ group: ExpenseGroup, _ id: Expense.ID, _ rules: [Member.ID: String]) throws(EranosError) {
     guard let expense = try group.expense(withID: id), let shares = try group.shares(of: id) else {
         return
     }
+
     print("\(expense.name), \(shares.total):")
     printTable(
         try shares.members.map { share throws(EranosError) in
@@ -51,25 +52,26 @@ func report(_ group: ExpenseGroup, _ id: Expense.ID, _ rules: [Member.ID: String
 }
 
 /// The family and the day every expense happened.
-struct Family {
-    let ana: Member.ID
-    let bob: Member.ID
-    let mia: Member.ID
-    let day: CalendarDate
+private struct Family {
+    fileprivate let ana: Member.ID
+    fileprivate let bob: Member.ID
+    fileprivate let mia: Member.ID
+    fileprivate let day: CalendarDate
 
     /// The rule of an expense shared equally by the three.
-    var thirds: [Member.ID: String] {
-        [ana: "an equal third", bob: "an equal third", mia: "an equal third"]
+    fileprivate var thirds: [Member.ID: String] {
+        [self.ana: "an equal third", self.bob: "an equal third", self.mia: "an equal third"]
     }
 }
 
-func equally(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
+private func equally(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     section("1. Equally")
     print("""
         Everyone pays the same. 10.00 does not divide by three, so one member pays the
         leftover cent; which member it is rotates from expense to expense, so over a trip
         nobody always pays it.
         """)
+
     let taxi = try group.add(
         Expense(
             name: "Taxi",
@@ -82,12 +84,13 @@ func equally(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     try report(group, taxi, family.thirds)
 }
 
-func byPercentage(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
+private func byPercentage(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     section("2. By percentage")
     print("""
         Everyone pays a percentage of the amount; the percentages must add up to exactly
         100 %. Mia's room is smaller, so she takes 20 %.
         """)
+
     let rent = try group.add(
         Expense(
             name: "Flat",
@@ -95,9 +98,9 @@ func byPercentage(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
             payers: .equal([family.bob]),
             split: .whole(
                 .percentages([
-                    MemberPercentage(member: family.ana, percentage: try Percentage(parsing: "40")),
-                    MemberPercentage(member: family.bob, percentage: try Percentage(parsing: "40")),
-                    MemberPercentage(member: family.mia, percentage: try Percentage(parsing: "20"))
+                    .init(member: family.ana, percentage: try .init(parsing: "40")),
+                    .init(member: family.bob, percentage: try .init(parsing: "40")),
+                    .init(member: family.mia, percentage: try .init(parsing: "20"))
                 ])
             ),
             date: family.day
@@ -106,12 +109,13 @@ func byPercentage(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     try report(group, rent, [family.ana: "40%", family.bob: "40%", family.mia: "20%"])
 }
 
-func byParts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) -> Expense.ID {
+private func byParts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) -> Expense.ID {
     section("3. By parts")
     print("""
         Everyone pays in proportion to their parts. Mia, a child, counts as half an adult:
         2.5 parts in total, so one part is 125.00 / 2.5 = 50.00.
         """)
+
     let food = try group.add(
         Expense(
             name: "Food",
@@ -119,24 +123,26 @@ func byParts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) -> Exp
             payers: .equal([family.ana]),
             split: .whole(
                 .parts([
-                    MemberParts(member: family.ana, parts: try Parts(parsing: "1")),
-                    MemberParts(member: family.bob, parts: try Parts(parsing: "1")),
-                    MemberParts(member: family.mia, parts: try Parts(parsing: "0.5"))
+                    .init(member: family.ana, parts: try .init(parsing: "1")),
+                    .init(member: family.bob, parts: try .init(parsing: "1")),
+                    .init(member: family.mia, parts: try .init(parsing: "0.5"))
                 ])
             ),
             date: family.day
         )
     )
     try report(group, food, [family.ana: "1 part", family.bob: "1 part", family.mia: "0.5 parts"])
+
     return food
 }
 
-func byAmounts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
+private func byAmounts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     section("4. By exact amounts")
     print("""
         Everyone pays a fixed amount, such as a ticket price; the amounts must add up to
         exactly the expense amount.
         """)
+
     let tickets = try group.add(
         Expense(
             name: "Museum",
@@ -144,9 +150,9 @@ func byAmounts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
             payers: .equal([family.bob]),
             split: .whole(
                 .amounts([
-                    MemberAmount(member: family.ana, amount: try eur("15.00")),
-                    MemberAmount(member: family.bob, amount: try eur("15.00")),
-                    MemberAmount(member: family.mia, amount: try eur("5.00"))
+                    .init(member: family.ana, amount: try eur("15.00")),
+                    .init(member: family.bob, amount: try eur("15.00")),
+                    .init(member: family.mia, amount: try eur("5.00"))
                 ])
             ),
             date: family.day
@@ -155,19 +161,20 @@ func byAmounts(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     try report(group, tickets, [family.ana: "15.00 EUR", family.bob: "15.00 EUR", family.mia: "5.00 EUR"])
 }
 
-func severalPayers(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
+private func severalPayers(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     section("5. Several payers")
     print("""
         The dinner bill went on two cards: Ana paid 50.00 and Bob 40.00. The payers are
         divided with the same methods as the participants.
         """)
+
     let dinner = try group.add(
         Expense(
             name: "Dinner",
             cost: .local(try eur("90.00")),
             payers: .amounts([
-                MemberAmount(member: family.ana, amount: try eur("50.00")),
-                MemberAmount(member: family.bob, amount: try eur("40.00"))
+                .init(member: family.ana, amount: try eur("50.00")),
+                .init(member: family.bob, amount: try eur("40.00"))
             ]),
             split: .whole(.equal([family.ana, family.bob, family.mia])),
             date: family.day
@@ -176,21 +183,23 @@ func severalPayers(_ group: ExpenseGroup, _ family: Family) throws(EranosError) 
     try report(group, dinner, family.thirds)
 }
 
-func mistakes(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
+private func mistakes(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     section("6. Mistakes are refused")
     print("A percentage split that adds up to 90 % is refused when the expense is built:")
-    let invalid = Expense(
+
+    let invalid: Expense = .init(
         name: "Invalid",
         cost: .local(try eur("10.00")),
         payers: .equal([family.ana]),
         split: .whole(
             .percentages([
-                MemberPercentage(member: family.ana, percentage: try Percentage(parsing: "60")),
-                MemberPercentage(member: family.bob, percentage: try Percentage(parsing: "30"))
+                .init(member: family.ana, percentage: try .init(parsing: "60")),
+                .init(member: family.bob, percentage: try .init(parsing: "30"))
             ])
         ),
         date: family.day
     )
+
     do {
         _ = try group.add(invalid)
         preconditionFailure("the split must be refused")
@@ -199,26 +208,27 @@ func mistakes(_ group: ExpenseGroup, _ family: Family) throws(EranosError) {
     }
 }
 
-func printTotals(_ group: ExpenseGroup) throws(EranosError) {
+private func printTotals(_ group: ExpenseGroup) throws(EranosError) {
     section("7. The holiday in total")
     let summary = group.summary
     print("\(summary.totalSpent) spent over five expenses:")
     printTable(
         group.members().map { member in
             let totals = summary.member(withID: member.id)
+
             return TotalRow(name: member.firstName, paid: totals.paid, consumed: totals.share, balance: "\(totals.balance)")
         },
         numbersFrom: 1
     )
 }
 
-func main() throws(EranosError) {
-    let group = try ExpenseGroup(name: "Family holiday", currency: euro)
-    let family = Family(
+private func main() throws(EranosError) {
+    let group: ExpenseGroup = try .init(name: "Family holiday", currency: euro)
+    let family: Family = .init(
         ana: try group.add(Member(firstName: "Ana")),
         bob: try group.add(Member(firstName: "Bob")),
         mia: try group.add(Member(firstName: "Mia")),
-        day: try CalendarDate(year: 2026, month: 7, day: 14)
+        day: try .init(year: 2026, month: 7, day: 14)
     )
 
     print("Family holiday: every way to split an expense")
@@ -230,6 +240,7 @@ func main() throws(EranosError) {
         """)
     try equally(group, family)
     try byPercentage(group, family)
+
     let food = try byParts(group, family)
     try byAmounts(group, family)
     try severalPayers(group, family)
@@ -239,6 +250,7 @@ func main() throws(EranosError) {
     // Parts: 125.00 over 2.5 parts is 50.00 per part.
     let half = try eur("25.00")
     let shares = try group.shares(of: food)
+
     precondition(half == shares?.members.first { share in share.member == family.mia }?.share)
 }
 

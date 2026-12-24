@@ -12,31 +12,31 @@ public struct CurrencyCode: Hashable, Sendable, Comparable, Codable, CustomStrin
     public static let all: [Self] = EranosGenerated.currencies().map(Self.init)
 
     /// The details as the library gives them.
-    let generated: EranosGenerated.CurrencyDetails
+    internal let generated: EranosGenerated.CurrencyDetails
 
     /// The three-letter code: "EUR".
     public var code: String {
-        generated.code
+        self.generated.code
     }
 
     /// The English name: "Euro".
     public var name: String {
-        generated.name
+        self.generated.name
     }
 
     /// The three-digit numeric code: 978 for the euro.
     public var numericCode: Int {
-        Int(generated.numericCode)
+        .init(self.generated.numericCode)
     }
 
     /// How many decimal places its minor unit has: 2 for the euro, 0 for the yen.
     public var decimalPlaces: Int {
-        Int(generated.decimalPlaces)
+        .init(self.generated.decimalPlaces)
     }
 
     /// The code: "EUR".
     public var description: String {
-        code
+        self.code
     }
 
     /// The currency with the ISO 4217 code `code`.
@@ -48,8 +48,8 @@ public struct CurrencyCode: Hashable, Sendable, Comparable, Codable, CustomStrin
         self.init(details)
     }
 
-    init(_ details: EranosGenerated.CurrencyDetails) {
-        generated = details
+    internal init(_ details: EranosGenerated.CurrencyDetails) {
+        self.generated = details
     }
 
     /// The currency `decoder` holds as its code.
@@ -58,13 +58,13 @@ public struct CurrencyCode: Hashable, Sendable, Comparable, Codable, CustomStrin
     ///   currency with minor units.
     public init(from decoder: any Decoder) throws {
         let code = try decoder.singleValueContainer().decode(String.self)
-        self = try decoded(decoder) { () throws(EranosError) in try Self(code: code) }
+        self = try decoded(decoder) { () throws(EranosError) in try .init(code: code) }
     }
 
     /// Writes the code to `encoder`.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
-        try container.encode(code)
+        try container.encode(self.code)
     }
 
     /// Whether the code of `left` comes before the code of `right`.

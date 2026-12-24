@@ -1,4 +1,5 @@
-internal import EranosGenerated
+private import func Darwin.memcmp
+private import EranosGenerated
 
 /// The identifier of an entity of type `Entity`: the text the app gave it, or the one the library
 /// generated.
@@ -26,7 +27,7 @@ public struct Identifier<Entity>: Hashable, Sendable, RawRepresentable, Codable,
     ///   ``IDFailure/empty``, ``IDFailure/tooLong`` for more than 64 bytes of UTF-8,
     ///   ``IDFailure/controlCharacter``, and ``IDFailure/surroundingWhitespace``.
     public init(_ text: String) throws(EranosError) {
-        rawValue = try converting { try EranosGenerated.identifierParse(text: text) }
+        self.rawValue = try converting { try EranosGenerated.identifierParse(text: text) }
     }
 
     /// The identifier written `rawValue`, unchecked.
@@ -39,24 +40,39 @@ public struct Identifier<Entity>: Hashable, Sendable, RawRepresentable, Codable,
     /// Every kind of identifier draws from the one generator of the library, so identifiers
     /// generated one after another are in increasing order, whichever kind each stands for.
     public static func generate() -> Self {
-        Self(rawValue: EranosGenerated.identifierGenerate())
+        .init(rawValue: EranosGenerated.identifierGenerate())
     }
 
     /// The identifier's text.
     public var description: String {
-        rawValue
+        self.rawValue
     }
 
     /// Whether `left` and `right` are the same identifier: the same bytes of UTF-8, as the library
     /// compares them.
     public static func == (left: Self, right: Self) -> Bool {
-        left.rawValue.utf8.elementsEqual(right.rawValue.utf8)
+        // The bytes in one call to `memcmp`, since `elementsEqual` takes them out of both texts one
+        // by one. The copies share the texts' storage; `withUTF8` changes one only to make a text
+        // bridged from Foundation contiguous.
+        var leftText = left.rawValue
+        var rightText = right.rawValue
+
+        return leftText.withUTF8 { leftBytes in
+            rightText.withUTF8 { rightBytes in
+                leftBytes.count == rightBytes.count && 0 == memcmp(leftBytes.baseAddress, rightBytes.baseAddress, leftBytes.count)
+            }
+        }
     }
 
     /// Feeds the identifier's bytes of UTF-8 to `hasher`, so that equal identifiers hash alike.
     public func hash(into hasher: inout Hasher) {
-        for byte in rawValue.utf8 {
-            hasher.combine(byte)
-        }
+        // One call for all the bytes, since a call for each byte mixes every one into the hasher's
+        // state on its own. The copy shares the text's storage; `withUTF8` changes it only to make
+        // a text bridged from Foundation contiguous.
+        var text = self.rawValue
+        text.withUTF8 { bytes in hasher.combine(bytes: .init(bytes)) }
+
+        // No byte of UTF-8 is 0xFF, so the bytes never run into those of what is hashed next.
+        hasher.combine(0xFF as UInt8)
     }
 }

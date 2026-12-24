@@ -137,6 +137,8 @@ only_rules:
   - empty_string
   - empty_xctest_method
   - enum_case_associated_values_count
+  # A declaration without a level is the module's, whether other files need it or not.
+  - explicit_acl
   - explicit_init
   - extension_access_modifier
   - fallthrough
@@ -162,6 +164,8 @@ only_rules:
   - pattern_matching_keywords
   - period_spacing
   - prefer_asset_symbols
+  # `Self` stays right when the type is renamed.
+  - prefer_self_in_static_references
   - prefer_self_type_over_type_of_self
   - prefer_zero_over_explicit_init
   - private_action
@@ -187,6 +191,8 @@ only_rules:
 
 analyzer_rules:
   - capture_variable
+  # A member reads as one where it is used, never as a local, a parameter, or a global of its name.
+  - explicit_self
   - typesafe_array_init
   - unused_import
 
@@ -329,6 +335,7 @@ empty_xctest_method: error
 enum_case_associated_values_count:
   warning: 4
   error: 5
+explicit_acl: error
 explicit_init: error
 extension_access_modifier: error
 fatal_error_message: error
@@ -351,6 +358,7 @@ non_overridable_class_declaration: error
 operator_usage_whitespace: error
 pattern_matching_keywords: error
 period_spacing: error
+prefer_self_in_static_references: error
 prefer_self_type_over_type_of_self: error
 prefer_zero_over_explicit_init: error
 private_action: error
@@ -373,6 +381,7 @@ vertical_whitespace_opening_braces: error
 weak_delegate: error
 # Analyzer Rules
 capture_variable: error
+explicit_self: error
 typesafe_array_init: error
 unused_import:
   severity: error
