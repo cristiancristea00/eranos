@@ -1,6 +1,7 @@
 {
     "version": "2.0.0",
     "tasks": [
+        // ------------------------------------------------------------- the gates
         {
             // The commit gates, which AGENTS.md lists and `cargo xtask gates` runs.
             "label": "gates",
@@ -13,13 +14,116 @@
             "problemMatcher": ["$rustc"]
         },
         {
-            // Coverage is a diagnostic, not a gate; doctests are not measured
-            // on the stable toolchain. The two runs compile different
-            // identifier generators, so the report merges both.
-            "label": "coverage (html)",
+            // Those of the workspace's Rust, for a change that touches no package.
+            "label": "gates (Rust)",
             "type": "shell",
-            "command": "cargo llvm-cov clean --workspace && cargo llvm-cov --no-report --workspace --all-features && cargo llvm-cov --no-report --workspace --no-default-features && cargo llvm-cov report --html --open",
+            "command": "cargo xtask gates --rust",
+            "group": "test",
             "problemMatcher": ["$rustc"]
+        },
+        {
+            // Those of one package, as CI runs them.
+            "label": "gates (one package)",
+            "type": "shell",
+            "command": "cargo xtask gates --language ${input:package}",
+            "group": "test",
+            "problemMatcher": ["$rustc"]
+        },
+        {
+            "label": "test (one language)",
+            "type": "shell",
+            "command": "cargo xtask test ${input:language}",
+            "group": "test",
+            "problemMatcher": ["$rustc"]
+        },
+        {
+            "label": "lint (one language)",
+            "type": "shell",
+            "command": "cargo xtask lint ${input:language}",
+            "group": "test",
+            "problemMatcher": ["$rustc"]
+        },
+        {
+            // For the languages that settings.json does not format on save.
+            "label": "format (one language)",
+            "type": "shell",
+            "command": "cargo xtask format ${input:language}",
+            "problemMatcher": []
+        },
+        {
+            // Each port must print its Rust example's report, byte for byte.
+            "label": "examples (one package)",
+            "type": "shell",
+            "command": "cargo xtask examples --language ${input:package}",
+            "problemMatcher": ["$rustc"]
+        },
+
+        // ------------------------------------------------------- the environment
+        {
+            // Every tool the gates run, with its version or how to install it.
+            "label": "doctor",
+            "type": "shell",
+            "command": "cargo xtask doctor",
+            "problemMatcher": []
+        },
+        {
+            // After a change to a record or a call of the binding core.
+            "label": "generate the C bridge",
+            "type": "shell",
+            "command": "cargo xtask generate",
+            "problemMatcher": ["$rustc"]
+        },
+
+        // ---------------------------------------------- what CI checks besides
+        {
+            "label": "audit the crates",
+            "type": "shell",
+            "command": "cargo deny --locked check advisories sources",
+            "problemMatcher": []
+        },
+        {
+            // The lints of .github, side by side.
+            "label": "lint the workflows",
+            "dependsOn": ["actionlint", "zizmor", "actions.lock"],
+            "problemMatcher": []
+        },
+        {
+            "label": "actionlint",
+            "type": "shell",
+            "command": "actionlint",
+            "hide": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "zizmor",
+            "type": "shell",
+            "command": "zizmor --offline .github/",
+            "hide": true,
+            "problemMatcher": []
+        },
+        {
+            "label": "actions.lock",
+            "type": "shell",
+            "command": "gh actions-lock --verify",
+            "hide": true,
+            "problemMatcher": []
+        },
+
+        // -------------------------------------------------------- measurements
+        {
+            // Coverage is a diagnostic, not a gate; doctests are not measured
+            // on the stable toolchain.
+            "label": "coverage",
+            "type": "shell",
+            "command": "cargo xtask coverage",
+            "problemMatcher": ["$rustc"]
+        },
+        {
+            // The report of the last coverage run, as pages in the browser.
+            "label": "coverage (open the report)",
+            "type": "shell",
+            "command": "cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --html --open",
+            "problemMatcher": []
         },
         {
             // The full criterion run whose numbers the settlement docs quote.
@@ -35,6 +139,24 @@
             "type": "shell",
             "command": "cargo mutants --file ${relativeFile}",
             "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            // As `cargo xtask` names them; `all` leaves Swift out where the
+            // machine does not build for Apple platforms.
+            "id": "language",
+            "type": "pickString",
+            "description": "Language",
+            "options": ["all", "c", "java", "kmp", "kotlin", "python", "rust", "swift", "web"],
+            "default": "rust"
+        },
+        {
+            "id": "package",
+            "type": "pickString",
+            "description": "Package",
+            "options": ["all", "c", "java", "kmp", "kotlin", "python", "swift", "web"],
+            "default": "all"
         }
     ]
 }

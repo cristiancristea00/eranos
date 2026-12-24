@@ -15,7 +15,18 @@
             "cwd": "${workspaceFolder}"
         },
         {
-            // Debug one example by name (`quickstart`, `settling_up`, …).
+            // Debug the tests of one file of crates/eranos/tests, or those
+            // that the filter names.
+            "name": "Debug an integration test (eranos)",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": ["test", "--no-run", "-p", "eranos", "--test", "${input:integrationTest}", "--all-features"]
+            },
+            "args": ["${input:testFilter}"],
+            "cwd": "${workspaceFolder}/crates/eranos"
+        },
+        {
             "name": "Debug an example (eranos)",
             "type": "lldb",
             "request": "launch",
@@ -23,6 +34,41 @@
                 "args": ["build", "-p", "eranos", "--all-features", "--example", "${input:exampleName}"]
             },
             "cwd": "${workspaceFolder}"
+        },
+        {
+            // The program that `cargo xtask test c` last built.
+            "name": "Debug the C tests",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/bindings/c/build/tests",
+            "cwd": "${workspaceFolder}/bindings/c"
+        },
+        {
+            // The program that `cargo xtask test c` last built.
+            "name": "Debug the C++ tests",
+            "type": "lldb",
+            "request": "launch",
+            "program": "${workspaceFolder}/bindings/cpp/build/tests",
+            "cwd": "${workspaceFolder}/bindings/cpp"
+        },
+        {
+            // Over the library that `cargo xtask test python` last built.
+            "name": "Debug the open Python test file",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": ["${file}"],
+            "cwd": "${workspaceFolder}/bindings/python"
+        },
+        {
+            // Over the module that `cargo xtask test web` last built.
+            "name": "Debug the open TypeScript test file",
+            "type": "node",
+            "request": "launch",
+            "runtimeArgs": ["--import", "tsx"],
+            "program": "${file}",
+            "cwd": "${workspaceFolder}/bindings/typescript",
+            "skipFiles": ["<node_internals>/**"]
         }
     ],
     "inputs": [
@@ -35,12 +81,30 @@
         {
             "id": "testFilter",
             "type": "promptString",
-            "description": "Test name filter (as passed to `cargo test <filter>`)"
+            "description": "Test name filter (as passed to `cargo test <filter>`); empty runs them all"
+        },
+        {
+            "id": "integrationTest",
+            "type": "pickString",
+            "description": "Test file under crates/eranos/tests",
+            "options": ["api", "errors", "persistence", "properties", "scenarios"],
+            "default": "scenarios"
         },
         {
             "id": "exampleName",
-            "type": "promptString",
-            "description": "Example name (a file stem under crates/eranos/examples)"
+            "type": "pickString",
+            "description": "Example under crates/eranos/examples",
+            "options": [
+                "grand_tour",
+                "members_and_accounts",
+                "multi_currency",
+                "persistence",
+                "quickstart",
+                "restaurant_bill",
+                "settling_up",
+                "split_methods"
+            ],
+            "default": "quickstart"
         }
     ]
 }
