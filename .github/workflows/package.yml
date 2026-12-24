@@ -94,6 +94,16 @@ jobs:
               "web": "uniffi-bindgen-react-native wasm-bindgen-cli"
             }')[inputs.language] }}
 
+      # The generator that OxiKT's plugin builds from its sources, for 3 minutes
+      # on Linux and 8 on macOS, and Gradle's record that it is up to date.
+      - uses: actions/cache@v6.1.0
+        if: inputs.command == 'gates' && inputs.language == 'kmp'
+        with:
+          path: |
+            bindings/kmp/.gradle
+            bindings/kmp/build/uniffi/bindgen
+          key: oxikt-${{ runner.os }}-${{ hashFiles('bindings/kmp/gradle/libs.versions.toml') }}
+
       - name: Run every gate of the package
         if: inputs.command == 'gates'
         env:
