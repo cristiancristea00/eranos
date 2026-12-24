@@ -16,18 +16,23 @@ use crate::tests::{METADATA, Recorder};
 fn the_package_is_prepared_checked_tested_and_documented_in_order() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let mut recorder = Recorder::new();
+
     plan::execute(&mut recorder, actions(&metadata), &|_| true).unwrap();
+
     let mut expected = vec![module(&metadata), library(&metadata), environment()];
     expected.extend(plan::steps(&checks()));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(recorder.cleared, [documentation()]);
     assert_eq!(
         documentation(),
         Path::new(WORKSPACE).join("bindings/python/build")
     );
+
     let lines: Vec<String> = expected.iter().map(Step::command_line).collect();
     let project = "cd bindings/python && uv run --locked";
     let library = format!("{DLL_PREFIX}eranos_uniffi{DLL_SUFFIX}");
+
     assert_eq!(
         lines,
         [
@@ -59,6 +64,7 @@ fn every_step_is_in_the_phase_it_checks() {
         .iter()
         .map(|action| action.phase)
         .collect();
+
     assert_eq!(
         phases,
         [
@@ -71,7 +77,7 @@ fn every_step_is_in_the_phase_it_checks() {
             Phase::Lint,
             Phase::Test,
             Phase::Test,
-            Phase::Docs,
+            Phase::Documentation,
         ]
     );
 }
@@ -86,6 +92,7 @@ fn every_step_is_in_the_phase_it_checks() {
 fn the_copy_runs_the_tests_and_the_ports_on_the_library_beside_its_module() {
     let metadata = Metadata::parse(METADATA).unwrap().inner("measured");
     let package = "/eranos/target/measured/python";
+
     assert_eq!(copied_package(&metadata), Path::new(package));
     assert_eq!(
         copied_directories(&metadata),
@@ -95,12 +102,14 @@ fn the_copy_runs_the_tests_and_the_ports_on_the_library_beside_its_module() {
             Path::new(package).join("examples")
         ]
     );
+
     let library = format!("{DLL_PREFIX}eranos_uniffi{DLL_SUFFIX}");
     let lines: Vec<String> = copy(&metadata)
         .iter()
         .chain([&copy_tests(&metadata)])
         .map(Step::command_line)
         .collect();
+
     assert_eq!(
         lines,
         [

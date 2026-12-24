@@ -53,7 +53,7 @@ final class Totals {
     private Totals() {}
 
     /** The totals per category of {@code member} in {@code summary}. */
-    private static List<CategoryTotal> byCategory(Summary summary, MemberId member) {
+    private static List<CategoryTotal> byCategory(final Summary summary, final MemberId member) {
         return summary.memberCategoryTotals().stream()
                 .filter(totals -> totals.member().equals(member))
                 .findFirst()
@@ -61,10 +61,10 @@ final class Totals {
                 .orElse(List.of());
     }
 
-    static void summary(ExpenseGroup group, People people, Categories categories)
+    static void summary(final ExpenseGroup group, final People people, final Categories categories)
             throws EranosException {
         section("8. The summary");
-        Summary summary = group.summary();
+        final Summary summary = group.summary();
         System.out.print(
                 """
                 The group spent %s in all. For each member, what they paid, what they
@@ -75,9 +75,11 @@ final class Totals {
         System.out.println("The spending per category:");
         printCategories(group);
         System.out.println("And each member's consumption per category:");
-        Money zero = Money.zero(group.currency());
-        List<MemberCategoryRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
+
+        final Money zero = Money.zero(group.currency());
+        final List<MemberCategoryRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
             rows.add(
                     new MemberCategoryRow(
                             member.firstName(),
@@ -86,6 +88,7 @@ final class Totals {
                             summary.memberCategoryTotal(member.id(), categories.transport()),
                             summary.memberCategoryTotal(member.id(), CategoryId.UNCATEGORISED)));
         }
+
         printTable(MemberCategoryRow.HEADERS, rows, 1);
 
         check(eur("1222.90").equals(summary.totalSpent()));
@@ -98,23 +101,26 @@ final class Totals {
         check(eur("800.00").equals(summary.categoryTotal(categories.lodging())));
         check(eur("188.50").equals(summary.categoryTotal(categories.transport())));
         check(eur("60.00").equals(summary.categoryTotal(CategoryId.UNCATEGORISED)));
-        for (MemberSummary totals : summary.members()) {
-            List<Money> amounts =
+
+        for (final MemberSummary totals : summary.members()) {
+            final List<Money> amounts =
                     byCategory(summary, totals.member()).stream()
                             .map(CategoryTotal::total)
                             .toList();
             check(sum(zero.currency(), amounts).equals(totals.share()));
         }
-        List<Money> nets = summary.members().stream().map(MemberSummary::net).toList();
+
+        final List<Money> nets = summary.members().stream().map(MemberSummary::net).toList();
         check(0 == sum(zero.currency(), nets).minorUnits());
     }
 
-    static void removingACategory(ExpenseGroup group, Categories categories)
+    static void removingACategory(final ExpenseGroup group, final Categories categories)
             throws EranosException {
         section("9. Removing a category");
-        Category removed = group.removeCategory(categories.transport());
-        Optional<EranosException> builtIn =
+        final Category removed = group.removeCategory(categories.transport());
+        final Optional<EranosException> builtIn =
                 refusal(() -> group.removeCategory(CategoryId.UNCATEGORISED));
+
         System.out.print(
                 """
                 Removing %s moves its expenses to Uncategorised and the category
@@ -132,12 +138,15 @@ final class Totals {
                         .noneMatch(expense -> categories.transport().equals(expense.category())));
     }
 
-    static void newCurrency(ExpenseGroup group, People people) throws EranosException {
+    static void newCurrency(final ExpenseGroup group, final People people) throws EranosException {
         section("10. A new currency");
-        CurrencyCode euro = CurrencyCode.of("EUR");
-        CurrencyCode leu = CurrencyCode.of("RON");
-        Optional<EranosException> missing = refusal(() -> group.changeCurrency(leu, Map.of()));
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final CurrencyCode leu = CurrencyCode.of("RON");
+        final Optional<EranosException> missing =
+                refusal(() -> group.changeCurrency(leu, Map.of()));
+
         group.changeCurrency(leu, Map.of(euro, ExchangeRate.parse("5")));
+
         System.out.print(
                 """
                 Home again, the group moves its books to RON. The change needs a rate into RON
@@ -156,7 +165,7 @@ final class Totals {
                         .formatted(group.summary().totalSpent()));
         printBalances(group);
 
-        Summary summary = group.summary();
+        final Summary summary = group.summary();
         check(
                 Optional.of(new ExpenseGroupFailure.MissingExchangeRate(euro))
                         .equals(groupFailure(missing)));
@@ -167,33 +176,37 @@ final class Totals {
     }
 
     /** The name of {@code strategy} as the apps show it. */
-    static String strategyName(SettlementStrategy strategy) {
+    static String strategyName(final SettlementStrategy strategy) {
         return switch (strategy) {
-            case ADAPTIVE -> "Adaptive";
-            case MINIMUM_TRANSFERS -> "MinimumTransfers";
-            case GREEDY -> "Greedy";
-            case DIRECT -> "Direct";
+            case Adaptive -> "Adaptive";
+            case MinimumTransfers -> "MinimumTransfers";
+            case Greedy -> "Greedy";
+            case Direct -> "Direct";
         };
     }
 
-    static void settlingUp(ExpenseGroup group) throws EranosException {
+    static void settlingUp(final ExpenseGroup group) throws EranosException {
         section("11. Settling up");
-        List<StrategyRow> counts = new ArrayList<>();
-        for (SettlementStrategy strategy : SettlementStrategy.values()) {
-            SettlementPlan settlement = group.settlement(strategy);
+        final List<StrategyRow> counts = new ArrayList<>();
+
+        for (final SettlementStrategy strategy : SettlementStrategy.values()) {
+            final SettlementPlan settlement = group.settlement(strategy);
             // The group's open balances are well within the adaptive strategy's limit, so it
             // settles them exactly.
-            SettlementStrategy computedBy =
-                    SettlementStrategy.ADAPTIVE == strategy
-                            ? SettlementStrategy.MINIMUM_TRANSFERS
+            final SettlementStrategy computedBy =
+                    SettlementStrategy.Adaptive == strategy
+                            ? SettlementStrategy.MinimumTransfers
                             : strategy;
+
             check(computedBy == settlement.strategy());
+
             counts.add(
                     new StrategyRow(
                             strategyName(strategy),
                             strategyName(settlement.strategy()),
                             settlement.payments().size()));
         }
+
         System.out.print(
                 """
                 Each strategy turns the balances into payments: the direct one pays back every
@@ -202,27 +215,33 @@ final class Totals {
                 and greedy's beyond, naming the strategy whose plan it chose.
                 """);
         printTable(StrategyRow.HEADERS, counts, 2);
-        SettlementPlan plan = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS);
+
+        final SettlementPlan plan = group.settlement(SettlementStrategy.MinimumTransfers);
         System.out.println("The group follows the minimum plan:");
-        List<PaymentRow> rows = new ArrayList<>();
-        for (Payment payment : plan.payments()) {
+
+        final List<PaymentRow> rows = new ArrayList<>();
+
+        for (final Payment payment : plan.payments()) {
             rows.add(
                     new PaymentRow(
                             name(group, payment.sender()),
                             name(group, payment.receiver()),
                             payment.amount()));
         }
+
         printTable(PaymentRow.HEADERS, rows, 2);
-        for (Payment payment : plan.payments()) {
+
+        for (final Payment payment : plan.payments()) {
             group.addTransfer(Transfer.builder(payment, october(7)).build());
         }
+
         System.out.print(
                 """
                 Each payment, once made, is recorded as a transfer, and every balance is settled:
                 """);
         printBalances(group);
 
-        check(group.settlement(SettlementStrategy.GREEDY).payments().isEmpty());
+        check(group.settlement(SettlementStrategy.Greedy).payments().isEmpty());
         check(4 == plan.payments().size());
         check(
                 group.summary().members().stream()

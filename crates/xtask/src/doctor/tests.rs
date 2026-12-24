@@ -2,6 +2,8 @@
 //! reported with the entry of Brewfile.develop that installs it, and the
 //! doctor fails when one is missing, after checking every other.
 
+use std::assert_matches;
+
 use super::*;
 use crate::gates::{self, Part};
 use crate::process::WORKSPACE;
@@ -26,21 +28,20 @@ wasm-bindgen-cli v0.2.130 (https://github.com/wasm-bindgen/wasm-bindgen?tag=0.2.
 fn machine() -> Recorder {
     let mut recorder = Recorder::new();
     recorder.metadata = INSTALLED_TOOLS.to_owned();
+
     recorder
 }
 
 /// The steps the doctor runs on a machine that builds for Apple platforms
 /// when `apple`, in order.
 fn checks(apple: bool) -> Vec<Step> {
-    let tools = if apple {
-        [TOOLS.as_slice(), APPLE_TOOLS.as_slice()].concat()
-    } else {
-        TOOLS.to_vec()
-    };
-    let mut steps: Vec<Step> = tools
+    let apple_tools = if apple { APPLE_TOOLS.as_slice() } else { &[] };
+    let mut steps: Vec<Step> = TOOLS
         .iter()
+        .chain(apple_tools)
         .map(|tool| step(tool.name, tool.program, tool.arguments))
         .collect();
+
     steps.push(installed());
     steps.push(web::node());
     steps.extend(DIRECTORIES.iter().map(|directory| {
@@ -51,6 +52,7 @@ fn checks(apple: bool) -> Vec<Step> {
         )
     }));
     steps.push(python());
+
     steps
 }
 
@@ -65,6 +67,7 @@ fn a_machine_with_every_tool_passes() {
         let mut recorder = machine();
         recorder.apple = apple;
         run(&mut recorder).unwrap();
+
         assert_eq!(recorder.steps, checks(apple), "{apple}");
     }
 }
@@ -81,33 +84,42 @@ fn every_missing_tool_is_counted_after_every_tool_is_checked() {
         let mut recorder = machine();
         recorder.failing = Some(failing.clone());
         let failure = run(&mut recorder);
+
         // Without cargo's list, every tool that only it names is missing.
         let count = if installed() == failing {
             INSTALLED.len()
         } else {
             1
         };
-        assert!(
-            matches!(failure, Err(Failure::Doctor(missing)) if count == missing),
-            "{failing:?} {failure:?}"
+
+        assert_matches!(
+            failure,
+            Err(Failure::Doctor(missing)) if count == missing,
+            "{failing:?}"
         );
         assert_eq!(recorder.steps, checks(true), "{failing:?}");
     }
+
     let mut another_node = machine();
     another_node.node = "v26.1.0\n".to_owned();
-    assert!(matches!(run(&mut another_node), Err(Failure::Doctor(1))));
+
+    assert_matches!(run(&mut another_node), Err(Failure::Doctor(1)));
+
     let mut unset = machine();
     unset.variables.clear();
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut unset),
         Err(Failure::Doctor(missing)) if DIRECTORIES.len() == missing
-    ));
+    );
+
     let mut uninstalled = machine();
     uninstalled.metadata = "{}".to_owned();
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut uninstalled),
         Err(Failure::Doctor(missing)) if INSTALLED.len() == missing
-    ));
+    );
     assert_eq!(
         Failure::Doctor(2).to_string(),
         "2 of the tools the gates run are missing or of another release; the lines above say how to install each"
@@ -119,9 +131,9 @@ fn every_missing_tool_is_counted_after_every_tool_is_checked() {
 /// starts a line of it, and the advice says how to install from it.
 #[test]
 fn every_entry_the_doctor_names_is_one_of_brewfile_develop() {
-    let mut entries: Vec<&str> = [TOOLS.as_slice(), APPLE_TOOLS.as_slice()]
-        .concat()
+    let mut entries: Vec<&str> = TOOLS
         .iter()
+        .chain(&APPLE_TOOLS)
         .filter_map(|tool| match tool.source {
             Source::Brewfile(entry) => Some(entry),
             Source::Elsewhere(_) => None,
@@ -130,12 +142,14 @@ fn every_entry_the_doctor_names_is_one_of_brewfile_develop() {
     entries.extend(INSTALLED.iter().map(|installed| installed.entry));
     entries.extend(DIRECTORIES.iter().map(|directory| directory.entry));
     entries.extend(["brew \"node@24\"", "brew \"python@3.14\""]);
+
     for entry in entries {
         assert!(
             BREWFILE.lines().any(|line| line.starts_with(entry)),
             "{entry}"
         );
     }
+
     assert_eq!(
         missing_from(Source::Brewfile("brew \"uv\"")),
         "missing: `brew bundle --file Brewfile.develop` installs it, from its `brew \"uv\"`"
@@ -154,16 +168,19 @@ fn every_entry_the_doctor_names_is_one_of_brewfile_develop() {
 fn every_program_the_gates_run_is_one_the_doctor_checks() {
     let mut recorder = Recorder::new();
     gates::run(&mut recorder, Part::Every).unwrap();
-    let checked: Vec<&str> = [TOOLS.as_slice(), APPLE_TOOLS.as_slice()]
-        .concat()
+
+    let checked: Vec<&str> = TOOLS
         .iter()
+        .chain(&APPLE_TOOLS)
         .map(|tool| tool.program)
         .chain(INSTALLED.iter().map(|installed| installed.name))
         .chain(["node"])
         .collect();
+
     // The system's, Xcode's beside xcodebuild, and Node's own npm.
     let brought = ["cp", "lipo", "ln", "mkdir", "npm", "sh"];
     let workspace = format!("{WORKSPACE}/");
+
     for step in &recorder.steps {
         let program = step.program();
         let under_directory = DIRECTORIES
@@ -172,6 +189,7 @@ fn every_program_the_gates_run_is_one_the_doctor_checks() {
         let built = program.starts_with(&workspace)
             || program.starts_with("/eranos/target/")
             || program.starts_with("/programs/");
+
         assert!(
             checked.contains(&program) || brought.contains(&program) || under_directory || built,
             "{program}"

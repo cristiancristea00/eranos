@@ -51,7 +51,7 @@ public record ExpenseGroupId(String value) {
      *     {@link IdFailure.TooLong} for more than 64 bytes of UTF-8, {@link
      *     IdFailure.ControlCharacter}, and {@link IdFailure.SurroundingWhitespace}
      */
-    public static ExpenseGroupId parse(String text) throws EranosException {
+    public static ExpenseGroupId parse(final String text) throws EranosException {
         return Converting.call(() -> new ExpenseGroupId(Eranos.identifierParse(text)));
     }
 

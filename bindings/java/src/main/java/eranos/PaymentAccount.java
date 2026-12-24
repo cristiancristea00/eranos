@@ -26,7 +26,7 @@ public record PaymentAccount(String name, PaymentAccountDetails details) {
      * @param account the generated account
      * @return the account
      */
-    static PaymentAccount converted(eranos.internal.PaymentAccount account) {
+    static PaymentAccount converted(final eranos.internal.PaymentAccount account) {
         return new PaymentAccount(account.name(), Conversions.converted(account.details()));
     }
 

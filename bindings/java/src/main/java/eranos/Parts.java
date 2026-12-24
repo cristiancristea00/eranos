@@ -9,7 +9,7 @@ import eranos.internal.Eranos;
 public final class Parts {
     private final int hundredths;
 
-    private Parts(int hundredths) {
+    private Parts(final int hundredths) {
         this.hundredths = hundredths;
     }
 
@@ -21,8 +21,9 @@ public final class Parts {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidParts} for a number that is not
      *     positive
      */
-    public static Parts ofHundredths(int hundredths) throws EranosException {
+    public static Parts ofHundredths(final int hundredths) throws EranosException {
         Converting.run(() -> Eranos.partsCheck(hundredths));
+
         return new Parts(hundredths);
     }
 
@@ -34,7 +35,7 @@ public final class Parts {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidParts} for text that is not a
      *     positive decimal with at most two decimal places
      */
-    public static Parts parse(String text) throws EranosException {
+    public static Parts parse(final String text) throws EranosException {
         return Converting.call(() -> new Parts(Eranos.partsParse(text)));
     }
 
@@ -50,7 +51,7 @@ public final class Parts {
      *     and {@link MoneyFailure.InvalidParts} for a value that rounds to zero or below and one
      *     whose hundredths do not fit an {@code int}
      */
-    public static Parts fromDouble(double value) throws EranosException {
+    public static Parts fromDouble(final double value) throws EranosException {
         return Converting.call(() -> new Parts(Eranos.partsFromF64(value)));
     }
 
@@ -60,7 +61,7 @@ public final class Parts {
      * @param hundredths the parts in hundredths
      * @return the parts
      */
-    static Parts known(int hundredths) {
+    static Parts known(final int hundredths) {
         return new Parts(hundredths);
     }
 
@@ -74,8 +75,8 @@ public final class Parts {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Parts parts && hundredths == parts.hundredths;
+    public boolean equals(final Object other) {
+        return other instanceof final Parts parts && hundredths == parts.hundredths;
     }
 
     @Override

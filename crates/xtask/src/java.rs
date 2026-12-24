@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::Failure;
 use crate::gates::Metadata;
 use crate::jvm::{self, Jvm};
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{self, Profile, Runner, Step, WORKSPACE};
 
@@ -38,9 +39,11 @@ pub(crate) const JVM: Jvm = Jvm {
 /// [`Failure::Variable`] for a variable of [`VARIABLES`] that is not set.
 pub(crate) fn actions(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<Action>, Failure> {
     runner.require_all(&VARIABLES)?;
+
     let mut actions = vec![Action::clear(Phase::Prepare, generated_sources())];
     actions.extend(Action::runs(Phase::Prepare, sources(metadata)));
     actions.extend(checks(metadata));
+
     Ok(actions)
 }
 
@@ -63,6 +66,7 @@ pub(crate) fn generated_sources() -> PathBuf {
 pub(crate) fn sources(metadata: &Metadata) -> Vec<Step> {
     let directory = format!("{PROJECT}/src/generated/java/eranos");
     let generated = format!("{}/uniffi/java/eranos/internal", metadata.target_directory);
+
     process::generated_copy(
         "Java",
         &generated,
@@ -86,6 +90,7 @@ fn gradle(metadata: &Metadata, tasks: &[&str], name: &str) -> Step {
 #[must_use]
 pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     let gradle = |tasks: &[&str], name: &str| gradle(metadata, tasks, name);
+
     vec![
         Action::run(Phase::Lint, gradle(&["formatCheck"], "google-java-format")),
         Action::run(
@@ -99,7 +104,10 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
                 "the Java tests and their coverage",
             ),
         ),
-        Action::run(Phase::Docs, gradle(&["javadoc"], "the Java documentation")),
+        Action::run(
+            Phase::Documentation,
+            gradle(&["javadoc"], "the Java documentation"),
+        ),
         Action::run(Phase::Package, gradle(&["jar"], "the Java package")),
     ]
 }
@@ -150,12 +158,14 @@ pub(crate) fn formats() -> Vec<Action> {
 /// [`Failure::Variable`] for a variable of [`VARIABLES`] that is not set.
 pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<Action>, Failure> {
     runner.require_all(&VARIABLES)?;
-    let packaged = crate::gates::packaged(metadata, "java");
+
+    let packaged = crate::gates::packaged(metadata, Language::Java);
     let package = packaged.to_string_lossy().into_owned();
     let mut actions = vec![
         Action::clear(Phase::Package, packaged),
         Action::clear(Phase::Package, generated_sources()),
     ];
+
     actions.extend(Action::runs(Phase::Package, sources(metadata)));
     actions.extend(Action::runs(
         Phase::Package,
@@ -174,6 +184,7 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
             ),
         ],
     ));
+
     Ok(actions)
 }
 

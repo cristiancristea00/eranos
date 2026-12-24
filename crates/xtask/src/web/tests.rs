@@ -3,6 +3,8 @@
 //! bundle, in that order, stopping at the first that fails, and none of them
 //! on another Node than 24.
 
+use std::assert_matches;
+
 use super::*;
 use crate::plan;
 use crate::process::Runner;
@@ -20,12 +22,14 @@ fn run(runner: &mut impl Runner) -> Result<(), Failure> {
 fn the_package_is_generated_checked_documented_and_bundled_in_order() {
     let mut recorder = Recorder::new();
     run(&mut recorder).unwrap();
+
     let mut expected = vec![node()];
     expected.extend(library());
     expected.push(install());
     expected.push(generator());
     expected.extend(plan::steps(&checks()));
     expected.extend(plan::steps(&package()));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(recorder.cleared, [generated_sources(), bundle()]);
     assert_eq!(
@@ -36,8 +40,10 @@ fn the_package_is_generated_checked_documented_and_bundled_in_order() {
         bundle(),
         Path::new(WORKSPACE).join("bindings/typescript/dist")
     );
+
     let lines: Vec<String> = expected.iter().map(Step::command_line).collect();
     let project = "cd bindings/typescript &&";
+
     assert_eq!(
         lines,
         [
@@ -67,8 +73,10 @@ fn another_node_stops_the_web_gates_before_any_other_step() {
         let mut recorder = Recorder::new();
         recorder.node = version.to_owned();
         let failure = run(&mut recorder).unwrap_err();
-        assert!(
-            matches!(&failure, Failure::Node(found) if found == version.trim()),
+
+        assert_matches!(
+            &failure,
+            Failure::Node(found) if found == version.trim(),
             "{version}"
         );
         assert_eq!(recorder.steps, [node()]);
@@ -85,7 +93,8 @@ fn another_node_stops_the_web_gates_before_any_other_step() {
 fn generated_sources_that_cannot_be_cleared_stop_the_web_gates() {
     let mut unclear = Recorder::new();
     unclear.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(run(&mut unclear), Err(Failure::Usage)));
+
+    assert_matches!(run(&mut unclear), Err(Failure::Usage));
     assert_eq!(unclear.steps, [node()]);
     assert_eq!(unclear.cleared, [generated_sources()]);
 }

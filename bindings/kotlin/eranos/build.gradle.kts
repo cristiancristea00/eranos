@@ -14,8 +14,8 @@ kotlin {
     jvmToolchain(25)
     explicitApi()
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        allWarningsAsErrors.set(true)
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        allWarningsAsErrors = true
     }
 }
 
@@ -38,10 +38,10 @@ dependencies {
 // without a warning.
 dokka {
     dokkaPublications.html {
-        failOnWarning.set(true)
+        failOnWarning = true
     }
     dokkaSourceSets.configureEach {
-        reportUndocumented.set(true)
+        reportUndocumented = true
     }
 }
 
@@ -63,11 +63,13 @@ kover {
 // only with native access granted.
 tasks.test {
     useJUnitPlatform()
+
     val library = providers.gradleProperty("eranos.library").orElse(rootDir.resolve("../../target/debug").path)
     systemProperty("jna.library.path", library.get())
     // Gradle sees the property alone, and would take the tests for up to date
     // after a change to the library.
     inputs.file(library.map { "$it/${System.mapLibraryName("eranos_uniffi")}" }).withPropertyName("library")
+
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
@@ -80,13 +82,15 @@ val detekt =
     tasks.register<JavaExec>("detekt") {
         description = "Runs every detekt rule on the layer and its tests."
         group = "verification"
+
         val sources = files("src/main/kotlin", "src/test/kotlin")
         val configuration = file("detekt.yml")
         val report = layout.buildDirectory.file("reports/detekt/detekt.txt")
+
         inputs.files(sources, configuration)
         outputs.file(report)
         classpath = detektCli
-        mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+        mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
         argumentProviders.add {
             listOf(
                 "--input",

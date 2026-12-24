@@ -74,9 +74,11 @@ function thirds(family: Family): Map<MemberId, string> {
 function report(group: ExpenseGroup, id: ExpenseId, rules: ReadonlyMap<MemberId, string>): void {
     const expense = group.expenseSync(id);
     const shares = group.expenseSharesSync(id);
+
     if (undefined === expense || undefined === shares) {
         return;
     }
+
     printLines(`${expense.name}, ${shares.total.toString()}:`);
     printTable(
         shareColumns,
@@ -97,6 +99,7 @@ function equally(group: ExpenseGroup, family: Family): void {
         'leftover cent; which member it is rotates from expense to expense, so over a trip',
         'nobody always pays it.',
     );
+
     const taxi = group.addExpenseSync(
         createExpense({
             name: 'Taxi',
@@ -115,6 +118,7 @@ function byPercentage(group: ExpenseGroup, family: Family): void {
         'Everyone pays a percentage of the amount; the percentages must add up to exactly',
         "100 %. Mia's room is smaller, so she takes 20 %.",
     );
+
     const rent = group.addExpenseSync(
         createExpense({
             name: 'Flat',
@@ -151,6 +155,7 @@ function byParts(group: ExpenseGroup, family: Family): ExpenseId {
         'Everyone pays in proportion to their parts. Mia, a child, counts as half an adult:',
         '2.5 parts in total, so one part is 125.00 / 2.5 = 50.00.',
     );
+
     const food = group.addExpenseSync(
         createExpense({
             name: 'Food',
@@ -179,12 +184,14 @@ function byParts(group: ExpenseGroup, family: Family): ExpenseId {
             [family.mia, '0.5 parts'],
         ]),
     );
+
     return food;
 }
 
 function byAmounts(group: ExpenseGroup, family: Family): void {
     section('4. By exact amounts');
     printLines('Everyone pays a fixed amount, such as a ticket price; the amounts must add up to', 'exactly the expense amount.');
+
     const tickets = group.addExpenseSync(
         createExpense({
             name: 'Museum',
@@ -221,6 +228,7 @@ function severalPayers(group: ExpenseGroup, family: Family): void {
         'The dinner bill went on two cards: Ana paid 50.00 and Bob 40.00. The payers are',
         'divided with the same methods as the participants.',
     );
+
     const dinner = group.addExpenseSync(
         createExpense({
             name: 'Dinner',
@@ -242,6 +250,7 @@ function severalPayers(group: ExpenseGroup, family: Family): void {
 function mistakes(group: ExpenseGroup, family: Family): void {
     section('6. Mistakes are refused');
     printLines('A percentage split that adds up to 90 % is refused when the expense is built:');
+
     const refused = refusal(() =>
         group.addExpenseSync(
             createExpense({
@@ -263,6 +272,7 @@ function mistakes(group: ExpenseGroup, family: Family): void {
         ),
     );
     assert.ok(undefined !== refused, 'the split must be refused');
+
     printLines(`  error: ${refused.message}`);
 }
 
@@ -274,6 +284,7 @@ function printTotals(group: ExpenseGroup): void {
         totalColumns,
         group.membersSync().map((member) => {
             const found = summaryMember(summary, member.id);
+
             return { name: member.firstName, paid: found.paid, consumed: found.share, balance: formatBalance(found.balance) };
         }),
         1,
@@ -281,6 +292,7 @@ function printTotals(group: ExpenseGroup): void {
 }
 
 await load();
+
 using group = ExpenseGroup.create('Family holiday', CurrencyCode.of('EUR'));
 const family: Family = {
     ana: group.addMemberSync(createMember({ firstName: 'Ana' })),
@@ -297,6 +309,7 @@ printLines(
 );
 equally(group, family);
 byPercentage(group, family);
+
 const food = byParts(group, family);
 byAmounts(group, family);
 severalPayers(group, family);

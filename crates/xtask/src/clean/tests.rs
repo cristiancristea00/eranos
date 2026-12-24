@@ -3,6 +3,8 @@
 //! caches the gates fill, each tool's cleaner first; a dry run runs only
 //! cargo's own dry run and the listing.
 
+use std::assert_matches;
+
 use super::*;
 use crate::tests::Recorder;
 
@@ -25,6 +27,7 @@ fn machine() -> Recorder {
     let mut recorder = Recorder::new();
     recorder.ignored = LISTING.to_owned();
     recorder.variables.push("HOME");
+
     recorder
 }
 
@@ -40,6 +43,7 @@ fn lines(steps: &[Step]) -> Vec<String> {
 fn a_clean_removes_cargo_s_target_then_every_ignored_path() {
     let mut recorder = machine();
     run(&mut recorder, Scope::Repository, Mode::Remove).unwrap();
+
     assert_eq!(
         lines(&recorder.steps),
         [
@@ -84,6 +88,7 @@ fn no_path_is_the_workspace_root_cargo_s_target_or_inside_one_removed_before() {
 fn the_listing_reads_only_the_repository_s_ignore_files_and_keeps_two_names() {
     let arguments = listing().command_line();
     assert!(!arguments.contains("--exclude-standard"), "{arguments}");
+
     for name in KEPT {
         assert!(arguments.contains(&format!(" --exclude=!{name}")), "{name}");
         assert!(GITIGNORE.lines().any(|line| line.ends_with(name)), "{name}");
@@ -98,6 +103,7 @@ fn a_dry_run_runs_only_cargo_s_dry_run_and_the_listing() {
     for scope in [Scope::Repository, Scope::WithCaches] {
         let mut recorder = machine();
         run(&mut recorder, scope, Mode::DryRun).unwrap();
+
         assert_eq!(
             lines(&recorder.steps),
             ["cargo clean --dry-run".to_owned(), listing().command_line()],
@@ -120,6 +126,7 @@ fn the_caches_go_only_with_caches_each_tool_s_cleaner_first() {
         let mut recorder = machine();
         recorder.apple = apple;
         run(&mut recorder, Scope::WithCaches, Mode::Remove).unwrap();
+
         let mut expected = lines(&recorder.steps[..5]);
         expected.extend(
             [
@@ -128,9 +135,11 @@ fn the_caches_go_only_with_caches_each_tool_s_cleaner_first() {
             ]
             .map(str::to_owned),
         );
+
         if apple {
             expected.push("cd bindings/swift && swift package purge-cache".to_owned());
         }
+
         expected.extend(
             [
                 "rm -rf -- /HOME/.gradle/daemon",
@@ -142,10 +151,13 @@ fn the_caches_go_only_with_caches_each_tool_s_cleaner_first() {
             ]
             .map(str::to_owned),
         );
+
         assert_eq!(lines(&recorder.steps), expected, "{apple}");
+
         let mut repository = machine();
         repository.apple = apple;
         run(&mut repository, Scope::Repository, Mode::Remove).unwrap();
+
         assert_eq!(repository.steps, recorder.steps[..5], "{apple}");
     }
 }
@@ -160,6 +172,7 @@ fn each_cache_s_variable_names_its_root() {
     named
         .variables
         .extend(["CARGO_HOME", "GRADLE_USER_HOME", "KONAN_DATA_DIR"]);
+
     assert_eq!(
         caches(&named).unwrap(),
         Caches {
@@ -192,10 +205,8 @@ fn a_cache_without_a_root_stops_the_clean_before_any_step() {
         let mut recorder = Recorder::new();
         recorder.variables = variables.to_vec();
         let failure = run(&mut recorder, Scope::WithCaches, Mode::Remove).unwrap_err();
-        assert!(
-            matches!(failure, Failure::Variable("HOME")),
-            "{variables:?} {failure:?}"
-        );
+
+        assert_matches!(failure, Failure::Variable("HOME"), "{variables:?}");
         assert!(recorder.steps.is_empty(), "{variables:?}");
     }
 }
@@ -209,7 +220,8 @@ fn a_failing_step_stops_the_clean() {
         let mut recorder = machine();
         recorder.failing = Some(failing.clone());
         let failure = run(&mut recorder, Scope::Repository, Mode::Remove).unwrap_err();
-        assert!(matches!(failure, Failure::Usage), "{failing:?} {failure:?}");
+
+        assert_matches!(failure, Failure::Usage, "{failing:?}");
         assert_eq!(recorder.steps.last(), Some(&failing));
     }
 }

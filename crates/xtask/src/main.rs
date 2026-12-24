@@ -179,6 +179,7 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
+
     match run(&arguments, &mut System) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
@@ -197,6 +198,7 @@ fn main() -> ExitCode {
 fn run(arguments: &[String], runner: &mut impl Runner) -> Result<(), Failure> {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let every = ports::LANGUAGES;
+
     match words.as_slice() {
         ["clean"] => clean::run(runner, Scope::Repository, Mode::Remove),
         ["clean", "--caches"] => clean::run(runner, Scope::WithCaches, Mode::Remove),

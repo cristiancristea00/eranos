@@ -590,6 +590,6 @@ export class ExpenseGroupWriter implements Disposable {
 }
 
 /** `value` converted by `conversion`, or `undefined` for a value the group does not hold. */
-function known<T, U>(value: T | undefined, conversion: (value: T) => U): U | undefined {
+function known<Generated, Converted>(value: Generated | undefined, conversion: (value: Generated) => Converted): Converted | undefined {
     return undefined === value ? undefined : conversion(value);
 }

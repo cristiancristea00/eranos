@@ -49,7 +49,7 @@ dependencies {
 
 tasks.named<JavaCompile>("compileGeneratedJava") {
     options.release = 25
-    options.errorprone.enabled.set(false)
+    options.errorprone.enabled = false
 }
 
 // The layer compiles for JDK 25 with every lint as an error and Error Prone,
@@ -112,11 +112,13 @@ tasks.register<Sync>("ports") {
 // missing grant fails the tests instead of printing a warning.
 tasks.test {
     useJUnitPlatform()
+
     val library = providers.gradleProperty("eranos.library").orElse(rootDir.resolve("../../target/debug").path)
     systemProperty("java.library.path", library.get())
     // Gradle sees the property alone, and would take the tests for up to date
     // after a change to the library.
     inputs.file(library.map { "$it/${System.mapLibraryName("eranos_uniffi")}" }).withPropertyName("library")
+
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--illegal-native-access=deny")
 }
 
@@ -169,7 +171,7 @@ tasks.register<JavaExec>("formatCheck") {
     group = "verification"
     inputs.files(javaSources)
     classpath = googleJavaFormat
-    mainClass.set("com.google.googlejavaformat.java.Main")
+    mainClass = "com.google.googlejavaformat.java.Main"
     jvmArgs(googleJavaFormatExports)
     argumentProviders.add { listOf("--aosp", "--dry-run", "--set-exit-if-changed") + javaSources.map { it.path } }
 }
@@ -178,7 +180,7 @@ tasks.register<JavaExec>("format") {
     description = "Formats the layer, its tests, and the examples with google-java-format."
     group = "formatting"
     classpath = googleJavaFormat
-    mainClass.set("com.google.googlejavaformat.java.Main")
+    mainClass = "com.google.googlejavaformat.java.Main"
     jvmArgs(googleJavaFormatExports)
     argumentProviders.add { listOf("--aosp", "--replace") + javaSources.map { it.path } }
 }

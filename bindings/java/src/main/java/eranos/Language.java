@@ -6,7 +6,7 @@ import eranos.internal.Eranos;
 public final class Language {
     private final String text;
 
-    private Language(String text) {
+    private Language(final String text) {
         this.text = text;
     }
 
@@ -18,7 +18,7 @@ public final class Language {
      * @throws EranosException.Language with {@link LanguageFailure.InvalidLanguage} for text that
      *     is not a BCP 47 tag
      */
-    public static Language parse(String text) throws EranosException {
+    public static Language parse(final String text) throws EranosException {
         return Converting.call(() -> new Language(Eranos.languageParse(text)));
     }
 
@@ -28,13 +28,13 @@ public final class Language {
      * @param text the tag
      * @return the language
      */
-    static Language known(String text) {
+    static Language known(final String text) {
         return new Language(text);
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Language language && text.equals(language.text);
+    public boolean equals(final Object other) {
+        return other instanceof final Language language && text.equals(language.text);
     }
 
     @Override

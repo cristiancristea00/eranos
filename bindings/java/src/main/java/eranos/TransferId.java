@@ -44,7 +44,7 @@ public record TransferId(String value) {
      *     {@link IdFailure.TooLong} for more than 64 bytes of UTF-8, {@link
      *     IdFailure.ControlCharacter}, and {@link IdFailure.SurroundingWhitespace}
      */
-    public static TransferId parse(String text) throws EranosException {
+    public static TransferId parse(final String text) throws EranosException {
         return Converting.call(() -> new TransferId(Eranos.identifierParse(text)));
     }
 

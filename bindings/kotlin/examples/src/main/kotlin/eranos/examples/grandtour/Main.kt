@@ -22,6 +22,7 @@ fun main() {
         val people = members(group)
         val categories = addCategories(group)
         val seafood = expenses(group, people, categories)
+
         anotherCurrency(group, people, categories)
         edits(group, people, categories, seafood)
         comingsAndGoings(group, people)

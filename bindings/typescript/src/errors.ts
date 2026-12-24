@@ -724,6 +724,7 @@ export function convertedError(error: unknown): unknown {
     if (!internal.EranosError.instanceOf(error)) {
         return error;
     }
+
     switch (error.tag) {
         case internal.EranosError_Tags.Id:
             return new IdError(convertedIdFailure(error.inner.failure), error.inner.detail);

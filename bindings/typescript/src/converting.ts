@@ -32,7 +32,7 @@ export interface CallOptions {
  *
  * @internal
  */
-export function calling<T>(call: () => T): T {
+export function calling<Answer>(call: () => Answer): Answer {
     try {
         return call();
     } catch (error: unknown) {
@@ -46,8 +46,12 @@ export function calling<T>(call: () => T): T {
  *
  * @internal
  */
-export async function awaiting<T>(call: (options: { signal: AbortSignal } | undefined) => Promise<T>, options: CallOptions | undefined): Promise<T> {
+export async function awaiting<Answer>(
+    call: (options: { signal: AbortSignal } | undefined) => Promise<Answer>,
+    options: CallOptions | undefined,
+): Promise<Answer> {
     const signal = options?.signal;
+
     try {
         return await call(undefined === signal ? undefined : { signal });
     } catch (error: unknown) {
@@ -70,6 +74,7 @@ export function checked32Bits(value: number, refusal: () => EranosError): number
     if (Number.isInteger(value) && SIGNED_32_BIT_MIN <= value && SIGNED_32_BIT_MAX >= value) {
         return value;
     }
+
     throw refusal();
 }
 
@@ -86,5 +91,6 @@ export function checked64Bits(value: bigint, refusal: () => EranosError): bigint
     if (SIGNED_64_BIT_MIN <= value && SIGNED_64_BIT_MAX >= value) {
         return value;
     }
+
     throw refusal();
 }

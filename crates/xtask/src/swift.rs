@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::gates::Metadata;
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{self, Profile, Step, WORKSPACE};
 
@@ -21,15 +22,15 @@ const LIBRARY: &str = "liberanos_uniffi.a";
 /// A library of the `XCFramework`, for one platform and kind of device, and
 /// the Rust targets it is built from: two are joined by `lipo`.
 #[derive(Debug)]
-pub(crate) struct AppleLibrary {
-    pub(crate) name: &'static str,
-    pub(crate) targets: &'static [&'static str],
+struct AppleLibrary {
+    name: &'static str,
+    targets: &'static [&'static str],
 }
 
 /// Every library of the `XCFramework`: iOS, iPadOS, macOS, Mac Catalyst, tvOS,
 /// watchOS, and visionOS, on devices and in simulators, every one on stable
 /// Rust.
-pub(crate) const APPLE_LIBRARIES: [AppleLibrary; 10] = [
+const APPLE_LIBRARIES: [AppleLibrary; 10] = [
     AppleLibrary {
         name: "ios",
         targets: &["aarch64-apple-ios"],
@@ -74,7 +75,7 @@ pub(crate) const APPLE_LIBRARIES: [AppleLibrary; 10] = [
 
 /// The Swift package's gates, in order: the libraries of every Apple target,
 /// the `XCFramework` in place of the old one, the generated Swift, and the
-/// package's and the examples' builds, whose log the analyzer reads, then
+/// package's and the examples' builds, whose log the analyser reads, then
 /// the package's checks.
 #[must_use]
 pub(crate) fn actions(metadata: &Metadata) -> Vec<Action> {
@@ -86,6 +87,7 @@ pub(crate) fn actions(metadata: &Metadata) -> Vec<Action> {
             .join("EranosFFI.xcframework"),
     ));
     actions.extend(Action::runs(Phase::Prepare, package(metadata)));
+
     let log = build_log(metadata);
     actions.push(Action::read(Phase::Prepare, build(), move |package| {
         Ok(vec![Action::read(
@@ -100,7 +102,9 @@ pub(crate) fn actions(metadata: &Metadata) -> Vec<Action> {
             },
         )])
     }));
+
     actions.extend(checks(metadata));
+
     actions
 }
 
@@ -148,33 +152,37 @@ fn libraries_in(metadata: &Metadata, profile: Profile) -> Vec<Step> {
         .flat_map(|library| library.targets.iter().copied())
         .collect();
     let mut add = vec!["target", "add"];
+
     add.extend(&targets);
+
     let mut build = vec!["build", "--package", "eranos-uniffi", "--lib"];
     build.extend(profile.arguments());
+
     for target in &targets {
         build.extend(["--target", target]);
     }
+
     let mut steps = vec![
         Step::new(&add, "the Apple targets", "rustup"),
         Step::cargo(&build, "the static library of every Apple target"),
     ];
+
     for library in APPLE_LIBRARIES
         .iter()
         .filter(|library| 1 < library.targets.len())
     {
         let directory = format!("{}/{}", apple(metadata, profile), library.name);
-        let mut lipo = vec!["-create".to_owned()];
-        lipo.extend(
-            library
-                .targets
-                .iter()
-                .map(|target| target_library(metadata, target, profile)),
-        );
-        lipo.extend([
-            "-output".to_owned(),
-            joined_library(metadata, library, profile),
-        ]);
-        let lipo: Vec<&str> = lipo.iter().map(String::as_str).collect();
+        let output = joined_library(metadata, library, profile);
+        let parts: Vec<String> = library
+            .targets
+            .iter()
+            .map(|target| target_library(metadata, target, profile))
+            .collect();
+        let mut lipo = vec!["-create"];
+
+        lipo.extend(parts.iter().map(String::as_str));
+        lipo.extend(["-output", &output]);
+
         steps.push(Step::new(
             &["-p", &directory],
             &format!("the {} directory", library.name),
@@ -186,7 +194,9 @@ fn libraries_in(metadata: &Metadata, profile: Profile) -> Vec<Step> {
             "lipo",
         ));
     }
+
     steps.extend(header_copies(metadata, profile));
+
     steps
 }
 
@@ -203,6 +213,7 @@ fn header_copies(metadata: &Metadata, profile: Profile) -> Vec<Step> {
             "cp",
         )
     };
+
     vec![
         Step::new(&["-p", &headers], "the headers directory", "mkdir"),
         copy(
@@ -220,11 +231,12 @@ fn header_copies(metadata: &Metadata, profile: Profile) -> Vec<Step> {
 
 /// The steps that make the `XCFramework` of every library, copy the generated
 /// Swift into the package, and clear the earlier builds of the package and
-/// of its examples, so that the analyzer's log names every file.
+/// of its examples, so that the analyser's log names every file.
 #[must_use]
 pub(crate) fn package(metadata: &Metadata) -> Vec<Step> {
     let output = format!("{PACKAGE}/EranosFFI.xcframework");
     let mut steps = vec![framework(metadata, Profile::Debug, &output)];
+
     steps.extend(generated_module(metadata, PACKAGE));
     steps.extend([
         Step::new(
@@ -238,6 +250,7 @@ pub(crate) fn package(metadata: &Metadata) -> Vec<Step> {
             "swift",
         ),
     ]);
+
     steps
 }
 
@@ -249,6 +262,7 @@ fn framework(metadata: &Metadata, profile: Profile, output: &str) -> Step {
         .iter()
         .map(|library| joined_library(metadata, library, profile))
         .collect();
+
     xcframework(&libraries, &headers, output, "the XCFramework")
 }
 
@@ -256,10 +270,13 @@ fn framework(metadata: &Metadata, profile: Profile, output: &str) -> Step {
 /// with the headers in `headers`, reported as `name`.
 fn xcframework(libraries: &[String], headers: &str, output: &str, name: &str) -> Step {
     let mut arguments = vec!["-create-xcframework"];
+
     for library in libraries {
         arguments.extend(["-library", library, "-headers", headers]);
     }
+
     arguments.extend(["-output", output]);
+
     Step::new(&arguments, name, "xcodebuild")
 }
 
@@ -296,16 +313,17 @@ fn generated_module(metadata: &Metadata, package: &str) -> Vec<Step> {
 }
 
 /// The actions that build the Swift package an app consumes into its
-/// directory of the packages, cleared first: the static library of every Apple target in
-/// release, joined and gathered as the gates do, their `XCFramework`, and a
-/// copy of the package's manifests, sources, tests, and generated Swift
-/// beside it, which an app adds as a local package.
+/// directory of the packages, cleared first: the static library of every
+/// Apple target in release, joined and gathered as the gates do, their
+/// `XCFramework`, and a copy of the package's manifests, sources, tests, and
+/// generated Swift beside it, which an app adds as a local package.
 #[must_use]
 pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
-    let packaged = crate::gates::packaged(metadata, "swift");
+    let packaged = crate::gates::packaged(metadata, Language::Swift);
     let package = packaged.to_string_lossy().into_owned();
     let framework_path = format!("{package}/EranosFFI.xcframework");
     let mut actions = vec![Action::clear(Phase::Package, packaged)];
+
     actions.extend(Action::runs(
         Phase::Package,
         libraries_in(metadata, Profile::Release),
@@ -322,11 +340,12 @@ pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
         Phase::Package,
         generated_module(metadata, &package),
     ));
+
     actions
 }
 
 /// The step that builds the package and its tests, printing every compiler
-/// call for the analyzer.
+/// call for the analyser.
 #[must_use]
 pub(crate) fn build() -> Step {
     Step::new(
@@ -343,7 +362,7 @@ pub(crate) fn build() -> Step {
 }
 
 /// The step that builds the examples' package over the package, printing
-/// every compiler call for the analyzer; the ports run from a copy, on a
+/// every compiler call for the analyser; the ports run from a copy, on a
 /// library whose identifiers count up.
 #[must_use]
 pub(crate) fn build_examples() -> Step {
@@ -354,21 +373,21 @@ pub(crate) fn build_examples() -> Step {
     )
 }
 
-/// Where the builds' compiler calls go, for the analyzer: the package's,
+/// Where the builds' compiler calls go, for the analyser: the package's,
 /// then its examples'.
-#[must_use]
-pub(crate) fn build_log(metadata: &Metadata) -> PathBuf {
+fn build_log(metadata: &Metadata) -> PathBuf {
     PathBuf::from(format!(
         "{}/swift-build.log",
         apple(metadata, Profile::Debug)
     ))
 }
 
-/// The steps that test the package, lint it, analyze it, and build its
+/// The steps that test the package, lint it, analyse it, and build its
 /// documentation, each with warnings as errors.
 #[must_use]
 pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     let log = build_log(metadata).to_string_lossy().into_owned();
+
     vec![
         Action::run(
             Phase::Test,
@@ -386,13 +405,13 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
             Phase::Lint,
             Step::new(
                 &["analyze", "--strict", "--compiler-log-path", &log],
-                "SwiftLint's analyzer",
+                "SwiftLint's analyser",
                 "swiftlint",
             )
             .in_directory(PACKAGE),
         ),
         Action::run(
-            Phase::Docs,
+            Phase::Documentation,
             Step::new(
                 &[
                     "package",
@@ -414,8 +433,7 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
 /// library built there: the instrumented one the coverage measures, or the
 /// one whose identifiers count up that the examples print. The package keeps
 /// the `XCFramework` the gates built.
-#[must_use]
-pub(crate) fn copied_package(metadata: &Metadata) -> PathBuf {
+fn copied_package(metadata: &Metadata) -> PathBuf {
     PathBuf::from(format!("{}/swift", metadata.target_directory))
 }
 
@@ -426,6 +444,7 @@ pub(crate) fn copied_package(metadata: &Metadata) -> PathBuf {
 #[must_use]
 pub(crate) fn copied_directories(metadata: &Metadata) -> Vec<PathBuf> {
     let package = copied_package(metadata);
+
     vec![
         package.join("Sources"),
         package.join("Tests"),
@@ -449,6 +468,7 @@ pub(crate) fn copy(metadata: &Metadata) -> Vec<Step> {
         Step::new(&["-p", &package], "the package's copy", "mkdir"),
         package_sources(&package, "the Swift package"),
     ];
+
     steps.extend(generated_module(metadata, &package));
     steps.extend(header_copies(metadata, Profile::Debug));
     steps.push(xcframework(
@@ -457,6 +477,7 @@ pub(crate) fn copy(metadata: &Metadata) -> Vec<Step> {
         &format!("{package}/EranosFFI.xcframework"),
         "the XCFramework of the copy's library",
     ));
+
     steps
 }
 
@@ -484,6 +505,7 @@ fn copied_examples(metadata: &Metadata) -> String {
 #[must_use]
 pub(crate) fn examples(metadata: &Metadata) -> Vec<Step> {
     let examples = copied_examples(metadata);
+
     vec![
         Step::new(&["-p", &examples], "the examples' directory", "mkdir"),
         Step::new(

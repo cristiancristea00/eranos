@@ -19,17 +19,17 @@ final class Converting {
      * A call of the generated code that returns a value, and reports the library's failure as the
      * generated exception.
      *
-     * @param <T> what the call returns
+     * @param <Answer> what the call returns
      */
     @FunctionalInterface
-    interface Call<T> {
+    interface Call<Answer> {
         /**
          * Makes the call.
          *
          * @return what the call returns
          * @throws eranos.internal.EranosException the library's failure
          */
-        T call() throws eranos.internal.EranosException;
+        Answer call() throws eranos.internal.EranosException;
     }
 
     /**
@@ -49,15 +49,15 @@ final class Converting {
     /**
      * Makes {@code call} and throws what it reports as this package's exception.
      *
-     * @param <T> what the call returns
+     * @param <Answer> what the call returns
      * @param call the call
      * @return what the call returns
      * @throws EranosException the library's failure
      */
-    static <T> T call(Call<T> call) throws EranosException {
+    static <Answer> Answer call(final Call<Answer> call) throws EranosException {
         try {
             return call.call();
-        } catch (eranos.internal.EranosException exception) {
+        } catch (final eranos.internal.EranosException exception) {
             throw thrown(exception);
         }
     }
@@ -68,10 +68,10 @@ final class Converting {
      * @param action the call
      * @throws EranosException the library's failure
      */
-    static void run(Action action) throws EranosException {
+    static void run(final Action action) throws EranosException {
         try {
             action.run();
-        } catch (eranos.internal.EranosException exception) {
+        } catch (final eranos.internal.EranosException exception) {
             throw thrown(exception);
         }
     }
@@ -80,14 +80,14 @@ final class Converting {
      * Makes {@code call}, which the library refuses only on a platform without threads, and throws
      * what it reports as an unchecked exception.
      *
-     * @param <T> what the call returns
+     * @param <Answer> what the call returns
      * @param call the call
      * @return what the call returns
      */
-    static <T> T callUnfailing(Call<T> call) {
+    static <Answer> Answer callUnfailing(final Call<Answer> call) {
         try {
             return call(call);
-        } catch (EranosException exception) {
+        } catch (final EranosException exception) {
             throw new IllegalStateException(exception.getMessage(), exception);
         }
     }
@@ -98,10 +98,11 @@ final class Converting {
      *
      * @param action the call
      */
-    static void runUnfailing(Action action) {
+    static void runUnfailing(final Action action) {
         callUnfailing(
                 () -> {
                     action.run();
+
                     return null;
                 });
     }
@@ -134,6 +135,7 @@ final class Converting {
                         return isCancelled();
                     }
                 };
+
         settle(future, cancellation, call, conversion, _ -> {});
 
         return future;
@@ -199,6 +201,7 @@ final class Converting {
                         (value, failure) -> {
                             if (null != failure) {
                                 future.completeExceptionally(convertedCause(failure));
+
                                 return;
                             }
 
@@ -221,12 +224,13 @@ final class Converting {
      * @param failure what the generated future failed with, perhaps wrapped by a dependent stage
      * @return the exception
      */
-    static Throwable convertedCause(Throwable failure) {
-        Throwable cause =
+    static Throwable convertedCause(final Throwable failure) {
+        final Throwable cause =
                 failure instanceof CompletionException && null != failure.getCause()
                         ? failure.getCause()
                         : failure;
-        return cause instanceof eranos.internal.EranosException exception
+
+        return cause instanceof final eranos.internal.EranosException exception
                 ? converted(exception)
                 : cause;
     }
@@ -239,7 +243,7 @@ final class Converting {
      * @param exception the generated code's exception
      * @return the exception to throw
      */
-    static Exception converted(eranos.internal.EranosException exception) {
+    static Exception converted(final eranos.internal.EranosException exception) {
         return EranosException.converted(exception);
     }
 
@@ -250,11 +254,13 @@ final class Converting {
      * @param exception the generated code's exception
      * @return the library's failure
      */
-    private static EranosException thrown(eranos.internal.EranosException exception) {
-        Exception converted = converted(exception);
-        if (converted instanceof RuntimeException unchecked) {
+    private static EranosException thrown(final eranos.internal.EranosException exception) {
+        final Exception converted = converted(exception);
+
+        if (converted instanceof final RuntimeException unchecked) {
             throw unchecked;
         }
+
         return (EranosException) converted;
     }
 }

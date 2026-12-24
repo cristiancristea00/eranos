@@ -119,6 +119,7 @@ export class ExpenseGroup implements Disposable {
             ...(undefined === options?.note ? {} : { note: options.note }),
             ...(undefined === options?.language ? {} : { language: options.language.toString() }),
         });
+
         return new ExpenseGroup(calling(() => new internal.ExpenseGroup(group)));
     }
 
@@ -1191,6 +1192,6 @@ export class ExpenseGroup implements Disposable {
 }
 
 /** `value` converted by `conversion`, or `undefined` for a value the group does not hold. */
-function known<T, U>(value: T | undefined, conversion: (value: T) => U): U | undefined {
+function known<Generated, Converted>(value: Generated | undefined, conversion: (value: Generated) => Converted): Converted | undefined {
     return undefined === value ? undefined : conversion(value);
 }

@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** Every call of the group, blocking and asynchronous, and every read of its read handle. */
-class ExpenseGroupTest {
+final class ExpenseGroupTest {
     /** How long a call that waits for good is given, far above what any call takes. */
     private static final long LIMIT_SECONDS = 10;
 
@@ -39,21 +39,25 @@ class ExpenseGroupTest {
      */
     @Test
     void everyBlockingReadAnswersWhatTheGroupHolds() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+
         assertFalse(group.id().value().isEmpty());
-        List<Category> categories = group.categories();
+
+        final List<Category> categories = group.categories();
         assertEquals(
                 List.of("Uncategorised", "Food"), categories.stream().map(Category::name).toList());
         assertEquals(CategoryId.UNCATEGORISED, categories.get(0).id());
         assertEquals(Optional.of(categories.get(1)), group.category(flat.food));
         assertEquals(flat.euro, group.currency());
-        List<Expense> expenses = group.expenses();
+
+        final List<Expense> expenses = group.expenses();
         assertEquals(List.of("Dinner"), expenses.stream().map(Expense::name).toList());
         assertEquals(Optional.of(expenses.get(0)), group.expense(flat.dinner));
         assertEquals(flat.euros(3_000), group.expenseShares(flat.dinner).orElseThrow().total());
         assertEquals(flat.euros(3_000), group.summary().totalSpent());
-        List<Member> members = group.members();
+
+        final List<Member> members = group.members();
         assertEquals(List.of("Ana", "Bob"), members.stream().map(Member::firstName).toList());
         assertEquals(Optional.of(members.get(0)), group.member(flat.ana));
         assertEquals(Optional.of(false), group.isArchived(flat.ana));
@@ -62,16 +66,19 @@ class ExpenseGroupTest {
         assertEquals(Optional.of(Language.parse("pt-PT")), group.language());
         assertEquals(
                 List.of(flat.euros(500)),
-                group.settlement(SettlementStrategy.GREEDY).payments().stream()
+                group.settlement(SettlementStrategy.Greedy).payments().stream()
                         .map(Payment::amount)
                         .toList());
-        List<Transfer> transfers = group.transfers();
+
+        final List<Transfer> transfers = group.transfers();
         assertEquals(1, transfers.size());
         assertEquals(Optional.of(transfers.get(0)), group.transfer(flat.repayment));
         assertEquals(Optional.of(flat.euros(1_000)), group.transferAmount(flat.repayment));
-        String json = group.save();
+
+        final String json = group.save();
         assertEquals(json, ExpenseGroup.load(json).save());
-        EranosException.Id invalid =
+
+        final EranosException.Id invalid =
                 assertThrows(EranosException.Id.class, () -> group.member(new MemberId(" nobody")));
         assertEquals(new IdFailure.SurroundingWhitespace(), invalid.failure());
         assertEquals("an identifier cannot start or end with whitespace", invalid.getMessage());
@@ -83,8 +90,9 @@ class ExpenseGroupTest {
      */
     @Test
     void everyAsyncReadAnswersAsItsBlockingTwin() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+
         assertEquals(group.id(), group.idAsync().join());
         assertEquals(group.categories(), group.categoriesAsync().join());
         assertEquals(group.category(flat.food), group.categoryAsync(flat.food).join());
@@ -100,15 +108,18 @@ class ExpenseGroupTest {
         assertEquals(group.name(), group.nameAsync().join());
         assertEquals(group.note(), group.noteAsync().join());
         assertEquals(group.language(), group.languageAsync().join());
-        for (SettlementStrategy strategy : SettlementStrategy.values()) {
+
+        for (final SettlementStrategy strategy : SettlementStrategy.values()) {
             assertEquals(group.settlement(strategy), group.settlementAsync(strategy).join());
         }
+
         assertEquals(group.transfers(), group.transfersAsync().join());
         assertEquals(group.transfer(flat.repayment), group.transferAsync(flat.repayment).join());
         assertEquals(
                 group.transferAmount(flat.repayment),
                 group.transferAmountAsync(flat.repayment).join());
-        String json = group.saveAsync().join();
+
+        final String json = group.saveAsync().join();
         assertEquals(group.save(), json);
         assertEquals(json, ExpenseGroup.loadAsync(json).join().save());
     }
@@ -119,10 +130,10 @@ class ExpenseGroupTest {
      */
     @Test
     void aLookupOfAnIdentifierTheGroupDoesNotHoldFindsNothing() throws EranosException {
-        Flat flat = new Flat();
-        Flat stranger = new Flat();
-        ExpenseGroup group = flat.group;
-        List<Optional<?>> lookups =
+        final Flat flat = new Flat();
+        final Flat stranger = new Flat();
+        final ExpenseGroup group = flat.group;
+        final List<Optional<?>> lookups =
                 List.of(
                         group.member(stranger.ana),
                         group.isArchived(stranger.ana),
@@ -138,11 +149,13 @@ class ExpenseGroupTest {
                         group.expenseSharesAsync(stranger.dinner).join(),
                         group.transferAsync(stranger.repayment).join(),
                         group.transferAmountAsync(stranger.repayment).join());
-        for (Optional<?> lookup : lookups) {
+
+        for (final Optional<?> lookup : lookups) {
             assertEquals(Optional.empty(), lookup);
         }
+
         try (ExpenseGroupReader reader = group.read()) {
-            for (Optional<?> lookup :
+            for (final Optional<?> lookup :
                     List.of(
                             reader.member(stranger.ana),
                             reader.isArchived(stranger.ana),
@@ -154,6 +167,7 @@ class ExpenseGroupTest {
                 assertEquals(Optional.empty(), lookup);
             }
         }
+
         try (ExpenseGroupReader reader = ExpenseGroup.builder("Trip", flat.euro).build().read()) {
             assertEquals(Optional.empty(), reader.language());
         }
@@ -165,19 +179,24 @@ class ExpenseGroupTest {
      */
     @Test
     void everyBlockingChangeTakesEffect() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
-        MemberId carol = group.addMember(Member.builder("Carol").build());
-        Member renamed = group.member(carol).orElseThrow().toBuilder().lastName("Popa").build();
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+        final MemberId carol = group.addMember(Member.builder("Carol").build());
+        final Member renamed =
+                group.member(carol).orElseThrow().toBuilder().lastName("Popa").build();
+
         assertEquals("Carol", group.replaceMember(renamed).firstName());
         assertEquals(Optional.of("Popa"), group.member(carol).orElseThrow().lastName());
+
         group.archiveMember(carol);
         assertEquals(Optional.of(true), group.isArchived(carol));
+
         group.unarchiveMember(carol);
         assertEquals(Optional.of(false), group.isArchived(carol));
         assertEquals(renamed, group.removeMember(carol));
         assertEquals(Optional.empty(), group.isArchived(carol));
-        EranosException.ExpenseGroup inUse =
+
+        final EranosException.ExpenseGroup inUse =
                 assertThrows(
                         EranosException.ExpenseGroup.class, () -> group.removeMember(flat.ana));
         assertEquals(
@@ -185,14 +204,14 @@ class ExpenseGroupTest {
                         flat.ana, List.of(flat.dinner), List.of(flat.repayment)),
                 inUse.failure());
 
-        CategoryId travel = group.addCategory(new Category("Travel"));
+        final CategoryId travel = group.addCategory(new Category("Travel"));
         assertEquals(
                 "Travel",
                 group.replaceCategory(group.category(travel).orElseThrow().renamed("Trips"))
                         .name());
         assertEquals("Trips", group.removeCategory(travel).name());
 
-        ExpenseId lunch =
+        final ExpenseId lunch =
                 group.addExpense(flat.expense("Lunch", flat.bob, List.of(flat.ana, flat.bob)));
         assertEquals(
                 "Lunch",
@@ -203,7 +222,7 @@ class ExpenseGroupTest {
                         .name());
         assertEquals("Brunch", group.removeExpense(lunch).name());
 
-        TransferId cash =
+        final TransferId cash =
                 group.addTransfer(
                         Transfer.builder(
                                         flat.ana,
@@ -224,11 +243,13 @@ class ExpenseGroupTest {
         assertEquals("Home", group.name());
         assertEquals(Optional.empty(), group.note());
         assertEquals(Optional.empty(), group.language());
+
         group.setNote("Shared flat");
         group.setLanguage(Language.parse("ro"));
         assertEquals(Optional.of("Shared flat"), group.note());
         assertEquals(Optional.of(Language.parse("ro")), group.language());
-        CurrencyCode lei = CurrencyCode.of("RON");
+
+        final CurrencyCode lei = CurrencyCode.of("RON");
         group.changeCurrency(lei, Map.of(flat.euro, ExchangeRate.parse("5")));
         assertEquals(lei, group.currency());
         assertEquals(new Money(15_000, lei), group.summary().totalSpent());
@@ -241,21 +262,24 @@ class ExpenseGroupTest {
      */
     @Test
     void everyAsyncChangeTakesEffectAsItsBlockingTwinDoes() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
-        MemberId carol = group.addMemberAsync(Member.builder("Carol").build()).join();
-        Member stored = group.member(carol).orElseThrow();
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+        final MemberId carol = group.addMemberAsync(Member.builder("Carol").build()).join();
+        final Member stored = group.member(carol).orElseThrow();
+
         assertEquals(
                 stored,
                 group.replaceMemberAsync(stored.toBuilder().lastName("Popa").build()).join());
+
         group.archiveMemberAsync(carol).join();
         assertEquals(Optional.of(true), group.isArchivedAsync(carol).join());
+
         group.unarchiveMemberAsync(carol).join();
         assertEquals(Optional.of(false), group.isArchivedAsync(carol).join());
         assertEquals(Optional.of("Popa"), group.removeMemberAsync(carol).join().lastName());
         assertEquals(Optional.empty(), group.isArchivedAsync(carol).join());
 
-        CategoryId travel = group.addCategoryAsync(new Category("Travel")).join();
+        final CategoryId travel = group.addCategoryAsync(new Category("Travel")).join();
         assertEquals(
                 "Travel",
                 group.replaceCategoryAsync(group.category(travel).orElseThrow().renamed("Trips"))
@@ -263,7 +287,7 @@ class ExpenseGroupTest {
                         .name());
         assertEquals("Trips", group.removeCategoryAsync(travel).join().name());
 
-        ExpenseId lunch =
+        final ExpenseId lunch =
                 group.addExpenseAsync(flat.expense("Lunch", flat.bob, List.of(flat.ana))).join();
         assertEquals(
                 "Lunch",
@@ -275,7 +299,7 @@ class ExpenseGroupTest {
                         .name());
         assertEquals("Brunch", group.removeExpenseAsync(lunch).join().name());
 
-        TransferId cash =
+        final TransferId cash =
                 group.addTransferAsync(
                                 Transfer.builder(
                                                 flat.ana,
@@ -297,14 +321,17 @@ class ExpenseGroupTest {
         group.setLanguageAsync(Language.parse("ro")).join();
         assertEquals("Home", group.name());
         assertEquals(Optional.of("Shared flat"), group.note());
+
         group.clearNoteAsync().join();
         group.clearLanguageAsync().join();
         assertEquals(Optional.empty(), group.note());
         assertEquals(Optional.empty(), group.language());
-        CurrencyCode lei = CurrencyCode.of("RON");
+
+        final CurrencyCode lei = CurrencyCode.of("RON");
         group.changeCurrencyAsync(lei, Map.of(flat.euro, ExchangeRate.parse("5"))).join();
         assertEquals(lei, group.currency());
-        CompletionException refused =
+
+        final CompletionException refused =
                 assertThrows(
                         CompletionException.class, () -> group.removeMemberAsync(flat.ana).join());
         assertInstanceOf(EranosException.ExpenseGroup.class, refused.getCause());
@@ -317,18 +344,23 @@ class ExpenseGroupTest {
      */
     @Test
     void aNoteIsTrimmedAndBlankTextClearsIt() throws EranosException {
-        ExpenseGroup group = new Flat().group;
+        final ExpenseGroup group = new Flat().group;
         group.setNote(" Shared flat\n");
         assertEquals(Optional.of("Shared flat"), group.note());
+
         group.setNote(" ");
         assertEquals(Optional.empty(), group.note());
+
         group.setNoteAsync(" Bills\n").join();
         assertEquals(Optional.of("Bills"), group.note());
+
         group.setNoteAsync("\t").join();
         assertEquals(Optional.empty(), group.note());
         assertThrows(NullPointerException.class, () -> group.setNote(null));
         assertThrows(NullPointerException.class, () -> group.setNoteAsync(null).join());
-        ExpenseGroup blank = ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).note(" ").build();
+
+        final ExpenseGroup blank =
+                ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).note(" ").build();
         assertEquals(Optional.empty(), blank.note());
     }
 
@@ -339,14 +371,17 @@ class ExpenseGroupTest {
      */
     @Test
     void aGroupStartsWithWhatItIsGivenAndLoadsOnlyItsSavedForm() throws EranosException {
-        CurrencyCode euro = CurrencyCode.of("EUR");
-        ExpenseGroup plain = ExpenseGroup.builder("Trip", euro).build();
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final ExpenseGroup plain = ExpenseGroup.builder("Trip", euro).build();
+
         assertEquals(Optional.empty(), plain.note());
         assertEquals(Optional.empty(), plain.language());
         assertNotEquals(plain.id(), ExpenseGroup.builder("Trip", euro).build().id());
-        ExpenseGroupId lisbon = ExpenseGroupId.parse("lisbon-2026");
+
+        final ExpenseGroupId lisbon = ExpenseGroupId.parse("lisbon-2026");
         assertEquals(lisbon, ExpenseGroup.builder(lisbon, "Trip", euro).build().id());
-        EranosException.Id refused =
+
+        final EranosException.Id refused =
                 assertThrows(
                         EranosException.Id.class,
                         () ->
@@ -354,18 +389,21 @@ class ExpenseGroupTest {
                                         .id(new ExpenseGroupId(" x"))
                                         .build());
         assertEquals(new IdFailure.SurroundingWhitespace(), refused.failure());
-        EranosException.ExpenseGroup blank =
+
+        final EranosException.ExpenseGroup blank =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> ExpenseGroup.builder(" ", euro).build());
         assertEquals(new ExpenseGroupFailure.EmptyName(), blank.failure());
         assertEquals("the group name must not be empty", blank.getMessage());
-        EranosException.InvalidJson json =
+
+        final EranosException.InvalidJson json =
                 assertThrows(EranosException.InvalidJson.class, () -> ExpenseGroup.load("{"));
         assertEquals(1L, json.column());
         assertEquals(1L, json.line());
         assertEquals("the saved group ends early, at line 1, column 1", json.getMessage());
-        CompletionException loading =
+
+        final CompletionException loading =
                 assertThrows(CompletionException.class, () -> ExpenseGroup.loadAsync("{").join());
         assertInstanceOf(EranosException.InvalidJson.class, loading.getCause());
     }
@@ -377,12 +415,14 @@ class ExpenseGroupTest {
      */
     @Test
     void entriesComeInTheLibrarysIdentifierOrder() throws EranosException {
-        ExpenseGroup group = ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).build();
+        final ExpenseGroup group = ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).build();
         // U+1F600 is four bytes of UTF-8 from 0xF0, and two UTF-16 units from 0xD83D; U+FF61 is
         // three bytes from 0xEF, and one unit.
-        MemberId above =
+        final MemberId above =
                 group.addMember(Member.builder(new MemberId("\uD83D\uDE00"), "Ana").build());
-        MemberId below = group.addMember(Member.builder(new MemberId("\uFF61"), "Bob").build());
+        final MemberId below =
+                group.addMember(Member.builder(new MemberId("\uFF61"), "Bob").build());
+
         assertEquals(List.of(below, above), group.members().stream().map(Member::id).toList());
     }
 
@@ -392,10 +432,12 @@ class ExpenseGroupTest {
      */
     @Test
     void aReadHandleReadsAsTheGroupDoesUntilItIsClosed() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+
         group.archiveMember(flat.bob);
-        ExpenseGroupReader reader = group.read();
+
+        final ExpenseGroupReader reader = group.read();
         assertEquals(group.id(), reader.id());
         assertEquals(group.categories(), reader.categories());
         assertEquals(group.category(flat.food), reader.category(flat.food));
@@ -412,19 +454,24 @@ class ExpenseGroupTest {
         assertEquals(Optional.of("Rent"), reader.note());
         assertEquals(group.language(), reader.language());
         assertEquals(
-                group.settlement(SettlementStrategy.GREEDY),
-                reader.settlement(SettlementStrategy.GREEDY));
+                group.settlement(SettlementStrategy.Greedy),
+                reader.settlement(SettlementStrategy.Greedy));
         assertEquals(group.transfers(), reader.transfers());
         assertEquals(group.transfer(flat.repayment), reader.transfer(flat.repayment));
         assertEquals(Optional.of(flat.euros(1_000)), reader.transferAmount(flat.repayment));
         assertEquals(group.save(), reader.save());
+
         reader.close();
         reader.close();
-        IllegalStateException released = assertThrows(IllegalStateException.class, reader::name);
+
+        final IllegalStateException released =
+                assertThrows(IllegalStateException.class, reader::name);
         assertEquals("the handle was released", released.getMessage());
+
         try (ExpenseGroupReader async = group.readAsync().join()) {
             assertEquals("Flat", async.name());
         }
+
         group.setName("Home");
         assertEquals("Home", group.name());
     }
@@ -435,20 +482,23 @@ class ExpenseGroupTest {
      */
     @Test
     void aWriteHandleReadsAndChangesTheGroupUntilItIsClosed() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+
         group.archiveMember(flat.bob);
-        ExpenseGroupId id = group.id();
-        List<Category> categories = group.categories();
-        List<Expense> expenses = group.expenses();
-        Optional<ExpenseShares> shares = group.expenseShares(flat.dinner);
-        Summary summary = group.summary();
-        List<Member> members = group.members();
-        Optional<Language> language = group.language();
-        SettlementPlan settlement = group.settlement(SettlementStrategy.GREEDY);
-        List<Transfer> transfers = group.transfers();
-        String saved = group.save();
-        ExpenseGroupWriter writer = group.write();
+
+        final ExpenseGroupId id = group.id();
+        final List<Category> categories = group.categories();
+        final List<Expense> expenses = group.expenses();
+        final Optional<ExpenseShares> shares = group.expenseShares(flat.dinner);
+        final Summary summary = group.summary();
+        final List<Member> members = group.members();
+        final Optional<Language> language = group.language();
+        final SettlementPlan settlement = group.settlement(SettlementStrategy.Greedy);
+        final List<Transfer> transfers = group.transfers();
+        final String saved = group.save();
+        final ExpenseGroupWriter writer = group.write();
+
         assertEquals(id, writer.id());
         assertEquals(categories, writer.categories());
         assertEquals(Optional.of(categories.getLast()), writer.category(flat.food));
@@ -464,11 +514,12 @@ class ExpenseGroupTest {
         assertEquals("Flat", writer.name());
         assertEquals(Optional.of("Rent"), writer.note());
         assertEquals(language, writer.language());
-        assertEquals(settlement, writer.settlement(SettlementStrategy.GREEDY));
+        assertEquals(settlement, writer.settlement(SettlementStrategy.Greedy));
         assertEquals(transfers, writer.transfers());
         assertEquals(Optional.of(transfers.getFirst()), writer.transfer(flat.repayment));
         assertEquals(Optional.of(flat.euros(1_000)), writer.transferAmount(flat.repayment));
         assertEquals(saved, writer.save());
+
         writer.unarchiveMember(flat.bob);
         writer.setName("Home");
         writer.setNote("Lease");
@@ -478,37 +529,50 @@ class ExpenseGroupTest {
         assertEquals("Home", writer.name());
         assertEquals(Optional.empty(), writer.note());
         assertEquals(Optional.empty(), writer.language());
-        Category food = categories.getLast();
+
+        final Category food = categories.getLast();
         assertEquals(food, writer.replaceCategory(food));
-        Expense dinner = expenses.getFirst();
+
+        final Expense dinner = expenses.getFirst();
         assertEquals(dinner, writer.replaceExpense(dinner));
         assertEquals(dinner, writer.removeExpense(flat.dinner));
         assertEquals(flat.dinner, writer.addExpense(dinner));
-        Transfer repayment = transfers.getFirst();
+
+        final Transfer repayment = transfers.getFirst();
         assertEquals(repayment, writer.replaceTransfer(repayment));
         assertEquals(repayment, writer.removeTransfer(flat.repayment));
         assertEquals(flat.repayment, writer.addTransfer(repayment));
-        MemberId carol = writer.addMember(Member.builder("Carol").build());
-        Member popa = writer.member(carol).orElseThrow();
+
+        final MemberId carol = writer.addMember(Member.builder("Carol").build());
+        final Member popa = writer.member(carol).orElseThrow();
+
         assertEquals(popa, writer.replaceMember(popa));
+
         writer.archiveMember(carol);
         assertEquals(Optional.of(true), writer.isArchived(carol));
+
         writer.unarchiveMember(carol);
         assertEquals(popa, writer.removeMember(carol));
         assertEquals(food, writer.removeCategory(flat.food));
         assertEquals(flat.food, writer.addCategory(food));
-        CurrencyCode lei = CurrencyCode.of("RON");
+
+        final CurrencyCode lei = CurrencyCode.of("RON");
         writer.changeCurrency(lei, Map.of(flat.euro, ExchangeRate.parse("5")));
         assertEquals(lei, writer.currency());
+
         writer.close();
         writer.close();
-        IllegalStateException released = assertThrows(IllegalStateException.class, writer::name);
+
+        final IllegalStateException released =
+                assertThrows(IllegalStateException.class, writer::name);
         assertEquals("the handle was released", released.getMessage());
         assertThrows(IllegalStateException.class, () -> writer.setName("Flat"));
         assertEquals("Home", group.name());
+
         try (ExpenseGroupWriter async = group.writeAsync().join()) {
             async.setName("Flat");
         }
+
         assertEquals("Flat", group.name());
     }
 
@@ -519,13 +583,16 @@ class ExpenseGroupTest {
      */
     @Test
     void cancellingAFutureCancelsItsCallAndLeavesTheGroupAsItWas() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
-        ExpenseGroupReader reader = group.read();
-        CompletableFuture<MemberId> adding = group.addMemberAsync(Member.builder("Carol").build());
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+        final ExpenseGroupReader reader = group.read();
+        final CompletableFuture<MemberId> adding =
+                group.addMemberAsync(Member.builder("Carol").build());
+
         adding.cancel(true);
         assertThrows(CancellationException.class, adding::join);
-        CompletableFuture<Void> renaming = group.setNameAsync("Home");
+
+        final CompletableFuture<Void> renaming = group.setNameAsync("Home");
         reader.close();
         renaming.join();
         assertEquals("Home", group.name());
@@ -542,16 +609,20 @@ class ExpenseGroupTest {
         final ExpenseGroupReader reader = group.read();
         final CompletableFuture<ExpenseGroupWriter> late =
                 group.writeAsync().orTimeout(1, TimeUnit.MILLISECONDS);
+
         assertInstanceOf(
                 TimeoutException.class,
                 assertThrows(ExecutionException.class, late::get).getCause());
+
         reader.close();
 
         for (int round = 0; ROUNDS > round; round++) {
             final CompletableFuture<ExpenseGroupWriter> writing = group.writeAsync();
             final CompletableFuture<ExpenseGroupReader> reading = group.readAsync();
+
             assertEquals(writing.cancel(true), writing.isCancelled());
             assertEquals(reading.cancel(true), reading.isCancelled());
+
             closeGranted(writing);
             closeGranted(reading);
         }
@@ -572,8 +643,10 @@ class ExpenseGroupTest {
             final Member member = Member.builder("Carol").build();
             final ExpenseGroupReader reader = group.read();
             final CompletableFuture<MemberId> adding = group.addMemberAsync(member);
+
             reader.close();
             adding.cancel(true);
+
             final Optional<MemberId> added =
                     adding.handle((id, _) -> Optional.ofNullable(id)).join();
             assertEquals(added, group.member(member.id()).map(Member::id));
@@ -594,7 +667,7 @@ class ExpenseGroupTest {
      */
     @Test
     void aClosedGroupAnswersNoMore() throws EranosException {
-        ExpenseGroup group = ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).build();
+        final ExpenseGroup group = ExpenseGroup.builder("Trip", CurrencyCode.of("EUR")).build();
         group.close();
         group.close();
         assertThrows(IllegalStateException.class, group::name);

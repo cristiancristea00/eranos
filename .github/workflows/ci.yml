@@ -262,23 +262,22 @@ jobs:
           tool: cargo-llvm-cov@0.9.1
       # Unit and integration tests; the stable toolchain does not measure
       # doctests. Each feature set compiles an identifier generator the
-      # other leaves out, so the report merges both runs. The UniFFI glue and
-      # its generators have no Rust tests: the foreign tests measure the glue,
-      # eranos-web compiles the sources of eranos-uniffi for WebAssembly,
-      # which stable Rust cannot measure, and the C and C++ tests measure
-      # eranos-capi. The glue's proc macros run inside the compiler, only
-      # when a crate that invokes them compiles; eranos-glue's tests measure
-      # what they call.
+      # other leaves out, so the report merges both runs. They leave out what
+      # `cargo xtask coverage` does: the C and C++ tests measure eranos-capi,
+      # eranos-kmp and eranos-web compile the sources of eranos-uniffi again,
+      # no app loads the generators, and the glue's proc macros run inside the
+      # compiler, only when a crate that invokes them compiles; eranos-glue's
+      # tests measure what they call.
       - run: >-
           cargo llvm-cov --no-report --workspace --all-features --locked
-          --exclude eranos-uniffi --exclude eranos-uniffi-bindgen
-          --exclude eranos-web --exclude eranos-capi --exclude eranos-kmp
-          --exclude eranos-glue-macros
+          --exclude eranos-capi --exclude eranos-glue-macros
+          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
+          --exclude eranos-web
       - run: >-
           cargo llvm-cov --no-report --workspace --no-default-features --locked
-          --exclude eranos-uniffi --exclude eranos-uniffi-bindgen
-          --exclude eranos-web --exclude eranos-capi --exclude eranos-kmp
-          --exclude eranos-glue-macros
+          --exclude eranos-capi --exclude eranos-glue-macros
+          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
+          --exclude eranos-web
       # The runs build the proc macros instrumented all the same, as a
       # dependency of the crates they test, and a report that kept their files
       # would read them as run or unrun as the cache decides.
@@ -382,18 +381,29 @@ jobs:
       # The packages of docs/DEVELOPMENT.md § 1, into the image's SDK.
       - uses: android-actions/setup-android@v4.0.4
         with:
-          packages: platform-tools platforms;android-36 build-tools;36.1.0 ndk;30.0.16248370
+          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.1.0 ndk;30.0.16248370
           log-accepted-android-sdk-licenses: false
       # An image may name another NDK, which cargo-ndk would take.
       - name: Name the NDK
         run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >>"$GITHUB_ENV"
       # LLVM 23, whose clang-format and clang-tidy check the C and C++
       # layers, as Homebrew installs it: another release formats and lints
-      # otherwise. Its tools sit unsuffixed in /usr/lib/llvm-23/bin.
+      # otherwise. Its tools sit unsuffixed in /usr/lib/llvm-23/bin. apt checks
+      # each package against the key LLVM signs its repository with, and the
+      # key is checked against its digest, so nothing unchecked runs as root,
+      # as LLVM's own installation script would.
       - name: Install LLVM
         run: |
-          curl --fail --silent --show-error --location https://apt.llvm.org/llvm.sh --output "$RUNNER_TEMP/llvm.sh"
-          sudo bash "$RUNNER_TEMP/llvm.sh" 23 all
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/llvm.asc" \
+            https://apt.llvm.org/llvm-snapshot.gpg.key
+          sha256sum --check --strict <<EOF
+          8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d  $RUNNER_TEMP/llvm.asc
+          EOF
+          sudo install -D --mode=644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install --yes clang-23 clang-format-23 clang-tidy-23 libclang-rt-23-dev llvm-23
           echo "LLVM_HOME=/usr/lib/llvm-23" >>"$GITHUB_ENV"
       # The releases Homebrew installs: an older Doxygen reports other
       # warnings, and another ktlint formats otherwise. Each download is
@@ -469,7 +479,7 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
       - uses: android-actions/setup-android@v4.0.4
         with:
-          packages: platform-tools platforms;android-36 build-tools;36.1.0 ndk;30.0.16248370
+          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.1.0 ndk;30.0.16248370
           log-accepted-android-sdk-licenses: false
       - name: Name the NDK
         run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >>"$GITHUB_ENV"

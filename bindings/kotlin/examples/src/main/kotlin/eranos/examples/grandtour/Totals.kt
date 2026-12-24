@@ -61,6 +61,7 @@ internal fun summary(
     println("The spending per category:")
     printCategories(group)
     println("And each member's consumption per category:")
+
     val zero = Money.zero(group.currencyBlocking())
     printTable(
         MemberCategoryRow.HEADERS,
@@ -79,6 +80,7 @@ internal fun summary(
 
     val member = { id: MemberId -> summary.member(id) }
     val category = { id: CategoryId -> summary.categoryTotal(id) }
+
     check(eur("1222.90") == summary.totalSpent)
     check(eur("890.00") == member(people.ana).paid)
     check(eur("140.00") == member(people.ana).received)
@@ -89,6 +91,7 @@ internal fun summary(
     check(eur("800.00") == category(categories.lodging))
     check(eur("188.50") == category(categories.transport))
     check(eur("60.00") == category(CategoryId.UNCATEGORISED))
+
     for (totals in summary.members) {
         val byCategory =
             summary.memberCategoryTotals
@@ -97,6 +100,7 @@ internal fun summary(
                 .orEmpty()
         check(sum(zero.currency, byCategory.map { total -> total.total }) == totals.share)
     }
+
     check(0L == sum(zero.currency, summary.members.map { totals -> totals.net }).minorUnits)
 }
 
@@ -107,6 +111,7 @@ internal fun removingACategory(
     section("9. Removing a category")
     val removed = group.removeBlocking(categories.transport)
     val builtIn = refusal { group.removeBlocking(CategoryId.UNCATEGORISED) }
+
     println(
         """
         Removing ${removed.name} moves its expenses to Uncategorised and the category
@@ -132,6 +137,7 @@ internal fun newCurrency(
     val euro = CurrencyCode.of("EUR")
     val leu = CurrencyCode.of("RON")
     val missing = refusal { group.changeCurrencyBlocking(leu, emptyMap()) }
+
     group.changeCurrencyBlocking(leu, mapOf(euro to ExchangeRate.parse("5")))
     println(
         """
@@ -162,10 +168,10 @@ internal fun newCurrency(
 /** The name of [strategy] as the apps show it. */
 internal fun strategyName(strategy: SettlementStrategy): String =
     when (strategy) {
-        SettlementStrategy.ADAPTIVE -> "Adaptive"
-        SettlementStrategy.MINIMUM_TRANSFERS -> "MinimumTransfers"
-        SettlementStrategy.GREEDY -> "Greedy"
-        SettlementStrategy.DIRECT -> "Direct"
+        SettlementStrategy.Adaptive -> "Adaptive"
+        SettlementStrategy.MinimumTransfers -> "MinimumTransfers"
+        SettlementStrategy.Greedy -> "Greedy"
+        SettlementStrategy.Direct -> "Direct"
     }
 
 internal fun settlingUp(group: ExpenseGroup) {
@@ -174,8 +180,10 @@ internal fun settlingUp(group: ExpenseGroup) {
         SettlementStrategy.entries.map { strategy ->
             val settlement = group.settlementBlocking(strategy)
             // The group's open balances are well within the adaptive strategy's limit, so it settles them exactly.
-            val computedBy = if (SettlementStrategy.ADAPTIVE == strategy) SettlementStrategy.MINIMUM_TRANSFERS else strategy
+            val computedBy = if (SettlementStrategy.Adaptive == strategy) SettlementStrategy.MinimumTransfers else strategy
+
             check(computedBy == settlement.strategy)
+
             StrategyRow(strategy = strategyName(strategy), computedBy = strategyName(settlement.strategy), payments = settlement.payments.size)
         }
     println(
@@ -187,7 +195,8 @@ internal fun settlingUp(group: ExpenseGroup) {
         """.trimIndent(),
     )
     printTable(StrategyRow.HEADERS, counts, numbersFrom = 2)
-    val plan = group.settlementBlocking(SettlementStrategy.MINIMUM_TRANSFERS)
+
+    val plan = group.settlementBlocking(SettlementStrategy.MinimumTransfers)
     println("The group follows the minimum plan:")
     printTable(
         PaymentRow.HEADERS,
@@ -196,13 +205,15 @@ internal fun settlingUp(group: ExpenseGroup) {
         },
         numbersFrom = 2,
     )
+
     for (payment in plan.payments) {
         group.addBlocking(Transfer(payment, october(7)))
     }
+
     println("Each payment, once made, is recorded as a transfer, and every balance is settled:")
     printBalances(group)
 
-    check(group.settlementBlocking(SettlementStrategy.GREEDY).payments.isEmpty())
+    check(group.settlementBlocking(SettlementStrategy.Greedy).payments.isEmpty())
     check(4 == plan.payments.size)
     check(group.summaryBlocking().members.all { totals -> Balance.Settled == totals.balance })
 }

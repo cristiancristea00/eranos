@@ -6,7 +6,7 @@ package eranos
  * The generated code throws its own exception for every failure the library reports. Every call of the package goes through
  * this function, so the one conversion lives here; being inline, it runs a suspending [call] in its caller's coroutine.
  */
-internal inline fun <T> converting(call: () -> T): T =
+internal inline fun <Answer> converting(call: () -> Answer): Answer =
     try {
         call()
     } catch (exception: eranos.internal.EranosException) {

@@ -28,7 +28,7 @@ public final class Expense {
     private final CategoryId category;
     private final String note;
 
-    private Expense(Builder builder) {
+    private Expense(final Builder builder) {
         id = builder.id;
         name = builder.name;
         cost = builder.cost;
@@ -54,7 +54,11 @@ public final class Expense {
      * @return the builder
      */
     public static Builder builder(
-            String name, Cost cost, Split payers, ExpenseSplit split, CalendarDate date) {
+            final String name,
+            final Cost cost,
+            final Split payers,
+            final ExpenseSplit split,
+            final CalendarDate date) {
         return builder(ExpenseId.generate(), name, cost, payers, split, date);
     }
 
@@ -73,12 +77,12 @@ public final class Expense {
      * @return the builder
      */
     public static Builder builder(
-            ExpenseId id,
-            String name,
-            Cost cost,
-            Split payers,
-            ExpenseSplit split,
-            CalendarDate date) {
+            final ExpenseId id,
+            final String name,
+            final Cost cost,
+            final Split payers,
+            final ExpenseSplit split,
+            final CalendarDate date) {
         return new Builder(id, name, cost, payers, split, date);
     }
 
@@ -102,7 +106,7 @@ public final class Expense {
      * @param expense the generated expense
      * @return the expense
      */
-    static Expense converted(eranos.internal.Expense expense) {
+    static Expense converted(final eranos.internal.Expense expense) {
         return new Builder(
                         new ExpenseId(expense.id()),
                         expense.name(),
@@ -262,8 +266,8 @@ public final class Expense {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Expense expense
+    public boolean equals(final Object other) {
+        return other instanceof final Expense expense
                 && id.equals(expense.id)
                 && name.equals(expense.name)
                 && cost.equals(expense.cost)
@@ -320,12 +324,12 @@ public final class Expense {
         private String note;
 
         private Builder(
-                ExpenseId id,
-                String name,
-                Cost cost,
-                Split payers,
-                ExpenseSplit split,
-                CalendarDate date) {
+                final ExpenseId id,
+                final String name,
+                final Cost cost,
+                final Split payers,
+                final ExpenseSplit split,
+                final CalendarDate date) {
             id(id).name(name).cost(cost).payers(payers).split(split).date(date);
         }
 
@@ -335,8 +339,9 @@ public final class Expense {
          * @param id the identifier
          * @return this builder
          */
-        public Builder id(ExpenseId id) {
+        public Builder id(final ExpenseId id) {
             this.id = Objects.requireNonNull(id, "id");
+
             return this;
         }
 
@@ -346,8 +351,9 @@ public final class Expense {
          * @param name the name
          * @return this builder
          */
-        public Builder name(String name) {
+        public Builder name(final String name) {
             this.name = Objects.requireNonNull(name, "name");
+
             return this;
         }
 
@@ -357,8 +363,9 @@ public final class Expense {
          * @param cost the cost
          * @return this builder
          */
-        public Builder cost(Cost cost) {
+        public Builder cost(final Cost cost) {
             this.cost = Objects.requireNonNull(cost, "cost");
+
             return this;
         }
 
@@ -368,8 +375,9 @@ public final class Expense {
          * @param payers the payers
          * @return this builder
          */
-        public Builder payers(Split payers) {
+        public Builder payers(final Split payers) {
             this.payers = Objects.requireNonNull(payers, "payers");
+
             return this;
         }
 
@@ -379,8 +387,9 @@ public final class Expense {
          * @param split the split
          * @return this builder
          */
-        public Builder split(ExpenseSplit split) {
+        public Builder split(final ExpenseSplit split) {
             this.split = Objects.requireNonNull(split, "split");
+
             return this;
         }
 
@@ -390,8 +399,9 @@ public final class Expense {
          * @param date the date
          * @return this builder
          */
-        public Builder date(CalendarDate date) {
+        public Builder date(final CalendarDate date) {
             this.date = Objects.requireNonNull(date, "date");
+
             return this;
         }
 
@@ -402,8 +412,9 @@ public final class Expense {
          * @param tip the tip
          * @return this builder
          */
-        public Builder tip(TipRule tip) {
+        public Builder tip(final TipRule tip) {
             this.tip = Objects.requireNonNull(tip, "tip");
+
             return this;
         }
 
@@ -413,8 +424,9 @@ public final class Expense {
          * @param time the time, or {@code null}
          * @return this builder
          */
-        public Builder time(TimeOfDay time) {
+        public Builder time(final TimeOfDay time) {
             this.time = time;
+
             return this;
         }
 
@@ -425,8 +437,9 @@ public final class Expense {
          * @param category the category
          * @return this builder
          */
-        public Builder category(CategoryId category) {
+        public Builder category(final CategoryId category) {
             this.category = Objects.requireNonNull(category, "category");
+
             return this;
         }
 
@@ -436,8 +449,9 @@ public final class Expense {
          * @param note the note, or {@code null}
          * @return this builder
          */
-        public Builder note(String note) {
+        public Builder note(final String note) {
             this.note = note;
+
             return this;
         }
 

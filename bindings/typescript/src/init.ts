@@ -24,9 +24,9 @@ const imports: ReadonlyMap<string, Record<string, unknown>> = new Map([['./erano
 let loading: Promise<void> | undefined;
 
 /**
- * Loads the WebAssembly module, `eranos_web.wasm`, which every other call of the package runs in; later calls return
- * the first one's promise, unless its loading failed, after which the next call loads the module again. The host names the module: a bundler rewrites its URL when it copies the file, so there is no
- * default.
+ * Loads the WebAssembly module, `eranos_web.wasm`, which every other call of the package runs in; later calls return the
+ * first one's promise, unless its loading failed, after which the next call loads the module again. The host names the
+ * module: a bundler rewrites its URL when it copies the file, so there is no default.
  *
  * @param source - The module: a URL, a path, a `Response`, or its bytes
  * @returns A promise of the module's loading

@@ -502,6 +502,7 @@ void describe('the conversions of every failure the generated code can report', 
      */
     void it('converts every failure of the generated code to its module and failure', () => {
         assert.equal(conversions.length, 68);
+
         for (const conversion of conversions) {
             const converted = convertedError(conversion.generated);
             assert.ok(converted instanceof conversion.type);
@@ -523,14 +524,17 @@ void describe('the conversions of every failure the generated code can report', 
         assert.equal(json.column, 2);
         assert.equal(json.message, 'detail');
         assert.equal(json.name, 'InvalidJsonError');
+
         const released = convertedError(new internal.EranosError.Released({ detail: 'detail' }));
         assert.ok(released instanceof TypeError);
         assert.equal(released.message, 'detail');
+
         const fields = [
             { generated: internal.MismatchedField.IbanCountryCode, field: MismatchedField.IBAN_COUNTRY_CODE },
             { generated: internal.MismatchedField.PhoneInternational, field: MismatchedField.PHONE_INTERNATIONAL },
             { generated: internal.MismatchedField.CurrencyDetails, field: MismatchedField.CURRENCY_DETAILS },
         ];
+
         for (const { generated, field } of fields) {
             const mismatched = convertedError(new internal.EranosError.MismatchedRecord({ field: generated, detail: 'detail' }));
             assert.ok(mismatched instanceof MismatchedRecordError);
@@ -538,10 +542,12 @@ void describe('the conversions of every failure the generated code can report', 
             assert.equal(mismatched.message, 'detail');
             assert.equal(mismatched.name, 'MismatchedRecordError');
         }
+
         const cancelled = convertedError(new internal.EranosError.Cancelled({ detail: 'detail' }));
         assert.ok(cancelled instanceof DOMException);
         assert.equal(cancelled.name, 'AbortError');
         assert.equal(cancelled.message, 'detail');
+
         const other = new RangeError('other');
         assert.equal(convertedError(other), other);
     });

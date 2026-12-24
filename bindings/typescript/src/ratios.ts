@@ -119,6 +119,7 @@ export class Percentage {
         calling(() => {
             internal.percentageCheck(checked32Bits(basisPoints, invalidPercentage));
         });
+
         return new Percentage(basisPoints);
     }
 
@@ -197,6 +198,7 @@ export class Parts {
         calling(() => {
             internal.partsCheck(checked32Bits(hundredths, invalidParts));
         });
+
         return new Parts(hundredths);
     }
 
@@ -280,6 +282,7 @@ export class Quantity {
         calling(() => {
             internal.quantityCheck(checked64Bits(tenThousandths, invalidQuantity));
         });
+
         return new Quantity(tenThousandths);
     }
 

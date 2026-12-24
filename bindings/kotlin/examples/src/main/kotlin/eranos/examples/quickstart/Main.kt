@@ -76,6 +76,7 @@ fun main() {
         val ana = group.addBlocking(Member("Ana"))
         val bob = group.addBlocking(Member("Bob"))
         val carol = group.addBlocking(Member("Carol"))
+
         println("${group.membersBlocking().size} people joined the group: ${names(group, listOf(ana, bob, carol))}.")
 
         section("2. Expenses")
@@ -85,8 +86,10 @@ fun main() {
             equally.
             """.trimIndent(),
         )
+
         val friday = CalendarDate.of(year = 2026, month = 9, day = 25)
         val everyone = Split.Equal(listOf(ana, bob, carol))
+
         group.addBlocking(
             Expense("Cabin", Cost.Local(Money.parse("240.00", euro)), Split.Equal(listOf(ana)), ExpenseSplit.Whole(everyone), friday),
         )
@@ -122,11 +125,12 @@ fun main() {
             },
             numbersFrom = 1,
         )
+
         val anaTotals = summary.member(ana)
         println("Ana paid ${anaTotals.paid} but consumed only ${anaTotals.share}, so the others owe her the difference.")
 
         section("4. Settling up")
-        val settlement = group.settlementBlocking(SettlementStrategy.MINIMUM_TRANSFERS)
+        val settlement = group.settlementBlocking(SettlementStrategy.MinimumTransfers)
         println("The fewest payments that bring every balance to zero (${settlement.payments.size} in total):")
         printTable(
             PaymentRow.HEADERS,

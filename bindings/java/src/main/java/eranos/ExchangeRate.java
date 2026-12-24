@@ -6,7 +6,7 @@ import eranos.internal.Eranos;
 public final class ExchangeRate {
     private final String text;
 
-    private ExchangeRate(String text) {
+    private ExchangeRate(final String text) {
         this.text = text;
     }
 
@@ -18,7 +18,7 @@ public final class ExchangeRate {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidExchangeRate} for text that is
      *     not a positive decimal with at most 18 decimal places
      */
-    public static ExchangeRate parse(String text) throws EranosException {
+    public static ExchangeRate parse(final String text) throws EranosException {
         return Converting.call(() -> new ExchangeRate(Eranos.exchangeRateParse(text)));
     }
 
@@ -35,7 +35,7 @@ public final class ExchangeRate {
      *     and {@link MoneyFailure.InvalidExchangeRate} for a value that is not positive at 18
      *     decimal places or has more significant digits than fit in 64 bits
      */
-    public static ExchangeRate fromDouble(double value) throws EranosException {
+    public static ExchangeRate fromDouble(final double value) throws EranosException {
         return Converting.call(() -> new ExchangeRate(Eranos.exchangeRateFromF64(value)));
     }
 
@@ -45,7 +45,7 @@ public final class ExchangeRate {
      * @param text the rate's text
      * @return the rate
      */
-    static ExchangeRate known(String text) {
+    static ExchangeRate known(final String text) {
         return new ExchangeRate(text);
     }
 
@@ -58,7 +58,7 @@ public final class ExchangeRate {
      * @return the converted amount
      * @throws EranosException.Money with {@link MoneyFailure.Overflow} for a result out of range
      */
-    public Money convert(Money amount, CurrencyCode currency) throws EranosException {
+    public Money convert(final Money amount, final CurrencyCode currency) throws EranosException {
         return Converting.call(
                 () ->
                         Money.converted(
@@ -67,8 +67,8 @@ public final class ExchangeRate {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof ExchangeRate rate && text.equals(rate.text);
+    public boolean equals(final Object other) {
+        return other instanceof final ExchangeRate rate && text.equals(rate.text);
     }
 
     @Override

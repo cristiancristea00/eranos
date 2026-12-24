@@ -4,6 +4,8 @@
 //! `diplomat-tool` reads the committed files, and a file the generator no
 //! longer writes would stay behind as a module that nothing keeps current.
 
+use std::assert_matches;
+
 use super::*;
 use crate::tests::Recorder;
 
@@ -14,6 +16,7 @@ use crate::tests::Recorder;
 fn generate_writes_every_file_into_a_cleared_directory_and_lays_it_out() {
     let mut recorder = Recorder::new();
     run(&mut recorder).unwrap();
+
     assert_eq!(recorder.cleared, [directory()]);
     assert_eq!(recorder.created, [directory()]);
     assert_eq!(
@@ -35,11 +38,15 @@ fn the_committed_bridge_is_what_the_generator_writes() {
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect::<Vec<_>>();
+
     committed.sort();
+
     assert_eq!(committed, files.iter().map(destination).collect::<Vec<_>>());
+
     for file in &files {
         let text = fs::read_to_string(destination(file)).unwrap();
         let path = file.path();
+
         assert!(
             file.is_written_in(&text).unwrap(),
             "{path} holds other code than `cargo xtask generate` writes; run it"
@@ -56,11 +63,14 @@ fn a_hand_edit_of_the_bridge_fails_and_rewrapped_comments_do_not() {
     let file = files.first().unwrap();
     let text = fs::read_to_string(destination(file)).unwrap();
     let edited = text.replacen("self.handle.clone()", "self.handle.to_owned()", 1);
+
     assert_ne!(edited, text);
     assert!(!file.is_written_in(&edited).unwrap());
+
     let reworded = text.replacen("/// A group:", "/// The group:", 1);
     assert_ne!(reworded, text);
     assert!(!file.is_written_in(&reworded).unwrap());
+
     let rewrapped = joined(&text);
     assert_ne!(rewrapped, text);
     assert!(file.is_written_in(&rewrapped).unwrap());
@@ -71,9 +81,10 @@ fn a_hand_edit_of_the_bridge_fails_and_rewrapped_comments_do_not() {
 /// one line, as a reader who rewraps them would leave it.
 fn joined(text: &str) -> String {
     let mut lines: Vec<String> = Vec::new();
+
     for line in text.lines() {
-        let words = line.trim_start().strip_prefix("/// ");
-        if let (Some(words), Some(last)) = (words, lines.last_mut())
+        if let Some(words) = line.trim_start().strip_prefix("/// ")
+            && let Some(last) = lines.last_mut()
             && last.trim_start().starts_with("/// ")
         {
             last.push(' ');
@@ -82,6 +93,7 @@ fn joined(text: &str) -> String {
             lines.push(line.to_owned());
         }
     }
+
     lines.join("\n")
 }
 
@@ -93,16 +105,19 @@ fn unreadable_or_incomplete_sources_name_what_failed() {
     let missing = Path::new(WORKSPACE).join("crates/missing");
     let mut recorder = Recorder::new();
     let unwritten = write_bridge(&mut recorder, &missing).unwrap_err();
-    assert!(matches!(unwritten, Failure::Read { .. }), "{unwritten}");
+
+    assert_matches!(unwritten, Failure::Read { .. });
     assert_eq!(recorder.written, Vec::<PathBuf>::new());
+
     let unreadable = bridge(&missing).unwrap_err();
-    assert!(matches!(unreadable, Failure::Read { .. }), "{unreadable}");
+    assert_matches!(unreadable, Failure::Read { .. });
     assert!(
         unreadable
             .to_string()
             .starts_with(&format!("{} could not be read: ", missing.display())),
         "{unreadable}"
     );
+
     let incomplete = bridge(&Path::new(WORKSPACE).join("crates/xtask/src")).unwrap_err();
     assert!(
         incomplete

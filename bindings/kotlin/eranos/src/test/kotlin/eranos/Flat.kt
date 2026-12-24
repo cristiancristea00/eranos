@@ -42,10 +42,10 @@ internal class Flat {
  * Checks that [value] equals [same], with the same hash and text, and differs from [other]: a class that wrote its equality
  * out with a field left out would merge two values an app holds apart.
  */
-internal fun <T : Any> assertValue(
-    value: T,
-    same: T,
-    other: T,
+internal fun <Value : Any> assertValue(
+    value: Value,
+    same: Value,
+    other: Value,
 ) {
     assertEquals(value, same)
     assertEquals(value.hashCode(), same.hashCode())
@@ -54,4 +54,4 @@ internal fun <T : Any> assertValue(
 }
 
 /** [value], which the test expects to be there: a missing one fails the test. */
-internal fun <T : Any> present(value: T?): T = value ?: fail("expected a value, found none")
+internal fun <Value : Any> present(value: Value?): Value = value ?: fail("expected a value, found none")

@@ -3,6 +3,7 @@
 //! coverage, the format, the lint, and the documentation, in that order,
 //! stopping at the first that fails, and none of them without an LLVM.
 
+use std::assert_matches;
 use std::fs;
 
 use super::*;
@@ -12,15 +13,14 @@ use crate::tests::{FileOperation, METADATA, Recorder};
 /// A package, and the arguments of its builds' dialect that its lint passes
 /// the compiler.
 struct Dialect {
-    /// The arguments.
     dialect: &'static str,
-    /// The package.
     package: Package,
 }
 
 /// Runs the packages' gates with `runner`, as the gates run them.
 fn run(runner: &mut Recorder, metadata: &Metadata) -> Result<(), Failure> {
     let actions = actions(runner, metadata)?;
+
     plan::execute(runner, actions, &|_| true)
 }
 
@@ -31,6 +31,7 @@ fn package_steps(package: Package, metadata: &Metadata) -> Vec<Step> {
     steps.extend(tests(package, "/LLVM_HOME", metadata));
     steps.push(coverage(package, "/LLVM_HOME"));
     steps.extend(plan::steps(&checks(package, "/LLVM_HOME")));
+
     steps
 }
 
@@ -43,10 +44,13 @@ fn package_steps(package: Package, metadata: &Metadata) -> Vec<Step> {
 fn each_package_is_generated_tested_measured_and_checked_in_order() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let mut recorder = Recorder::new();
+
     run(&mut recorder, &metadata).unwrap();
+
     let mut expected = vec![library()];
     expected.extend(package_steps(C_PACKAGE, &metadata));
     expected.extend(package_steps(CPP_PACKAGE, &metadata));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(
         recorder.cleared,
@@ -79,6 +83,7 @@ fn the_tests_build_with_warnings_as_errors_the_sanitizers_and_coverage() {
         .collect();
     let flags = "-Wall -Wextra -Wpedantic -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
                  -fprofile-instr-generate -fcoverage-mapping -pthread -Iinclude -isystem generated";
+
     assert_eq!(
         lines[0],
         format!(
@@ -117,6 +122,7 @@ fn the_ports_build_as_the_tests_do_on_the_library_whose_identifiers_count_up() {
         .inner(crate::ports::DIRECTORY);
     let flags = "-Wall -Wextra -Wpedantic -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
                  -pthread -Iinclude -isystem generated";
+
     assert_eq!(
         port_build(C_PACKAGE, "/LLVM_HOME", &sequential, "grand_tour").command_line(),
         format!(
@@ -129,6 +135,7 @@ fn the_ports_build_as_the_tests_do_on_the_library_whose_identifiers_count_up() {
         port(C_PACKAGE, "quickstart", &sequential).command_line(),
         "ASAN_OPTIONS='detect_leaks=1' /eranos/target/sequential/c/quickstart"
     );
+
     let cpp = port_build(CPP_PACKAGE, "/LLVM_HOME", &sequential, "quickstart").command_line();
     assert!(
         cpp.starts_with(&format!(
@@ -188,13 +195,16 @@ fn the_format_and_the_lint_check_every_port() {
                 .collect()
         });
         found.sort();
+
         assert_eq!(found, package.examples, "{}", package.name);
+
         let words = |step: &Step| -> Vec<String> {
             step.command_line().split(' ').map(str::to_owned).collect()
         };
         let steps = plan::steps(&checks(package, "/LLVM_HOME"));
         let format = words(&steps[0]);
         let lint = words(&steps[1]);
+
         for example in package.examples {
             assert!(format.iter().any(|word| word == example), "{example}");
             assert_eq!(
@@ -215,9 +225,11 @@ fn the_formatted_headers_are_every_hand_written_header() {
         let root = Path::new(WORKSPACE).join(package.directory);
         let mut found = Vec::new();
         let mut pending = vec![root.join("include")];
+
         while let Some(directory) = pending.pop() {
             for entry in fs::read_dir(&directory).unwrap() {
                 let path = entry.unwrap().path();
+
                 if path.is_dir() {
                     pending.push(path);
                 } else {
@@ -230,13 +242,16 @@ fn the_formatted_headers_are_every_hand_written_header() {
                 }
             }
         }
+
         found.sort();
+
         let mut listed: Vec<String> = package
             .headers
             .iter()
             .map(|&header| header.to_owned())
             .collect();
         listed.sort();
+
         assert_eq!(found, listed, "{}", package.name);
     }
 }
@@ -248,17 +263,20 @@ fn the_formatted_headers_are_every_hand_written_header() {
 fn a_line_or_a_function_left_unrun_stops_the_gates() {
     let partial = COVERED_PARTIAL;
     let failure = check_coverage(C_PACKAGE, partial).unwrap_err();
+
     assert_eq!(
         failure.to_string(),
         "the C tests run 2 of 3 lines and 2 of 2 functions of the C layer, which they cover whole"
     );
+
     let mut recorder = Recorder::new();
     recorder.coverage = partial.to_owned();
     let metadata = Metadata::parse(METADATA).unwrap();
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut recorder, &metadata),
         Err(Failure::Coverage { package: "C", .. })
-    ));
+    );
     assert_eq!(
         recorder.steps.last(),
         Some(&coverage(C_PACKAGE, "/LLVM_HOME"))
@@ -273,19 +291,18 @@ const COVERED_PARTIAL: &str = r#"{"data": [{"totals": {"functions": {"count": 2,
 #[test]
 fn a_summary_that_is_not_llvm_covs_is_refused() {
     for summary in ["", "{}", r#"{"data": []}"#, r#"{"data": [{"totals": {}}]}"#] {
-        assert!(
-            matches!(
-                check_coverage(CPP_PACKAGE, summary),
-                Err(Failure::CoverageSummary(_))
-            ),
+        assert_matches!(
+            check_coverage(CPP_PACKAGE, summary),
+            Err(Failure::CoverageSummary(_)),
             "{summary}"
         );
     }
+
     let functions = r#"{"data": [{"totals": {"functions": {"count": 5, "covered": 4}, "lines": {"count": 3, "covered": 3}}}]}"#;
-    assert!(matches!(
+    assert_matches!(
         check_coverage(CPP_PACKAGE, functions),
         Err(Failure::Coverage { package: "C++", .. })
-    ));
+    );
 }
 
 /// Without an LLVM the gates would fail deep in the first build, or run
@@ -296,10 +313,11 @@ fn a_missing_llvm_stops_the_gates_before_any_step() {
     let mut recorder = Recorder::new();
     recorder.variables.retain(|&name| VARIABLE != name);
     let metadata = Metadata::parse(METADATA).unwrap();
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut recorder, &metadata),
         Err(Failure::Variable("LLVM_HOME"))
-    ));
+    );
     assert_eq!(recorder.steps, Vec::<Step>::new());
 }
 
@@ -311,8 +329,10 @@ fn a_missing_llvm_stops_the_gates_before_any_step() {
 fn a_directory_that_cannot_be_cleared_stops_the_c_and_cpp_gates() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let mut blocked = Recorder::new();
+
     blocked.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(run(&mut blocked, &metadata), Err(Failure::Usage)));
+
+    assert_matches!(run(&mut blocked, &metadata), Err(Failure::Usage));
     assert_eq!(blocked.steps, [library()]);
 }
 
@@ -324,6 +344,7 @@ fn a_build_directory_that_cannot_be_created_stops_the_gates() {
     let mut recorder = Recorder::new();
     recorder.failing_files = Some(FileOperation::Create);
     let metadata = Metadata::parse(METADATA).unwrap();
-    assert!(matches!(run(&mut recorder, &metadata), Err(Failure::Usage)));
+
+    assert_matches!(run(&mut recorder, &metadata), Err(Failure::Usage));
     assert_eq!(recorder.steps, [library()]);
 }

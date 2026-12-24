@@ -2,6 +2,7 @@
 //! each run where its language builds, and each report compared byte for
 //! byte with its Rust example's, the first line that differs named.
 
+use std::assert_matches;
 use std::fs;
 use std::path::Path;
 
@@ -29,7 +30,6 @@ struct Difference {
     found: &'static str,
     /// The line's number.
     line: usize,
-    /// The port's report.
     report: &'static str,
 }
 
@@ -86,11 +86,13 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
         reference("persistence", "report"),
     ];
     let jvm_port = |jvm, example| jvm::port(jvm, example, "/JAVA_HOME", &sequential());
+
     for apple in [true, false] {
         let mut recorder = Recorder::new();
         recorder.apple = apple;
         recorder.metadata = "report".to_owned();
         run(&mut recorder, &metadata, &references, &LANGUAGES).unwrap();
+
         let mut expected = vec![
             library(&sequential()),
             kmp::sequential_library(&sequential()),
@@ -98,6 +100,7 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
             capi::sequential_library(&sequential()),
         ];
         expected.extend(gates::generators(&sequential()));
+
         if apple {
             expected.extend(swift::copy(&sequential()));
             expected.extend(swift::examples(&sequential()));
@@ -105,19 +108,24 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
             expected.push(port("Swift", "quickstart", "/programs"));
             expected.push(port("Swift", "persistence", "/programs"));
         }
+
         expected.push(kotlin::ports(&metadata));
         expected.push(jvm_port(&kotlin::JVM, "quickstart"));
         expected.push(jvm_port(&kotlin::JVM, "persistence"));
+
         expected.push(kmp::ports("/JAVA_HOME"));
         expected.push(jvm_port(&kmp::JVM, "quickstart"));
         expected.push(jvm_port(&kmp::JVM, "persistence"));
+
         expected.push(java::ports(&metadata));
         expected.push(jvm_port(&java::JVM, "quickstart"));
         expected.push(jvm_port(&java::JVM, "persistence"));
+
         expected.extend(web::copy(&sequential()));
         expected.push(web::copied_generator(&sequential()));
         expected.push(web::port("quickstart", &sequential()));
         expected.push(web::port("persistence", &sequential()));
+
         for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
             for example in ["quickstart", "persistence"] {
                 expected.push(capi::port_build(
@@ -127,12 +135,15 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
                     example,
                 ));
             }
+
             expected.push(capi::port(package, "quickstart", &sequential()));
             expected.push(capi::port(package, "persistence", &sequential()));
         }
+
         expected.extend(python::copy(&sequential()));
         expected.push(python::port("quickstart", &sequential()));
         expected.push(python::port("persistence", &sequential()));
+
         assert_eq!(recorder.steps, expected, "{apple}");
         assert_eq!(
             recorder.cleared,
@@ -146,6 +157,7 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
                 .map(|package| capi::package_directory(package, &sequential()))
         );
     }
+
     assert_eq!(
         web::port("members_and_accounts", &sequential()).command_line(),
         "cd /eranos/target/sequential/typescript && node --import tsx examples/members_and_accounts.ts"
@@ -185,6 +197,7 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
 #[test]
 fn a_report_that_differs_stops_the_ports_at_its_port() {
     let metadata = Metadata::parse(METADATA).unwrap();
+
     for FirstPort {
         apple,
         language,
@@ -209,9 +222,10 @@ fn a_report_that_differs_stops_the_ports_at_its_port() {
             &[reference("quickstart", "other")],
             &LANGUAGES,
         );
-        assert!(
-            matches!(&failure, Err(Failure::Port { language: found, .. }) if language == *found),
-            "{failure:?}"
+
+        assert_matches!(
+            &failure,
+            Err(Failure::Port { language: found, .. }) if language == *found
         );
         assert_eq!(recorder.steps.last(), Some(&last));
     }
@@ -224,6 +238,7 @@ fn a_report_that_differs_stops_the_ports_at_its_port() {
 fn a_report_passes_only_byte_for_byte() {
     let example = reference("quickstart", "Weekend\n══\ntotal\n");
     assert!(compare("Swift", &example, "Weekend\n══\ntotal\n").is_ok());
+
     for Difference {
         expected,
         found,
@@ -273,6 +288,7 @@ fn a_failure_stops_the_ports_where_it_happens() {
     let metadata = Metadata::parse(METADATA).unwrap();
     // What the recorder answers every port with, so each report matches.
     let references = [reference("quickstart", METADATA)];
+
     for failing in [
         library(&sequential()),
         gates::generators(&sequential())[0].clone(),
@@ -298,18 +314,21 @@ fn a_failure_stops_the_ports_where_it_happens() {
     ] {
         let mut recorder = Recorder::new();
         recorder.failing = Some(failing.clone());
-        assert!(matches!(
+
+        assert_matches!(
             run(&mut recorder, &metadata, &references, &LANGUAGES),
             Err(Failure::Usage)
-        ));
+        );
         assert_eq!(recorder.steps.last(), Some(&failing));
     }
+
     let mut blocked = Recorder::new();
     blocked.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut blocked, &metadata, &[], &LANGUAGES),
         Err(Failure::Usage)
-    ));
+    );
     assert_eq!(
         blocked.steps,
         [
@@ -319,23 +338,28 @@ fn a_failure_stops_the_ports_where_it_happens() {
             capi::sequential_library(&sequential()),
         ]
     );
+
     let mut uncreated = Recorder::new();
     uncreated.failing_files = Some(FileOperation::Create);
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut uncreated, &metadata, &references, &LANGUAGES),
         Err(Failure::Usage)
-    ));
+    );
     assert_eq!(
         uncreated.steps.last(),
         Some(&web::port("quickstart", &sequential()))
     );
+
     let mut unwritten = Recorder::new();
     unwritten.failing_files = Some(FileOperation::Write);
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut unwritten, &metadata, &references, &LANGUAGES),
         Err(Failure::Usage)
-    ));
+    );
     assert_eq!(unwritten.steps.last(), web::copy(&sequential()).last());
+
     for Unset { missing, variables } in [
         Unset {
             missing: "JAVA_HOME",
@@ -353,10 +377,8 @@ fn a_failure_stops_the_ports_where_it_happens() {
         let mut unnamed = Recorder::new();
         unnamed.variables = variables.to_vec();
         let failure = run(&mut unnamed, &metadata, &references, &LANGUAGES);
-        assert!(
-            matches!(failure, Err(Failure::Variable(name)) if missing == name),
-            "{failure:?}"
-        );
+
+        assert_matches!(failure, Err(Failure::Variable(name)) if missing == name);
         assert_eq!(unnamed.steps, Vec::<Step>::new());
     }
 }
@@ -370,17 +392,19 @@ fn the_ports_of_one_language_read_its_variables_and_build_its_libraries() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let references = [reference("quickstart", METADATA)];
     let mut unset = Recorder::new();
+
     unset.variables.clear();
     let failure = run(&mut unset, &metadata, &references, &[Language::Java]);
-    assert!(
-        matches!(failure, Err(Failure::Variable("JAVA_HOME"))),
-        "{failure:?}"
-    );
+
+    assert_matches!(failure, Err(Failure::Variable("JAVA_HOME")));
     assert_eq!(unset.steps, Vec::<Step>::new());
+
     let mut python = Recorder::new();
     python.variables.clear();
     run(&mut python, &metadata, &references, &[Language::Python]).unwrap();
+
     assert_eq!(python.steps[0], library(&sequential()));
+
     for other in [
         kmp::sequential_library(&sequential()),
         web::sequential_library(&sequential()),
@@ -388,23 +412,26 @@ fn the_ports_of_one_language_read_its_variables_and_build_its_libraries() {
     ] {
         assert!(!python.steps.contains(&other), "{other:?}");
     }
+
     let mut web = Recorder::new();
     run(&mut web, &metadata, &references, &[Language::Web]).unwrap();
+
     assert_eq!(web.steps[0], web::sequential_library(&sequential()));
     assert!(!web.steps.contains(&library(&sequential())));
+
     // The Kotlin Multiplatform ports load eranos-kmp's library, which the
     // ports alone build, since the package's checks build one of their own.
     let mut kmp = Recorder::new();
     run(&mut kmp, &metadata, &references, &[Language::Kmp]).unwrap();
+
     assert_eq!(kmp.steps[0], kmp::sequential_library(&sequential()));
     assert!(!kmp.steps.contains(&library(&sequential())));
+
     let mut without_jdk = Recorder::new();
     without_jdk.variables.retain(|&name| kotlin::JDK != name);
     let refused = run(&mut without_jdk, &metadata, &references, &[Language::Kmp]);
-    assert!(
-        matches!(refused, Err(Failure::Variable("JAVA_HOME"))),
-        "{refused:?}"
-    );
+
+    assert_matches!(refused, Err(Failure::Variable("JAVA_HOME")));
     assert_eq!(web.cleared, web::copied_directories(&sequential()));
 }
 
@@ -424,6 +451,7 @@ fn every_example_has_a_port_in_every_language() {
             .filter_map(|entry| keep(&entry.unwrap().path()))
             .collect();
         names.sort();
+
         names
     };
     let examples = names("crates/eranos/examples", |path| {
@@ -461,9 +489,11 @@ fn every_example_has_a_port_in_every_language() {
         .iter()
         .map(|example| example.replace('_', ""))
         .collect();
+
     assert_eq!(swift, examples);
     assert_eq!(kotlin, unseparated);
     assert_eq!(java, unseparated);
+
     let typescript = names("bindings/typescript/examples", |path| {
         path.file_stem()
             .filter(|_| path.extension().is_some_and(|extension| "ts" == extension))
@@ -471,6 +501,7 @@ fn every_example_has_a_port_in_every_language() {
             .filter(|name| "report" != name)
     });
     assert_eq!(typescript, examples);
+
     for NativePorts {
         directory,
         language,
@@ -488,6 +519,7 @@ fn every_example_has_a_port_in_every_language() {
             .unwrap()
             .filter_map(|entry| {
                 let path = entry.unwrap().path();
+
                 path.file_stem()
                     .filter(|_| {
                         path.extension()
@@ -497,9 +529,12 @@ fn every_example_has_a_port_in_every_language() {
                     .filter(|name| "report" != name)
             });
         let mut native: Vec<String> = sources.collect();
+
         native.sort();
+
         assert_eq!(native, examples, "{language}");
     }
+
     let python = names("bindings/python/examples", |path| {
         let module = path
             .extension()
@@ -511,6 +546,7 @@ fn every_example_has_a_port_in_every_language() {
             .is_file()
             .then(|| path.file_name())
             .flatten();
+
         module
             .or(package)
             .map(|name| name.to_string_lossy().into_owned())

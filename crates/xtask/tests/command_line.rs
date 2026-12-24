@@ -20,6 +20,7 @@ fn xtask(arguments: &[&str]) -> Output {
 fn help_prints_the_commands_and_succeeds() {
     let output = xtask(&["help"]);
     assert!(output.status.success());
+
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.starts_with("usage: cargo xtask <command>"), "{text}");
     assert!(text.contains("\n  gates "), "{text}");
@@ -32,6 +33,7 @@ fn an_unknown_command_fails_and_prints_the_usage() {
     let output = xtask(&["gate"]);
     assert!(!output.status.success());
     assert_eq!(output.stdout, b"");
+
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(
         text.starts_with("error: unknown command\n\nusage: cargo xtask <command>"),

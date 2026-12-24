@@ -29,7 +29,7 @@ public record MemberShare(MemberId member, Money paid, Money share) {
      * @param memberShare the generated value
      * @return the value
      */
-    static MemberShare converted(eranos.internal.MemberShare memberShare) {
+    static MemberShare converted(final eranos.internal.MemberShare memberShare) {
         return new MemberShare(
                 new MemberId(memberShare.member()),
                 Money.converted(memberShare.paid()),

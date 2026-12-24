@@ -2,11 +2,10 @@
 //! cargo-llvm-cov's runs of the workspace's tests with every feature and
 //! without the default ones, then eranos-uniffi and eranos-capi built with
 //! cargo-llvm-cov's instrumentation, whose shared libraries the Swift tests
-//! (where the machine builds for Apple platforms), the Kotlin, Java, C,
-//! C++, and Python tests load, each writing the coverage of the glue it
-//! runs. The glue
-//! has no Rust tests: it forwards every call to the binding core, which the
-//! Rust tests measure. eranos-web compiles the glue's sources again, for
+//! (where the machine builds for Apple platforms), the Kotlin, Java, C, C++,
+//! and Python tests load, each writing the coverage of the glue it runs. The
+//! glue has no Rust tests: it forwards every call to the binding core, which
+//! the Rust tests measure. eranos-web compiles the glue's sources again, for
 //! WebAssembly, which stable Rust cannot measure, so the report leaves it
 //! out.
 
@@ -22,7 +21,7 @@ use crate::{capi, java, kotlin, python, swift};
 /// compiler, only when a crate that invokes them compiles, so a cached
 /// build would leave them unrun; eranos-glue's tests measure what they
 /// call.
-pub(crate) const GLUE: [&str; 6] = [
+const GLUE: [&str; 6] = [
     "eranos-capi",
     "eranos-glue-macros",
     "eranos-kmp",
@@ -33,7 +32,7 @@ pub(crate) const GLUE: [&str; 6] = [
 
 /// cargo-llvm-cov's target directory, inside cargo's, where the Rust runs
 /// and the instrumented glue build, so the gates' builds stay as they are.
-pub(crate) const DIRECTORY: &str = "llvm-cov-target";
+const DIRECTORY: &str = "llvm-cov-target";
 
 /// Measures the Rust tests and the glue, and prints the report, stopping at
 /// the first step that fails.
@@ -48,19 +47,24 @@ pub(crate) const DIRECTORY: &str = "llvm-cov-target";
 pub(crate) fn run(runner: &mut impl Runner) -> Result<(), Failure> {
     runner.require_all(&kotlin::VARIABLES)?;
     let llvm = runner.required(capi::VARIABLE)?;
+
     let metadata = Metadata::parse(&runner.output(&gates::metadata())?)?;
     let measured = metadata.inner(DIRECTORY);
     let environment = environment(&runner.output(&show_environment(&measured))?);
     let apple = runner.builds_apple_platforms();
+
     for directory in cleared(&measured, apple) {
         runner.clear(&directory)?;
     }
+
     for directory in created(&measured) {
         runner.create(&directory)?;
     }
+
     for step in steps(&measured, &llvm, &environment, apple) {
         runner.run(&step)?;
     }
+
     Ok(())
 }
 
@@ -69,12 +73,13 @@ pub(crate) fn run(runner: &mut impl Runner) -> Result<(), Failure> {
 /// instrumented library, where `apple` the Swift package's copy but its
 /// build, the generated sources the Kotlin, Java, C, and C++ packages
 /// compile, and the Python package's copy but its environment.
-#[must_use]
-pub(crate) fn cleared(measured: &Metadata, apple: bool) -> Vec<PathBuf> {
+fn cleared(measured: &Metadata, apple: bool) -> Vec<PathBuf> {
     let mut directories = vec![gates::generated(measured)];
+
     if apple {
         directories.extend(swift::copied_directories(measured));
     }
+
     directories.extend([
         kotlin::generated_sources(),
         java::generated_sources(),
@@ -82,13 +87,13 @@ pub(crate) fn cleared(measured: &Metadata, apple: bool) -> Vec<PathBuf> {
         capi::directory(capi::CPP_PACKAGE, "generated"),
     ]);
     directories.extend(python::copied_directories(measured));
+
     directories
 }
 
 /// The directories the C and C++ tests build in, in `measured`'s target
 /// directory.
-#[must_use]
-pub(crate) fn created(measured: &Metadata) -> Vec<PathBuf> {
+fn created(measured: &Metadata) -> Vec<PathBuf> {
     [capi::C_PACKAGE, capi::CPP_PACKAGE]
         .map(|package| capi::package_directory(package, measured))
         .to_vec()
@@ -98,37 +103,38 @@ pub(crate) fn created(measured: &Metadata) -> Vec<PathBuf> {
 /// generated from it, the Swift tests where `apple`, the Kotlin, Java, C,
 /// C++, and Python tests, each suite in `environment`, which writes its
 /// coverage where the report reads it, and the report.
-#[must_use]
-pub(crate) fn steps(
-    measured: &Metadata,
-    llvm: &str,
-    environment: &[Variable],
-    apple: bool,
-) -> Vec<Step> {
+fn steps(measured: &Metadata, llvm: &str, environment: &[Variable], apple: bool) -> Vec<Step> {
     let measuring = |steps: Vec<Step>| {
         steps
             .into_iter()
-            .map(|step| step.with_environment(environment))
-            .collect::<Vec<_>>()
+            .map(move |step| step.with_environment(environment))
     };
     let mut steps = rust();
+
     steps.push(libraries(measured).with_environment(environment));
     steps.extend(gates::generators(measured));
+
     if apple {
         steps.extend(measuring(swift::copy(measured)));
-        steps.extend(measuring(vec![swift::copy_tests(measured)]));
+        steps.push(swift::copy_tests(measured).with_environment(environment));
     }
+
     steps.extend(kotlin::sources(measured));
-    steps.extend(measuring(vec![kotlin::tests(measured)]));
+    steps.push(kotlin::tests(measured).with_environment(environment));
+
     steps.extend(java::sources(measured));
-    steps.extend(measuring(vec![java::tests(measured)]));
+    steps.push(java::tests(measured).with_environment(environment));
+
     for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
         steps.push(capi::headers(package));
         steps.extend(measuring(capi::measured_tests(package, llvm, measured)));
     }
+
     steps.extend(python::copy(measured));
-    steps.extend(measuring(vec![python::copy_tests(measured)]));
+    steps.push(python::copy_tests(measured).with_environment(environment));
+
     steps.push(report());
+
     steps
 }
 
@@ -136,19 +142,21 @@ pub(crate) fn steps(
 /// tests under cargo-llvm-cov with every feature and without the default
 /// ones, leaving out [`GLUE`]: each feature set compiles code the other
 /// leaves out, the serde code and one of the two identifier generators.
-#[must_use]
-pub(crate) fn rust() -> Vec<Step> {
+fn rust() -> Vec<Step> {
     let mut steps = vec![Step::cargo(
         &["llvm-cov", "clean", "--workspace"],
         "the earlier runs' coverage",
     )];
     steps.extend(gates::FEATURE_SETS.map(|set| {
         let mut arguments = vec!["llvm-cov", "--no-report", "--workspace", set.flag];
+
         for package in GLUE {
             arguments.extend(["--exclude", package]);
         }
+
         Step::cargo(&arguments, &format!("the Rust tests {}", set.words))
     }));
+
     steps
 }
 
@@ -156,8 +164,7 @@ pub(crate) fn rust() -> Vec<Step> {
 /// a build of cargo's is instrumented as cargo-llvm-cov's own are, into
 /// `measured`'s target directory, and in which a program writes its
 /// coverage there.
-#[must_use]
-pub(crate) fn show_environment(measured: &Metadata) -> Step {
+fn show_environment(measured: &Metadata) -> Step {
     Step::cargo(
         &["llvm-cov", "show-env", "--sh"],
         "cargo-llvm-cov's environment",
@@ -169,8 +176,7 @@ pub(crate) fn show_environment(measured: &Metadata) -> Step {
 /// `export NAME=value` each, a value that a shell would split quoted as
 /// `'value'`, and a quote inside it written `'\''`. A line of another shape
 /// sets nothing.
-#[must_use]
-pub(crate) fn environment(exports: &str) -> Vec<Variable> {
+fn environment(exports: &str) -> Vec<Variable> {
     exports
         .lines()
         .filter_map(|line| {
@@ -179,6 +185,7 @@ pub(crate) fn environment(exports: &str) -> Vec<Variable> {
                 Some(quoted) => quoted.strip_suffix('\'')?.replace("'\\''", "'"),
                 None => written.to_owned(),
             };
+
             Some(Variable::new(name, &value))
         })
         .collect()
@@ -187,8 +194,7 @@ pub(crate) fn environment(exports: &str) -> Vec<Variable> {
 /// The step that builds eranos-uniffi's and eranos-capi's libraries for the
 /// host into `measured`'s target directory, which the environment of
 /// [`show_environment`] instruments.
-#[must_use]
-pub(crate) fn libraries(measured: &Metadata) -> Step {
+fn libraries(measured: &Metadata) -> Step {
     Step::cargo(
         &[
             "build",
@@ -207,7 +213,7 @@ pub(crate) fn libraries(measured: &Metadata) -> Step {
 /// macros run inside the compiler only when a crate that invokes them
 /// compiles, so a report that kept them would read them as run or unrun as
 /// the build cache decides.
-pub(crate) const MACROS: &str = "eranos-glue-macros/";
+const MACROS: &str = "eranos-glue-macros/";
 
 /// The step that prints the report of every run's coverage, a line per file
 /// with its regions, functions, and lines, the files of [`MACROS`] left out.

@@ -107,6 +107,7 @@ private fun secondRound(
 ): List<ExpenseItem> {
     // The scale reports the weight as a double.
     val weight = Quantity.fromDouble(0.35)
+
     return listOf(
         ExpenseItem(
             "Telemea",
@@ -120,7 +121,7 @@ private fun secondRound(
             eur("3.00"),
             Split.Equal(listOf(ana, bob, carol)),
             quantity = Quantity.ofWhole(3),
-            discount = Discount(DiscountValue.Fixed(eur("1.00")), DiscountScope.UNIT),
+            discount = Discount(DiscountValue.Fixed(eur("1.00")), DiscountScope.Unit),
         ),
         ExpenseItem("Papanași", eur("9.00"), Split.Equal(listOf(carol)), discount = Discount(DiscountValue.Percentage(Percentage.parse("100")))),
     )
@@ -166,9 +167,11 @@ private fun weighedLinesAndDiscounts(
         },
         numbersFrom = 1,
     )
+
     val (telemea, lemonade, papanasi) = round
     val nine = eur("9.00")
     val ten = eur("10.00")
+
     try {
         ExpenseItem("Papanași", nine, Split.Equal(listOf(carol)), discount = Discount(DiscountValue.Fixed(ten))).lineTotal()
         error("the discount must be refused")
@@ -244,20 +247,23 @@ fun main() {
         }
         val untipped = Expense("Dinner", Cost.Local(eur("54.00")), Split.Equal(listOf(ana)), ExpenseSplit.Itemised(receipt(ana, bob, carol)), day)
         val ordered = preview(group, untipped)
-        val proportional = group.addBlocking(bill(TipDistribution.PROPORTIONAL))
+        val proportional = group.addBlocking(bill(TipDistribution.Proportional))
         val byConsumption = group.expenseSharesBlocking(proportional)
-        val even = preview(group, bill(TipDistribution.EQUAL))
+        val even = preview(group, bill(TipDistribution.Equal))
+
         println(
             """
             Ana paid the bill plus a 10 % tip (${byConsumption?.tip ?: "?"}). A tip can be shared in proportion to what
             each person ordered, or equally; both are shown:
             """.trimIndent(),
         )
+
         val rows =
             listOf(ana, bob, carol).map { member ->
                 val subtotal = checkNotNull(consumed(ordered, member)) { "every member ordered" }
                 val proportionalTotal = checkNotNull(consumed(byConsumption, member)) { "every member ordered" }
                 val equalTotal = checkNotNull(consumed(even, member)) { "every member ordered" }
+
                 TipRow(
                     name = names(group, listOf(member)),
                     subtotal = subtotal,
@@ -276,6 +282,7 @@ fun main() {
         )
 
         section("3. A total that does not match is refused")
+
         try {
             group.addBlocking(
                 Expense("Dinner", Cost.Local(eur("55.00")), Split.Equal(listOf(ana)), ExpenseSplit.Itemised(receipt(ana, bob, carol)), day),

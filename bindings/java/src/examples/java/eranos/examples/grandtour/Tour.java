@@ -58,25 +58,25 @@ final class Tour {
         void make() throws EranosException;
     }
 
-    static Money eur(String text) throws EranosException {
+    static Money eur(final String text) throws EranosException {
         return Money.parse(text, CurrencyCode.of("EUR"));
     }
 
-    static Money ron(String text) throws EranosException {
+    static Money ron(final String text) throws EranosException {
         return Money.parse(text, CurrencyCode.of("RON"));
     }
 
     /** A date of the trip, in October 2026. */
-    static CalendarDate october(int date) throws EranosException {
+    static CalendarDate october(final int date) throws EranosException {
         return CalendarDate.of(2026, 10, date);
     }
 
-    static String name(ExpenseGroup group, MemberId member) throws EranosException {
+    static String name(final ExpenseGroup group, final MemberId member) throws EranosException {
         return group.member(member).map(Member::firstName).orElse("?");
     }
 
     /** {@code lines}, one below the other in a table cell. */
-    static String cell(List<String> lines) {
+    static String cell(final List<String> lines) {
         return String.join("\n", lines);
     }
 
@@ -84,50 +84,54 @@ final class Tour {
      * "valid: …" with {@code shown} of the value {@code make} makes, or "refused: …" with the
      * message.
      */
-    static <Value> String outcome(Make<Value> make, Function<Value, String> shown) {
+    static <Value> String outcome(final Make<Value> make, final Function<Value, String> shown) {
         try {
             return "valid: " + shown.apply(make.make());
-        } catch (EranosException refused) {
+        } catch (final EranosException refused) {
             return "refused: " + refused.getMessage();
         }
     }
 
     /** What the library refuses {@code change} with, if it refuses it. */
-    static Optional<EranosException> refusal(Change change) {
+    static Optional<EranosException> refusal(final Change change) {
         try {
             change.make();
+
             return Optional.empty();
-        } catch (EranosException refused) {
+        } catch (final EranosException refused) {
             return Optional.of(refused);
         }
     }
 
     /** The message of {@code refused}, or "accepted". */
-    static String message(Optional<EranosException> refused) {
+    static String message(final Optional<EranosException> refused) {
         return refused.map(Throwable::getMessage).orElse("accepted");
     }
 
     /** The failure of the group that {@code refused} holds, if it is the group's. */
-    static Optional<ExpenseGroupFailure> groupFailure(Optional<EranosException> refused) {
+    static Optional<ExpenseGroupFailure> groupFailure(final Optional<EranosException> refused) {
         return refused.filter(EranosException.ExpenseGroup.class::isInstance)
                 .map(EranosException.ExpenseGroup.class::cast)
                 .map(EranosException.ExpenseGroup::failure);
     }
 
     /** The sum of {@code amounts}, all in {@code currency}. */
-    static Money sum(CurrencyCode currency, List<Money> amounts) throws EranosException {
+    static Money sum(final CurrencyCode currency, final List<Money> amounts)
+            throws EranosException {
         Money total = Money.zero(currency);
-        for (Money amount : amounts) {
+
+        for (final Money amount : amounts) {
             total = total.plus(amount);
         }
+
         return total;
     }
 
     /** The rate {@code cost} was entered at: 1 for a cost in the group currency. */
-    static ExchangeRate rate(Cost cost) throws EranosException {
+    static ExchangeRate rate(final Cost cost) throws EranosException {
         return switch (cost) {
             case Cost.Local _ -> ExchangeRate.parse("1");
-            case Cost.Converted converted -> converted.rate();
+            case final Cost.Converted converted -> converted.rate();
         };
     }
 }

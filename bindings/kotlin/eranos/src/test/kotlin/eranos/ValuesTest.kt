@@ -25,8 +25,10 @@ class ValuesTest {
         assertEquals(978, euro.numericCode)
         assertEquals(2, euro.decimalPlaces)
         assertTrue(euro in CurrencyCode.all)
+
         val lei = CurrencyCode.of("RON")
         assertValue(euro, CurrencyCode.all.first { "EUR" == it.code }, lei)
+
         val unknown = assertThrows<EranosException.Money> { CurrencyCode.of("XYZ") }
         assertEquals(MoneyFailure.UnknownCurrency, unknown.failure)
         assertEquals("unknown currency code", unknown.message)
@@ -36,12 +38,15 @@ class ValuesTest {
         assertEquals("12.50 EUR", price.toString())
         assertEquals(Money(1_300, euro), price + Money(50, euro))
         assertEquals(Money(1_200, euro), price - Money(50, euro))
+
         val zero = Money.zero(euro)
         assertEquals(Money(0, euro), zero)
         assertEquals(listOf(true, false, false), listOf(zero.isZero, zero.isPositive, zero.isNegative))
         assertEquals(listOf(false, true, false), listOf(price.isZero, price.isPositive, price.isNegative))
+
         val refund = zero - price
         assertEquals(listOf(false, false, true), listOf(refund.isZero, refund.isPositive, refund.isNegative))
+
         val mismatch = assertThrows<EranosException.Money> { price + Money(1, lei) }
         assertEquals(MoneyFailure.CurrencyMismatch(euro, lei), mismatch.failure)
         assertThrows<EranosException.Money> { Money(Long.MAX_VALUE, euro) + Money(1, euro) }
@@ -69,6 +74,7 @@ class ValuesTest {
     fun anAmountKeepsTheCurrencyDetailsTheLibraryGives() {
         val details = eranos.internal.CurrencyDetails("ZZZ", "Unlisted", 999, 7u)
         val amount = eranos.internal.Money(-5, details).converted()
+
         assertEquals(-5L, amount.minorUnits)
         assertEquals("ZZZ", amount.currency.code)
         assertEquals("Unlisted", amount.currency.name)
@@ -94,15 +100,20 @@ class ValuesTest {
                 CurrencyCode(euro.code, euro.name, 979, euro.decimalPlaces),
                 CurrencyCode(euro.code, euro.name, euro.numericCode, 3),
             )
+
         for (forgery in forgeries) {
             val amount = Money(1_250, forgery)
             val sum = assertThrows<EranosException.MismatchedRecord> { amount + flat.euros(1) }
-            assertEquals(MismatchedField.CURRENCY_DETAILS, sum.field)
+
+            assertEquals(MismatchedField.CurrencyDetails, sum.field)
+
             val taxi =
                 Expense("Taxi", Cost.Local(amount), Split.Equal(listOf(flat.ana)), ExpenseSplit.Whole(Split.Equal(listOf(flat.bob))), flat.day)
             val added = assertThrows<EranosException.MismatchedRecord> { flat.group.addBlocking(taxi) }
-            assertEquals(MismatchedField.CURRENCY_DETAILS, added.field)
+
+            assertEquals(MismatchedField.CurrencyDetails, added.field)
         }
+
         assertEquals("1.250 EUR", Money(1_250, forgeries.last()).toString())
     }
 
@@ -115,8 +126,10 @@ class ValuesTest {
         val rate = ExchangeRate.parse("4.970")
         assertEquals("4.97", rate.toString())
         assertValue(rate, ExchangeRate.parse("4.97"), ExchangeRate.parse("5"))
+
         val lei = CurrencyCode.of("RON")
         val euro = CurrencyCode.of("EUR")
+
         assertEquals(Money(1, euro), ExchangeRate.parse("0.25").convert(Money(2, lei), euro))
         assertThrows<EranosException.Money> { ExchangeRate.parse("0") }
         assertThrows<EranosException.Money> { ExchangeRate.parse("2").convert(Money(Long.MAX_VALUE, lei), euro) }
@@ -126,6 +139,7 @@ class ValuesTest {
         assertEquals("12.5%", percentage.toString())
         assertValue(percentage, Percentage.ofBasisPoints(1_250), Percentage.ofBasisPoints(1))
         assertEquals("21474836.47%", Percentage.ofBasisPoints(Int.MAX_VALUE).toString())
+
         val negative = assertThrows<EranosException.Money> { Percentage.ofBasisPoints(Int.MIN_VALUE) }
         assertEquals(MoneyFailure.InvalidPercentage, negative.failure)
         assertThrows<EranosException.Money> { Percentage.parse("half") }
@@ -135,6 +149,7 @@ class ValuesTest {
         assertEquals("0.5", parts.toString())
         assertValue(parts, Parts.ofHundredths(50), Parts.ofHundredths(1))
         assertEquals("21474836.47", Parts.ofHundredths(Int.MAX_VALUE).toString())
+
         val none = assertThrows<EranosException.Money> { Parts.ofHundredths(0) }
         assertEquals(MoneyFailure.InvalidParts, none.failure)
         assertThrows<EranosException.Money> { Parts.parse("half") }
@@ -155,12 +170,14 @@ class ValuesTest {
         assertEquals(Quantity.ofWhole(1), Quantity.ONE)
         assertEquals("1", Quantity.ONE.toString())
         assertEquals("922337203685477.5807", Quantity.ofTenThousandths(Long.MAX_VALUE).toString())
+
         val refusals: List<() -> Quantity> =
             listOf(
                 { Quantity.ofTenThousandths(0) },
                 { Quantity.ofWhole(Long.MAX_VALUE / 10_000 + 1) },
                 { Quantity.parse("half") },
             )
+
         for (refusal in refusals) {
             val refused = assertThrows<EranosException.Money> { refusal() }
             assertEquals(MoneyFailure.InvalidQuantity, refused.failure)
@@ -184,14 +201,18 @@ class ValuesTest {
 
         val overflow = assertThrows<EranosException.Money> { Money.fromDouble(1e21, euro) }
         assertEquals(MoneyFailure.Overflow, overflow.failure)
+
         // Above 21 474 836.47, the basis points and the hundredths no longer fit an `Int`.
         val percentage = assertThrows<EranosException.Money> { Percentage.fromDouble(30_000_000.0) }
         assertEquals(MoneyFailure.InvalidPercentage, percentage.failure)
+
         val parts = assertThrows<EranosException.Money> { Parts.fromDouble(30_000_000.0) }
         assertEquals(MoneyFailure.InvalidParts, parts.failure)
+
         // Above 922 337 203 685 477.5807, the ten-thousandths no longer fit a `Long`.
         val quantity = assertThrows<EranosException.Money> { Quantity.fromDouble(1e21) }
         assertEquals(MoneyFailure.InvalidQuantity, quantity.failure)
+
         val zero = assertThrows<EranosException.Money> { ExchangeRate.fromDouble(0.0) }
         assertEquals(MoneyFailure.InvalidExchangeRate, zero.failure)
     }
@@ -208,6 +229,7 @@ class ValuesTest {
         assertEquals(9, date.month)
         assertEquals(23, date.day)
         assertValue(date, CalendarDate.parse("2026-09-23"), CalendarDate.of(2026, 9, 24))
+
         val invalid = assertThrows<EranosException.Calendar> { CalendarDate.of(2026, 2, 30) }
         assertEquals(CalendarFailure.InvalidDate, invalid.failure)
         assertEquals("invalid date: expected an existing ISO 8601 date between years 1 and 9999", invalid.message)
@@ -218,6 +240,7 @@ class ValuesTest {
         assertEquals(18, time.hour)
         assertEquals(30, time.minute)
         assertValue(time, TimeOfDay.parse("18:30"), TimeOfDay.of(18, 31))
+
         val midnight = assertThrows<EranosException.Calendar> { TimeOfDay.of(24, 0) }
         assertEquals(CalendarFailure.InvalidTime, midnight.failure)
         assertThrows<EranosException.Calendar> { TimeOfDay.parse("25:00") }
@@ -245,6 +268,7 @@ class ValuesTest {
         assertEquals("RO49AAAA1B31007593840000", iban.toString())
         assertEquals("RO", iban.countryCode)
         assertValue(iban, Iban.parse("RO49AAAA1B31007593840000"), Iban.parse("GB82WEST12345698765432"))
+
         val refused = assertThrows<EranosException.PaymentAccount> { Iban.parse("RO49AAAA1B31007593840001") }
         assertEquals(PaymentAccountFailure.InvalidIban(IbanReason.InvalidChecksum), refused.failure)
         assertEquals("invalid IBAN: the check digits do not match", refused.message)
@@ -257,6 +281,7 @@ class ValuesTest {
         val language = Language.parse("pt-pt")
         assertEquals("pt-PT", language.toString())
         assertValue(language, Language.parse("pt-PT"), Language.parse("ro-RO"))
+
         val tag = assertThrows<EranosException.Language> { Language.parse("not a tag") }
         assertEquals(LanguageFailure.InvalidLanguage, tag.failure)
         assertEquals("invalid language tag: expected a BCP 47 tag such as `en` or `ro-RO`", tag.message)
@@ -272,6 +297,7 @@ class ValuesTest {
     fun aPhoneNumberAndAnIbanKeepTheTextTheLibraryDerives() {
         val record = eranos.internal.PhoneNumber("+40712345678", "+40 7123 45678")
         val phone = record.converted()
+
         assertEquals("+40712345678", phone.e164)
         assertEquals("+40 7123 45678", phone.international)
         assertEquals("+40 7123 45678", phone.toString())
@@ -280,6 +306,7 @@ class ValuesTest {
         val iban = eranos.internal.Iban("RO49AAAA1B31007593840000", "ZZ").converted()
         assertEquals("RO49AAAA1B31007593840000", iban.toString())
         assertEquals("ZZ", iban.countryCode)
+
         val details = eranos.internal.PaymentAccountDetails.Iban("RO49AAAA1B31007593840000", "ZZ")
         assertEquals(PaymentAccountDetails.Iban(iban), details.converted())
         assertEquals(details, details.converted().generated)
@@ -295,14 +322,18 @@ class ValuesTest {
         val flat = Flat()
         val phone = PhoneNumber("+40712345678", "+40712345678")
         val added = assertThrows<EranosException.MismatchedRecord> { flat.group.addBlocking(Member("Carol", phone = phone)) }
-        assertEquals(MismatchedField.PHONE_INTERNATIONAL, added.field)
+
+        assertEquals(MismatchedField.PhoneInternational, added.field)
+
         val ana = present(flat.group.memberBlocking(flat.ana))
         val replaced = assertThrows<EranosException.MismatchedRecord> { flat.group.replaceBlocking(ana.copy(phone = phone)) }
-        assertEquals(MismatchedField.PHONE_INTERNATIONAL, replaced.field)
+
+        assertEquals(MismatchedField.PhoneInternational, replaced.field)
 
         val account = PaymentAccount("Main account", PaymentAccountDetails.Iban(Iban("RO49AAAA1B31007593840000", "GB")))
         val refused = assertThrows<EranosException.MismatchedRecord> { flat.group.addBlocking(Member("Dan", accounts = listOf(account))) }
-        assertEquals(MismatchedField.IBAN_COUNTRY_CODE, refused.field)
+
+        assertEquals(MismatchedField.IbanCountryCode, refused.field)
         assertEquals(ana, flat.group.memberBlocking(flat.ana))
         assertEquals(listOf(flat.ana, flat.bob), flat.group.membersBlocking().map { it.id })
     }
@@ -326,8 +357,10 @@ class ValuesTest {
         assertEquals(text, TransferId(text).value)
         assertEquals(text, TransferId(text).toString())
         assertValue(MemberId(text), MemberId(text), MemberId("other"))
+
         // Kotlin compiles no call to a value class's getter: Java reads a boxed identifier through it.
         val boxed = listOf<Any>(ExpenseGroupId(text), MemberId(text), CategoryId(text), ExpenseId(text), TransferId(text))
+
         for (identifier in boxed) {
             assertEquals(text, identifier.javaClass.getMethod("getValue").invoke(identifier))
         }
@@ -341,9 +374,11 @@ class ValuesTest {
     @Test
     fun anIdentifierIsAnyTextThatKeepsTheLibrarysRules() {
         val group = Flat().group
+
         for (text in listOf("nobody", "Ana Lúcia", "a".repeat(64), "é".repeat(32))) {
             assertNull(group.memberBlocking(MemberId(text)))
         }
+
         for (refusal in identifierRefusals) {
             val refused = assertThrows<EranosException.Id> { group.memberBlocking(MemberId(refusal.text)) }
             assertEquals(refusal.failure, refused.failure)
@@ -365,11 +400,13 @@ class ValuesTest {
                 { text -> ExpenseId.parse(text).value },
                 { text -> TransferId.parse(text).value },
             )
+
         for (parse in parses) {
             // Kept as it is, case and inner spaces included.
             for (text in listOf("-food", "!a", "zz", "Lisboa · 2026", "é".repeat(32))) {
                 assertEquals(text, parse(text))
             }
+
             // Each refusal names the first rule the text breaks.
             for (refusal in identifierRefusals) {
                 val refused = assertThrows<EranosException.Id> { parse(refusal.text) }
@@ -390,11 +427,13 @@ class ValuesTest {
         val category = CategoryId.generate()
         val expense = ExpenseId.generate()
         val transfer = TransferId.generate()
+
         assertEquals(group, ExpenseGroupId.parse(group.value))
         assertEquals(member, MemberId.parse(member.value))
         assertEquals(category, CategoryId.parse(category.value))
         assertEquals(expense, ExpenseId.parse(expense.value))
         assertEquals(transfer, TransferId.parse(transfer.value))
+
         // Every kind draws from one generator, so each text is new and sorts after the one generated before it.
         val texts = listOf(group.value, member.value, category.value, expense.value, transfer.value, MemberId.generate().value)
         assertEquals(texts.distinct().sorted(), texts)
@@ -426,6 +465,7 @@ private val identifierRefusals: List<IdentifierRefusal> =
         val tooLong = "an identifier can be at most 64 bytes long"
         val controlCharacter = "an identifier cannot contain control characters"
         val surroundingWhitespace = "an identifier cannot start or end with whitespace"
+
         listOf(
             IdentifierRefusal(text = "", failure = IdFailure.Empty, message = empty),
             IdentifierRefusal(text = "a".repeat(65), failure = IdFailure.TooLong, message = tooLong),

@@ -24,7 +24,9 @@ void describe('the summary, the balances, the shares of an expense, and the sett
     void it("holds the group's totals", () => {
         const flat = new Flat();
         const summary = flat.group.summarySync();
+
         assert.ok(summary.totalSpent.equals(flat.euros(3_000n)));
+
         const [ana, bob] = summary.members;
         assert.ok(undefined !== ana && undefined !== bob);
         assert.equal(ana.member, flat.ana);
@@ -42,8 +44,10 @@ void describe('the summary, the balances, the shares of an expense, and the sett
             { member: flat.bob, totals: [{ category: flat.food, total: flat.euros(1_500n) }] },
         ]);
         assert.deepEqual(summaryMember(summary, flat.ana), ana);
+
         const stranger = memberId('nobody');
         const zero = flat.euros(0n);
+
         assert.deepEqual(summaryMember(summary, stranger), {
             member: stranger,
             paid: zero,
@@ -66,6 +70,7 @@ void describe('the summary, the balances, the shares of an expense, and the sett
         assert.equal(formatBalance({ kind: 'owes', amount: flat.euros(1_200n) }), 'owes 12.00 EUR');
         assert.equal(formatBalance({ kind: 'settled' }), 'settled');
         assert.equal(formatBalance({ kind: 'getsBack', amount: flat.euros(1_200n) }), 'gets back 12.00 EUR');
+
         const group = flat.group;
         group.addTransferSync(
             createTransfer({ sender: flat.bob, receiver: flat.ana, cost: { kind: 'local', amount: flat.euros(500n) }, date: flat.day }),
@@ -80,6 +85,7 @@ void describe('the summary, the balances, the shares of an expense, and the sett
     void it("holds an expense's shares and the settlements' payments", () => {
         const flat = new Flat();
         const shares = flat.group.expenseSharesSync(flat.dinner);
+
         assert.ok(undefined !== shares);
         assert.equal(shares.total.toString(), '30.00 EUR');
         assert.equal(shares.tip.toString(), '0.00 EUR');
@@ -87,14 +93,17 @@ void describe('the summary, the balances, the shares of an expense, and the sett
             { member: flat.ana, paid: flat.euros(3_000n), share: flat.euros(1_500n) },
             { member: flat.bob, paid: flat.euros(0n), share: flat.euros(1_500n) },
         ]);
+
         for (const strategy of Object.values(SettlementStrategy)) {
             const settlement = flat.group.settlementSync(strategy);
             // The fixture's two balances are well within the adaptive strategy's limit, so it settles them exactly.
             assert.equal(settlement.strategy, SettlementStrategy.ADAPTIVE === strategy ? SettlementStrategy.MINIMUM_TRANSFERS : strategy);
             assert.deepEqual(settlement.payments, [{ sender: flat.bob, receiver: flat.ana, amount: flat.euros(500n) }]);
         }
+
         const [payment] = flat.group.settlementSync(SettlementStrategy.GREEDY).payments;
         assert.ok(undefined !== payment);
+
         const repayment = createTransferFromPayment(payment, flat.day);
         assert.deepEqual(repayment, {
             id: repayment.id,

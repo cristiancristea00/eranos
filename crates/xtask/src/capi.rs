@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use crate::Failure;
 use crate::gates::Metadata;
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{Runner, Step, Variable, WORKSPACE};
 
@@ -36,7 +37,7 @@ pub(crate) struct Package {
     /// The package's name in the gates' headings: C or C++.
     pub(crate) name: &'static str,
     /// The package's directory, from the workspace root.
-    pub(crate) directory: &'static str,
+    directory: &'static str,
     /// The language Diplomat generates the package's headers in.
     language: &'static str,
     /// The compiler, in LLVM's `bin` directory.
@@ -49,11 +50,11 @@ pub(crate) struct Package {
     tests: &'static str,
     /// The hand-written headers, from the package's directory: the layer
     /// the tests cover and the formatter checks.
-    pub(crate) headers: &'static [&'static str],
+    headers: &'static [&'static str],
     /// The ports of the examples, from the package's directory: the report
     /// module they share, its header and its source, and one program per
     /// example, which the formatter and the linter check.
-    pub(crate) examples: &'static [&'static str],
+    examples: &'static [&'static str],
 }
 
 /// The C package: the hand-written C header over Diplomat's C API.
@@ -155,20 +156,25 @@ pub(crate) const CPP_PACKAGE: Package = Package {
 pub(crate) fn actions(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<Action>, Failure> {
     let llvm = runner.required(VARIABLE)?;
     let mut actions = vec![Action::run(Phase::Prepare, library())];
+
     for package in [C_PACKAGE, CPP_PACKAGE] {
         for name in ["generated", "build"] {
             actions.push(Action::clear(Phase::Prepare, directory(package, name)));
         }
+
         actions.push(Action::create(Phase::Prepare, directory(package, "build")));
         actions.push(Action::run(Phase::Prepare, headers(package)));
+
         actions.extend(Action::runs(Phase::Test, tests(package, &llvm, metadata)));
         actions.push(Action::read(
             Phase::Test,
             coverage(package, &llvm),
             move |summary| check_coverage(package, &summary).map(|()| Vec::new()),
         ));
+
         actions.extend(checks(package, &llvm));
     }
+
     Ok(actions)
 }
 
@@ -241,6 +247,7 @@ fn sanitised(package: Package) -> Vec<&'static str> {
         "-fno-sanitize-recover=all",
         "-fno-omit-frame-pointer",
     ]);
+
     flags
 }
 
@@ -252,6 +259,7 @@ fn sanitised(package: Package) -> Vec<&'static str> {
 pub(crate) fn tests(package: Package, llvm: &str, metadata: &Metadata) -> Vec<Step> {
     let library = format!("{}/debug/liberanos_capi.a", metadata.target_directory);
     let mut arguments = sanitised(package);
+
     arguments.extend([
         "-fprofile-instr-generate",
         "-fcoverage-mapping",
@@ -264,7 +272,9 @@ pub(crate) fn tests(package: Package, llvm: &str, metadata: &Metadata) -> Vec<St
     ]);
     arguments.extend(SYSTEM_LIBRARIES);
     arguments.extend(["-o", "build/tests"]);
+
     let program = format!("{WORKSPACE}/{}/build/tests", package.directory);
+
     vec![
         Step::new(
             &arguments,
@@ -315,6 +325,7 @@ pub(crate) fn measured_tests(package: Package, llvm: &str, metadata: &Metadata) 
     let search = format!("-Wl,-rpath,{libraries}");
     let program = format!("{}/tests", package_directory(package, metadata).display());
     let mut arguments = package.dialect.to_vec();
+
     arguments.extend([
         "-g",
         "-pthread",
@@ -327,6 +338,7 @@ pub(crate) fn measured_tests(package: Package, llvm: &str, metadata: &Metadata) 
         "-o",
         &program,
     ]);
+
     vec![
         Step::new(
             &arguments,
@@ -362,6 +374,7 @@ pub(crate) fn port_build(
         package_directory(package, sequential).display()
     );
     let mut arguments = sanitised(package);
+
     arguments.extend([
         "-pthread",
         "-Iinclude",
@@ -373,6 +386,7 @@ pub(crate) fn port_build(
     ]);
     arguments.extend(SYSTEM_LIBRARIES);
     arguments.extend(["-o", &output]);
+
     Step::new(
         &arguments,
         &format!("the build of the {} port of {example}", package.name),
@@ -452,21 +466,18 @@ struct Count {
 ///
 /// [`Failure::Coverage`] with what ran of each, and
 /// [`Failure::CoverageSummary`] when `summary` is not llvm-cov's JSON.
-pub(crate) fn check_coverage(package: Package, summary: &str) -> Result<(), Failure> {
+fn check_coverage(package: Package, summary: &str) -> Result<(), Failure> {
     let Summary {
         data: [Export { totals }],
     } = serde_json::from_str(summary).map_err(Failure::CoverageSummary)?;
-    if totals.lines.count == totals.lines.covered
-        && totals.functions.count == totals.functions.covered
-    {
-        Ok(())
-    } else {
-        Err(Failure::Coverage {
-            functions: format!("{} of {}", totals.functions.covered, totals.functions.count),
-            lines: format!("{} of {}", totals.lines.covered, totals.lines.count),
-            package: package.name,
-        })
-    }
+    let whole = totals.lines.count == totals.lines.covered
+        && totals.functions.count == totals.functions.covered;
+
+    whole.ok_or_else(|| Failure::Coverage {
+        functions: format!("{} of {}", totals.functions.covered, totals.functions.count),
+        lines: format!("{} of {}", totals.lines.covered, totals.lines.count),
+        package: package.name,
+    })
 }
 
 /// The files of `package` that clang-format checks and applies to: the
@@ -475,6 +486,7 @@ fn formatted(package: Package) -> Vec<&'static str> {
     let mut sources = package.headers.to_vec();
     sources.push(package.tests);
     sources.extend(package.examples);
+
     sources
 }
 
@@ -486,6 +498,7 @@ pub(crate) fn formats(llvm: &str) -> Vec<Action> {
         .map(|package| {
             let mut arguments = vec!["-i"];
             arguments.extend(formatted(package));
+
             Action::run(
                 Phase::Format,
                 Step::new(
@@ -509,6 +522,7 @@ pub(crate) fn formats(llvm: &str) -> Vec<Action> {
 pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
     let mut sources = vec!["--dry-run", "--Werror"];
     sources.extend(formatted(package));
+
     let extension = format!(".{}", package.language);
     let tidy = format!("{llvm}/bin/clang-tidy");
     let lint = format!(
@@ -517,12 +531,14 @@ pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
         package.dialect.join(" ")
     );
     let mut programs = vec!["-c", &lint, &tidy, package.tests];
+
     programs.extend(
         package
             .examples
             .iter()
             .filter(|example| example.ends_with(&extension)),
     );
+
     vec![
         Action::run(
             Phase::Lint,
@@ -539,7 +555,7 @@ pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
                 .in_directory(package.directory),
         ),
         Action::run(
-            Phase::Docs,
+            Phase::Documentation,
             Step::new(
                 &["Doxyfile"],
                 &format!("the {} documentation", package.name),
@@ -581,7 +597,7 @@ const fn install_name(_library: &str) -> Vec<Step> {
 /// build with.
 #[must_use]
 pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
-    let packaged = crate::gates::packaged(metadata, "c");
+    let packaged = crate::gates::packaged(metadata, Language::Capi);
     let bundle = packaged.to_string_lossy().into_owned();
     let libraries = format!("{bundle}/lib");
     let release = format!("{}/release", metadata.target_directory);
@@ -611,10 +627,12 @@ pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
             ),
         ),
     ];
+
     actions.extend(Action::runs(
         Phase::Package,
         install_name(&format!("{libraries}/{DLL_PREFIX}eranos_capi{DLL_SUFFIX}")),
     ));
+
     for package in [C_PACKAGE, CPP_PACKAGE] {
         let destination = format!("{bundle}/{}", package.language);
         actions.push(Action::clear(
@@ -643,6 +661,7 @@ pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
             ],
         ));
     }
+
     actions
 }
 

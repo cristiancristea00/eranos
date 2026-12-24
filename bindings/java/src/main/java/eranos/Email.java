@@ -6,7 +6,7 @@ import eranos.internal.Eranos;
 public final class Email {
     private final String text;
 
-    private Email(String text) {
+    private Email(final String text) {
         this.text = text;
     }
 
@@ -18,7 +18,7 @@ public final class Email {
      * @throws EranosException.Contact with {@link ContactFailure.InvalidEmail} for text that is not
      *     a local part and a domain around an {@code @}
      */
-    public static Email parse(String text) throws EranosException {
+    public static Email parse(final String text) throws EranosException {
         return Converting.call(() -> new Email(Eranos.emailParse(text)));
     }
 
@@ -28,13 +28,13 @@ public final class Email {
      * @param text the address's text
      * @return the address
      */
-    static Email known(String text) {
+    static Email known(final String text) {
         return new Email(text);
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Email email && text.equals(email.text);
+    public boolean equals(final Object other) {
+        return other instanceof final Email email && text.equals(email.text);
     }
 
     @Override

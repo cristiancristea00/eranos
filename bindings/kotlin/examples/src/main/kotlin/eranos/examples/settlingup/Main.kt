@@ -87,10 +87,10 @@ private data class Counts(
 /** The name of [strategy] as the apps show it. */
 private fun strategyName(strategy: SettlementStrategy): String =
     when (strategy) {
-        SettlementStrategy.ADAPTIVE -> "Adaptive"
-        SettlementStrategy.MINIMUM_TRANSFERS -> "MinimumTransfers"
-        SettlementStrategy.GREEDY -> "Greedy"
-        SettlementStrategy.DIRECT -> "Direct"
+        SettlementStrategy.Adaptive -> "Adaptive"
+        SettlementStrategy.MinimumTransfers -> "MinimumTransfers"
+        SettlementStrategy.Greedy -> "Greedy"
+        SettlementStrategy.Direct -> "Direct"
     }
 
 /** Records an expense of [amount] EUR paid by [payer] and split equally. */
@@ -140,7 +140,7 @@ private fun printPayments(
 /** Prints each strategy's plan with what it promises; returns the number of payments of each. */
 private fun strategies(group: ExpenseGroup): Counts {
     section("3. Minimum transfers")
-    val minimum = group.settlementBlocking(SettlementStrategy.MINIMUM_TRANSFERS)
+    val minimum = group.settlementBlocking(SettlementStrategy.MinimumTransfers)
     println(
         """
         The fewest payments possible. Finding them is NP-hard; the solver does it exactly by
@@ -152,7 +152,7 @@ private fun strategies(group: ExpenseGroup): Counts {
     printPayments(group, minimum)
 
     section("4. Greedy")
-    val greedy = group.settlementBlocking(SettlementStrategy.GREEDY)
+    val greedy = group.settlementBlocking(SettlementStrategy.Greedy)
     println(
         """
         The largest debtor pays the largest creditor, again and again: fast, at most one
@@ -163,7 +163,7 @@ private fun strategies(group: ExpenseGroup): Counts {
     printPayments(group, greedy)
 
     section("5. Direct")
-    val direct = group.settlementBlocking(SettlementStrategy.DIRECT)
+    val direct = group.settlementBlocking(SettlementStrategy.Direct)
     println(
         """
         No simplification: everyone pays back the people who paid for them, with the debts
@@ -174,7 +174,7 @@ private fun strategies(group: ExpenseGroup): Counts {
     printPayments(group, direct)
 
     section("6. Adaptive")
-    val adaptive = group.settlementBlocking(SettlementStrategy.ADAPTIVE)
+    val adaptive = group.settlementBlocking(SettlementStrategy.Adaptive)
     println(
         """
         The fewest payments while they are quick to find, greedy's beyond: up to 20 open
@@ -205,6 +205,7 @@ private fun strategies(group: ExpenseGroup): Counts {
         ),
         numbersFrom = 3,
     )
+
     return Counts(
         adaptive = adaptive.payments.size,
         minimum = minimum.payments.size,
@@ -219,8 +220,10 @@ private fun strategies(group: ExpenseGroup): Counts {
  */
 private fun festival(): Int {
     section("8. A larger group")
+
     return ExpenseGroup("Festival", CurrencyCode.of("EUR")).use { group ->
         val friends = (1..21).map { number -> group.addBlocking(Member("Friend $number")) }
+
         // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i² cents with nothing to round, and friend i's
         // balance is 21·i² − 3311 cents: never zero, and never the opposite of another's.
         for ((index, payer) in friends.withIndex()) {
@@ -235,9 +238,11 @@ private fun festival(): Int {
                 ),
             )
         }
+
         val open = group.summaryBlocking().members.count { totals -> 0L != totals.net.minorUnits }
-        val adaptive = group.settlementBlocking(SettlementStrategy.ADAPTIVE)
-        val greedy = group.settlementBlocking(SettlementStrategy.GREEDY)
+        val adaptive = group.settlementBlocking(SettlementStrategy.Adaptive)
+        val greedy = group.settlementBlocking(SettlementStrategy.Greedy)
+
         println(
             """
             Twenty-one friends at a festival each bought one round for everyone, each round
@@ -247,8 +252,9 @@ private fun festival(): Int {
             """.trimIndent(),
         )
         check(21 == open)
-        check(SettlementStrategy.GREEDY == adaptive.strategy)
+        check(SettlementStrategy.Greedy == adaptive.strategy)
         check(adaptive.payments == greedy.payments)
+
         adaptive.payments.size
     }
 }
@@ -299,12 +305,14 @@ fun main() {
         val festivalPayments = festival()
 
         section("9. Settling up for real")
-        val plan = group.settlementBlocking(SettlementStrategy.MINIMUM_TRANSFERS)
+        val plan = group.settlementBlocking(SettlementStrategy.MinimumTransfers)
+
         for (payment in plan.payments) {
             group.addBlocking(
                 Transfer(payment, CalendarDate.of(year = 2026, month = 9, day = 27)),
             )
         }
+
         println(
             """
             Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards
@@ -312,14 +320,16 @@ fun main() {
             """.trimIndent(),
         )
         printBalances(group)
-        println("Payments still needed: ${group.settlementBlocking(SettlementStrategy.MINIMUM_TRANSFERS).payments.size}.")
+        println("Payments still needed: ${group.settlementBlocking(SettlementStrategy.MinimumTransfers).payments.size}.")
 
         // {Ana, Dan, Eva} and {Bob, Carol, Filip} each sum to zero, so four payments suffice, and the adaptive plan is that
         // one; greedy pays the largest amounts first and needs five; the unsimplified debts between pairs need seven.
         check(Counts(adaptive = 4, minimum = 4, greedy = 5, direct = 7) == counts)
         // Greedy settles the festival's 21 balances in 19 payments.
         check(19 == festivalPayments)
+
         val summary = group.summaryBlocking()
+
         for (member in listOf(ana, bob, carol, dan, eva, filip)) {
             check(Balance.Settled == summary.member(member).balance)
         }

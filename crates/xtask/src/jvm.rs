@@ -6,11 +6,12 @@ use crate::process::Step;
 
 /// The step that runs Gradle's `tasks` in `project`, a directory under the
 /// workspace root, reported as `name`, with every deprecation warning an
-/// error, so a build that the next Gradle refuses fails now.
+/// error, so a build that the next Gradle would refuse fails with this one.
 #[must_use]
 pub(crate) fn gradle(project: &str, tasks: &[&str], name: &str) -> Step {
     let mut arguments = vec!["gradlew", "--warning-mode=fail"];
     arguments.extend(tasks);
+
     Step::new(&arguments, name, "sh").in_directory(project)
 }
 
@@ -20,6 +21,7 @@ pub(crate) fn gradle(project: &str, tasks: &[&str], name: &str) -> Step {
 pub(crate) fn ktlint(project: &str, files: &[&str], name: &str) -> Step {
     let mut arguments = vec!["--relative"];
     arguments.extend(files);
+
     Step::new(&arguments, name, "ktlint").in_directory(project)
 }
 
@@ -29,6 +31,7 @@ pub(crate) fn ktlint(project: &str, files: &[&str], name: &str) -> Step {
 pub(crate) fn ktlint_format(project: &str, files: &[&str], name: &str) -> Step {
     let mut arguments = vec!["--format", "--relative"];
     arguments.extend(files);
+
     Step::new(&arguments, name, "ktlint").in_directory(project)
 }
 
@@ -43,7 +46,9 @@ pub(crate) fn gradle_on_library(
 ) -> Step {
     let library = format!("-Peranos.library={}/debug", metadata.target_directory);
     let mut arguments = vec![library.as_str()];
+
     arguments.extend(tasks);
+
     gradle(project, &arguments, name)
 }
 
@@ -85,6 +90,7 @@ pub(crate) fn port(jvm: &Jvm, example: &str, jdk: &str, sequential: &Metadata) -
         &classes,
         &class,
     ];
+
     Step::new(
         &arguments,
         &format!("the {} port of {example}", jvm.language),

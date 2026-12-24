@@ -12,7 +12,7 @@ public final class Iban {
     private final String text;
     private final String countryCode;
 
-    private Iban(String text, String countryCode) {
+    private Iban(final String text, final String countryCode) {
         this.text = text;
         this.countryCode = countryCode;
     }
@@ -25,10 +25,11 @@ public final class Iban {
      * @throws EranosException.PaymentAccount with {@link PaymentAccountFailure.InvalidIban} and the
      *     check it failed
      */
-    public static Iban parse(String text) throws EranosException {
+    public static Iban parse(final String text) throws EranosException {
         return Converting.call(
                 () -> {
-                    eranos.internal.Iban iban = Eranos.ibanParse(text);
+                    final eranos.internal.Iban iban = Eranos.ibanParse(text);
+
                     return new Iban(iban.iban(), iban.countryCode());
                 });
     }
@@ -40,7 +41,7 @@ public final class Iban {
      * @param countryCode the two-letter country code
      * @return the IBAN
      */
-    static Iban known(String text, String countryCode) {
+    static Iban known(final String text, final String countryCode) {
         return new Iban(text, countryCode);
     }
 
@@ -54,8 +55,8 @@ public final class Iban {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Iban iban
+    public boolean equals(final Object other) {
+        return other instanceof final Iban iban
                 && text.equals(iban.text)
                 && countryCode.equals(iban.countryCode);
     }

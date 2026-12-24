@@ -11,7 +11,7 @@ public final class Quantity {
 
     private final long tenThousandths;
 
-    private Quantity(long tenThousandths) {
+    private Quantity(final long tenThousandths) {
         this.tenThousandths = tenThousandths;
     }
 
@@ -23,8 +23,9 @@ public final class Quantity {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidQuantity} for a number that is
      *     not positive
      */
-    public static Quantity ofTenThousandths(long tenThousandths) throws EranosException {
+    public static Quantity ofTenThousandths(final long tenThousandths) throws EranosException {
         Converting.run(() -> Eranos.quantityCheck(tenThousandths));
+
         return new Quantity(tenThousandths);
     }
 
@@ -36,7 +37,7 @@ public final class Quantity {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidQuantity} for a number that is
      *     not positive, and one whose ten-thousandths do not fit a {@code long}
      */
-    public static Quantity ofWhole(long units) throws EranosException {
+    public static Quantity ofWhole(final long units) throws EranosException {
         return Converting.call(() -> new Quantity(Eranos.quantityFromWhole(units)));
     }
 
@@ -49,7 +50,7 @@ public final class Quantity {
      *     a positive decimal with at most four decimal places, and a quantity whose ten-thousandths
      *     do not fit a {@code long}
      */
-    public static Quantity parse(String text) throws EranosException {
+    public static Quantity parse(final String text) throws EranosException {
         return Converting.call(() -> new Quantity(Eranos.quantityParse(text)));
     }
 
@@ -65,7 +66,7 @@ public final class Quantity {
      *     and {@link MoneyFailure.InvalidQuantity} for a value that rounds to zero or below and one
      *     whose ten-thousandths do not fit a {@code long}
      */
-    public static Quantity fromDouble(double value) throws EranosException {
+    public static Quantity fromDouble(final double value) throws EranosException {
         return Converting.call(() -> new Quantity(Eranos.quantityFromF64(value)));
     }
 
@@ -75,7 +76,7 @@ public final class Quantity {
      * @param tenThousandths the quantity in ten-thousandths
      * @return the quantity
      */
-    static Quantity known(long tenThousandths) {
+    static Quantity known(final long tenThousandths) {
         return new Quantity(tenThousandths);
     }
 
@@ -89,8 +90,9 @@ public final class Quantity {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Quantity quantity && tenThousandths == quantity.tenThousandths;
+    public boolean equals(final Object other) {
+        return other instanceof final Quantity quantity
+                && tenThousandths == quantity.tenThousandths;
     }
 
     @Override

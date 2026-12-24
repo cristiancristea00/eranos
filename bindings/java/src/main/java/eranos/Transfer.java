@@ -21,7 +21,7 @@ public final class Transfer {
     private final TimeOfDay time;
     private final String note;
 
-    private Transfer(Builder builder) {
+    private Transfer(final Builder builder) {
         id = builder.id;
         sender = builder.sender;
         receiver = builder.receiver;
@@ -43,7 +43,10 @@ public final class Transfer {
      * @return the builder
      */
     public static Builder builder(
-            MemberId sender, MemberId receiver, Cost cost, CalendarDate date) {
+            final MemberId sender,
+            final MemberId receiver,
+            final Cost cost,
+            final CalendarDate date) {
         return builder(TransferId.generate(), sender, receiver, cost, date);
     }
 
@@ -60,7 +63,11 @@ public final class Transfer {
      * @return the builder
      */
     public static Builder builder(
-            TransferId id, MemberId sender, MemberId receiver, Cost cost, CalendarDate date) {
+            final TransferId id,
+            final MemberId sender,
+            final MemberId receiver,
+            final Cost cost,
+            final CalendarDate date) {
         return new Builder(id, sender, receiver, cost, date);
     }
 
@@ -74,7 +81,7 @@ public final class Transfer {
      * @param date the day it was paid
      * @return the builder
      */
-    public static Builder builder(Payment payment, CalendarDate date) {
+    public static Builder builder(final Payment payment, final CalendarDate date) {
         return builder(TransferId.generate(), payment, date);
     }
 
@@ -88,7 +95,8 @@ public final class Transfer {
      * @param date the day it was paid
      * @return the builder
      */
-    public static Builder builder(TransferId id, Payment payment, CalendarDate date) {
+    public static Builder builder(
+            final TransferId id, final Payment payment, final CalendarDate date) {
         return builder(
                 id, payment.sender(), payment.receiver(), new Cost.Local(payment.amount()), date);
     }
@@ -109,7 +117,7 @@ public final class Transfer {
      * @param transfer the generated transfer
      * @return the transfer
      */
-    static Transfer converted(eranos.internal.Transfer transfer) {
+    static Transfer converted(final eranos.internal.Transfer transfer) {
         return new Builder(
                         new TransferId(transfer.id()),
                         new MemberId(transfer.sender()),
@@ -201,8 +209,8 @@ public final class Transfer {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Transfer transfer
+    public boolean equals(final Object other) {
+        return other instanceof final Transfer transfer
                 && id.equals(transfer.id)
                 && sender.equals(transfer.sender)
                 && receiver.equals(transfer.receiver)
@@ -247,7 +255,11 @@ public final class Transfer {
         private String note;
 
         private Builder(
-                TransferId id, MemberId sender, MemberId receiver, Cost cost, CalendarDate date) {
+                final TransferId id,
+                final MemberId sender,
+                final MemberId receiver,
+                final Cost cost,
+                final CalendarDate date) {
             id(id).sender(sender).receiver(receiver).cost(cost).date(date);
         }
 
@@ -257,8 +269,9 @@ public final class Transfer {
          * @param id the identifier
          * @return this builder
          */
-        public Builder id(TransferId id) {
+        public Builder id(final TransferId id) {
             this.id = Objects.requireNonNull(id, "id");
+
             return this;
         }
 
@@ -268,8 +281,9 @@ public final class Transfer {
          * @param sender the member
          * @return this builder
          */
-        public Builder sender(MemberId sender) {
+        public Builder sender(final MemberId sender) {
             this.sender = Objects.requireNonNull(sender, "sender");
+
             return this;
         }
 
@@ -279,8 +293,9 @@ public final class Transfer {
          * @param receiver the member
          * @return this builder
          */
-        public Builder receiver(MemberId receiver) {
+        public Builder receiver(final MemberId receiver) {
             this.receiver = Objects.requireNonNull(receiver, "receiver");
+
             return this;
         }
 
@@ -290,8 +305,9 @@ public final class Transfer {
          * @param cost the cost
          * @return this builder
          */
-        public Builder cost(Cost cost) {
+        public Builder cost(final Cost cost) {
             this.cost = Objects.requireNonNull(cost, "cost");
+
             return this;
         }
 
@@ -301,8 +317,9 @@ public final class Transfer {
          * @param date the date
          * @return this builder
          */
-        public Builder date(CalendarDate date) {
+        public Builder date(final CalendarDate date) {
             this.date = Objects.requireNonNull(date, "date");
+
             return this;
         }
 
@@ -312,8 +329,9 @@ public final class Transfer {
          * @param time the time, or {@code null}
          * @return this builder
          */
-        public Builder time(TimeOfDay time) {
+        public Builder time(final TimeOfDay time) {
             this.time = time;
+
             return this;
         }
 
@@ -323,8 +341,9 @@ public final class Transfer {
          * @param note the note, or {@code null}
          * @return this builder
          */
-        public Builder note(String note) {
+        public Builder note(final String note) {
             this.note = note;
+
             return this;
         }
 

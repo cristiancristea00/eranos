@@ -51,9 +51,11 @@ const valueColumns: Columns<ValueRow> = [
 function currencies(): void {
     const rows = ['EUR', 'RON', 'JPY', 'BHD'].map((code): CurrencyRow => {
         const currency = CurrencyCode.of(code);
+
         return { code: currency.code, name: currency.name, numericCode: currency.numericCode, decimalPlaces: currency.decimalPlaces };
     });
     const unknown = refusal(() => CurrencyCode.of('XYZ'));
+
     printLines(
         `Currencies are the ${String(CurrencyCode.all().length)} active ISO 4217 codes with a minor unit; an unknown code is`,
         `refused (${message(unknown)}):`,
@@ -74,6 +76,7 @@ function amounts(): void {
     // The double nearest 1.005 lies just below it; its shortest form, 1.005, is what rounds.
     const fromDouble = Money.fromNumber(1.005, CurrencyCode.of('EUR'));
     const notANumber = refusal(() => Money.fromNumber(Number.NaN, CurrencyCode.of('EUR')));
+
     printLines('Amounts are exact minor units in their currency:');
     printTable(
         valueColumns,
@@ -108,6 +111,7 @@ function ratios(): void {
     const exchange = ExchangeRate.parse('4.97650');
     // 0.30000000000000004 as a double, which rounds to two decimal places.
     const sum = Percentage.fromNumber(0.1 + 0.2);
+
     printLines('Percentages, parts, and rates are exact decimals:');
     printTable(
         valueColumns,
@@ -141,6 +145,7 @@ function quantities(people: People): void {
     });
     const fiveDecimals = refusal(() => Quantity.parse('0.00005'));
     const zero = refusal(() => Quantity.parse('0'));
+
     printLines('Quantities have four decimal places; line totals round half away from zero:');
     printTable(
         valueColumns,
@@ -168,6 +173,7 @@ function datesAndIdentifiers(people: People): void {
     const controlCharacter = refusal(() => parseMemberId('a\tb'));
     const tooLong = refusal(() => parseMemberId('a'.repeat(65)));
     const language = Language.parse('pt-pt');
+
     printLines('Dates, times, identifiers, and language tags read and print the ISO forms:');
     printTable(
         valueColumns,

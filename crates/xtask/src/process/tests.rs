@@ -1,6 +1,7 @@
 //! Running steps as processes: a step that succeeds, one that fails, one
 //! whose program is missing, what a step runs, and the line it prints.
 
+use std::assert_matches;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::Path;
@@ -13,16 +14,11 @@ fn version() -> Step {
 
 /// A step whose program exits with failure and prints nothing, so a passing
 /// test run shows no error line.
-#[cfg(unix)]
 fn failing() -> Step {
-    Step::new(&[], "a failing program", "false")
-}
-
-/// A step whose program exits with failure and prints nothing, so a passing
-/// test run shows no error line.
-#[cfg(windows)]
-fn failing() -> Step {
-    Step::new(&["/c", "exit 1"], "a failing program", "cmd")
+    cfg_select! {
+        windows => Step::new(&["/c", "exit 1"], "a failing program", "cmd"),
+        _ => Step::new(&[], "a failing program", "false"),
+    }
 }
 
 fn missing_program() -> Step {
@@ -40,9 +36,9 @@ fn a_succeeding_step_passes() {
 #[test]
 fn a_failing_step_fails_under_its_name() {
     let failure = System.run(&failing()).unwrap_err();
-    assert!(
-        matches!(&failure, Failure::Step { step, .. } if "a failing program" == step),
-        "{failure:?}"
+    assert_matches!(
+        &failure,
+        Failure::Step { step, .. } if "a failing program" == step
     );
     assert!(
         failure
@@ -59,9 +55,9 @@ fn a_program_that_cannot_start_fails_under_the_step_name() {
         System.run(&missing_program()).unwrap_err(),
         System.output(&missing_program()).unwrap_err(),
     ] {
-        assert!(
-            matches!(&failure, Failure::Start { step, .. } if "a missing program" == step),
-            "{failure:?}"
+        assert_matches!(
+            &failure,
+            Failure::Start { step, .. } if "a missing program" == step
         );
         assert!(
             failure
@@ -84,7 +80,7 @@ fn output_returns_standard_output() {
 #[test]
 fn output_fails_when_its_step_fails() {
     let failure = System.output(&failing()).unwrap_err();
-    assert!(matches!(failure, Failure::Step { .. }), "{failure:?}");
+    assert_matches!(failure, Failure::Step { .. });
 }
 
 /// A probe that failed on a missing tool would stop the doctor at the first
@@ -107,6 +103,7 @@ fn a_step_runs_its_program_from_the_workspace_root() {
     let step = Step::cargo(&["doc", "--workspace"], "documentation")
         .with_variable("RUSTDOCFLAGS", "-D warnings");
     let command = step.command();
+
     assert_eq!(command.get_program(), "cargo");
     assert_eq!(
         command.get_args().collect::<Vec<_>>(),
@@ -116,6 +113,7 @@ fn a_step_runs_its_program_from_the_workspace_root() {
         command.get_envs().collect::<Vec<_>>(),
         [(OsStr::new("RUSTDOCFLAGS"), Some(OsStr::new("-D warnings")))]
     );
+
     let directory = command.get_current_dir().unwrap();
     assert!(
         fs::read_to_string(directory.join("Cargo.toml"))
@@ -136,6 +134,7 @@ fn the_command_line_puts_the_variables_first() {
         "RUSTDOCFLAGS='-D warnings' cargo doc --workspace"
     );
     assert_eq!(version().command_line(), "cargo --version");
+
     let measured = Step::new(&[], "the C tests", "build/tests").with_environment(&[
         Variable::new("LLVM_PROFILE_FILE", "eranos-%p.profraw"),
         Variable::new("RUSTC_WRAPPER", "cargo-llvm-cov"),
@@ -155,7 +154,9 @@ fn clearing_removes_a_directory_and_accepts_a_missing_one() {
     fs::create_dir_all(directory.join("nested")).unwrap();
     fs::write(directory.join("nested/stale.txt"), "stale").unwrap();
     System.clear(&directory).unwrap();
+
     assert!(!directory.exists());
+
     System.clear(&directory).unwrap();
 }
 
@@ -165,11 +166,13 @@ fn clearing_removes_a_directory_and_accepts_a_missing_one() {
 fn a_path_that_is_not_a_directory_cannot_be_cleared() {
     let file = std::env::temp_dir().join(format!("xtask-clear-file-{}", std::process::id()));
     fs::write(&file, "not a directory").unwrap();
+
     let failure = System.clear(&file).unwrap_err();
     fs::remove_file(&file).unwrap();
-    assert!(
-        matches!(&failure, Failure::Clear { directory, .. } if *directory == file.display().to_string()),
-        "{failure:?}"
+
+    assert_matches!(
+        &failure,
+        Failure::Clear { directory, .. } if file == *directory
     );
     assert!(
         failure
@@ -193,7 +196,7 @@ fn a_step_runs_in_the_directory_it_names() {
     assert_eq!(step.command_line(), "cd bindings/swift && swiftlint lint");
 }
 
-/// A file the gates write, such as the build log the analyzer reads, holds
+/// A file the gates write, such as the build log the analyser reads, holds
 /// what was written, and a path that cannot be written fails as a writing
 /// of that path instead of leaving the old file to be read.
 #[test]
@@ -201,16 +204,19 @@ fn writing_replaces_a_file_or_fails_under_its_path() {
     let file = std::env::temp_dir().join(format!("xtask-write-{}", std::process::id()));
     System.write(&file, "first").unwrap();
     System.write(&file, "second").unwrap();
+
     assert_eq!(fs::read_to_string(&file).unwrap(), "second");
+
     fs::remove_file(&file).unwrap();
 
     let missing = std::env::temp_dir()
         .join(format!("xtask-missing-{}", std::process::id()))
         .join("log");
     let failure = System.write(&missing, "log").unwrap_err();
-    assert!(
-        matches!(&failure, Failure::Write { path, .. } if *path == missing.display().to_string()),
-        "{failure:?}"
+
+    assert_matches!(
+        &failure,
+        Failure::Write { path, .. } if missing == *path
     );
     assert!(
         failure
@@ -228,17 +234,21 @@ fn writing_replaces_a_file_or_fails_under_its_path() {
 fn creating_makes_every_missing_directory_or_fails_under_its_path() {
     let root = std::env::temp_dir().join(format!("xtask-create-{}", std::process::id()));
     let nested = root.join("nested").join("deeper");
+
     System.create(&nested).unwrap();
     fs::write(nested.join("kept.txt"), "kept").unwrap();
     System.create(&nested).unwrap();
+
     assert_eq!(fs::read_to_string(nested.join("kept.txt")).unwrap(), "kept");
 
     let blocked = nested.join("kept.txt").join("inside");
     let failure = System.create(&blocked).unwrap_err();
+
     fs::remove_dir_all(&root).unwrap();
-    assert!(
-        matches!(&failure, Failure::Create { directory, .. } if *directory == blocked.display().to_string()),
-        "{failure:?}"
+
+    assert_matches!(
+        &failure,
+        Failure::Create { directory, .. } if blocked == *directory
     );
     assert!(
         failure

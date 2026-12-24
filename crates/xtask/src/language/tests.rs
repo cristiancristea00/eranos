@@ -12,13 +12,14 @@ fn every_language_reads_back_from_its_name() {
         assert_eq!(Language::parse(language.name()), Some(language));
         assert_eq!(language.to_string(), language.name());
     }
+
     assert_eq!(Language::parse("typescript"), None);
     assert_eq!(Language::parse("all"), None);
 }
 
 /// A command that skipped the host library and its generated sources would
 /// test a package against stale bindings, and one that built them for every
-/// language would spend a minute on a package that never reads them: the
+/// language would compile a library for a package that never reads it: the
 /// packages over eranos-uniffi read them, and the others build their own.
 #[test]
 fn the_packages_over_eranos_uniffi_read_its_host_library() {

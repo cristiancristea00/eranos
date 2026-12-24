@@ -31,30 +31,35 @@ final class Saving {
     private record Tampering(String change, String text) {}
 
     /** {@code text} with its first {@code found} replaced by {@code replacement}. */
-    private static String replaceFirst(String text, String found, String replacement) {
+    private static String replaceFirst(
+            final String text, final String found, final String replacement) {
         return text.replaceFirst(Pattern.quote(found), Matcher.quoteReplacement(replacement));
     }
 
-    static void savingAndLoading(ExpenseGroup group, People people, Categories categories)
+    static void savingAndLoading(
+            final ExpenseGroup group, final People people, final Categories categories)
             throws EranosException {
         section("12. Saving and loading");
-        String saved = group.save();
+        final String saved = group.save();
         System.out.print(
                 """
                 The group saves to %d bytes of JSON: its details and entries, never the totals.
                 Ana's accounts are saved in clear text, as the library holds them:
                 """
                         .formatted(saved.getBytes(StandardCharsets.UTF_8).length));
-        for (PaymentAccount account : group.member(people.ana()).orElseThrow().accounts()) {
-            String details =
+
+        for (final PaymentAccount account : group.member(people.ana()).orElseThrow().accounts()) {
+            final String details =
                     switch (account.details()) {
-                        case PaymentAccountDetails.Iban iban -> iban.iban().toString();
-                        case PaymentAccountDetails.Username username ->
+                        case final PaymentAccountDetails.Iban iban -> iban.iban().toString();
+                        case final PaymentAccountDetails.Username username ->
                                 username.username().toString();
                     };
             check(saved.contains(details));
+
             System.out.println("  " + account.name() + ": " + details);
         }
+
         try (ExpenseGroup loaded = ExpenseGroup.load(saved)) {
             System.out.print(
                     """
@@ -62,7 +67,8 @@ final class Saving {
                     totals: the loaded group equals the saved one. Reading a SavedExpenseGroup and
                     loading it with into_expense_group reports a refusal as a typed error, not as text:
                     """);
-            List<Tampering> tampered =
+
+            final List<Tampering> tampered =
                     List.of(
                             new Tampering(
                                     "\"format\": 5",
@@ -77,16 +83,20 @@ final class Saving {
                                     "Lodging renamed FOOD",
                                     replaceFirst(
                                             saved, "\"name\": \"Lodging\"", "\"name\": \"FOOD\"")));
-            List<LoadRow> rows = new ArrayList<>();
-            List<Optional<ExpenseGroupFailure>> failures = new ArrayList<>();
-            for (Tampering tampering : tampered) {
+            final List<LoadRow> rows = new ArrayList<>();
+            final List<Optional<ExpenseGroupFailure>> failures = new ArrayList<>();
+
+            for (final Tampering tampering : tampered) {
                 check(!saved.equals(tampering.text()));
-                Optional<EranosException> refused =
+
+                final Optional<EranosException> refused =
                         refusal(() -> ExpenseGroup.load(tampering.text()).close());
                 check(refused.isPresent());
+
                 rows.add(new LoadRow(tampering.change(), message(refused)));
                 failures.add(groupFailure(refused));
             }
+
             printTable(LoadRow.HEADERS, rows, 2);
 
             check(saved.equals(loaded.save()));

@@ -20,7 +20,7 @@ public final class ExpenseItem {
     private final Quantity quantity;
     private final Discount discount;
 
-    private ExpenseItem(Builder builder) {
+    private ExpenseItem(final Builder builder) {
         name = builder.name;
         unitPrice = builder.unitPrice;
         split = builder.split;
@@ -36,7 +36,7 @@ public final class ExpenseItem {
      * @param split how the line's total divides
      * @return the builder
      */
-    public static Builder builder(String name, Money unitPrice, Split split) {
+    public static Builder builder(final String name, final Money unitPrice, final Split split) {
         return new Builder(name, unitPrice, split);
     }
 
@@ -55,7 +55,7 @@ public final class ExpenseItem {
      * @param item the generated line
      * @return the line
      */
-    static ExpenseItem converted(eranos.internal.ExpenseItem item) {
+    static ExpenseItem converted(final eranos.internal.ExpenseItem item) {
         return new Builder(
                         item.name(),
                         Money.converted(item.unitPrice()),
@@ -173,8 +173,8 @@ public final class ExpenseItem {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof ExpenseItem item
+    public boolean equals(final Object other) {
+        return other instanceof final ExpenseItem item
                 && name.equals(item.name)
                 && unitPrice.equals(item.unitPrice)
                 && split.equals(item.split)
@@ -210,7 +210,7 @@ public final class ExpenseItem {
         private Quantity quantity = Quantity.ONE;
         private Discount discount;
 
-        private Builder(String name, Money unitPrice, Split split) {
+        private Builder(final String name, final Money unitPrice, final Split split) {
             name(name).unitPrice(unitPrice).split(split);
         }
 
@@ -220,8 +220,9 @@ public final class ExpenseItem {
          * @param name the name
          * @return this builder
          */
-        public Builder name(String name) {
+        public Builder name(final String name) {
             this.name = Objects.requireNonNull(name, "name");
+
             return this;
         }
 
@@ -231,8 +232,9 @@ public final class ExpenseItem {
          * @param unitPrice the unit price
          * @return this builder
          */
-        public Builder unitPrice(Money unitPrice) {
+        public Builder unitPrice(final Money unitPrice) {
             this.unitPrice = Objects.requireNonNull(unitPrice, "unitPrice");
+
             return this;
         }
 
@@ -242,8 +244,9 @@ public final class ExpenseItem {
          * @param split the split
          * @return this builder
          */
-        public Builder split(Split split) {
+        public Builder split(final Split split) {
             this.split = Objects.requireNonNull(split, "split");
+
             return this;
         }
 
@@ -254,8 +257,9 @@ public final class ExpenseItem {
          * @param quantity the quantity
          * @return this builder
          */
-        public Builder quantity(Quantity quantity) {
+        public Builder quantity(final Quantity quantity) {
             this.quantity = Objects.requireNonNull(quantity, "quantity");
+
             return this;
         }
 
@@ -266,8 +270,9 @@ public final class ExpenseItem {
          * @param discount the discount, or {@code null}
          * @return this builder
          */
-        public Builder discount(Discount discount) {
+        public Builder discount(final Discount discount) {
             this.discount = discount;
+
             return this;
         }
 

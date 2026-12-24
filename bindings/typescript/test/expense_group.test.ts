@@ -34,7 +34,9 @@ void describe('every call of the group, synchronous and asynchronous, and every 
     void it('answers every synchronous read with what the group holds', () => {
         const flat = new Flat();
         const group = flat.group;
+
         assert.ok(0 < group.idSync().length);
+
         const categories = group.categoriesSync();
         assert.deepEqual(
             categories.map((category) => category.name),
@@ -42,6 +44,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         );
         assert.deepEqual(group.categorySync(flat.food), categories[1]);
         assert.equal(group.currencySync(), flat.euro);
+
         const expenses = group.expensesSync();
         assert.deepEqual(
             expenses.map((expense) => expense.name),
@@ -49,6 +52,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         );
         assert.deepEqual(group.expenseSync(flat.dinner), expenses[0]);
         assert.equal(group.expenseSharesSync(flat.dinner)?.total.toString(), '30.00 EUR');
+
         const members = group.membersSync();
         assert.deepEqual(
             members.map((member) => member.firstName),
@@ -63,11 +67,14 @@ void describe('every call of the group, synchronous and asynchronous, and every 
             group.settlementSync(SettlementStrategy.GREEDY).payments.map((payment) => payment.amount.toString()),
             ['5.00 EUR'],
         );
+
         const transfers = group.transfersSync();
         assert.equal(transfers.length, 1);
         assert.deepEqual(group.transferSync(flat.repayment), transfers[0]);
+
         const json = group.saveSync();
         assert.equal(ExpenseGroup.loadSync(json).saveSync(), json);
+
         for (const refused of refusedIdentifiers) {
             assert.throws(
                 () => group.memberSync(memberId(refused.text)),
@@ -83,6 +90,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
     void it('answers every asynchronous read as its synchronous twin does', async () => {
         const flat = new Flat();
         const group = flat.group;
+
         assert.equal(await group.id(), group.idSync());
         assert.deepEqual(await group.categories(), group.categoriesSync());
         assert.deepEqual(await group.category(flat.food), group.categorySync(flat.food));
@@ -97,12 +105,15 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.equal(await group.name(), group.nameSync());
         assert.equal(await group.note(), group.noteSync());
         assert.deepEqual(await group.language(), group.languageSync());
+
         for (const strategy of Object.values(SettlementStrategy)) {
             assert.deepEqual(await group.settlement(strategy), group.settlementSync(strategy));
         }
+
         assert.deepEqual(await group.transfers(), group.transfersSync());
         assert.deepEqual(await group.transfer(flat.repayment), group.transferSync(flat.repayment));
         assert.deepEqual(await group.transferAmount(flat.repayment), group.transferAmountSync(flat.repayment));
+
         const json = await group.save();
         assert.equal(json, group.saveSync());
         assert.equal((await ExpenseGroup.load(json)).saveSync(), json);
@@ -116,6 +127,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const flat = new Flat();
         const stranger = new Flat();
         const group = flat.group;
+
         assert.equal(group.memberSync(stranger.ana), undefined);
         assert.equal(group.isArchivedSync(stranger.ana), undefined);
         assert.equal(group.categorySync(stranger.food), undefined);
@@ -130,6 +142,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.equal(await group.expenseShares(stranger.dinner), undefined);
         assert.equal(await group.transfer(stranger.repayment), undefined);
         assert.equal(await group.transferAmount(stranger.repayment), undefined);
+
         {
             using reader = group.readSync();
             assert.equal(reader.member(stranger.ana), undefined);
@@ -140,9 +153,11 @@ void describe('every call of the group, synchronous and asynchronous, and every 
             assert.equal(reader.transfer(stranger.repayment), undefined);
             assert.equal(reader.transferAmount(stranger.repayment), undefined);
         }
+
         using plain = ExpenseGroup.create('Trip', flat.euro);
         assert.equal(plain.noteSync(), undefined);
         assert.equal(plain.languageSync(), undefined);
+
         using reader = plain.readSync();
         assert.equal(reader.language(), undefined);
     });
@@ -157,11 +172,14 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const group = flat.group;
         const carol = group.addMemberSync(createMember({ firstName: 'Carol' }));
         const stored = group.memberSync(carol);
+
         assert.ok(undefined !== stored);
         assert.deepEqual(group.replaceMemberSync({ ...stored, lastName: 'Popa' }), stored);
         assert.equal(group.memberSync(carol)?.lastName, 'Popa');
+
         group.archiveMemberSync(carol);
         assert.equal(group.isArchivedSync(carol), true);
+
         group.unarchiveMemberSync(carol);
         assert.equal(group.isArchivedSync(carol), false);
         assert.equal(group.removeMemberSync(carol).lastName, 'Popa');
@@ -188,6 +206,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
             createTransfer({ sender: flat.ana, receiver: flat.bob, cost: { kind: 'local', amount: flat.euros(100n) }, date: flat.day }),
         );
         const storedCash = group.transferSync(cash);
+
         assert.ok(undefined !== storedCash);
         assert.equal(group.replaceTransferSync({ ...storedCash, note: 'Cash' }).note, undefined);
         assert.equal(group.removeTransferSync(cash).note, 'Cash');
@@ -198,12 +217,15 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.equal(group.nameSync(), 'Home');
         assert.equal(group.noteSync(), undefined);
         assert.equal(group.languageSync(), undefined);
+
         group.setNoteSync(' Shared flat\n');
         group.setLanguageSync(Language.parse('ro'));
         assert.equal(group.noteSync(), 'Shared flat');
         assert.equal(group.languageSync()?.toString(), 'ro');
+
         group.setNoteSync(' ');
         assert.equal(group.noteSync(), undefined);
+
         const lei = CurrencyCode.of('RON');
         group.changeCurrencySync(lei, [{ currency: flat.euro, rate: ExchangeRate.parse('5') }]);
         assert.equal(group.currencySync(), lei);
@@ -219,10 +241,13 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const group = flat.group;
         const carol = await group.addMember(createMember({ firstName: 'Carol' }));
         const stored = group.memberSync(carol);
+
         assert.ok(undefined !== stored);
         assert.deepEqual(await group.replaceMember({ ...stored, lastName: 'Popa' }), stored);
+
         await group.archiveMember(carol);
         assert.equal(await group.isArchived(carol), true);
+
         await group.unarchiveMember(carol);
         assert.equal(await group.isArchived(carol), false);
         assert.equal((await group.removeMember(carol)).lastName, 'Popa');
@@ -259,14 +284,18 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         await group.setLanguage(Language.parse('ro'));
         assert.equal(group.nameSync(), 'Home');
         assert.equal(group.noteSync(), 'Shared flat');
+
         await group.clearNote();
         await group.clearLanguage();
         assert.equal(group.noteSync(), undefined);
         assert.equal(group.languageSync(), undefined);
+
         await group.setNote(' Rent\n');
         assert.equal(group.noteSync(), 'Rent');
+
         await group.setNote(' ');
         assert.equal(group.noteSync(), undefined);
+
         const lei = CurrencyCode.of('RON');
         await group.changeCurrency(lei, [{ currency: flat.euro, rate: ExchangeRate.parse('5') }]);
         assert.equal(group.currencySync(), lei);
@@ -281,9 +310,11 @@ void describe('every call of the group, synchronous and asynchronous, and every 
     void it('starts a group with what it is given and loads only its saved form', async () => {
         const euro = CurrencyCode.of('EUR');
         using trip = ExpenseGroup.createWithId(parseExpenseGroupId('trip-2026'), 'Trip', euro, { note: 'Alps' });
+
         assert.equal(trip.idSync(), 'trip-2026');
         assert.equal(trip.nameSync(), 'Trip');
         assert.equal(trip.noteSync(), 'Alps');
+
         using blank = ExpenseGroup.create('Trip', euro, { note: ' ' });
         assert.equal(blank.noteSync(), undefined);
         assert.equal(ExpenseGroup.loadSync(trip.saveSync()).idSync(), 'trip-2026');
@@ -291,8 +322,10 @@ void describe('every call of the group, synchronous and asynchronous, and every 
             () => ExpenseGroup.createWithId(expenseGroupId(' trip'), 'Trip', euro),
             (error: unknown) => error instanceof IdError && 'surroundingWhitespace' === error.failure.kind,
         );
+
         using first = ExpenseGroup.create('Trip', euro);
         using second = ExpenseGroup.create('Trip', euro);
+
         assert.equal(parseExpenseGroupId(first.idSync()), first.idSync());
         assert.notEqual(first.idSync(), second.idSync());
         assert.throws(
@@ -318,7 +351,9 @@ void describe('every call of the group, synchronous and asynchronous, and every 
     void it('reads through a read handle as the group does until it is released', async () => {
         const flat = new Flat();
         const group = flat.group;
+
         group.archiveMemberSync(flat.bob);
+
         const reader = group.readSync();
         assert.equal(reader.id(), group.idSync());
         assert.deepEqual(reader.categories(), group.categoriesSync());
@@ -340,12 +375,14 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.deepEqual(reader.transfer(flat.repayment), group.transferSync(flat.repayment));
         assert.ok(reader.transferAmount(flat.repayment)?.equals(flat.euros(1_000n)));
         assert.equal(reader.save(), group.saveSync());
+
         reader.release();
         reader.release();
         assert.throws(
             () => reader.name(),
             (error: unknown) => error instanceof TypeError && 'the handle was released' === error.message,
         );
+
         {
             using held = await group.read();
             assert.equal(held.name(), 'Flat');
@@ -361,7 +398,9 @@ void describe('every call of the group, synchronous and asynchronous, and every 
     void it('reads and changes through a write handle as the group does until it is released', async () => {
         const flat = new Flat();
         const group = flat.group;
+
         group.archiveMemberSync(flat.bob);
+
         const id = group.idSync();
         const categories = group.categoriesSync();
         const expenses = group.expensesSync();
@@ -372,6 +411,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const transfers = group.transfersSync();
         const saved = group.saveSync();
         const writer = group.writeSync();
+
         assert.equal(writer.id(), id);
         assert.deepEqual(writer.categories(), categories);
         assert.deepEqual(writer.category(flat.food), categories.at(-1));
@@ -392,6 +432,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.deepEqual(writer.transfer(flat.repayment), transfers[0]);
         assert.ok(writer.transferAmount(flat.repayment)?.equals(flat.euros(1_000n)));
         assert.equal(writer.save(), saved);
+
         writer.unarchiveMember(flat.bob);
         writer.setName('Home');
         writer.setNote('Lease');
@@ -401,40 +442,51 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         assert.equal(writer.name(), 'Home');
         assert.equal(writer.note(), undefined);
         assert.equal(writer.language(), undefined);
+
         const food = writer.category(flat.food);
         assert.ok(food);
         assert.deepEqual(writer.replaceCategory(food), food);
+
         const dinner = writer.expense(flat.dinner);
         assert.ok(dinner);
         assert.deepEqual(writer.replaceExpense(dinner), dinner);
         assert.deepEqual(writer.removeExpense(flat.dinner), dinner);
         assert.equal(writer.addExpense(dinner), flat.dinner);
+
         const repayment = writer.transfer(flat.repayment);
         assert.ok(repayment);
         assert.deepEqual(writer.replaceTransfer(repayment), repayment);
         assert.deepEqual(writer.removeTransfer(flat.repayment), repayment);
         assert.equal(writer.addTransfer(repayment), flat.repayment);
+
         const carol = writer.addMember(createMember({ firstName: 'Carol' }));
         const popa = writer.member(carol);
+
         assert.ok(popa);
         assert.deepEqual(writer.replaceMember(popa), popa);
+
         writer.archiveMember(carol);
         assert.equal(writer.isArchived(carol), true);
+
         writer.unarchiveMember(carol);
         assert.deepEqual(writer.removeMember(carol), popa);
         assert.deepEqual(writer.removeCategory(flat.food), food);
         assert.equal(writer.addCategory(food), flat.food);
+
         const lei = CurrencyCode.of('RON');
         writer.changeCurrency(lei, [{ currency: flat.euro, rate: ExchangeRate.parse('5') }]);
         assert.equal(writer.currency(), lei);
+
         writer.release();
         writer.release();
+
         const released = (error: unknown): boolean => error instanceof TypeError && 'the handle was released' === error.message;
         assert.throws(() => writer.name(), released);
         assert.throws(() => {
             writer.setName('Flat');
         }, released);
         assert.equal(group.nameSync(), 'Home');
+
         {
             using held = await group.write();
             held.setName('Flat');
@@ -450,16 +502,22 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const flat = new Flat();
         const group = flat.group;
         const reader = group.readSync();
+
         assert.throws(() => group.addMemberSync(createMember({ firstName: 'Carol' })), busy);
+
         group.readSync().release();
+
         const adding = group.addMember(createMember({ firstName: 'Carol' }));
         let settled = false;
+
         void adding.then(() => (settled = true));
         await new Promise((resolve) => setTimeout(resolve, 10));
         assert.equal(settled, false);
         assert.throws(() => group.readSync(), busy);
         assert.throws(() => group.nameSync(), busy);
+
         reader.release();
+
         const carol = await adding;
         assert.equal(settled, true);
         assert.equal(group.memberSync(carol)?.firstName, 'Carol');
@@ -476,13 +534,83 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         const controller = new AbortController();
         const reason = new Error('the user left');
         const adding = group.addMember(createMember({ firstName: 'Carol' }), { signal: controller.signal });
+
         await new Promise((resolve) => setTimeout(resolve, 10));
         controller.abort(reason);
         reader.release();
         await assert.rejects(adding, (error: unknown) => error === reason);
+
         await new Promise((resolve) => setTimeout(resolve, 10));
         assert.equal(group.membersSync().length, 2);
         assert.equal(await group.name({ signal: new AbortController().signal }), 'Flat');
+    });
+
+    /**
+     * A change reported as aborted although the group holds it would be made twice by an app that tries again, and one reported
+     * as made although the group lacks it would be lost.
+     */
+    void it('tells whether an aborted change took effect, whenever the abort comes', async () => {
+        const group = new Flat().group;
+        const outcomes = new Set<string>();
+
+        for (const waits of [false, true]) {
+            for (const turns of [0, 1, 2, 3, 10]) {
+                const member = createMember({ firstName: 'Carol' });
+                const controller = new AbortController();
+                const reader = waits ? group.readSync() : undefined;
+                const adding = group.addMember(member, { signal: controller.signal }).then(
+                    () => 'made',
+                    () => 'aborted',
+                );
+
+                for (let turn = 0; turn < turns; turn += 1) {
+                    await Promise.resolve();
+                }
+
+                controller.abort();
+                reader?.release();
+
+                const outcome = await adding;
+                assert.equal(undefined !== group.memberSync(member.id), 'made' === outcome);
+                outcomes.add(outcome);
+            }
+        }
+
+        assert.ok(outcomes.has('aborted'));
+    });
+
+    /** A lock granted to a call that was aborted would keep every later call of the group waiting for good. */
+    void it('leaves no lock behind an aborted read or write, whenever the abort comes', async () => {
+        const group = new Flat().group;
+        const takes = [
+            async (signal: AbortSignal): Promise<Disposable> => group.read({ signal }),
+            async (signal: AbortSignal): Promise<Disposable> => group.write({ signal }),
+        ];
+
+        for (const take of takes) {
+            for (const turns of [0, 1, 2, 3, 10]) {
+                const controller = new AbortController();
+                const writer = group.writeSync();
+                const taking = take(controller.signal).then(
+                    (handle) => {
+                        handle[Symbol.dispose]();
+                    },
+                    () => undefined,
+                );
+
+                writer.release();
+
+                for (let turn = 0; turn < turns; turn += 1) {
+                    await Promise.resolve();
+                }
+
+                controller.abort();
+                await taking;
+                group.setNameSync('Home');
+            }
+        }
+
+        assert.equal(group.nameSync(), 'Home');
     });
 
     /** A destroyed group that still answered would read memory the library freed. */
@@ -491,6 +619,7 @@ void describe('every call of the group, synchronous and asynchronous, and every 
         group.destroy();
         group.destroy();
         assert.throws(() => group.nameSync());
+
         const disposed = ExpenseGroup.create('Trip', CurrencyCode.of('EUR'));
         disposed[Symbol.dispose]();
         assert.throws(() => disposed.nameSync());

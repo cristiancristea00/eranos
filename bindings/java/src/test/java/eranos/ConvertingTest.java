@@ -18,7 +18,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
 /** The calls, the futures, and the failures that are not the library's. */
-class ConvertingTest {
+final class ConvertingTest {
     /**
      * A cancellation that completed the future itself would hide the answer of a call the library
      * had already completed, and one that reached the generated future would drop that answer.
@@ -28,8 +28,10 @@ class ConvertingTest {
         final CompletableFuture<String> generated = new CompletableFuture<>();
         final CompletableFuture<Integer> future =
                 Converting.answered(_ -> generated, String::length);
+
         assertFalse(future.cancel(true));
         assertFalse(generated.isDone());
+
         generated.complete("done");
         assertEquals(4, future.join());
         assertFalse(future.cancel(true));
@@ -44,7 +46,9 @@ class ConvertingTest {
         final CompletableFuture<String> generated = new CompletableFuture<>();
         final CompletableFuture<Integer> future =
                 Converting.answered(_ -> generated, String::length);
+
         assertTrue(future.complete(0));
+
         generated.complete("done");
         assertEquals(0, future.join());
     }
@@ -55,14 +59,15 @@ class ConvertingTest {
      */
     @Test
     void aConversionThatFailsFailsTheFuture() {
-        IllegalStateException failure = new IllegalStateException("conversion");
-        CompletableFuture<Integer> future =
+        final IllegalStateException failure = new IllegalStateException("conversion");
+        final CompletableFuture<Integer> future =
                 Converting.answered(
                         _ -> CompletableFuture.completedFuture("done"),
                         value -> {
                             throw failure;
                         });
-        ExecutionException execution = assertThrows(ExecutionException.class, future::get);
+        final ExecutionException execution = assertThrows(ExecutionException.class, future::get);
+
         assertSame(failure, execution.getCause());
     }
 
@@ -72,15 +77,18 @@ class ConvertingTest {
      */
     @Test
     void aFailureIsUnwrappedAndConvertedOnlyWhenItIsTheLibrarys() {
-        eranos.internal.EranosException released =
+        final eranos.internal.EranosException released =
                 new eranos.internal.EranosException.Released("gone");
-        Throwable unwrapped = Converting.convertedCause(new CompletionException(released));
+        final Throwable unwrapped = Converting.convertedCause(new CompletionException(released));
+
         assertEquals(IllegalStateException.class, unwrapped.getClass());
         assertEquals("gone", unwrapped.getMessage());
-        RuntimeException defect = new RuntimeException("defect");
+
+        final RuntimeException defect = new RuntimeException("defect");
         assertSame(defect, Converting.convertedCause(defect));
         assertSame(defect, Converting.convertedCause(new CompletionException(defect)));
-        CompletionException empty = new CompletionException(null);
+
+        final CompletionException empty = new CompletionException(null);
         assertSame(empty, Converting.convertedCause(empty));
     }
 
@@ -90,7 +98,7 @@ class ConvertingTest {
      */
     @Test
     void aRefusalOfAnUnfailingCallIsUnchecked() {
-        IllegalStateException call =
+        final IllegalStateException call =
                 assertThrows(
                         IllegalStateException.class,
                         () ->
@@ -102,7 +110,8 @@ class ConvertingTest {
                                         }));
         assertEquals("busy", call.getMessage());
         assertEquals(EranosException.ExpenseGroup.class, call.getCause().getClass());
-        IllegalStateException run =
+
+        final IllegalStateException run =
                 assertThrows(
                         IllegalStateException.class,
                         () ->
@@ -113,7 +122,8 @@ class ConvertingTest {
                                                     "busy");
                                         }));
         assertEquals("busy", run.getMessage());
-        EranosException.ExpenseGroup refused =
+
+        final EranosException.ExpenseGroup refused =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () ->

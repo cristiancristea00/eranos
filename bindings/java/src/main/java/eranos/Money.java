@@ -30,7 +30,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @param currency the currency
      * @return zero minor units of the currency
      */
-    public static Money zero(CurrencyCode currency) {
+    public static Money zero(final CurrencyCode currency) {
         return new Money(0, currency);
     }
 
@@ -71,7 +71,8 @@ public record Money(long minorUnits, CurrencyCode currency) {
      *     decimal number, and {@link MoneyFailure.TooManyDecimals} for more decimal places than the
      *     currency has
      */
-    public static Money parse(String text, CurrencyCode currency) throws EranosException {
+    public static Money parse(final String text, final CurrencyCode currency)
+            throws EranosException {
         return Converting.call(() -> converted(Eranos.moneyParse(text, currency.code())));
     }
 
@@ -89,7 +90,8 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @throws EranosException.Money with {@link MoneyFailure.NotFinite} for NaN and the infinities,
      *     and {@link MoneyFailure.Overflow} for an amount that does not fit in 64-bit minor units
      */
-    public static Money fromDouble(double value, CurrencyCode currency) throws EranosException {
+    public static Money fromDouble(final double value, final CurrencyCode currency)
+            throws EranosException {
         return Converting.call(() -> converted(Eranos.moneyFromF64(value, currency.code())));
     }
 
@@ -99,7 +101,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @param money the generated amount
      * @return the amount
      */
-    static Money converted(eranos.internal.Money money) {
+    static Money converted(final eranos.internal.Money money) {
         return new Money(money.minorUnits(), CurrencyCode.converted(money.currency()));
     }
 
@@ -120,7 +122,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @throws EranosException.Money with {@link MoneyFailure.CurrencyMismatch} for amounts in two
      *     currencies, and {@link MoneyFailure.Overflow} for a sum out of range
      */
-    public Money plus(Money other) throws EranosException {
+    public Money plus(final Money other) throws EranosException {
         return Converting.call(() -> converted(Eranos.moneyAdd(generated(), other.generated())));
     }
 
@@ -132,7 +134,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @throws EranosException.Money with {@link MoneyFailure.CurrencyMismatch} for amounts in two
      *     currencies, and {@link MoneyFailure.Overflow} for a difference out of range
      */
-    public Money minus(Money other) throws EranosException {
+    public Money minus(final Money other) throws EranosException {
         return Converting.call(
                 () -> converted(Eranos.moneySubtract(generated(), other.generated())));
     }

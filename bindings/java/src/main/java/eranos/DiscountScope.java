@@ -3,10 +3,10 @@ package eranos;
 /** What a discount is taken off. */
 public enum DiscountScope {
     /** The line total, the unit price times the quantity: one discount for the whole line. */
-    LINE,
+    Line,
 
     /** The price of each unit, before it is multiplied by the quantity. */
-    UNIT;
+    Unit;
 
     /**
      * The scope the generated code holds as {@code scope}.
@@ -14,10 +14,10 @@ public enum DiscountScope {
      * @param scope the generated scope
      * @return the scope
      */
-    static DiscountScope converted(eranos.internal.DiscountScope scope) {
+    static DiscountScope converted(final eranos.internal.DiscountScope scope) {
         return switch (scope) {
-            case LINE -> LINE;
-            case UNIT -> UNIT;
+            case LINE -> Line;
+            case UNIT -> Unit;
         };
     }
 
@@ -28,8 +28,8 @@ public enum DiscountScope {
      */
     eranos.internal.DiscountScope generated() {
         return switch (this) {
-            case LINE -> eranos.internal.DiscountScope.LINE;
-            case UNIT -> eranos.internal.DiscountScope.UNIT;
+            case Line -> eranos.internal.DiscountScope.LINE;
+            case Unit -> eranos.internal.DiscountScope.UNIT;
         };
     }
 }

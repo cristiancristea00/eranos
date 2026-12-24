@@ -43,6 +43,7 @@ fun printTable(
             row.indices.joinToString("│", "│", "│") { column ->
                 val text = row[column].getOrElse(index) { "" }
                 val padding = " ".repeat(widths[column] - width(text))
+
                 " " + (if (numbersFrom <= column) padding + text else text + padding) + " "
             }
         }
@@ -50,6 +51,7 @@ fun printTable(
     val output =
         listOf(border("╭", "┬", "╮")) + lines(table.first()) + listOf(border("├", "┼", "┤")) +
             table.drop(1).flatMap(lines) + listOf(border("╰", "┴", "╯"))
+
     println(output.joinToString("\n"))
 }
 

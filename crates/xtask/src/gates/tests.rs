@@ -1,6 +1,7 @@
 //! The gates: the checks in AGENTS.md's order, the examples cargo lists, and
 //! stopping at the first gate that fails.
 
+use std::assert_matches;
 use std::fs;
 
 use super::*;
@@ -17,7 +18,6 @@ const DEVELOPMENT: &str = include_str!("../../../../docs/DEVELOPMENT.md");
 struct Document {
     /// Its path, from the workspace root.
     path: &'static str,
-    /// Its text.
     text: &'static str,
 }
 
@@ -65,6 +65,7 @@ const TARGETS: &str = "rustup target add <the mobile and wasm targets>";
 fn documented_gates() -> Vec<String> {
     let (_, after) = AGENTS.split_once("## Gates before committing").unwrap();
     let (section, _) = after.split_once("\n## ").unwrap();
+
     section
         .lines()
         .filter_map(|line| line.split_once(". `"))
@@ -79,20 +80,18 @@ fn documented_gates() -> Vec<String> {
 /// The numbers `text` cites as a gate ("gate 17", "Gate 8"), in its order.
 fn cited_gates(text: &str) -> Vec<usize> {
     let words: Vec<&str> = text.split_whitespace().collect();
+
     words
-        .windows(2)
-        .filter_map(|pair| match pair {
-            [word, number]
-                if word
-                    .trim_start_matches(|character: char| !character.is_alphabetic())
-                    .eq_ignore_ascii_case("gate") =>
-            {
-                number
-                    .trim_end_matches(|character: char| !character.is_ascii_digit())
-                    .parse()
-                    .ok()
-            }
-            _ => None,
+        .array_windows()
+        .filter(|[word, _]| {
+            word.trim_start_matches(|character: char| !character.is_alphabetic())
+                .eq_ignore_ascii_case("gate")
+        })
+        .filter_map(|[_, number]| {
+            number
+                .trim_end_matches(|character: char| !character.is_ascii_digit())
+                .parse()
+                .ok()
         })
         .collect()
 }
@@ -100,9 +99,7 @@ fn cited_gates(text: &str) -> Vec<usize> {
 /// The gates a row of DEVELOPMENT.md's timing table times.
 #[derive(Debug, PartialEq, Eq)]
 struct TimedGates {
-    /// The first.
     first: usize,
-    /// The last.
     last: usize,
 }
 
@@ -116,8 +113,9 @@ fn timed_gates(development: &str) -> Vec<TimedGates> {
         .skip(2)
         .take_while(|line| line.starts_with('|'))
         .map(|line| {
-            let (numbers, _) = line.trim_start_matches("| ").split_once(',').unwrap();
+            let (numbers, _) = line.trim_prefix("| ").split_once(',').unwrap();
             let (first, last) = numbers.split_once('–').unwrap_or((numbers, numbers));
+
             TimedGates {
                 first: first.parse().unwrap(),
                 last: last.parse().unwrap(),
@@ -137,10 +135,13 @@ fn timed_gates(development: &str) -> Vec<TimedGates> {
 fn the_checks_are_the_gates_agents_md_lists_in_its_order() {
     let documented = documented_gates();
     let mut before_examples: Vec<String> = host_lints().iter().map(Step::command_line).collect();
+
     before_examples.push(TARGETS.to_owned());
     before_examples.extend(tests_and_documentation().iter().map(Step::command_line));
     before_examples.push(lock_features().command_line());
+
     assert_eq!(documented[..before_examples.len()], before_examples);
+
     let targets = target_lints();
     assert!(targets[0].command_line().starts_with("rustup target add "));
     assert!(
@@ -168,6 +169,7 @@ fn the_checks_are_the_gates_agents_md_lists_in_its_order() {
             "cargo build --package eranos-uniffi --features sequential-ids",
         ]
     );
+
     let sequential = Metadata::parse(METADATA).unwrap().inner(ports::DIRECTORY);
     assert!(
         ports::library(&sequential)
@@ -191,6 +193,7 @@ fn every_gate_the_documents_cite_by_number_is_the_one_they_mean() {
         .position(|command| EXAMPLES == command)
         .unwrap();
     let ports = documented.len();
+
     for Document { path, text } in DOCUMENTS {
         for number in cited_gates(text) {
             assert!(
@@ -199,11 +202,15 @@ fn every_gate_the_documents_cite_by_number_is_the_one_they_mean() {
             );
         }
     }
+
     let mut next = 1;
+
     for TimedGates { first, last } in timed_gates(DEVELOPMENT) {
         assert_eq!(next, first, "the timing table skips or repeats gate {next}");
+
         next = last + 1;
     }
+
     assert_eq!(
         ports + 1,
         next,
@@ -244,6 +251,7 @@ fn job_commands(workflow: &str, name: &str) -> Vec<String> {
     let heading = format!("  {name}:");
     let mut commands: Vec<String> = Vec::new();
     let mut folding = false;
+
     for line in workflow
         .lines()
         .skip_while(|line| heading != *line)
@@ -259,14 +267,17 @@ fn job_commands(workflow: &str, name: &str) -> Vec<String> {
             });
         } else if folding && line.starts_with("          ") {
             let command = commands.last_mut().unwrap();
+
             if !command.is_empty() {
                 command.push(' ');
             }
+
             command.push_str(line.trim());
         } else {
             folding = false;
         }
     }
+
     commands
 }
 
@@ -285,15 +296,18 @@ fn the_target_lints_are_the_steps_of_ci_s_mobile_job() {
     let commands = job_commands(workflow, "mobile");
     let line_feeds = workflow.replace("\r\n", "\n");
     let carriage_returns = line_feeds.replace('\n', "\r\n");
+
     for form in [line_feeds, carriage_returns] {
         assert_eq!(job_commands(&form, "mobile"), commands);
     }
+
     let commands: Vec<String> = commands
         .into_iter()
         .filter(|command| !command.starts_with("rustup toolchain "))
         .map(|command| command.replace(" --locked", ""))
         .collect();
     let steps: Vec<String> = target_lints().iter().map(Step::command_line).collect();
+
     assert_eq!(commands, steps);
 }
 
@@ -302,15 +316,19 @@ fn the_target_lints_are_the_steps_of_ci_s_mobile_job() {
 /// with a `main.rs` of its binaries, tests, examples, and benches.
 fn crate_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
+
     for package in fs::read_dir(Path::new(WORKSPACE).join("crates")).unwrap() {
         let package = package.unwrap().path();
+
         for file in ["src/lib.rs", "src/main.rs", "build.rs"] {
             roots.push(package.join(file));
         }
+
         for directory in ["src/bin", "tests", "examples", "benches"] {
             let Ok(entries) = fs::read_dir(package.join(directory)) else {
                 continue;
             };
+
             for entry in entries {
                 // A target is a file, or a directory with a `main.rs`; the
                 // filter below keeps whichever of the two is a file.
@@ -320,10 +338,12 @@ fn crate_roots() -> Vec<PathBuf> {
             }
         }
     }
+
     roots.retain(|root| {
         root.is_file() && root.extension().is_some_and(|extension| "rs" == extension)
     });
     roots.sort();
+
     roots
 }
 
@@ -335,6 +355,7 @@ fn crate_roots() -> Vec<PathBuf> {
 fn every_crate_root_but_the_c_glue_s_forbids_unsafe_code() {
     let crates = Path::new(WORKSPACE).join("crates");
     let roots = crate_roots();
+
     for root in [
         crates.join("eranos/src/lib.rs"),
         crates.join("eranos/tests/api.rs"),
@@ -344,12 +365,14 @@ fn every_crate_root_but_the_c_glue_s_forbids_unsafe_code() {
         let shown = root.display();
         assert!(roots.contains(&root), "{shown}");
     }
+
     for root in roots {
         let forbids = fs::read_to_string(&root)
             .unwrap()
             .lines()
             .any(|line| "#![forbid(unsafe_code)]" == line);
         let shown = root.display();
+
         assert_eq!(
             !root.starts_with(crates.join("eranos-capi")),
             forbids,
@@ -365,8 +388,7 @@ fn version_after<'manifest>(manifest: &'manifest str, header: &str) -> &'manifes
     manifest
         .lines()
         .skip_while(|line| header != *line)
-        .find_map(|line| line.strip_prefix("version = \""))
-        .and_then(|rest| rest.strip_suffix('"'))
+        .find_map(|line| line.strip_circumfix("version = \"", '"'))
         .unwrap()
 }
 
@@ -389,6 +411,7 @@ fn every_package_records_the_workspaces_version() {
     .unwrap();
     let project = include_str!("../../../../bindings/python/pyproject.toml");
     let locked = include_str!("../../../../bindings/python/uv.lock");
+
     assert_eq!(
         [
             package["version"].as_str(),
@@ -410,23 +433,29 @@ fn every_package_records_the_workspaces_version() {
 fn the_rust_part_ends_with_the_examples() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let mut recorder = Recorder::new();
+
     recorder.variables.clear();
     run(&mut recorder, Part::Rust).unwrap();
+
     let mut expected = checks();
     expected.push(lock_features());
     expected.push(super::metadata());
     expected.extend(examples(&metadata).into_iter().map(|example| example.step));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(recorder.cleared, Vec::<PathBuf>::new());
+
     let failing = examples(&metadata).remove(0).step;
     let mut stopped = Recorder::new();
+
     stopped.failing = Some(failing.clone());
-    assert!(matches!(run(&mut stopped, Part::Rust), Err(Failure::Usage)));
+
+    assert_matches!(run(&mut stopped, Part::Rust), Err(Failure::Usage));
     assert_eq!(stopped.steps.last(), Some(&failing));
 }
 
 /// A command for the workspace's lints that ran its tests, or one for its
-/// tests that ran rustdoc, would take minutes it was not asked for: the
+/// tests that ran rustdoc, would check what it was not asked to: the
 /// workspace's gates, as a language's actions, lint with the host lints,
 /// the target lints, and async-lock's features, test with the two test
 /// runs, and document with rustdoc, and apply their formatter apart.
@@ -435,12 +464,13 @@ fn the_workspace_s_gates_are_in_the_phase_each_checks() {
     let actions = actions();
     let phases: Vec<Phase> = actions.iter().map(|action| action.phase).collect();
     let lints = host_lints().len() + target_lints().len() + 1;
+
     assert_eq!(
         phases,
         [
             vec![Phase::Lint; lints],
             vec![Phase::Test; tests().len()],
-            vec![Phase::Docs]
+            vec![Phase::Documentation]
         ]
         .concat()
     );
@@ -471,9 +501,10 @@ fn a_feature_of_async_lock_stops_the_gates() {
     ]
     .join("\n");
     let failure = run(&mut recorder, Part::Every).unwrap_err();
-    assert!(
-        matches!(&failure, Failure::LockFeatures(features) if "\"default\", \"std\"" == features),
-        "{failure:?}"
+
+    assert_matches!(
+        &failure,
+        Failure::LockFeatures(features) if "\"default\", \"std\"" == features
     );
     assert_eq!(recorder.steps.last(), Some(&lock_features()));
     assert_eq!(
@@ -488,10 +519,8 @@ fn a_feature_of_async_lock_stops_the_gates() {
 fn a_failing_feature_tree_stops_the_gates() {
     let mut recorder = Recorder::new();
     recorder.failing = Some(lock_features());
-    assert!(matches!(
-        run(&mut recorder, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
     assert_eq!(recorder.steps.last(), Some(&lock_features()));
 }
 
@@ -549,6 +578,7 @@ fn every_language_is_generated_from_the_host_library() {
         .map(Step::command_line)
         .collect();
     let prefix = "cargo run --quiet --package eranos-uniffi-bindgen --bin";
+
     assert_eq!(
         lines,
         [
@@ -574,6 +604,7 @@ fn every_language_is_generated_from_the_host_library() {
 #[test]
 fn json_that_is_not_cargo_metadata_is_refused() {
     let without_target = r#"{"packages": []}"#;
+
     for text in [
         "",
         "{",
@@ -581,10 +612,7 @@ fn json_that_is_not_cargo_metadata_is_refused() {
         r#"{"packages": [{"name": "eranos"}]}"#,
         without_target,
     ] {
-        assert!(
-            matches!(Metadata::parse(text), Err(Failure::Metadata(_))),
-            "{text}"
-        );
+        assert_matches!(Metadata::parse(text), Err(Failure::Metadata(_)), "{text}");
     }
 }
 
@@ -594,11 +622,10 @@ fn json_that_is_not_cargo_metadata_is_refused() {
 fn a_failing_check_stops_the_gates_after_it() {
     let checks = checks();
     let mut recorder = Recorder::new();
+
     recorder.failing = checks.get(1).cloned();
-    assert!(matches!(
-        run(&mut recorder, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
     assert_eq!(recorder.steps, checks[..2]);
 }
 
@@ -607,18 +634,14 @@ fn a_failing_check_stops_the_gates_after_it() {
 fn a_failing_example_list_runs_no_example() {
     let mut recorder = Recorder::new();
     recorder.failing = Some(metadata());
-    assert!(matches!(
-        run(&mut recorder, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
     assert_eq!(recorder.steps.last(), Some(&metadata()));
 
     let mut unreadable = Recorder::new();
     unreadable.metadata = "{}".to_owned();
-    assert!(matches!(
-        run(&mut unreadable, Part::Every),
-        Err(Failure::Metadata(_))
-    ));
+
+    assert_matches!(run(&mut unreadable, Part::Every), Err(Failure::Metadata(_)));
     assert_eq!(unreadable.steps.last(), Some(&metadata()));
 }
 
@@ -630,13 +653,13 @@ fn a_failing_example_stops_the_examples_after_it() {
         .map(|example| example.step)
         .collect();
     let mut recorder = Recorder::new();
+
     recorder.failing = examples.first().cloned();
-    assert!(matches!(
-        run(&mut recorder, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
     assert_eq!(recorder.steps.last(), examples.first());
     assert!(!recorder.steps.contains(&examples[1]));
+
     assert_eq!(recorder.cleared, Vec::<PathBuf>::new());
 }
 
@@ -648,33 +671,28 @@ fn a_failure_to_build_clear_or_generate_stops_the_generators() {
     let metadata = Metadata::parse(METADATA).unwrap();
     let generators = generators(&metadata);
     let mut unbuilt = Recorder::new();
+
     unbuilt.failing = Some(host_library());
-    assert!(matches!(
-        run(&mut unbuilt, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut unbuilt, Part::Every), Err(Failure::Usage));
     assert_eq!(unbuilt.steps.last(), Some(&host_library()));
     assert_eq!(unbuilt.cleared, Vec::<PathBuf>::new());
 
     let mut blocked = Recorder::new();
     blocked.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(
-        run(&mut blocked, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut blocked, Part::Every), Err(Failure::Usage));
     assert!(!blocked.steps.contains(&generators[0]));
 
     let mut recorder = Recorder::new();
     recorder.failing = generators.first().cloned();
-    assert!(matches!(
-        run(&mut recorder, Part::Every),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
     assert_eq!(recorder.steps.last(), generators.first());
 }
 
 /// A variable a package needs that is not set stops the gates before the
-/// examples run, so minutes of gates that pass never end in a missing
+/// examples run, so a run of gates that pass never ends in a missing
 /// variable, whichever package needs it.
 #[test]
 fn a_missing_variable_stops_the_gates_before_the_examples() {
@@ -682,9 +700,11 @@ fn a_missing_variable_stops_the_gates_before_the_examples() {
         let mut recorder = Recorder::new();
         recorder.variables.retain(|name| missing != *name);
         let failure = run(&mut recorder, Part::Every).unwrap_err();
-        assert!(
-            matches!(failure, Failure::Variable(name) if missing == name),
-            "{missing}: {failure}"
+
+        assert_matches!(
+            failure,
+            Failure::Variable(name) if missing == name,
+            "{missing}"
         );
         assert_eq!(recorder.steps.last(), Some(&metadata()), "{missing}");
     }
@@ -696,6 +716,7 @@ fn a_missing_variable_stops_the_gates_before_the_examples() {
 #[test]
 fn a_failing_package_stops_the_gates_at_its_step() {
     let metadata = Metadata::parse(METADATA).unwrap();
+
     for failing in [
         crate::swift::build(),
         crate::kotlin::libraries()[0].clone(),
@@ -707,10 +728,8 @@ fn a_failing_package_stops_the_gates_at_its_step() {
     ] {
         let mut recorder = Recorder::new();
         recorder.failing = Some(failing.clone());
-        assert!(matches!(
-            run(&mut recorder, Part::Every),
-            Err(Failure::Usage)
-        ));
+
+        assert_matches!(run(&mut recorder, Part::Every), Err(Failure::Usage));
         assert_eq!(recorder.steps.last(), Some(&failing));
     }
 }

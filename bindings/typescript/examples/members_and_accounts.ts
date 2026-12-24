@@ -76,6 +76,7 @@ interface Flatmates {
 /** An account with its label and its details. */
 function describe(account: PaymentAccount): string {
     const details = 'iban' === account.details.kind ? account.details.iban.toString() : account.details.username.toString();
+
     return `${account.name}: ${details}`;
 }
 
@@ -85,6 +86,7 @@ function validated<Value>(input: string, kind: string, parse: (text: string) => 
     const refused = refusal(() => {
         result = `valid: ${shown(parse(input))}`;
     });
+
     return { input, kind, result: undefined === refused ? result : `refused: ${refused.message}` };
 }
 
@@ -107,6 +109,7 @@ function printBalances(group: ExpenseGroup): void {
         balanceColumns,
         group.membersSync().map((member) => {
             const found = summaryMember(summary, member.id);
+
             return {
                 name: member.firstName,
                 status: status(group, member.id),
@@ -133,12 +136,14 @@ function members(group: ExpenseGroup): Flatmates {
         }),
     );
     const bob = group.addMemberSync(createMember({ firstName: 'Bob' }));
+
     printMembers(group);
     printLines(
         'The phone number was stored in E.164 form, +40712345678, and the table shows it',
         'grouped for reading; the IBAN was stored in its electronic form, uppercase and',
         'without spaces, the way banking apps accept it.',
     );
+
     return { ana, bob };
 }
 
@@ -151,6 +156,7 @@ function validation(): void {
         'and 5322, which refuse the doubled dots and stray commas of hurried typing, and',
         "phone numbers against their country's numbering plan, stored in E.164 form.",
     );
+
     const iban = (input: string): CheckRow => validated(input, 'IBAN', (text) => Iban.parse(text), String);
     const email = (input: string): CheckRow => validated(input, 'email', (text) => Email.parse(text), String);
     const phone = (input: string): CheckRow =>
@@ -160,6 +166,7 @@ function validation(): void {
             (text) => PhoneNumber.parse(text),
             (number) => number.e164,
         );
+
     printTable(
         checkColumns,
         [
@@ -193,6 +200,7 @@ function movingOut(group: ExpenseGroup, flatmates: Flatmates): void {
             date: CalendarDate.of(2026, 9, 1),
         }),
     );
+
     group.archiveMemberSync(bob);
     printLines(
         "Bob shared September's rent, then moved out. He is archived, not removed: his",
@@ -212,9 +220,12 @@ function movingOut(group: ExpenseGroup, flatmates: Flatmates): void {
         ),
     );
     assert.ok(refused instanceof ExpenseGroupError, 'the archived member must be refused');
+
     printLines("October's utilities cannot include him:", `  error: ${refused.message}`);
+
     const removal = refusal(() => group.removeMemberSync(bob));
     assert.ok(removal instanceof ExpenseGroupError, 'the referenced member must stay');
+
     printLines('Nor can he be removed while the rent references him:', `  error: ${removal.message}`);
 
     assert.deepEqual(refused.failure, { kind: 'archivedMember', member: bob });
@@ -224,12 +235,14 @@ function movingOut(group: ExpenseGroup, flatmates: Flatmates): void {
 }
 
 await load();
+
 using group = ExpenseGroup.create('Flat 4B', CurrencyCode.of('EUR'));
 printLines('Flat 4B: members and their accounts', '═══════════════════════════════════');
 printLines(
     'Ana and Bob share a flat. A member needs only a first name; the last name,',
     'email, phone, and the accounts they can be paid to are optional.',
 );
+
 const flatmates = members(group);
 validation();
 movingOut(group, flatmates);

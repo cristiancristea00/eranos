@@ -97,7 +97,7 @@ public class ExpenseGroup private constructor(
      *
      * Waits for the lock without blocking its thread.
      */
-    public suspend inline fun <T> withRead(block: (ExpenseGroupReader) -> T): T = read().use(block)
+    public suspend inline fun <Answer> withRead(block: (ExpenseGroupReader) -> Answer): Answer = read().use(block)
 
     /**
      * Runs [block] with a read handle, and closes the handle when [block] returns or throws, so that every read of [block]
@@ -105,7 +105,7 @@ public class ExpenseGroup private constructor(
      *
      * Waits for the lock by blocking its thread.
      */
-    public inline fun <T> withReadBlocking(block: (ExpenseGroupReader) -> T): T = readBlocking().use(block)
+    public inline fun <Answer> withReadBlocking(block: (ExpenseGroupReader) -> Answer): Answer = readBlocking().use(block)
 
     /**
      * A write handle, which holds the exclusive lock until it is closed, so that its reads and changes run with no other call
@@ -130,7 +130,7 @@ public class ExpenseGroup private constructor(
      *
      * Waits for the lock without blocking its thread.
      */
-    public suspend inline fun <T> withWrite(block: (ExpenseGroupWriter) -> T): T = write().use(block)
+    public suspend inline fun <Answer> withWrite(block: (ExpenseGroupWriter) -> Answer): Answer = write().use(block)
 
     /**
      * Runs [block] with a write handle, and closes the handle when [block] returns or throws, so that no other call runs
@@ -138,7 +138,7 @@ public class ExpenseGroup private constructor(
      *
      * Waits for the lock by blocking its thread.
      */
-    public inline fun <T> withWriteBlocking(block: (ExpenseGroupWriter) -> T): T = writeBlocking().use(block)
+    public inline fun <Answer> withWriteBlocking(block: (ExpenseGroupWriter) -> Answer): Answer = writeBlocking().use(block)
 
     // The group's own details: its identifier, name, currency, note, language, and saved form.
 

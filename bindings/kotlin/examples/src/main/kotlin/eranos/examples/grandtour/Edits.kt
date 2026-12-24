@@ -78,6 +78,7 @@ internal fun anotherCurrency(
                 note = "Cash for the parking",
             ),
         )
+
     println(
         """
         Back at the Bucharest airport, Ana paid the parking in RON and Bob paid her back in
@@ -86,9 +87,11 @@ internal fun anotherCurrency(
         """.trimIndent(),
     )
     printEntries(group) { currency -> euro != currency }
+
     val transfer = checkNotNull(group.transferBlocking(cash)) { "the cash was recorded" }
     val converted = ExchangeRate.parse("0.2011").convert(ron("250.00"), euro)
     val counted = group.transferAmountBlocking(cash) ?: Money.zero(euro)
+
     println(
         """
         Bob's transfer, at ${transfer.time?.toString().orEmpty()} ("${transfer.note.orEmpty()}"), counts as $counted.
@@ -115,6 +118,7 @@ private fun replaceAndRemove(
         checkNotNull(group.expenseBlocking(seafood)) { "the dinner was added" }
             .copy(cost = Cost.Local(eur("99.00")), note = "Cervejaria Ramiro")
     val previous = group.replaceBlocking(corrected)
+
     // Bob entered the coffee twice, each time as a new expense under an identifier of its own.
     val coffee = {
         Expense(
@@ -126,13 +130,17 @@ private fun replaceAndRemove(
             category = categories.food,
         )
     }
+
     group.addBlocking(coffee())
+
     val copy = group.addBlocking(coffee())
     val removed = group.removeBlocking(copy)
+
     // Dan's part of the apartment was 120.00, not 100.00.
     val first = group.addBlocking(Transfer(people.dan, people.ana, Cost.Local(eur("100.00")), october(5)))
     val fixed = checkNotNull(group.transferBlocking(first)) { "the transfer was added" }.copy(cost = Cost.Local(eur("120.00")), note = "Apartment")
     val replaced = group.replaceBlocking(fixed)
+
     // Carol sent 10.00 to the wrong member.
     val mistake = group.addBlocking(Transfer(people.carol, people.bob, Cost.Local(eur("10.00")), october(5)))
     val undone = group.removeBlocking(mistake)
@@ -141,9 +149,11 @@ private fun replaceAndRemove(
     check(null == group.expenseBlocking(copy))
     check(eur("120.00") == group.transferAmountBlocking(first))
     check(null == group.transferBlocking(mistake))
+
     val zero = Money.zero(CurrencyCode.of("EUR"))
     val dinner = group.expenseBlocking(seafood)
     val apartment = group.transferBlocking(first)
+
     return listOf(
         EditRow(entry = previous.name, edit = "${previous.cost.amount} became ${dinner?.cost?.amount ?: zero}, at ${dinner?.note.orEmpty()}"),
         EditRow(entry = removed.name, edit = "entered twice; the copy of ${removed.cost.amount} was removed"),
@@ -200,6 +210,7 @@ internal fun edits(
             october(6),
         )
     val unrated = refusal { group.addBlocking(souvenirs) }
+
     println("A change that does not fit is refused, and the group stays as it was:")
     printTable(
         RefusalRow.HEADERS,
@@ -226,6 +237,7 @@ internal fun comingsAndGoings(
     section("7. Members come and go")
     val removed = group.removeBlocking(people.filip)
     group.archiveBlocking(people.dan)
+
     val dinner =
         Expense(
             "Farewell dinner",
@@ -236,6 +248,7 @@ internal fun comingsAndGoings(
         )
     val farewell = refusal { group.addBlocking(dinner) }
     val inUse = refusal { group.removeBlocking(people.dan) }
+
     println(
         """
         ${removed.firstName} was never part of an entry, so removing him leaves no trace. Dan flew home
@@ -243,6 +256,7 @@ internal fun comingsAndGoings(
         cannot include him, and he cannot be removed while entries reference him.
         """.trimIndent(),
     )
+
     val summary = group.summaryBlocking()
     val rows =
         group.membersBlocking().map { member ->
@@ -258,6 +272,7 @@ internal fun comingsAndGoings(
                 balance = totals.balance,
             )
         }
+
     printTable(StatusRow.HEADERS, rows, numbersFrom = 2)
     printTable(
         RefusalRow.HEADERS,

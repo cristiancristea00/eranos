@@ -26,7 +26,7 @@ public record MemberPercentage(MemberId member, Percentage percentage) {
      * @param share the generated share
      * @return the share
      */
-    static MemberPercentage converted(eranos.internal.MemberPercentage share) {
+    static MemberPercentage converted(final eranos.internal.MemberPercentage share) {
         return new MemberPercentage(
                 new MemberId(share.member()), Percentage.known(share.basisPoints()));
     }

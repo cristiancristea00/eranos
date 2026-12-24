@@ -73,8 +73,9 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
-        CurrencyCode euro = CurrencyCode.of("EUR");
+    public static void main(final String[] arguments) throws EranosException {
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+
         try (ExpenseGroup group = ExpenseGroup.builder("Weekend in Sinaia", euro).build()) {
             title(group.name());
             System.out.print(
@@ -85,9 +86,10 @@ public final class Main {
                             .formatted(group.currency(), group.currency()));
 
             section("1. Members");
-            MemberId ana = group.addMember(Member.builder("Ana").build());
-            MemberId bob = group.addMember(Member.builder("Bob").build());
-            MemberId carol = group.addMember(Member.builder("Carol").build());
+            final MemberId ana = group.addMember(Member.builder("Ana").build());
+            final MemberId bob = group.addMember(Member.builder("Bob").build());
+            final MemberId carol = group.addMember(Member.builder("Carol").build());
+
             System.out.printf(
                     "%d people joined the group: %s.%n",
                     group.members().size(), names(group, List.of(ana, bob, carol)));
@@ -98,8 +100,10 @@ public final class Main {
                     Each expense records who paid and who shares it. Here everyone shares everything
                     equally.
                     """);
-            CalendarDate friday = CalendarDate.of(2026, 9, 25);
-            Split everyone = new Split.Equal(List.of(ana, bob, carol));
+
+            final CalendarDate friday = CalendarDate.of(2026, 9, 25);
+            final Split everyone = new Split.Equal(List.of(ana, bob, carol));
+
             group.addExpense(
                     Expense.builder(
                                     "Cabin",
@@ -116,8 +120,10 @@ public final class Main {
                                     new ExpenseSplit.Whole(everyone),
                                     friday)
                             .build());
-            List<ExpenseRow> expenses = new ArrayList<>();
-            for (Expense expense : group.expenses()) {
+
+            final List<ExpenseRow> expenses = new ArrayList<>();
+
+            for (final Expense expense : group.expenses()) {
                 expenses.add(
                         new ExpenseRow(
                                 expense.name(),
@@ -125,42 +131,50 @@ public final class Main {
                                 names(group, expense.split().participants()),
                                 expense.total()));
             }
+
             printTable(ExpenseRow.HEADERS, expenses, 3);
 
             section("3. Who paid and who consumed");
-            Summary summary = group.summary();
+            final Summary summary = group.summary();
             System.out.print(
                     """
                     The group spent %s in total. A member's share of an expense is what they consumed,
                     and their balance is what they paid minus what they consumed.
                     """
                             .formatted(summary.totalSpent()));
-            List<MemberRow> balances = new ArrayList<>();
-            for (Member member : group.members()) {
-                MemberSummary found = summary.member(member.id());
+
+            final List<MemberRow> balances = new ArrayList<>();
+
+            for (final Member member : group.members()) {
+                final MemberSummary found = summary.member(member.id());
                 balances.add(
                         new MemberRow(
                                 member.firstName(), found.paid(), found.share(), found.balance()));
             }
+
             printTable(MemberRow.HEADERS, balances, 1);
-            MemberSummary anaTotals = summary.member(ana);
+
+            final MemberSummary anaTotals = summary.member(ana);
             System.out.printf(
                     "Ana paid %s but consumed only %s, so the others owe her the difference.%n",
                     anaTotals.paid(), anaTotals.share());
 
             section("4. Settling up");
-            SettlementPlan settlement = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS);
+            final SettlementPlan settlement = group.settlement(SettlementStrategy.MinimumTransfers);
             System.out.printf(
                     "The fewest payments that bring every balance to zero (%d in total):%n",
                     settlement.payments().size());
-            List<PaymentRow> payments = new ArrayList<>();
-            for (Payment payment : settlement.payments()) {
+
+            final List<PaymentRow> payments = new ArrayList<>();
+
+            for (final Payment payment : settlement.payments()) {
                 payments.add(
                         new PaymentRow(
                                 names(group, List.of(payment.sender())),
                                 names(group, List.of(payment.receiver())),
                                 payment.amount()));
             }
+
             printTable(PaymentRow.HEADERS, payments, 2);
             System.out.println("Once these payments are made, nobody owes anything.");
 

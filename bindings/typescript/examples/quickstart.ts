@@ -65,8 +65,10 @@ const paymentColumns: Columns<PaymentRow> = [
 ];
 
 await load();
+
 const euro = CurrencyCode.of('EUR');
 const group = ExpenseGroup.create('Weekend in Sinaia', euro);
+
 title(group.nameSync());
 printLines(
     `Three friends rent a cabin and buy groceries. The group keeps its books in ${group.currencySync().toString()}, so`,
@@ -77,12 +79,15 @@ section('1. Members');
 const ana = group.addMemberSync(createMember({ firstName: 'Ana' }));
 const bob = group.addMemberSync(createMember({ firstName: 'Bob' }));
 const carol = group.addMemberSync(createMember({ firstName: 'Carol' }));
+
 printLines(`${String(group.membersSync().length)} people joined the group: ${names(group, [ana, bob, carol])}.`);
 
 section('2. Expenses');
 printLines('Each expense records who paid and who shares it. Here everyone shares everything', 'equally.');
+
 const friday = CalendarDate.of(2026, 9, 25);
 const everyone: Split = { kind: 'equal', members: [ana, bob, carol] };
+
 group.addExpenseSync(
     createExpense({
         name: 'Cabin',
@@ -122,10 +127,12 @@ printTable(
     memberColumns,
     group.membersSync().map((member) => {
         const found = summaryMember(summary, member.id);
+
         return { name: member.firstName, paid: found.paid, consumed: found.share, balance: found.balance };
     }),
     1,
 );
+
 const anaTotals = summaryMember(summary, ana);
 printLines(`Ana paid ${anaTotals.paid.toString()} but consumed only ${anaTotals.share.toString()}, so the others owe her the difference.`);
 

@@ -170,8 +170,8 @@ public final class eranos/Discount {
 }
 
 public final class eranos/DiscountScope : java/lang/Enum {
-	public static final field LINE Leranos/DiscountScope;
-	public static final field UNIT Leranos/DiscountScope;
+	public static final field Line Leranos/DiscountScope;
+	public static final field Unit Leranos/DiscountScope;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Leranos/DiscountScope;
 	public static fun values ()[Leranos/DiscountScope;
@@ -1062,9 +1062,9 @@ public final class eranos/MemberSummary {
 }
 
 public final class eranos/MismatchedField : java/lang/Enum {
-	public static final field CURRENCY_DETAILS Leranos/MismatchedField;
-	public static final field IBAN_COUNTRY_CODE Leranos/MismatchedField;
-	public static final field PHONE_INTERNATIONAL Leranos/MismatchedField;
+	public static final field CurrencyDetails Leranos/MismatchedField;
+	public static final field IbanCountryCode Leranos/MismatchedField;
+	public static final field PhoneInternational Leranos/MismatchedField;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Leranos/MismatchedField;
 	public static fun values ()[Leranos/MismatchedField;
@@ -1307,10 +1307,10 @@ public final class eranos/SettlementPlan {
 }
 
 public final class eranos/SettlementStrategy : java/lang/Enum {
-	public static final field ADAPTIVE Leranos/SettlementStrategy;
-	public static final field DIRECT Leranos/SettlementStrategy;
-	public static final field GREEDY Leranos/SettlementStrategy;
-	public static final field MINIMUM_TRANSFERS Leranos/SettlementStrategy;
+	public static final field Adaptive Leranos/SettlementStrategy;
+	public static final field Direct Leranos/SettlementStrategy;
+	public static final field Greedy Leranos/SettlementStrategy;
+	public static final field MinimumTransfers Leranos/SettlementStrategy;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Leranos/SettlementStrategy;
 	public static fun values ()[Leranos/SettlementStrategy;
@@ -1383,8 +1383,8 @@ public final class eranos/TimeOfDay$Companion {
 }
 
 public final class eranos/TipDistribution : java/lang/Enum {
-	public static final field EQUAL Leranos/TipDistribution;
-	public static final field PROPORTIONAL Leranos/TipDistribution;
+	public static final field Equal Leranos/TipDistribution;
+	public static final field Proportional Leranos/TipDistribution;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Leranos/TipDistribution;
 	public static fun values ()[Leranos/TipDistribution;

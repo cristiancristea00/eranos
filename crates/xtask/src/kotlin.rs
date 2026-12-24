@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use crate::Failure;
 use crate::gates::Metadata;
 use crate::jvm::{self, Jvm};
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{self, Profile, Runner, Step, WORKSPACE};
 
@@ -27,15 +28,31 @@ pub(crate) const JVM: Jvm = Jvm {
     ports: "bindings/kotlin/examples/build/ports",
 };
 
-/// Every Android ABI the package ships, as the NDK names them.
-pub(crate) const ANDROID_ABIS: [&str; 4] = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"];
+/// An Android ABI, and the Rust target that builds for it.
+struct AndroidAbi {
+    /// The ABI, as the NDK names it.
+    name: &'static str,
+    target: &'static str,
+}
 
-/// The Rust targets of the Android ABIs, in the order of [`ANDROID_ABIS`].
-pub(crate) const ANDROID_TARGETS: [&str; 4] = [
-    "aarch64-linux-android",
-    "armv7-linux-androideabi",
-    "i686-linux-android",
-    "x86_64-linux-android",
+/// Every Android ABI the package ships.
+const ANDROID_ABIS: [AndroidAbi; 4] = [
+    AndroidAbi {
+        name: "arm64-v8a",
+        target: "aarch64-linux-android",
+    },
+    AndroidAbi {
+        name: "armeabi-v7a",
+        target: "armv7-linux-androideabi",
+    },
+    AndroidAbi {
+        name: "x86",
+        target: "i686-linux-android",
+    },
+    AndroidAbi {
+        name: "x86_64",
+        target: "x86_64-linux-android",
+    },
 ];
 
 /// The oldest Android API level the package runs on: the libraries'
@@ -58,10 +75,12 @@ pub(crate) const VARIABLES: [&str; 2] = ["ANDROID_HOME", JDK];
 /// [`Failure::Variable`] for a variable of [`VARIABLES`] that is not set.
 pub(crate) fn actions(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<Action>, Failure> {
     runner.require_all(&VARIABLES)?;
+
     let mut actions = Action::runs(Phase::Prepare, libraries());
     actions.push(Action::clear(Phase::Prepare, generated_sources()));
     actions.extend(Action::runs(Phase::Prepare, sources(metadata)));
     actions.extend(checks(metadata));
+
     Ok(actions)
 }
 
@@ -76,12 +95,15 @@ pub(crate) fn libraries() -> Vec<Step> {
 /// The steps of [`libraries`] in `profile`.
 fn libraries_in(profile: Profile) -> Vec<Step> {
     let mut add = vec!["target", "add"];
-    add.extend(ANDROID_TARGETS);
+    add.extend(ANDROID_ABIS.map(|abi| abi.target));
+
     let jni_libraries = format!("{PROJECT}/generated-android/src/main/jniLibs");
     let mut build = vec!["ndk", "--platform", API_LEVEL];
+
     for abi in ANDROID_ABIS {
-        build.extend(["--target", abi]);
+        build.extend(["--target", abi.name]);
     }
+
     build.extend([
         "--output-dir",
         &jni_libraries,
@@ -91,6 +113,7 @@ fn libraries_in(profile: Profile) -> Vec<Step> {
         "--lib",
     ]);
     build.extend(profile.arguments());
+
     vec![
         Step::new(&add, "the Android targets", "rustup"),
         Step::cargo(&build, "the library of every Android ABI"),
@@ -118,6 +141,7 @@ pub(crate) fn sources(metadata: &Metadata) -> Vec<Step> {
         "{}/uniffi/kotlin/eranos/internal/eranos.kt",
         metadata.target_directory
     );
+
     process::generated_copy(
         "Kotlin",
         &generated,
@@ -140,6 +164,7 @@ fn gradle(metadata: &Metadata, tasks: &[&str], name: &str) -> Step {
 #[must_use]
 pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     let gradle = |tasks: &[&str], name: &str| gradle(metadata, tasks, name);
+
     vec![
         Action::run(
             Phase::Test,
@@ -158,7 +183,7 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
             gradle(&[":eranos:apiCheck"], "the Kotlin API against its dump"),
         ),
         Action::run(
-            Phase::Docs,
+            Phase::Documentation,
             gradle(&[":eranos:dokkaGenerate"], "the Kotlin documentation"),
         ),
         Action::run(
@@ -211,9 +236,11 @@ pub(crate) fn formats() -> Vec<Action> {
 /// [`Failure::Variable`] for a variable of [`VARIABLES`] that is not set.
 pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<Action>, Failure> {
     runner.require_all(&VARIABLES)?;
-    let packaged = crate::gates::packaged(metadata, "kotlin");
+
+    let packaged = crate::gates::packaged(metadata, Language::Kotlin);
     let package = packaged.to_string_lossy().into_owned();
     let mut actions = vec![Action::clear(Phase::Package, packaged)];
+
     actions.extend(Action::runs(Phase::Package, libraries_in(Profile::Release)));
     actions.push(Action::clear(Phase::Package, generated_sources()));
     actions.extend(Action::runs(Phase::Package, sources(metadata)));
@@ -246,6 +273,7 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
             ),
         ],
     ));
+
     Ok(actions)
 }
 

@@ -6,7 +6,7 @@ import eranos.internal.Eranos;
 public final class Percentage {
     private final int basisPoints;
 
-    private Percentage(int basisPoints) {
+    private Percentage(final int basisPoints) {
         this.basisPoints = basisPoints;
     }
 
@@ -18,8 +18,9 @@ public final class Percentage {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidPercentage} for a negative
      *     number
      */
-    public static Percentage ofBasisPoints(int basisPoints) throws EranosException {
+    public static Percentage ofBasisPoints(final int basisPoints) throws EranosException {
         Converting.run(() -> Eranos.percentageCheck(basisPoints));
+
         return new Percentage(basisPoints);
     }
 
@@ -31,7 +32,7 @@ public final class Percentage {
      * @throws EranosException.Money with {@link MoneyFailure.InvalidPercentage} for text that is
      *     not a non-negative decimal with at most two decimal places
      */
-    public static Percentage parse(String text) throws EranosException {
+    public static Percentage parse(final String text) throws EranosException {
         return Converting.call(() -> new Percentage(Eranos.percentageParse(text)));
     }
 
@@ -48,7 +49,7 @@ public final class Percentage {
      *     and {@link MoneyFailure.InvalidPercentage} for a negative value and one whose basis
      *     points do not fit an {@code int}
      */
-    public static Percentage fromDouble(double value) throws EranosException {
+    public static Percentage fromDouble(final double value) throws EranosException {
         return Converting.call(() -> new Percentage(Eranos.percentageFromF64(value)));
     }
 
@@ -58,7 +59,7 @@ public final class Percentage {
      * @param basisPoints the percentage in basis points
      * @return the percentage
      */
-    static Percentage known(int basisPoints) {
+    static Percentage known(final int basisPoints) {
         return new Percentage(basisPoints);
     }
 
@@ -72,8 +73,9 @@ public final class Percentage {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Percentage percentage && basisPoints == percentage.basisPoints;
+    public boolean equals(final Object other) {
+        return other instanceof final Percentage percentage
+                && basisPoints == percentage.basisPoints;
     }
 
     @Override

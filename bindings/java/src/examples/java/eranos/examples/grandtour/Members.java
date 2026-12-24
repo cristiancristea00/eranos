@@ -46,15 +46,17 @@ final class Members {
 
     static ExpenseGroup theGroup() throws EranosException {
         section("1. The group");
-        ExpenseGroup group =
+        final ExpenseGroup group =
                 ExpenseGroup.builder("Lisbon", CurrencyCode.of("EUR"))
                         .note("A week by the Atlantic")
                         .language(Language.parse("pt-pt"))
                         .build();
-        Optional<EranosException> blank = refusal(() -> group.setName("   "));
+        final Optional<EranosException> blank = refusal(() -> group.setName("   "));
+
         group.setName("Lisbon and Porto");
         group.setNote("A week by the Atlantic, with a day in Porto");
-        String language = group.language().map(Language::toString).orElse("");
+
+        final String language = group.language().map(Language::toString).orElse("");
         printTable(
                 DetailRow.HEADERS,
                 List.of(
@@ -76,21 +78,23 @@ final class Members {
         check(Optional.of(new ExpenseGroupFailure.EmptyName()).equals(groupFailure(blank)));
         check("Lisbon and Porto".equals(group.name()));
         check("pt-PT".equals(language));
+
         return group;
     }
 
     /** An account with its label, its kind, and its details. */
-    static String describe(PaymentAccount account) {
+    static String describe(final PaymentAccount account) {
         return switch (account.details()) {
-            case PaymentAccountDetails.Iban iban -> account.name() + ", IBAN " + iban.iban();
-            case PaymentAccountDetails.Username username ->
+            case final PaymentAccountDetails.Iban iban -> account.name() + ", IBAN " + iban.iban();
+            case final PaymentAccountDetails.Username username ->
                     account.name() + ", username " + username.username();
         };
     }
 
-    static void printMembers(ExpenseGroup group) {
-        List<MemberRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
+    static void printMembers(final ExpenseGroup group) {
+        final List<MemberRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
             rows.add(
                     new MemberRow(
                             Stream.concat(Stream.of(member.firstName()), member.lastName().stream())
@@ -99,18 +103,21 @@ final class Members {
                             member.phone().map(PhoneNumber::toString).orElse(""),
                             cell(member.accounts().stream().map(Members::describe).toList())));
         }
+
         printTable(MemberRow.HEADERS, rows, 4);
     }
 
-    static void validation(ExpenseGroup group) {
+    static void validation(final ExpenseGroup group) {
         System.out.print(
                 """
                 IBANs are checked against the SWIFT registry and their mod-97 check digits,
                 emails against RFC 5321 and 5322, and phone numbers against their country's
                 numbering plan. Required text must not be blank:
                 """);
-        List<CheckRow> rows = new ArrayList<>();
-        for (String input :
+
+        final List<CheckRow> rows = new ArrayList<>();
+
+        for (final String input :
                 List.of("ro49 aaaa 1b31 0075 9384 0000", "RO49 AAAA 1B31 0075 9384 0001")) {
             rows.add(
                     new CheckRow(
@@ -120,12 +127,14 @@ final class Members {
                                     () -> Iban.parse(input),
                                     iban -> iban + ", country " + iban.countryCode())));
         }
+
         rows.add(
                 new CheckRow(
                         "\"ana..popescu@example.com\"",
                         "email",
                         outcome(() -> Email.parse("ana..popescu@example.com"), Email::toString)));
-        for (String input : List.of("+351 912 345 678", "+40 612 345 678")) {
+
+        for (final String input : List.of("+351 912 345 678", "+40 612 345 678")) {
             rows.add(
                     new CheckRow(
                             "\"" + input + "\"",
@@ -134,6 +143,7 @@ final class Members {
                                     () -> PhoneNumber.parse(input),
                                     phone -> phone + ", stored as " + phone.e164())));
         }
+
         rows.add(
                 new CheckRow(
                         "\"   \"",
@@ -149,17 +159,17 @@ final class Members {
         printTable(CheckRow.HEADERS, rows, 3);
     }
 
-    static People members(ExpenseGroup group) throws EranosException {
+    static People members(final ExpenseGroup group) throws EranosException {
         section("2. Members");
-        PaymentAccount bank =
+        final PaymentAccount bank =
                 new PaymentAccount(
                         "ING",
                         new PaymentAccountDetails.Iban(
                                 Iban.parse("RO49 AAAA 1B31 0075 9384 0000")));
-        PaymentAccount app =
+        final PaymentAccount app =
                 new PaymentAccount(
                         "Revolut", new PaymentAccountDetails.Username(Username.parse("@ana")));
-        MemberId ana =
+        final MemberId ana =
                 group.addMember(
                         Member.builder("Ana")
                                 .lastName("Popescu")
@@ -167,18 +177,19 @@ final class Members {
                                 .phone(PhoneNumber.parse("+40 712 345 678"))
                                 .accounts(List.of(bank, app))
                                 .build());
-        MemberId bob = group.addMember(Member.builder("Bob").build());
-        MemberId carol = group.addMember(Member.builder("Carol").build());
-        MemberId dan = group.addMember(Member.builder("Dan").build());
-        MemberId eva = group.addMember(Member.builder("Eva").build());
-        MemberId filip = group.addMember(Member.builder("Filip").build());
+        final MemberId bob = group.addMember(Member.builder("Bob").build());
+        final MemberId carol = group.addMember(Member.builder("Carol").build());
+        final MemberId dan = group.addMember(Member.builder("Dan").build());
+        final MemberId eva = group.addMember(Member.builder("Eva").build());
+        final MemberId filip = group.addMember(Member.builder("Filip").build());
         // An edit starts from a copy of the member, which keeps its identifier.
-        Member edited =
+        final Member edited =
                 group.member(bob).orElseThrow().toBuilder()
                         .lastName("Ionescu")
                         .email(Email.parse("bob@example.com"))
                         .build();
-        Member before = group.replaceMember(edited);
+        final Member before = group.replaceMember(edited);
+
         printMembers(group);
         System.out.print(
                 """
@@ -193,20 +204,26 @@ final class Members {
         check(before.lastName().isEmpty());
         check(Optional.of("Ionescu").equals(group.member(bob).flatMap(Member::lastName)));
         check(Optional.of(2).equals(group.member(ana).map(member -> member.accounts().size())));
+
         return new People(ana, bob, carol, dan, eva, filip);
     }
 
-    static Categories addCategories(ExpenseGroup group) throws EranosException {
+    static Categories addCategories(final ExpenseGroup group) throws EranosException {
         section("3. Categories");
-        CategoryId food = group.addCategory(new Category("Food"));
+        final CategoryId food = group.addCategory(new Category("Food"));
         // An app that keeps its categories elsewhere gives them its own keys.
-        CategoryId lodging =
+        final CategoryId lodging =
                 group.addCategory(new Category(CategoryId.parse("lodging"), "Lodging"));
-        CategoryId transport = group.addCategory(new Category("Transport"));
-        Optional<EranosException> homonym = refusal(() -> group.addCategory(new Category("FOOD")));
+        final CategoryId transport = group.addCategory(new Category("Transport"));
+        final Optional<EranosException> homonym =
+                refusal(() -> group.addCategory(new Category("FOOD")));
+
         group.replaceCategory(group.category(transport).orElseThrow().renamed("Getting around"));
-        Category other = group.category(CategoryId.UNCATEGORISED).orElseThrow().renamed("Other");
-        Optional<EranosException> builtIn = refusal(() -> group.replaceCategory(other));
+
+        final Category other =
+                group.category(CategoryId.UNCATEGORISED).orElseThrow().renamed("Other");
+        final Optional<EranosException> builtIn = refusal(() -> group.replaceCategory(other));
+
         System.out.print(
                 """
                 Every group has the built-in Uncategorised; this one adds Food, Lodging, under the
@@ -235,6 +252,7 @@ final class Members {
         check(
                 List.of(CategoryId.UNCATEGORISED, food, transport, lodging)
                         .equals(group.categories().stream().map(Category::id).toList()));
+
         return new Categories(food, lodging, transport);
     }
 }

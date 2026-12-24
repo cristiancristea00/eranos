@@ -20,7 +20,7 @@ public final class Member {
     private final PhoneNumber phone;
     private final List<PaymentAccount> accounts;
 
-    private Member(Builder builder) {
+    private Member(final Builder builder) {
         id = builder.id;
         firstName = builder.firstName;
         lastName = builder.lastName;
@@ -36,7 +36,7 @@ public final class Member {
      * @param firstName the first name
      * @return the builder
      */
-    public static Builder builder(String firstName) {
+    public static Builder builder(final String firstName) {
         return builder(MemberId.generate(), firstName);
     }
 
@@ -49,7 +49,7 @@ public final class Member {
      * @param firstName the first name
      * @return the builder
      */
-    public static Builder builder(MemberId id, String firstName) {
+    public static Builder builder(final MemberId id, final String firstName) {
         return new Builder(id, firstName);
     }
 
@@ -73,7 +73,7 @@ public final class Member {
      * @param member the generated member
      * @return the member
      */
-    static Member converted(eranos.internal.Member member) {
+    static Member converted(final eranos.internal.Member member) {
         return new Builder(new MemberId(member.id()), member.firstName())
                 .lastName(member.lastName())
                 .email(null == member.email() ? null : Email.known(member.email()))
@@ -152,8 +152,8 @@ public final class Member {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Member member
+    public boolean equals(final Object other) {
+        return other instanceof final Member member
                 && id.equals(member.id)
                 && firstName.equals(member.firstName)
                 && Objects.equals(lastName, member.lastName)
@@ -193,7 +193,7 @@ public final class Member {
         private PhoneNumber phone;
         private List<PaymentAccount> accounts = List.of();
 
-        private Builder(MemberId id, String firstName) {
+        private Builder(final MemberId id, final String firstName) {
             id(id).firstName(firstName);
         }
 
@@ -203,8 +203,9 @@ public final class Member {
          * @param id the identifier
          * @return this builder
          */
-        public Builder id(MemberId id) {
+        public Builder id(final MemberId id) {
             this.id = Objects.requireNonNull(id, "id");
+
             return this;
         }
 
@@ -214,8 +215,9 @@ public final class Member {
          * @param firstName the first name
          * @return this builder
          */
-        public Builder firstName(String firstName) {
+        public Builder firstName(final String firstName) {
             this.firstName = Objects.requireNonNull(firstName, "firstName");
+
             return this;
         }
 
@@ -225,8 +227,9 @@ public final class Member {
          * @param lastName the last name, or {@code null}
          * @return this builder
          */
-        public Builder lastName(String lastName) {
+        public Builder lastName(final String lastName) {
             this.lastName = lastName;
+
             return this;
         }
 
@@ -236,8 +239,9 @@ public final class Member {
          * @param email the address, or {@code null}
          * @return this builder
          */
-        public Builder email(Email email) {
+        public Builder email(final Email email) {
             this.email = email;
+
             return this;
         }
 
@@ -247,8 +251,9 @@ public final class Member {
          * @param phone the number, or {@code null}
          * @return this builder
          */
-        public Builder phone(PhoneNumber phone) {
+        public Builder phone(final PhoneNumber phone) {
             this.phone = phone;
+
             return this;
         }
 
@@ -258,8 +263,9 @@ public final class Member {
          * @param accounts the accounts, in order
          * @return this builder
          */
-        public Builder accounts(List<PaymentAccount> accounts) {
+        public Builder accounts(final List<PaymentAccount> accounts) {
             this.accounts = List.copyOf(accounts);
+
             return this;
         }
 

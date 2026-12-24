@@ -29,7 +29,7 @@ public record SettlementPlan(List<Payment> payments, SettlementStrategy strategy
      * @param settlement the generated value
      * @return the value
      */
-    static SettlementPlan converted(eranos.internal.SettlementPlan settlement) {
+    static SettlementPlan converted(final eranos.internal.SettlementPlan settlement) {
         return new SettlementPlan(
                 settlement.payments().stream().map(Payment::converted).toList(),
                 SettlementStrategy.converted(settlement.strategy()));

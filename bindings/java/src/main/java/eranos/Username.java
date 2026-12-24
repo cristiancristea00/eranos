@@ -6,7 +6,7 @@ import eranos.internal.Eranos;
 public final class Username {
     private final String text;
 
-    private Username(String text) {
+    private Username(final String text) {
         this.text = text;
     }
 
@@ -18,7 +18,7 @@ public final class Username {
      * @throws EranosException.PaymentAccount with {@link PaymentAccountFailure.EmptyUsername} for
      *     blank text
      */
-    public static Username parse(String text) throws EranosException {
+    public static Username parse(final String text) throws EranosException {
         return Converting.call(() -> new Username(Eranos.usernameParse(text)));
     }
 
@@ -28,13 +28,13 @@ public final class Username {
      * @param text the username's text
      * @return the username
      */
-    static Username known(String text) {
+    static Username known(final String text) {
         return new Username(text);
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Username username && text.equals(username.text);
+    public boolean equals(final Object other) {
+        return other instanceof final Username username && text.equals(username.text);
     }
 
     @Override

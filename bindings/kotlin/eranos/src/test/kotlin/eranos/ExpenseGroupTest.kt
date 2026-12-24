@@ -9,12 +9,14 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -36,28 +39,34 @@ class ExpenseGroupTest {
     fun everyBlockingReadAnswersWhatTheGroupHolds() {
         val flat = Flat()
         val group = flat.group
+
         assertTrue(group.idBlocking().value.isNotEmpty())
         assertEquals("Flat", group.nameBlocking())
         assertEquals(flat.euro, group.currencyBlocking())
         assertEquals("Rent", group.noteBlocking())
         assertEquals("pt-PT", group.languageBlocking().toString())
+
         val members = group.membersBlocking()
         assertEquals(listOf("Ana", "Bob"), members.map { it.firstName })
         assertEquals(members[0], group.memberBlocking(flat.ana))
         assertEquals(false, group.isArchivedBlocking(flat.ana))
+
         val categories = group.categoriesBlocking()
         assertEquals(listOf("Uncategorised", "Food"), categories.map { it.name })
         assertEquals(categories[1], group.categoryBlocking(flat.food))
+
         val expenses = group.expensesBlocking()
         assertEquals(listOf("Dinner"), expenses.map { it.name })
         assertEquals(expenses[0], group.expenseBlocking(flat.dinner))
         assertEquals(flat.euros(3_000), present(group.expenseSharesBlocking(flat.dinner)).total)
+
         val transfers = group.transfersBlocking()
         assertEquals(1, transfers.size)
         assertEquals(transfers[0], group.transferBlocking(flat.repayment))
         assertEquals(flat.euros(1_000), group.transferAmountBlocking(flat.repayment))
         assertEquals(flat.euros(3_000), group.summaryBlocking().totalSpent)
-        assertEquals(listOf(flat.euros(500)), group.settlementBlocking(SettlementStrategy.GREEDY).payments.map { it.amount })
+        assertEquals(listOf(flat.euros(500)), group.settlementBlocking(SettlementStrategy.Greedy).payments.map { it.amount })
+
         val json = group.saveBlocking()
         assertEquals(json, ExpenseGroup.loadBlocking(json).saveBlocking())
     }
@@ -71,6 +80,7 @@ class ExpenseGroupTest {
         runTest {
             val flat = Flat()
             val group = flat.group
+
             assertEquals(group.idBlocking(), group.id())
             assertEquals(group.nameBlocking(), group.name())
             assertEquals(group.currencyBlocking(), group.currency())
@@ -88,9 +98,11 @@ class ExpenseGroupTest {
             assertEquals(group.transferBlocking(flat.repayment), group.transfer(flat.repayment))
             assertEquals(group.transferAmountBlocking(flat.repayment), group.transferAmount(flat.repayment))
             assertEquals(group.summaryBlocking(), group.summary())
+
             for (strategy in SettlementStrategy.entries) {
                 assertEquals(group.settlementBlocking(strategy), group.settlement(strategy))
             }
+
             val json = group.save()
             assertEquals(group.saveBlocking(), json)
             assertEquals(json, ExpenseGroup.load(json).save())
@@ -106,6 +118,7 @@ class ExpenseGroupTest {
             val flat = Flat()
             val stranger = Flat()
             val group = flat.group
+
             assertNull(group.memberBlocking(stranger.ana))
             assertNull(group.isArchivedBlocking(stranger.ana))
             assertNull(group.categoryBlocking(stranger.food))
@@ -120,6 +133,7 @@ class ExpenseGroupTest {
             assertNull(group.expenseShares(stranger.dinner))
             assertNull(group.transfer(stranger.repayment))
             assertNull(group.transferAmount(stranger.repayment))
+
             group.withReadBlocking { reader ->
                 assertNull(reader.member(stranger.ana))
                 assertNull(reader.isArchived(stranger.ana))
@@ -142,35 +156,44 @@ class ExpenseGroupTest {
         val group = flat.group
         val newcomer = Member("Carol")
         val carol = group.addBlocking(newcomer)
+
         assertEquals(newcomer, group.memberBlocking(carol))
+
         val renamed = present(group.memberBlocking(carol)).copy(lastName = "Popa")
         assertEquals("Carol", group.replaceBlocking(renamed).firstName)
         assertEquals("Popa", present(group.memberBlocking(carol)).lastName)
+
         group.archiveBlocking(carol)
         assertEquals(true, group.isArchivedBlocking(carol))
+
         group.unarchiveBlocking(carol)
         assertEquals(false, group.isArchivedBlocking(carol))
         assertEquals(renamed, group.removeBlocking(carol))
         assertNull(group.isArchivedBlocking(carol))
+
         val inUse = assertThrows<EranosException.ExpenseGroup> { group.removeBlocking(flat.ana) }
         assertEquals(ExpenseGroupFailure.MemberInUse(flat.ana, listOf(flat.dinner), listOf(flat.repayment)), inUse.failure)
 
         val travel = group.addBlocking(Category("Travel"))
         val stored = present(group.categoryBlocking(travel))
+
         assertEquals("Travel", group.replaceBlocking(stored.copy(name = "Trips")).name)
         assertEquals("Trips", group.removeBlocking(travel).name)
 
         val lunch = group.addBlocking(flat.expense("Lunch", flat.bob, listOf(flat.ana, flat.bob)))
         val stored2 = present(group.expenseBlocking(lunch))
+
         assertEquals("Lunch", group.replaceBlocking(stored2.copy(name = "Brunch")).name)
         assertEquals("Brunch", group.removeBlocking(lunch).name)
 
         val cash = group.addBlocking(Transfer(flat.ana, flat.bob, Cost.Local(flat.euros(100)), flat.day))
         val stored3 = present(group.transferBlocking(cash))
+
         assertEquals(null, group.replaceBlocking(stored3.copy(note = "Cash")).note)
         assertEquals("Cash", group.removeBlocking(cash).note)
 
         group.renameBlocking("Home")
+
         val lei = CurrencyCode.of("RON")
         group.changeCurrencyBlocking(lei, mapOf(flat.euro to ExchangeRate.parse("5")))
         group.setNoteBlocking(null)
@@ -194,9 +217,12 @@ class ExpenseGroupTest {
             val group = flat.group
             val carol = group.add(Member("Carol"))
             val stored = present(group.member(carol))
+
             assertEquals(stored, group.replace(stored.copy(lastName = "Popa")))
+
             group.archive(carol)
             assertEquals(true, group.isArchived(carol))
+
             group.unarchive(carol)
             assertEquals(false, group.isArchived(carol))
             assertEquals("Popa", group.remove(carol).lastName)
@@ -215,6 +241,7 @@ class ExpenseGroupTest {
             assertEquals("Cash", group.remove(cash).note)
 
             group.rename("Home")
+
             val lei = CurrencyCode.of("RON")
             group.changeCurrency(lei, mapOf(flat.euro to ExchangeRate.parse("5")))
             group.setNote("Shared flat")
@@ -234,17 +261,23 @@ class ExpenseGroupTest {
         runTest {
             val flat = Flat()
             val group = flat.group
+
             group.setNoteBlocking(" Shared flat\n")
             assertEquals("Shared flat", group.noteBlocking())
+
             group.setNoteBlocking(null)
             assertNull(group.noteBlocking())
+
             group.setNoteBlocking("Bills")
             group.setNoteBlocking(" ")
             assertNull(group.noteBlocking())
+
             group.setNote(" Bills\t")
             assertEquals("Bills", group.note())
+
             group.setNote(null)
             assertNull(group.note())
+
             group.setNote("Rent")
             group.setNote("\n")
             assertNull(group.note())
@@ -261,18 +294,23 @@ class ExpenseGroupTest {
         runTest {
             val euro = CurrencyCode.of("EUR")
             val plain = ExpenseGroup("Trip", euro)
+
             assertNull(plain.note())
             assertNull(plain.language())
+
             val named = ExpenseGroup(ExpenseGroupId.parse("flat-12"), "Flat", euro, "Rent", Language.parse("ro"))
             assertEquals(ExpenseGroupId("flat-12"), named.id())
             assertEquals("Rent", named.note())
             assertEquals(ExpenseGroupId("flat-12"), ExpenseGroup.load(named.save()).id())
             assertNotEquals(named.id(), plain.id())
+
             val refused = assertThrows<EranosException.Id> { ExpenseGroup(ExpenseGroupId("flat\n12"), "Flat", euro) }
             assertEquals(IdFailure.ControlCharacter, refused.failure)
+
             val blank = assertThrows<EranosException.ExpenseGroup> { ExpenseGroup(" ", euro) }
             assertEquals(ExpenseGroupFailure.EmptyName, blank.failure)
             assertEquals("the group name must not be empty", blank.message)
+
             val json = assertThrows<EranosException.InvalidJson> { ExpenseGroup.loadBlocking("{") }
             assertEquals(1L, json.line)
             assertEquals(1L, json.column)
@@ -288,7 +326,9 @@ class ExpenseGroupTest {
     fun aReadHandleReadsAsTheGroupDoesUntilItIsClosed() {
         val flat = Flat()
         val group = flat.group
+
         group.archiveBlocking(flat.bob)
+
         val reader = group.readBlocking()
         assertEquals(group.idBlocking(), reader.id())
         assertEquals("Flat", reader.name())
@@ -309,11 +349,14 @@ class ExpenseGroupTest {
         assertEquals(group.transferBlocking(flat.repayment), reader.transfer(flat.repayment))
         assertEquals(flat.euros(1_000), reader.transferAmount(flat.repayment))
         assertEquals(group.summaryBlocking(), reader.summary())
-        assertEquals(group.settlementBlocking(SettlementStrategy.GREEDY), reader.settlement(SettlementStrategy.GREEDY))
+        assertEquals(group.settlementBlocking(SettlementStrategy.Greedy), reader.settlement(SettlementStrategy.Greedy))
+
         reader.close()
         reader.close()
+
         val released = assertThrows<IllegalStateException> { reader.name() }
         assertEquals("the handle was released", released.message)
+
         group.renameBlocking("Home")
         assertEquals("Home", group.withReadBlocking { it.name() })
     }
@@ -327,8 +370,10 @@ class ExpenseGroupTest {
         runTest {
             val flat = Flat()
             val group = flat.group
+
             group.read().use { assertEquals("Flat", it.name()) }
             assertEquals("Flat", group.withRead { it.name() })
+
             group.rename("Home")
             assertEquals("Home", group.name())
         }
@@ -341,7 +386,9 @@ class ExpenseGroupTest {
     fun aWriteHandleReadsAsTheGroupDoesUntilItIsClosed() {
         val flat = Flat()
         val group = flat.group
+
         group.archiveBlocking(flat.bob)
+
         val id = group.idBlocking()
         val language = group.languageBlocking()
         val saved = group.saveBlocking()
@@ -351,8 +398,9 @@ class ExpenseGroupTest {
         val shares = group.expenseSharesBlocking(flat.dinner)
         val transfers = group.transfersBlocking()
         val summary = group.summaryBlocking()
-        val settlement = group.settlementBlocking(SettlementStrategy.GREEDY)
+        val settlement = group.settlementBlocking(SettlementStrategy.Greedy)
         val writer = group.writeBlocking()
+
         assertEquals(id, writer.id())
         assertEquals("Flat", writer.name())
         assertEquals(flat.euro, writer.currency())
@@ -372,9 +420,11 @@ class ExpenseGroupTest {
         assertEquals(transfers.first(), writer.transfer(flat.repayment))
         assertEquals(flat.euros(1_000), writer.transferAmount(flat.repayment))
         assertEquals(summary, writer.summary())
-        assertEquals(settlement, writer.settlement(SettlementStrategy.GREEDY))
+        assertEquals(settlement, writer.settlement(SettlementStrategy.Greedy))
+
         writer.close()
         writer.close()
+
         val released = assertThrows<IllegalStateException> { writer.name() }
         assertEquals("the handle was released", released.message)
     }
@@ -388,37 +438,48 @@ class ExpenseGroupTest {
         val flat = Flat()
         val group = flat.group
         val writer = group.writeBlocking()
+
         writer.rename("Home")
         writer.setNote(null)
         writer.setLanguage(null)
         assertEquals("Home", writer.name())
         assertNull(writer.note())
         assertNull(writer.language())
+
         val food = checkNotNull(writer.category(flat.food))
         assertEquals(food, writer.replace(food))
+
         val dinner = checkNotNull(writer.expense(flat.dinner))
         assertEquals(dinner, writer.replace(dinner))
         assertEquals(dinner, writer.remove(flat.dinner))
         assertEquals(flat.dinner, writer.add(dinner))
+
         val repayment = checkNotNull(writer.transfer(flat.repayment))
         assertEquals(repayment, writer.replace(repayment))
         assertEquals(repayment, writer.remove(flat.repayment))
         assertEquals(flat.repayment, writer.add(repayment))
+
         val carol = writer.add(Member("Carol"))
         val popa = checkNotNull(writer.member(carol))
+
         assertEquals(popa, writer.replace(popa))
+
         writer.archive(carol)
         assertEquals(true, writer.isArchived(carol))
+
         writer.unarchive(carol)
         assertEquals(popa, writer.remove(carol))
         assertEquals(food, writer.remove(flat.food))
         assertEquals(flat.food, writer.add(food))
+
         val lei = CurrencyCode.of("RON")
         writer.changeCurrency(lei, mapOf(flat.euro to ExchangeRate.parse("5")))
         assertEquals(lei, writer.currency())
+
         writer.close()
         assertThrows<IllegalStateException> { writer.rename("Flat") }
         assertEquals("Home", group.nameBlocking())
+
         group.withWriteBlocking { it.rename("Flat") }
         assertEquals("Flat", group.nameBlocking())
     }
@@ -432,8 +493,10 @@ class ExpenseGroupTest {
         runTest {
             val flat = Flat()
             val group = flat.group
+
             group.write().use { it.rename("Home") }
             assertEquals("Home", group.withWrite { it.name() })
+
             group.rename("Flat")
             assertEquals("Flat", group.name())
         }
@@ -449,16 +512,20 @@ class ExpenseGroupTest {
             val group = flat.group
             val reader = group.readBlocking()
             val adding = launch { group.add(Member("Carol")) }
+
             yield()
             assertTrue(adding.isActive)
+
             adding.cancelAndJoin()
             reader.close()
             assertEquals(2, group.members().size)
 
             val waiting = group.readBlocking()
             val renaming = async { group.rename("Home") }
+
             yield()
             assertTrue(renaming.isActive)
+
             waiting.close()
             renaming.await()
             assertEquals("Home", group.name())
@@ -482,9 +549,35 @@ class ExpenseGroupTest {
                 repeat(ROUNDS) {
                     val writer = inTime { group.write() }
                     val taking = launch(start = CoroutineStart.UNDISPATCHED) { take() }
+
                     writer.close()
                     taking.cancelAndJoin()
                 }
+            }
+
+            inTime { group.rename("Home") }
+            assertEquals("Home", group.nameBlocking())
+        }
+
+    /**
+     * `withTimeout` drops what its block returns once the time is up, so a handle granted at that moment would hold the lock
+     * until it is collected, and every later call of the group would wait for good.
+     */
+    @Test
+    fun aTimeoutLeavesNoLockBehind() =
+        runTest {
+            val group = Flat().group
+
+            repeat(ROUNDS) {
+                val writer = inTime { group.write() }
+                val taking =
+                    launch(Dispatchers.Default) {
+                        withTimeoutOrNull(1.milliseconds) { group.write() }?.close()
+                    }
+
+                withContext(Dispatchers.Default) { delay(1.milliseconds) }
+                writer.close()
+                taking.join()
             }
 
             inTime { group.rename("Home") }
@@ -501,6 +594,7 @@ class ExpenseGroupTest {
             val group = Flat().group
             val early = Member("Bob")
             var changed: MemberId? = null
+
             launch(start = CoroutineStart.UNDISPATCHED) {
                 coroutineContext.job.cancel()
                 changed = group.add(early)
@@ -512,6 +606,7 @@ class ExpenseGroupTest {
                 var added: MemberId? = null
                 val reader = group.readBlocking()
                 val adding = launch(start = CoroutineStart.UNDISPATCHED) { added = group.add(member) }
+
                 reader.close()
                 adding.cancelAndJoin()
                 assertEquals(added, group.memberBlocking(member.id)?.id)
@@ -530,6 +625,7 @@ class ExpenseGroupTest {
             val writer = group.writeBlocking()
             // Started outside a coroutine, so that the release below, too, resumes it on this thread at once.
             val renaming = CoroutineScope(Dispatchers.Unconfined).async { group.rename("Home") }
+
             writer.close()
             runBlocking { renaming.await() }
         }

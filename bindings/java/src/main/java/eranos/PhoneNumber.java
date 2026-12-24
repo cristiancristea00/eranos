@@ -12,7 +12,7 @@ public final class PhoneNumber {
     private final String e164;
     private final String international;
 
-    private PhoneNumber(String e164, String international) {
+    private PhoneNumber(final String e164, final String international) {
         this.e164 = e164;
         this.international = international;
     }
@@ -24,7 +24,7 @@ public final class PhoneNumber {
      * @return the number
      * @throws EranosException.Contact with {@link ContactFailure.InvalidPhoneNumber}
      */
-    public static PhoneNumber parse(String text) throws EranosException {
+    public static PhoneNumber parse(final String text) throws EranosException {
         return Converting.call(() -> converted(Eranos.phoneNumberParse(text)));
     }
 
@@ -35,7 +35,7 @@ public final class PhoneNumber {
      * @param number the generated number
      * @return the number
      */
-    static PhoneNumber converted(eranos.internal.PhoneNumber number) {
+    static PhoneNumber converted(final eranos.internal.PhoneNumber number) {
         return new PhoneNumber(number.e164(), number.international());
     }
 
@@ -67,8 +67,8 @@ public final class PhoneNumber {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof PhoneNumber number
+    public boolean equals(final Object other) {
+        return other instanceof final PhoneNumber number
                 && e164.equals(number.e164)
                 && international.equals(number.international);
     }

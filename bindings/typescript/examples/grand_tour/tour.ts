@@ -136,6 +136,7 @@ export function outcome<Value>(make: () => Value, shown: (value: Value) => strin
     const refused = refusal(() => {
         result = `valid: ${shown(make())}`;
     });
+
     return undefined === refused ? result : `refused: ${refused.message}`;
 }
 
@@ -155,6 +156,7 @@ export function printBalances(group: ExpenseGroup): void {
         balanceColumns,
         group.membersSync().map((member): BalanceRow => {
             const found = summaryMember(summary, member.id);
+
             return {
                 name: member.firstName,
                 paid: found.paid,
@@ -204,5 +206,6 @@ export function printEntries(group: ExpenseGroup, shown: (currency: CurrencyCode
             rate: rate(transfer.cost),
             converted: group.transferAmountSync(transfer.id) ?? zero,
         }));
+
     printTable(entryColumns, [...expenses, ...transfers], 2);
 }

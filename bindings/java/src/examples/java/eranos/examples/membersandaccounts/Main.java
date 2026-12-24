@@ -90,12 +90,14 @@ public final class Main {
     }
 
     /** An account with its label and its details. */
-    private static String describe(PaymentAccount account) {
-        String details =
+    private static String describe(final PaymentAccount account) {
+        final String details =
                 switch (account.details()) {
-                    case PaymentAccountDetails.Iban iban -> iban.iban().toString();
-                    case PaymentAccountDetails.Username username -> username.username().toString();
+                    case final PaymentAccountDetails.Iban iban -> iban.iban().toString();
+                    case final PaymentAccountDetails.Username username ->
+                            username.username().toString();
                 };
+
         return account.name() + ": " + details;
     }
 
@@ -104,29 +106,36 @@ public final class Main {
      * of the value {@code parse} makes of it, or {@code refused: } and the library's message.
      */
     private static <Value> CheckRow validated(
-            String input, String kind, Parse<Value> parse, Function<Value, String> shown) {
+            final String input,
+            final String kind,
+            final Parse<Value> parse,
+            final Function<Value, String> shown) {
         String result;
+
         try {
             result = "valid: " + shown.apply(parse.of(input));
-        } catch (EranosException refusal) {
+        } catch (final EranosException refusal) {
             result = "refused: " + refusal.getMessage();
         }
+
         return new CheckRow(input, kind, result);
     }
 
     /** What the library refuses {@code change} with. */
-    private static EranosException refusal(Change change) {
+    private static EranosException refusal(final Change change) {
         try {
             change.make();
-        } catch (EranosException refused) {
+        } catch (final EranosException refused) {
             return refused;
         }
+
         throw new IllegalStateException("the change must be refused");
     }
 
-    private static void printMembers(ExpenseGroup group) {
-        List<MemberRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
+    private static void printMembers(final ExpenseGroup group) {
+        final List<MemberRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
             rows.add(
                     new MemberRow(
                             Stream.concat(Stream.of(member.firstName()), member.lastName().stream())
@@ -137,14 +146,16 @@ public final class Main {
                                     .map(Main::describe)
                                     .collect(Collectors.joining("\n"))));
         }
+
         printTable(MemberRow.HEADERS, rows, 4);
     }
 
-    private static void printBalances(ExpenseGroup group) throws EranosException {
-        Summary summary = group.summary();
-        List<BalanceRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary found = summary.member(member.id());
+    private static void printBalances(final ExpenseGroup group) throws EranosException {
+        final Summary summary = group.summary();
+        final List<BalanceRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary found = summary.member(member.id());
             rows.add(
                     new BalanceRow(
                             member.firstName(),
@@ -154,20 +165,21 @@ public final class Main {
                             found.share(),
                             found.balance()));
         }
+
         printTable(BalanceRow.HEADERS, rows, 2);
     }
 
-    private static Flatmates members(ExpenseGroup group) throws EranosException {
+    private static Flatmates members(final ExpenseGroup group) throws EranosException {
         section("1. Members");
-        PaymentAccount bank =
+        final PaymentAccount bank =
                 new PaymentAccount(
                         "ING",
                         new PaymentAccountDetails.Iban(
                                 Iban.parse("ro49 aaaa 1b31 0075 9384 0000")));
-        PaymentAccount app =
+        final PaymentAccount app =
                 new PaymentAccount(
                         "Revolut", new PaymentAccountDetails.Username(Username.parse("@ana")));
-        MemberId ana =
+        final MemberId ana =
                 group.addMember(
                         Member.builder("Ana")
                                 .lastName("Popescu")
@@ -175,7 +187,8 @@ public final class Main {
                                 .phone(PhoneNumber.parse("+40 712 345 678"))
                                 .accounts(List.of(bank, app))
                                 .build());
-        MemberId bob = group.addMember(Member.builder("Bob").build());
+        final MemberId bob = group.addMember(Member.builder("Bob").build());
+
         printMembers(group);
         System.out.print(
                 """
@@ -183,6 +196,7 @@ public final class Main {
                 grouped for reading; the IBAN was stored in its electronic form, uppercase and
                 without spaces, the way banking apps accept it.
                 """);
+
         return new Flatmates(ana, bob);
     }
 
@@ -196,8 +210,10 @@ public final class Main {
                 and 5322, which refuse the doubled dots and stray commas of hurried typing, and
                 phone numbers against their country's numbering plan, stored in E.164 form.
                 """);
-        List<CheckRow> rows = new ArrayList<>();
-        for (String input :
+
+        final List<CheckRow> rows = new ArrayList<>();
+
+        for (final String input :
                 List.of(
                         "ro49 aaaa 1b31 0075 9384 0000",
                         "RO49 AAAA 1B31 0075 9384 0001",
@@ -205,11 +221,13 @@ public final class Main {
                         "DE46 37O4 0044 0532 0130 00")) {
             rows.add(validated(input, "IBAN", Iban::parse, Iban::toString));
         }
-        for (String input :
+
+        for (final String input :
                 List.of("ana@example.com", "ana.example.com", "ana..popescu@example.com")) {
             rows.add(validated(input, "email", Email::parse, Email::toString));
         }
-        for (String input :
+
+        for (final String input :
                 List.of(
                         "+40 (712) 345-678",
                         "0712 345 678",
@@ -217,16 +235,18 @@ public final class Main {
                         "+44 (0)20 7946 0958")) {
             rows.add(validated(input, "phone", PhoneNumber::parse, PhoneNumber::e164));
         }
+
         printTable(CheckRow.HEADERS, rows, 3);
     }
 
-    private static void movingOut(ExpenseGroup group, Flatmates flatmates) throws EranosException {
+    private static void movingOut(final ExpenseGroup group, final Flatmates flatmates)
+            throws EranosException {
         section("3. A flatmate moves out");
-        CurrencyCode euro = CurrencyCode.of("EUR");
-        MemberId ana = flatmates.ana();
-        MemberId bob = flatmates.bob();
-        ExpenseSplit both = new ExpenseSplit.Whole(new Split.Equal(List.of(ana, bob)));
-        ExpenseId rent =
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final MemberId ana = flatmates.ana();
+        final MemberId bob = flatmates.bob();
+        final ExpenseSplit both = new ExpenseSplit.Whole(new Split.Equal(List.of(ana, bob)));
+        final ExpenseId rent =
                 group.addExpense(
                         Expense.builder(
                                         "Rent",
@@ -235,7 +255,9 @@ public final class Main {
                                         both,
                                         CalendarDate.of(2026, 9, 1))
                                 .build());
+
         group.archiveMember(bob);
+
         System.out.print(
                 """
                 Bob shared September's rent, then moved out. He is archived, not removed: his
@@ -243,7 +265,7 @@ public final class Main {
                 """);
         printBalances(group);
 
-        Expense utilities =
+        final Expense utilities =
                 Expense.builder(
                                 "Utilities",
                                 new Cost.Local(Money.parse("60.00", euro)),
@@ -251,19 +273,21 @@ public final class Main {
                                 both,
                                 CalendarDate.of(2026, 10, 1))
                         .build();
-        EranosException refused = refusal(() -> group.addExpense(utilities));
+        final EranosException refused = refusal(() -> group.addExpense(utilities));
+
         System.out.println(
                 "October's utilities cannot include him:\n  error: " + refused.getMessage());
-        EranosException removal = refusal(() -> group.removeMember(bob));
+
+        final EranosException removal = refusal(() -> group.removeMember(bob));
         System.out.println(
                 "Nor can he be removed while the rent references him:\n  error: "
                         + removal.getMessage());
 
         check(
-                refused instanceof EranosException.ExpenseGroup archived
+                refused instanceof final EranosException.ExpenseGroup archived
                         && new ExpenseGroupFailure.ArchivedMember(bob).equals(archived.failure()));
         check(
-                removal instanceof EranosException.ExpenseGroup inUse
+                removal instanceof final EranosException.ExpenseGroup inUse
                         && inUse.failure() instanceof ExpenseGroupFailure.MemberInUse);
         check(
                 new Balance.Owes(Money.parse("450.00", euro))
@@ -277,7 +301,7 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
+    public static void main(final String[] arguments) throws EranosException {
         try (ExpenseGroup group = ExpenseGroup.builder("Flat 4B", CurrencyCode.of("EUR")).build()) {
             System.out.println("Flat 4B: members and their accounts");
             System.out.println("═══════════════════════════════════");
@@ -286,7 +310,8 @@ public final class Main {
                     Ana and Bob share a flat. A member needs only a first name; the last name,
                     email, phone, and the accounts they can be paid to are optional.
                     """);
-            Flatmates flatmates = members(group);
+
+            final Flatmates flatmates = members(group);
             validation();
             movingOut(group, flatmates);
         }

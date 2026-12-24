@@ -48,7 +48,7 @@ final class Flat {
     }
 
     /** {@code minorUnits} cents. */
-    Money euros(long minorUnits) {
+    Money euros(final long minorUnits) {
         return new Money(minorUnits, euro);
     }
 
@@ -56,7 +56,7 @@ final class Flat {
      * An expense of 30.00 EUR, called {@code name}, that {@code payer} paid and {@code members}
      * share equally.
      */
-    Expense expense(String name, MemberId payer, List<MemberId> members) {
+    Expense expense(final String name, final MemberId payer, final List<MemberId> members) {
         return Expense.builder(
                         name,
                         new Cost.Local(euros(3_000)),
@@ -71,7 +71,7 @@ final class Flat {
      * {@code other}: a class that wrote its equality out with a field left out would merge two
      * values an app holds apart.
      */
-    static <T> void assertValue(T value, T same, T other) {
+    static <Value> void assertValue(final Value value, final Value same, final Value other) {
         assertEquals(value, same);
         assertEquals(value.hashCode(), same.hashCode());
         assertEquals(value.toString(), same.toString());

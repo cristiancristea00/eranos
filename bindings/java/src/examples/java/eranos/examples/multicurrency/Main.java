@@ -70,11 +70,12 @@ public final class Main {
     }
 
     /** Every expense and transfer, as entered and in the group currency. */
-    private static void printEntries(ExpenseGroup group) throws EranosException {
-        Money zero = Money.zero(group.currency());
-        List<EntryRow> rows = new ArrayList<>();
-        for (Expense expense : group.expenses()) {
-            Optional<ExpenseShares> shares = group.expenseShares(expense.id());
+    private static void printEntries(final ExpenseGroup group) throws EranosException {
+        final Money zero = Money.zero(group.currency());
+        final List<EntryRow> rows = new ArrayList<>();
+
+        for (final Expense expense : group.expenses()) {
+            final Optional<ExpenseShares> shares = group.expenseShares(expense.id());
             rows.add(
                     new EntryRow(
                             expense.name(),
@@ -83,8 +84,9 @@ public final class Main {
                             rate(expense.cost()),
                             shares.map(ExpenseShares::total).orElse(zero)));
         }
-        for (Transfer transfer : group.transfers()) {
-            Optional<Money> amount = group.transferAmount(transfer.id());
+
+        for (final Transfer transfer : group.transfers()) {
+            final Optional<Money> amount = group.transferAmount(transfer.id());
             rows.add(
                     new EntryRow(
                             "Transfer to " + names(group, List.of(transfer.receiver())),
@@ -93,22 +95,24 @@ public final class Main {
                             rate(transfer.cost()),
                             amount.orElse(zero)));
         }
+
         printTable(EntryRow.HEADERS, rows, 2);
     }
 
     /** The rate {@code cost} was entered at: 1 for a cost in the group currency. */
-    private static ExchangeRate rate(Cost cost) throws EranosException {
+    private static ExchangeRate rate(final Cost cost) throws EranosException {
         return switch (cost) {
             case Cost.Local _ -> ExchangeRate.parse("1");
-            case Cost.Converted converted -> converted.rate();
+            case final Cost.Converted converted -> converted.rate();
         };
     }
 
-    private static void printBalances(ExpenseGroup group) {
-        Summary summary = group.summary();
-        List<BalanceRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary totals = summary.member(member.id());
+    private static void printBalances(final ExpenseGroup group) {
+        final Summary summary = group.summary();
+        final List<BalanceRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary totals = summary.member(member.id());
             rows.add(
                     new BalanceRow(
                             member.firstName(),
@@ -118,13 +122,14 @@ public final class Main {
                             totals.received(),
                             totals.balance()));
         }
+
         printTable(BalanceRow.HEADERS, rows, 1);
     }
 
-    private static void expenses(ExpenseGroup group, MemberId ana, MemberId bob)
+    private static void expenses(final ExpenseGroup group, final MemberId ana, final MemberId bob)
             throws EranosException {
         section("1. Expenses in three currencies");
-        ExpenseSplit both = new ExpenseSplit.Whole(new Split.Equal(List.of(ana, bob)));
+        final ExpenseSplit both = new ExpenseSplit.Whole(new Split.Equal(List.of(ana, bob)));
         group.addExpense(
                 Expense.builder(
                                 "Fuel",
@@ -153,6 +158,7 @@ public final class Main {
                                 both,
                                 CalendarDate.of(2026, 8, 3))
                         .build());
+
         printEntries(group);
         System.out.print(
                 """
@@ -162,7 +168,7 @@ public final class Main {
                         .formatted(group.currency()));
     }
 
-    private static void repayment(ExpenseGroup group, MemberId ana, MemberId bob)
+    private static void repayment(final ExpenseGroup group, final MemberId ana, final MemberId bob)
             throws EranosException {
         section("3. A repayment in cash, in another currency");
         group.addTransfer(
@@ -175,6 +181,7 @@ public final class Main {
                                 CalendarDate.of(2026, 8, 4))
                         .note("Cash at the border")
                         .build());
+
         System.out.print(
                 """
                 Ana pays Bob 100.00 RON in cash, which at 0.2 is exactly the 20.00 EUR she owed.
@@ -184,7 +191,7 @@ public final class Main {
         printBalances(group);
     }
 
-    private static void newCurrency(ExpenseGroup group) throws EranosException {
+    private static void newCurrency(final ExpenseGroup group) throws EranosException {
         section("4. Moving the books to another currency");
         System.out.print(
                 """
@@ -192,11 +199,13 @@ public final class Main {
                 currency in use: 1 EUR = 5 RON and 1 HUF = 0.0125 RON. Entries in those currencies
                 take the new rate; entries already in RON become local costs, at 1.
                 """);
+
         group.changeCurrency(
                 CurrencyCode.of("RON"),
                 Map.of(
                         CurrencyCode.of("EUR"), ExchangeRate.parse("5"),
                         CurrencyCode.of("HUF"), ExchangeRate.parse("0.0125")));
+
         printEntries(group);
         System.out.printf(
                 "In %s, the trip cost %s, and everyone is still settled:%n",
@@ -210,12 +219,13 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
-        CurrencyCode euro = CurrencyCode.of("EUR");
-        CurrencyCode leu = CurrencyCode.of("RON");
+    public static void main(final String[] arguments) throws EranosException {
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final CurrencyCode leu = CurrencyCode.of("RON");
+
         try (ExpenseGroup group = ExpenseGroup.builder("Danube road trip", euro).build()) {
-            MemberId ana = group.addMember(Member.builder("Ana").build());
-            MemberId bob = group.addMember(Member.builder("Bob").build());
+            final MemberId ana = group.addMember(Member.builder("Ana").build());
+            final MemberId bob = group.addMember(Member.builder("Bob").build());
 
             System.out.println(group.name() + ": expenses in several currencies");
             System.out.println("════════════════════════════════════════════════");
@@ -226,6 +236,7 @@ public final class Main {
                     and is converted once, rounding half away from zero to the cent.
                     """
                             .formatted(group.currency()));
+
             expenses(group, ana, bob);
 
             section("2. Balances");
@@ -236,16 +247,19 @@ public final class Main {
                     """
                             .formatted(group.summary().totalSpent()));
             printBalances(group);
+
             check(
                     new Balance.GetsBack(Money.parse("20.00", euro))
                             .equals(group.summary().member(bob).balance()));
 
             repayment(group, ana, bob);
+
             check(new Balance.Settled().equals(group.summary().member(bob).balance()));
 
             newCurrency(group);
+
             // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
-            Summary summary = group.summary();
+            final Summary summary = group.summary();
             check(Money.parse("1000.00", leu).equals(summary.totalSpent()));
             check(new Balance.Settled().equals(summary.member(bob).balance()));
         }

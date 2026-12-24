@@ -33,7 +33,7 @@ kotlin {
     jvmToolchain(25)
     jvm {
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
+            jvmTarget = JvmTarget.JVM_17
         }
     }
     android {
@@ -41,7 +41,7 @@ kotlin {
         compileSdk = 37
         minSdk = 26
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
+            jvmTarget = JvmTarget.JVM_17
         }
         // The rules an app's shrinker needs for JNA, carried to every app
         // that depends on the library.
@@ -52,9 +52,21 @@ kotlin {
             }
         }
     }
+
     listOf(iosArm64(), iosSimulatorArm64(), iosX64(), macosArm64()).forEach { target ->
         target.compilations.getByName("main") {
             useRustUpLinker()
         }
+    }
+}
+
+// The plugin bundles the library it builds for the host, a debug build, in the
+// JVM's JAR, and its loader takes a bundled library before any other. The
+// packages and the ports build the JAR without it, so that the JVM loads the
+// library they name through JNA's path: the release build, and the one whose
+// identifiers count up.
+if (providers.gradleProperty("eranos.unbundled").isPresent) {
+    tasks.named<Jar>("jvmJar") {
+        exclude("**/*.dll", "**/*.dylib", "**/*.so")
     }
 }

@@ -44,6 +44,7 @@ export class CalendarDate {
         calling(() => {
             internal.calendarDateCheck(date.generated());
         });
+
         return date;
     }
 
@@ -119,6 +120,7 @@ export class TimeOfDay {
         calling(() => {
             internal.timeOfDayCheck(time.generated());
         });
+
         return time;
     }
 

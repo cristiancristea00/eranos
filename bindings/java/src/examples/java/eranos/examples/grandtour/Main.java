@@ -22,7 +22,7 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
+    public static void main(final String[] arguments) throws EranosException {
         System.out.println("Lisbon and Porto: a grand tour of eranos");
         System.out.println("════════════════════════════════════════");
         System.out.print(
@@ -31,10 +31,12 @@ public final class Main {
                 section below uses another part of the library, from creating the group to saving
                 it, and checks its key numbers.
                 """);
+
         try (ExpenseGroup group = Members.theGroup()) {
-            People people = Members.members(group);
-            Categories categories = Members.addCategories(group);
-            ExpenseId seafood = Expenses.expenses(group, people, categories);
+            final People people = Members.members(group);
+            final Categories categories = Members.addCategories(group);
+            final ExpenseId seafood = Expenses.expenses(group, people, categories);
+
             Edits.anotherCurrency(group, people, categories);
             Edits.edits(group, people, categories, seafood);
             Edits.comingsAndGoings(group, people);

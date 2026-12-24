@@ -81,6 +81,7 @@ private fun printEntries(group: ExpenseGroup) {
                 converted = group.transferAmountBlocking(transfer.id) ?: zero,
             )
         }
+
     printTable(EntryRow.HEADERS, expenses + transfers, numbersFrom = 2)
 }
 
@@ -199,6 +200,7 @@ private fun newCurrency(group: ExpenseGroup) {
 fun main() {
     val euro = CurrencyCode.of("EUR")
     val leu = CurrencyCode.of("RON")
+
     ExpenseGroup("Danube road trip", euro).use { group ->
         val ana = group.addBlocking(Member("Ana"))
         val bob = group.addBlocking(Member("Bob"))
@@ -228,6 +230,7 @@ fun main() {
         check(Balance.Settled == group.summaryBlocking().member(bob).balance)
 
         newCurrency(group)
+
         // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
         val summary = group.summaryBlocking()
         check(Money.parse("1000.00", leu) == summary.totalSpent)

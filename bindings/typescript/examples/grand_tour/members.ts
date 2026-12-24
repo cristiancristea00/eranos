@@ -66,8 +66,10 @@ export function theGroup(): ExpenseGroup {
     const blank = refusal(() => {
         group.setNameSync('   ');
     });
+
     group.setNameSync('Lisbon and Porto');
     group.setNoteSync('A week by the Atlantic, with a day in Porto');
+
     const language = group.languageSync()?.toString() ?? '';
     printTable(
         detailColumns,
@@ -90,6 +92,7 @@ export function theGroup(): ExpenseGroup {
     assert.ok(blank instanceof ExpenseGroupError && 'emptyName' === blank.failure.kind);
     assert.equal(group.nameSync(), 'Lisbon and Porto');
     assert.equal(language, 'pt-PT');
+
     return group;
 }
 
@@ -119,6 +122,7 @@ function validation(group: ExpenseGroup): void {
         "emails against RFC 5321 and 5322, and phone numbers against their country's",
         'numbering plan. Required text must not be blank:',
     );
+
     const iban = (input: string): CheckRow => ({
         input: `"${input}"`,
         kind: 'IBAN',
@@ -135,6 +139,7 @@ function validation(group: ExpenseGroup): void {
             (parsed) => `${parsed.toString()}, stored as ${parsed.e164}`,
         ),
     });
+
     printTable(
         checkColumns,
         [
@@ -169,9 +174,12 @@ export function members(group: ExpenseGroup): People {
     const dan = group.addMemberSync(createMember({ firstName: 'Dan' }));
     const eva = group.addMemberSync(createMember({ firstName: 'Eva' }));
     const filip = group.addMemberSync(createMember({ firstName: 'Filip' }));
+
     // An edit starts from a copy of the member, which keeps its identifier.
     const stored = group.memberSync(bob);
+
     assert.ok(undefined !== stored, 'Bob is a member');
+
     const before = group.replaceMemberSync({ ...stored, lastName: 'Ionescu', email: Email.parse('bob@example.com') });
     printMembers(group);
     printLines(
@@ -185,6 +193,7 @@ export function members(group: ExpenseGroup): People {
     assert.equal(before.lastName, undefined);
     assert.equal(group.memberSync(bob)?.lastName, 'Ionescu');
     assert.equal(group.memberSync(ana)?.accounts.length, 2);
+
     return { ana, bob, carol, dan, eva, filip };
 }
 
@@ -196,10 +205,14 @@ export function addCategories(group: ExpenseGroup): Categories {
     const transport = group.addCategorySync(createCategory({ name: 'Transport' }));
     const homonym = refusal(() => group.addCategorySync(createCategory({ name: 'FOOD' })));
     const stored = group.categorySync(transport);
+
     assert.ok(undefined !== stored, 'Transport was added');
+
     group.replaceCategorySync({ ...stored, name: 'Getting around' });
+
     const uncategorised = group.categorySync(UNCATEGORISED);
     assert.ok(undefined !== uncategorised, 'every group has the built-in category');
+
     const builtIn = refusal(() => group.replaceCategorySync({ ...uncategorised, name: 'Other' }));
     printLines(
         'Every group has the built-in Uncategorised; this one adds Food, Lodging, under the',
@@ -229,5 +242,6 @@ export function addCategories(group: ExpenseGroup): Categories {
         group.categoriesSync().map((category) => category.id),
         [UNCATEGORISED, food, transport, lodging],
     );
+
     return { food, lodging, transport };
 }

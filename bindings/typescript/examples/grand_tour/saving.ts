@@ -30,17 +30,21 @@ export function savingAndLoading(group: ExpenseGroup, people: People, categories
         `The group saves to ${String(new TextEncoder().encode(saved).length)} bytes of JSON: its details and entries, never the totals.`,
         "Ana's accounts are saved in clear text, as the library holds them:",
     );
+
     for (const account of group.memberSync(people.ana)?.accounts ?? []) {
         const details = 'iban' === account.details.kind ? account.details.iban.toString() : account.details.username.toString();
         assert.ok(saved.includes(details), `${details} is saved as it is`);
+
         printLines(`  ${account.name}: ${details}`);
     }
+
     using loaded = ExpenseGroup.loadSync(saved);
     printLines(
         'Loading replays every entry through the same checks as adding it and rebuilds the',
         'totals: the loaded group equals the saved one. Reading a SavedExpenseGroup and',
         'loading it with into_expense_group reports a refusal as a typed error, not as text:',
     );
+
     const tampered: Tampering[] = [
         { change: '"format": 5', text: saved.replace('"format": 4', '"format": 5') },
         { change: 'a blank group name', text: saved.replace('"name": "Lisbon and Porto"', '"name": " "') },
@@ -48,16 +52,20 @@ export function savingAndLoading(group: ExpenseGroup, people: People, categories
     ];
     const rows = tampered.map((tampering): LoadRow => {
         assert.notEqual(tampering.text, saved, `${tampering.change} changes the file`);
+
         const refused = refusal(() => {
             ExpenseGroup.loadSync(tampering.text).destroy();
         });
         assert.ok(refused instanceof ExpenseGroupError, `${tampering.change} is refused`);
+
         return { change: tampering.change, message: refused };
     });
+
     printTable(loadColumns, rows, 2);
 
     assert.equal(loaded.saveSync(), saved);
     assert.deepEqual(loaded.summarySync(), group.summarySync());
+
     const failures: ExpenseGroupFailure[] = rows.map((row) => row.message.failure);
     assert.deepEqual(failures, [
         { kind: 'unsupportedFormat', format: 5 },

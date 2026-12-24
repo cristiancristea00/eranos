@@ -125,13 +125,13 @@ public final class Main {
     }
 
     /** The amount written {@code text}, in euros. */
-    private static Money eur(String text) throws EranosException {
+    private static Money eur(final String text) throws EranosException {
         return Money.parse(text, CurrencyCode.of("EUR"));
     }
 
     /** The receipt: every line with the members who had it. */
-    private static List<ExpenseItem> receipt(MemberId ana, MemberId bob, MemberId carol)
-            throws EranosException {
+    private static List<ExpenseItem> receipt(
+            final MemberId ana, final MemberId bob, final MemberId carol) throws EranosException {
         return List.of(
                 ExpenseItem.builder("Ciorbă", eur("8.00"), new Split.Equal(List.of(ana))).build(),
                 ExpenseItem.builder("Sarmale", eur("14.00"), new Split.Equal(List.of(bob, carol)))
@@ -155,10 +155,11 @@ public final class Main {
      * A second round: telemea weighed on a scale with 10 % off the line, three lemonades with 1.00
      * off each, and papanași on the house.
      */
-    private static List<ExpenseItem> secondRound(MemberId ana, MemberId bob, MemberId carol)
-            throws EranosException {
+    private static List<ExpenseItem> secondRound(
+            final MemberId ana, final MemberId bob, final MemberId carol) throws EranosException {
         // The scale reports the weight as a double.
-        Quantity weight = Quantity.fromDouble(0.35);
+        final Quantity weight = Quantity.fromDouble(0.35);
+
         return List.of(
                 ExpenseItem.builder("Telemea", eur("42.00"), new Split.Equal(List.of(ana, bob)))
                         .quantity(weight)
@@ -170,7 +171,7 @@ public final class Main {
                         .quantity(Quantity.ofWhole(3))
                         .discount(
                                 new Discount(
-                                        new DiscountValue.Fixed(eur("1.00")), DiscountScope.UNIT))
+                                        new DiscountValue.Fixed(eur("1.00")), DiscountScope.Unit))
                         .build(),
                 ExpenseItem.builder("Papanași", eur("9.00"), new Split.Equal(List.of(carol)))
                         .discount(
@@ -180,11 +181,11 @@ public final class Main {
 
     /** The dinner, its tip of 10 % shared by {@code distribution}. */
     private static Expense bill(
-            MemberId ana,
-            MemberId bob,
-            MemberId carol,
-            CalendarDate day,
-            TipDistribution distribution)
+            final MemberId ana,
+            final MemberId bob,
+            final MemberId carol,
+            final CalendarDate day,
+            final TipDistribution distribution)
             throws EranosException {
         return Expense.builder(
                         "Dinner",
@@ -200,7 +201,7 @@ public final class Main {
      * How {@code expense} would divide if it were added to {@code group}, computed on a copy loaded
      * from the group's saved form, so the group itself is unchanged.
      */
-    private static Optional<ExpenseShares> preview(ExpenseGroup group, Expense expense)
+    private static Optional<ExpenseShares> preview(final ExpenseGroup group, final Expense expense)
             throws EranosException {
         try (ExpenseGroup copy = ExpenseGroup.load(group.save())) {
             return copy.expenseShares(copy.addExpense(expense));
@@ -208,7 +209,8 @@ public final class Main {
     }
 
     /** What {@code member} consumed of the expense that {@code shares} divides. */
-    private static Optional<Money> consumed(Optional<ExpenseShares> shares, MemberId member) {
+    private static Optional<Money> consumed(
+            final Optional<ExpenseShares> shares, final MemberId member) {
         return shares.flatMap(
                 found ->
                         found.members().stream()
@@ -221,12 +223,13 @@ public final class Main {
      * Section 4: the second round's lines, each with its total before the discount, the discount,
      * and its line total, and a discount refused for being larger than its line.
      */
-    private static void weighedLinesAndDiscounts(MemberId ana, MemberId bob, MemberId carol)
-            throws EranosException {
+    private static void weighedLinesAndDiscounts(
+            final MemberId ana, final MemberId bob, final MemberId carol) throws EranosException {
         section("4. Weighed lines and discounts");
-        List<ExpenseItem> round = secondRound(ana, bob, carol);
-        List<DiscountRow> rows = new ArrayList<>();
-        for (ExpenseItem item : round) {
+        final List<ExpenseItem> round = secondRound(ana, bob, carol);
+        final List<DiscountRow> rows = new ArrayList<>();
+
+        for (final ExpenseItem item : round) {
             rows.add(
                     new DiscountRow(
                             item.name(),
@@ -236,19 +239,22 @@ public final class Main {
                             item.discountAmount(),
                             item.lineTotal()));
         }
+
         printTable(DiscountRow.HEADERS, rows, 1);
-        ExpenseItem telemea = round.get(0);
-        ExpenseItem lemonade = round.get(1);
-        ExpenseItem papanasi = round.get(2);
-        Money nine = eur("9.00");
-        Money ten = eur("10.00");
+
+        final ExpenseItem telemea = round.get(0);
+        final ExpenseItem lemonade = round.get(1);
+        final ExpenseItem papanasi = round.get(2);
+        final Money nine = eur("9.00");
+        final Money ten = eur("10.00");
+
         try {
             ExpenseItem.builder("Papanași", nine, new Split.Equal(List.of(carol)))
                     .discount(new Discount(new DiscountValue.Fixed(ten)))
                     .build()
                     .lineTotal();
             throw new IllegalStateException("the discount must be refused");
-        } catch (EranosException refusal) {
+        } catch (final EranosException refusal) {
             System.out.print(
                     """
                     The scale reports %s kg as a double just below it; the quantity reads its shortest
@@ -282,13 +288,13 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
+    public static void main(final String[] arguments) throws EranosException {
         try (ExpenseGroup group =
                 ExpenseGroup.builder("Dinner at Caru' cu Bere", CurrencyCode.of("EUR")).build()) {
-            MemberId ana = group.addMember(Member.builder("Ana").build());
-            MemberId bob = group.addMember(Member.builder("Bob").build());
-            MemberId carol = group.addMember(Member.builder("Carol").build());
-            CalendarDate day = CalendarDate.of(2026, 9, 23);
+            final MemberId ana = group.addMember(Member.builder("Ana").build());
+            final MemberId bob = group.addMember(Member.builder("Bob").build());
+            final MemberId carol = group.addMember(Member.builder("Carol").build());
+            final CalendarDate day = CalendarDate.of(2026, 9, 23);
 
             title(group.name() + ": an itemised bill");
             System.out.print(
@@ -298,8 +304,9 @@ public final class Main {
                     """);
 
             section("1. The receipt");
-            List<LineRow> lines = new ArrayList<>();
-            for (ExpenseItem item : receipt(ana, bob, carol)) {
+            final List<LineRow> lines = new ArrayList<>();
+
+            for (final ExpenseItem item : receipt(ana, bob, carol)) {
                 lines.add(
                         new LineRow(
                                 item.name(),
@@ -308,6 +315,7 @@ public final class Main {
                                 item.unitPrice(),
                                 item.lineTotal()));
             }
+
             printTable(LineRow.HEADERS, lines, 2);
             System.out.print(
                     """
@@ -316,7 +324,7 @@ public final class Main {
                     """);
 
             section("2. Who ordered what, and the tip");
-            Expense untipped =
+            final Expense untipped =
                     Expense.builder(
                                     "Dinner",
                                     new Cost.Local(eur("54.00")),
@@ -324,12 +332,13 @@ public final class Main {
                                     new ExpenseSplit.Itemised(receipt(ana, bob, carol)),
                                     day)
                             .build();
-            Optional<ExpenseShares> ordered = preview(group, untipped);
-            ExpenseId proportional =
-                    group.addExpense(bill(ana, bob, carol, day, TipDistribution.PROPORTIONAL));
-            Optional<ExpenseShares> byConsumption = group.expenseShares(proportional);
-            Optional<ExpenseShares> even =
-                    preview(group, bill(ana, bob, carol, day, TipDistribution.EQUAL));
+            final Optional<ExpenseShares> ordered = preview(group, untipped);
+            final ExpenseId proportional =
+                    group.addExpense(bill(ana, bob, carol, day, TipDistribution.Proportional));
+            final Optional<ExpenseShares> byConsumption = group.expenseShares(proportional);
+            final Optional<ExpenseShares> even =
+                    preview(group, bill(ana, bob, carol, day, TipDistribution.Equal));
+
             System.out.print(
                     """
                     Ana paid the bill plus a 10 %% tip (%s). A tip can be shared in proportion to what
@@ -340,11 +349,14 @@ public final class Main {
                                             .map(ExpenseShares::tip)
                                             .map(Money::toString)
                                             .orElse("?")));
-            List<TipRow> rows = new ArrayList<>();
-            for (MemberId member : List.of(ana, bob, carol)) {
-                Money subtotal = consumed(ordered, member).orElseThrow();
-                Money proportionalTotal = consumed(byConsumption, member).orElseThrow();
-                Money equalTotal = consumed(even, member).orElseThrow();
+
+            final List<TipRow> rows = new ArrayList<>();
+
+            for (final MemberId member : List.of(ana, bob, carol)) {
+                final Money subtotal = consumed(ordered, member).orElseThrow();
+                final Money proportionalTotal = consumed(byConsumption, member).orElseThrow();
+                final Money equalTotal = consumed(even, member).orElseThrow();
+
                 rows.add(
                         new TipRow(
                                 names(group, List.of(member)),
@@ -354,6 +366,7 @@ public final class Main {
                                 equalTotal.minus(subtotal),
                                 equalTotal));
             }
+
             printTable(TipRow.HEADERS, rows, 1);
             System.out.print(
                     """
@@ -362,6 +375,7 @@ public final class Main {
                     """);
 
             section("3. A total that does not match is refused");
+
             try {
                 group.addExpense(
                         Expense.builder(
@@ -372,7 +386,7 @@ public final class Main {
                                         day)
                                 .build());
                 throw new IllegalStateException("the mismatch must be refused");
-            } catch (EranosException refusal) {
+            } catch (final EranosException refusal) {
                 System.out.print(
                         """
                         An amount of 55.00 EUR with these lines is refused when the expense is built:

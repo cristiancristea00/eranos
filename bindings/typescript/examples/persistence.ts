@@ -38,11 +38,13 @@ function balance(member: MemberId, summary: Summary): string {
 }
 
 await load();
+
 const euro = CurrencyCode.of('EUR');
 const day = CalendarDate.of(2026, 9, 23);
 using group = ExpenseGroup.create('Road trip', euro);
 const ana = group.addMemberSync(createMember({ firstName: 'Ana' }));
 const bob = group.addMemberSync(createMember({ firstName: 'Bob' }));
+
 group.addExpenseSync(
     createExpense({
         name: 'Fuel',
@@ -88,8 +90,10 @@ printLines(
     'Loading replays every entry through the same checks as adding it, then rebuilds',
     'the totals. The loaded group equals the saved one, and so do its balances:',
 );
+
 const before = group.summarySync();
 const after = loaded.summarySync();
+
 printTable(
     comparisonColumns,
     [ana, bob].map((member) => ({
@@ -99,6 +103,7 @@ printTable(
     })),
     1,
 );
+
 const plan = loaded.settlementSync(SettlementStrategy.GREEDY);
 printLines(`Payments needed to settle the loaded group: ${String(plan.payments.length)}.`);
 
@@ -109,13 +114,16 @@ printLines(
     'with into_expense_group replays every entry through the same checks as adding it,',
     'and refuses the file instead of producing balances that do not add up:',
 );
+
 // Ana's own entry is the first to name her: the members come before the expenses in the saved form, so the fuel
 // she paid is left naming an identifier no member has.
 const corrupted = saved.replace(ana, '0199a000-0000-7000-8000-00000000ffff');
 const refused = refusal(() => {
     ExpenseGroup.loadSync(corrupted).destroy();
 });
+
 assert.ok(undefined !== refused, 'the file must be refused');
+
 printLines(`  error: ${refused.message}`);
 
 assert.equal(loaded.saveSync(), saved);

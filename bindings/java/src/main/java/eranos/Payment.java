@@ -29,7 +29,7 @@ public record Payment(MemberId sender, MemberId receiver, Money amount) {
      * @param payment the generated value
      * @return the value
      */
-    static Payment converted(eranos.internal.Payment payment) {
+    static Payment converted(final eranos.internal.Payment payment) {
         return new Payment(
                 new MemberId(payment.sender()),
                 new MemberId(payment.receiver()),

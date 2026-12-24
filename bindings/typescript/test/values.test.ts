@@ -55,12 +55,15 @@ await initialised;
 function assertRefused(call: () => unknown, type: new (...parameters: never[]) => Error, failure?: unknown, message?: string): void {
     assert.throws(call, (error: unknown) => {
         assert.ok(error instanceof type);
+
         if (undefined !== failure) {
             assert.deepEqual((error as unknown as { failure: unknown }).failure, failure);
         }
+
         if (undefined !== message) {
             assert.equal(error.message, message);
         }
+
         return true;
     });
 }
@@ -70,9 +73,11 @@ function assertMismatched(call: () => unknown, field: MismatchedField, message?:
     assert.throws(call, (error: unknown) => {
         assert.ok(error instanceof MismatchedRecordError);
         assert.equal(error.field, field);
+
         if (undefined !== message) {
             assert.equal(error.message, message);
         }
+
         return true;
     });
 }
@@ -83,8 +88,10 @@ function thrown(call: () => unknown): EranosError {
         call();
     } catch (error: unknown) {
         assert.ok(error instanceof EranosError);
+
         return error;
     }
+
     return assert.fail('the call returned');
 }
 
@@ -101,6 +108,7 @@ function forgedCurrency(code: string, name: string, numericCode: number, decimal
         numericCode: number,
         decimalPlaces: number,
     ) => CurrencyCode;
+
     return new privateConstructor(code, name, numericCode, decimalPlaces);
 }
 
@@ -116,6 +124,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         assert.ok(CurrencyCode.all().includes(euro));
         assert.equal(CurrencyCode.of('EUR'), euro);
         assertRefused(() => CurrencyCode.of('XYZ'), MoneyError, { kind: 'unknownCurrency' }, 'unknown currency code');
+
         const lei = CurrencyCode.of('RON');
 
         const price = Money.parse('12.5', euro);
@@ -125,10 +134,12 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         assert.equal(price.toString(), '12.50 EUR');
         assert.ok(price.plus(new Money(50n, euro)).equals(new Money(1_300n, euro)));
         assert.ok(price.minus(new Money(50n, euro)).equals(new Money(1_200n, euro)));
+
         const zero = Money.zero(euro);
         assert.ok(zero.equals(new Money(0n, euro)));
         assert.deepEqual([zero.isZero(), zero.isPositive(), zero.isNegative()], [true, false, false]);
         assert.deepEqual([price.isZero(), price.isPositive(), price.isNegative()], [false, true, false]);
+
         const refund = zero.minus(price);
         assert.deepEqual([refund.isZero(), refund.isPositive(), refund.isNegative()], [false, false, true]);
         assertRefused(() => price.plus(new Money(1n, lei)), MoneyError, { kind: 'currencyMismatch', left: euro, right: lei });
@@ -146,6 +157,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         const euro = CurrencyCode.of('EUR');
         const dinar = CurrencyCode.of('BHD');
         const unidad = CurrencyCode.of('CLF');
+
         assert.deepEqual(
             [yen, euro, dinar, unidad].map((currency) => currency.decimalPlaces),
             [0, 2, 3, 4],
@@ -171,6 +183,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         // The library lists no currency of this code, so a layer that looked the code up could not show the amount.
         const testing = internal.CurrencyDetails.create({ code: 'XTS', name: 'Code for testing', numericCode: 963, decimalPlaces: 3 });
         const amount = Money.converted(internal.Money.create({ minorUnits: 1_234n, currency: testing }));
+
         assert.equal(amount.currency.code, 'XTS');
         assert.equal(amount.currency.name, 'Code for testing');
         assert.equal(amount.currency.numericCode, 963);
@@ -182,6 +195,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         const euro = CurrencyCode.of('EUR');
         const lei = CurrencyCode.of('RON');
         const sum = new Money(1n, euro).plus(new Money(2n, euro));
+
         assert.equal(sum.currency, euro);
         assert.throws(
             () => new Money(1n, euro).plus(new Money(1n, lei)),
@@ -201,14 +215,17 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
     void it("refuses an amount whose currency details are not the library's, and still prints it", () => {
         const forged = forgedCurrency('EUR', 'Euro', 978, 3);
         const euro = CurrencyCode.of('EUR');
+
         assert.equal(new Money(1_234n, forged).toString(), '1.234 EUR');
         assertMismatched(
             () => new Money(1n, forged).plus(new Money(1n, euro)),
             MismatchedField.CURRENCY_DETAILS,
             "the currency's details are not the library's for its code",
         );
+
         const flat = new Flat();
         const repayment = flat.group.transferSync(flat.repayment);
+
         assert.ok(undefined !== repayment);
         assertMismatched(
             () => flat.group.replaceTransferSync({ ...repayment, cost: { kind: 'local', amount: new Money(1_000n, forged) } }),
@@ -224,8 +241,10 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         assert.equal(rate.toString(), '4.97');
         assert.ok(rate.equals(ExchangeRate.parse('4.97')));
         assert.ok(!rate.equals(ExchangeRate.parse('5')));
+
         const lei = CurrencyCode.of('RON');
         const euro = CurrencyCode.of('EUR');
+
         assert.ok(ExchangeRate.parse('0.25').convert(new Money(2n, lei), euro).equals(new Money(1n, euro)));
         assertRefused(() => ExchangeRate.parse('0'), MoneyError);
         assertRefused(() => ExchangeRate.parse('2').convert(new Money(9_223_372_036_854_775_807n, lei), euro), MoneyError);
@@ -281,10 +300,13 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
 
         const invalid = { kind: 'invalidQuantity' };
         const message = 'invalid quantity: expected a positive number with at most 4 decimal places';
+
         assertRefused(() => Quantity.ofTenThousandths(0n), MoneyError, invalid, message);
+
         for (const text of ['half', '922337203685477.5808']) {
             assertRefused(() => Quantity.parse(text), MoneyError, invalid, message);
         }
+
         for (const units of [-1n, 922_337_203_685_478n]) {
             assertRefused(() => Quantity.ofWhole(units), MoneyError, invalid, message);
         }
@@ -366,8 +388,10 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         // refuses a sum beyond them.
         const euro = CurrencyCode.of('EUR');
         const overflow = thrown(() => new Money(2n ** 63n - 1n, euro).plus(new Money(1n, euro)));
+
         assert.equal(new Money(2n ** 63n - 1n, euro).toString(), '92233720368547758.07 EUR');
         assert.equal(new Money(-(2n ** 63n), euro).toString(), '-92233720368547758.08 EUR');
+
         for (const minorUnits of [2n ** 63n, -(2n ** 63n) - 1n, 2n ** 64n + 1_250n]) {
             assertRefusedAs(() => new Money(minorUnits, euro), overflow);
         }
@@ -375,21 +399,25 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         // The smallest 32-bit integer crosses, and the core refuses it as it refuses any negative number.
         const invalidPercentage = thrown(() => Percentage.ofBasisPoints(-1));
         assert.equal(Percentage.ofBasisPoints(2 ** 31 - 1).toString(), '21474836.47%');
+
         for (const basisPoints of [2 ** 31, -(2 ** 31), -(2 ** 31) - 1, 2 ** 32 + 1_250, 1_250.5, Number.NaN, Number.POSITIVE_INFINITY]) {
             assertRefusedAs(() => Percentage.ofBasisPoints(basisPoints), invalidPercentage);
         }
 
         const invalidParts = thrown(() => Parts.ofHundredths(0));
         assert.equal(Parts.ofHundredths(2 ** 31 - 1).toString(), '21474836.47');
+
         for (const hundredths of [2 ** 31, -(2 ** 31), -(2 ** 31) - 1, 2 ** 32 + 50, 50.5, Number.NaN, Number.POSITIVE_INFINITY]) {
             assertRefusedAs(() => Parts.ofHundredths(hundredths), invalidParts);
         }
 
         const invalidQuantity = thrown(() => Quantity.ofTenThousandths(0n));
         assert.equal(Quantity.ofTenThousandths(2n ** 63n - 1n).toString(), '922337203685477.5807');
+
         for (const tenThousandths of [2n ** 63n, -(2n ** 63n), -(2n ** 63n) - 1n, 2n ** 64n + 10_000n]) {
             assertRefusedAs(() => Quantity.ofTenThousandths(tenThousandths), invalidQuantity);
         }
+
         // Whole units at either bound have ten-thousandths out of range, which the core refuses.
         for (const units of [2n ** 63n - 1n, 2n ** 63n, -(2n ** 63n), -(2n ** 63n) - 1n, 2n ** 64n + 3n]) {
             assertRefusedAs(() => Quantity.ofWhole(units), invalidQuantity);
@@ -400,6 +428,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         const fields = [2 ** 31 - 1, 2 ** 31, -(2 ** 31), -(2 ** 31) - 1, 2 ** 32 + 9, 9.5, Number.NaN, Number.POSITIVE_INFINITY];
         const invalidDate = thrown(() => CalendarDate.of(2026, 2, 30));
         const invalidTime = thrown(() => TimeOfDay.of(24, 0));
+
         for (const field of fields) {
             assertRefusedAs(() => CalendarDate.of(field, 9, 23), invalidDate);
             assertRefusedAs(() => CalendarDate.of(2026, field, 23), invalidDate);
@@ -471,6 +500,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         assert.equal(phone.e164, '+40712345678');
         assert.equal(phone.international, '+40 7123 45678');
         assert.equal(phone.toString(), '+40 7123 45678');
+
         const iban = Iban.converted(internal.Iban.create({ iban: 'RO49AAAA1B31007593840000', countryCode: 'GB' }));
         assert.equal(iban.toString(), 'RO49AAAA1B31007593840000');
         assert.equal(iban.countryCode, 'GB');
@@ -482,11 +512,13 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
 
         const flat = new Flat();
         const carol = createMember({ firstName: 'Carol', phone });
+
         assertMismatched(
             () => flat.group.addMemberSync(carol),
             MismatchedField.PHONE_INTERNATIONAL,
             "the phone number's international form is not the one the library writes for it",
         );
+
         const dan = createMember({ firstName: 'Dan', accounts: [{ name: 'Main account', details: { kind: 'iban', iban } }] });
         assertMismatched(
             () => flat.group.addMemberSync(dan),
@@ -495,6 +527,7 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         );
         assert.equal(flat.group.memberSync(carol.id), undefined);
         assert.equal(flat.group.memberSync(dan.id), undefined);
+
         const ana = flat.group.memberSync(flat.ana);
         assert.ok(undefined !== ana);
         assertMismatched(() => flat.group.replaceMemberSync({ ...ana, phone }), MismatchedField.PHONE_INTERNATIONAL);
@@ -508,12 +541,15 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
      */
     void it('checks an identifier by the rules every kind shares and keeps its text', () => {
         const text = 'Ana Popa, café ☕ 🍰';
+
         for (const parse of [parseExpenseGroupId, parseMemberId, parseCategoryId, parseExpenseId, parseTransferId]) {
             assert.equal(parse(text), text);
+
             for (const refused of refusedIdentifiers) {
                 assertRefused(() => parse(refused.text), IdError, refused.failure, refused.message);
             }
         }
+
         // The rule counts bytes of UTF-8, not the characters or the UTF-16 code units of the text: é takes two bytes.
         assert.equal(parseMemberId('é'.repeat(32)), 'é'.repeat(32));
         assertRefused(() => parseMemberId('é'.repeat(33)), IdError, { kind: 'tooLong' });
@@ -529,15 +565,19 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
         const category = generateCategoryId();
         const expense = generateExpenseId();
         const transfer = generateTransferId();
+
         assert.equal(parseExpenseGroupId(group), group);
         assert.equal(parseMemberId(member), member);
         assert.equal(parseCategoryId(category), category);
         assert.equal(parseExpenseId(expense), expense);
         assert.equal(parseTransferId(transfer), transfer);
+
         const generated: readonly string[] = [group, member, category, expense, transfer];
+
         for (const text of generated) {
             assert.match(text, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
         }
+
         assert.deepEqual([...generated].sort(), generated);
         assert.equal(new Set(generated).size, generated.length);
     });

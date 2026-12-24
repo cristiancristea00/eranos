@@ -2,6 +2,8 @@
 //! language's package reads, then runs the phase it names and no other, and
 //! names what it cannot run before it runs anything of it.
 
+use std::assert_matches;
+
 use super::*;
 use crate::process::Step;
 use crate::tests::{METADATA, Recorder};
@@ -11,16 +13,13 @@ type Command = dyn Fn(&mut Recorder) -> Result<(), Failure>;
 
 /// A language and its formatters.
 struct Formats {
-    /// The formatters' actions.
     formats: Vec<Action>,
-    /// The language.
     language: Language,
 }
 
 /// A language whose command stops when every variable is unset, and the
 /// variable it names.
 struct Unset {
-    /// The language.
     language: Language,
     /// The variable the failure names.
     missing: &'static str,
@@ -29,7 +28,6 @@ struct Unset {
 /// A language whose packages stop when only `set` of the variables is set,
 /// and the variable the failure names.
 struct PartlySet {
-    /// The language.
     language: Language,
     /// The variable the failure names.
     missing: &'static str,
@@ -39,26 +37,20 @@ struct PartlySet {
 
 /// A step that fails, and the command that runs it.
 struct Failing<'command> {
-    /// The command.
     run: &'command Command,
-    /// The step.
     step: Step,
 }
 
 /// A package's release actions, and command lines among their steps.
 struct ReleaseLines {
-    /// The command lines.
     found: &'static [&'static str],
-    /// The actions.
     release: Vec<Action>,
 }
 
-/// A package's release actions, and the name of its directory of the
-/// packages.
+/// A package's release actions, and the language that names its directory of
+/// the packages.
 struct Packaged {
-    /// The name of the directory.
-    language: &'static str,
-    /// The actions.
+    language: Language,
     release: Vec<Action>,
 }
 
@@ -73,6 +65,7 @@ fn steps_in(actions: Vec<Action>, phase: Phase) -> Vec<Step> {
         .into_iter()
         .filter(|action| phase == action.phase)
         .collect();
+
     plan::steps(&selected)
 }
 
@@ -86,7 +79,7 @@ fn lines(actions: &[Action]) -> Vec<String> {
 
 /// A test run that skipped the host library would test the layer against a
 /// stale module, and one that ran the linters or built the documentation
-/// too would take minutes more: `test python` reads cargo's metadata,
+/// too would do what nobody asked for: `test python` reads cargo's metadata,
 /// builds the host library and generates its sources into a cleared
 /// directory, prepares the package, and runs its tests with their coverage,
 /// and nothing else.
@@ -94,7 +87,9 @@ fn lines(actions: &[Action]) -> Vec<String> {
 fn a_language_s_tests_run_after_what_they_read_and_nothing_else() {
     let metadata = metadata();
     let mut recorder = Recorder::new();
+
     test(&mut recorder, &[Language::Python]).unwrap();
+
     let mut expected = vec![gates::metadata(), gates::host_library()];
     expected.extend(gates::generators(&metadata));
     expected.extend([
@@ -103,40 +98,50 @@ fn a_language_s_tests_run_after_what_they_read_and_nothing_else() {
         python::environment(),
     ]);
     expected.extend(steps_in(python::checks(), Phase::Test));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(
         recorder.cleared,
         [gates::generated(&metadata), python::documentation()]
     );
+
     let mut rust = Recorder::new();
     test(&mut rust, &[Language::Rust]).unwrap();
+
     let mut tests = vec![gates::metadata()];
     tests.extend(gates::tests());
+
     assert_eq!(rust.steps, tests);
 }
 
 /// A lint that skipped the headers a package's linters read would lint
-/// against missing ones, and one that ran the tests would take minutes
-/// more: `lint c` builds eranos-capi's library, then for each of the C and
-/// C++ packages generates its headers and runs its format check and its
+/// against missing ones, and one that ran the tests would do what nobody
+/// asked for: `lint c` builds eranos-capi's library, then for each of the C
+/// and C++ packages generates its headers and runs its format check and its
 /// linter, and `lint rust` runs the workspace's lints, the target lints, and
 /// the check of async-lock's features.
 #[test]
 fn a_language_s_linters_run_after_what_they_read_and_nothing_else() {
     let mut recorder = Recorder::new();
     lint(&mut recorder, &[Language::Capi]).unwrap();
+
     let mut expected = vec![gates::metadata(), capi::library()];
+
     for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
         expected.push(capi::headers(package));
         expected.extend(steps_in(capi::checks(package, "/LLVM_HOME"), Phase::Lint));
     }
+
     assert_eq!(recorder.steps, expected);
+
     let mut rust = Recorder::new();
     lint(&mut rust, &[Language::Rust]).unwrap();
+
     let mut lints = vec![gates::metadata()];
     lints.extend(gates::host_lints());
     lints.extend(gates::target_lints());
     lints.push(gates::lock_features());
+
     assert_eq!(rust.steps, lints);
 }
 
@@ -151,21 +156,24 @@ fn every_language_runs_once_after_one_host_library() {
         let mut recorder = Recorder::new();
         recorder.apple = apple;
         test(&mut recorder, &Language::ALL).unwrap();
+
         let host = gates::host_library();
+
         assert_eq!(recorder.steps[1], host, "{apple}");
         assert_eq!(
             1,
             recorder.steps.iter().filter(|step| host == **step).count(),
             "{apple}"
         );
+
         let swift = swift::build();
         assert_eq!(apple, recorder.steps.contains(&swift), "{apple}");
         assert!(recorder.steps.contains(&web::node()), "{apple}");
     }
 }
 
-/// A formatter run that built the packages first would take minutes to
-/// rewrite a file, and one that formatted another language would rewrite
+/// A formatter run that built the packages first would compile libraries no
+/// formatter reads, and one that formatted another language would rewrite
 /// files the command did not name: `format` runs the language's formatters
 /// alone, and with every language each one's, the Swift package's only
 /// where the machine builds for Apple platforms.
@@ -173,7 +181,9 @@ fn every_language_runs_once_after_one_host_library() {
 fn the_formatters_run_alone_and_every_language_s_with_all() {
     let mut alone = Recorder::new();
     format(&mut alone, &[Language::Python]).unwrap();
+
     assert_eq!(alone.steps, plan::steps(&python::formats()));
+
     let every = [
         Formats {
             formats: capi::formats("/LLVM_HOME"),
@@ -208,15 +218,18 @@ fn the_formatters_run_alone_and_every_language_s_with_all() {
             language: Language::Web,
         },
     ];
+
     for apple in [true, false] {
         let mut recorder = Recorder::new();
         recorder.apple = apple;
         format(&mut recorder, &Language::ALL).unwrap();
+
         let expected: Vec<Step> = every
             .iter()
             .filter(|row| apple || Language::Swift != row.language)
             .flat_map(|row| plan::steps(&row.formats))
             .collect();
+
         assert_eq!(recorder.steps, expected, "{apple}");
     }
 }
@@ -260,6 +273,7 @@ fn every_formatter_applies_what_its_check_reads() {
         lines(&python::formats()),
         ["cd bindings/python && uv run --locked ruff format"]
     );
+
     let checked: Vec<String> = [capi::C_PACKAGE, capi::CPP_PACKAGE]
         .map(|package| {
             plan::steps(&capi::checks(package, "/LLVM_HOME"))[0]
@@ -268,6 +282,7 @@ fn every_formatter_applies_what_its_check_reads() {
         })
         .into();
     assert_eq!(lines(&capi::formats("/LLVM_HOME")), checked);
+
     for formats in [
         capi::formats("/LLVM_HOME"),
         gates::formats(),
@@ -293,13 +308,16 @@ fn an_example_s_port_runs_after_its_report_and_its_package() {
     let metadata = metadata();
     let sequential = metadata.inner(ports::DIRECTORY);
     let mut recorder = Recorder::new();
+
     recorder.variables.clear();
     examples(&mut recorder, Some("quickstart"), &[Language::Python]).unwrap();
+
     let quickstart = gates::examples(&metadata)
         .into_iter()
         .find(|example| "quickstart" == example.name)
         .unwrap();
     let mut expected = vec![gates::metadata(), quickstart.step, gates::host_library()];
+
     expected.extend(gates::generators(&metadata));
     expected.extend([
         python::module(&metadata),
@@ -307,19 +325,25 @@ fn an_example_s_port_runs_after_its_report_and_its_package() {
         python::environment(),
         ports::library(&sequential),
     ]);
+
     expected.extend(gates::generators(&sequential));
     expected.extend(python::copy(&sequential));
     expected.push(python::port("quickstart", &sequential));
+
     assert_eq!(recorder.steps, expected);
+
     let mut cleared = vec![
         gates::generated(&metadata),
         python::documentation(),
         gates::generated(&sequential),
     ];
     cleared.extend(python::copied_directories(&sequential));
+
     assert_eq!(recorder.cleared, cleared);
+
     let mut every = Recorder::new();
     examples(&mut every, None, &[Language::Python]).unwrap();
+
     for example in ["quickstart", "persistence"] {
         assert!(every.steps.contains(&python::port(example, &sequential)));
     }
@@ -332,9 +356,11 @@ fn a_port_that_fails_stops_the_examples_at_it() {
     let sequential = metadata().inner(ports::DIRECTORY);
     let port = python::port("quickstart", &sequential);
     let mut recorder = Recorder::new();
+
     recorder.failing = Some(port.clone());
     let failure = examples(&mut recorder, None, &[Language::Python]);
-    assert!(matches!(failure, Err(Failure::Usage)), "{failure:?}");
+
+    assert_matches!(failure, Err(Failure::Usage));
     assert_eq!(recorder.steps.last(), Some(&port));
 }
 
@@ -346,6 +372,7 @@ fn a_port_that_fails_stops_the_examples_at_it() {
 fn an_unknown_example_or_language_names_the_known_ones() {
     let mut recorder = Recorder::new();
     let failure = examples(&mut recorder, Some("tour"), &[Language::Python]).unwrap_err();
+
     assert_eq!(
         failure.to_string(),
         "eranos has no example tour; its examples are quickstart, persistence"
@@ -372,7 +399,7 @@ fn an_unknown_example_or_language_names_the_known_ones() {
 
 /// A command for the Swift package on a machine that cannot build it would
 /// pass having run nothing, and one that read a package's variable late
-/// would fail after minutes of steps: the Swift package alone is refused
+/// would fail after steps that pass: the Swift package alone is refused
 /// there by every command, before anything runs, and a missing variable
 /// stops a command before any of its package's actions, after cargo's
 /// metadata alone.
@@ -380,19 +407,21 @@ fn an_unknown_example_or_language_names_the_known_ones() {
 fn a_command_that_cannot_run_stops_before_its_package_s_actions() {
     let mut elsewhere = Recorder::new();
     elsewhere.apple = false;
-    assert!(matches!(
+
+    assert_matches!(
         test(&mut elsewhere, &[Language::Swift]),
         Err(Failure::Apple)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         format(&mut elsewhere, &[Language::Swift]),
         Err(Failure::Apple)
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         package(&mut elsewhere, &[Language::Swift]),
         Err(Failure::Apple)
-    ));
+    );
     assert_eq!(elsewhere.steps, Vec::<Step>::new());
+
     for Unset { language, missing } in [
         Unset {
             language: Language::Capi,
@@ -406,10 +435,8 @@ fn a_command_that_cannot_run_stops_before_its_package_s_actions() {
         let mut unformatted = Recorder::new();
         unformatted.variables.clear();
         let failure = format(&mut unformatted, &[language]);
-        assert!(
-            matches!(failure, Err(Failure::Variable(name)) if missing == name),
-            "{failure:?}"
-        );
+
+        assert_matches!(failure, Err(Failure::Variable(name)) if missing == name);
         assert_eq!(unformatted.steps, Vec::<Step>::new());
     }
 }
@@ -433,6 +460,7 @@ fn a_failure_stops_a_command_where_it_happens() {
         |recorder: &mut Recorder| examples(recorder, Some("quickstart"), &[Language::Python]);
     let packaged = |recorder: &mut Recorder| package(recorder, &[Language::Python]);
     let wheel = plan::steps(&python::release(&metadata))[0].clone();
+
     let runs = [
         Failing {
             run: &python,
@@ -459,27 +487,28 @@ fn a_failure_stops_a_command_where_it_happens() {
             step: wheel,
         },
     ];
+
     for Failing { run, step: failing } in runs {
         let mut recorder = Recorder::new();
         recorder.failing = Some(failing.clone());
-        assert!(
-            matches!(run(&mut recorder), Err(Failure::Usage)),
-            "{failing:?}"
-        );
+
+        assert_matches!(run(&mut recorder), Err(Failure::Usage), "{failing:?}");
         assert_eq!(recorder.steps.last(), Some(&failing));
     }
+
     for command in [lint, package] {
         let mut unreadable = Recorder::new();
         unreadable.metadata = String::new();
-        assert!(matches!(
+
+        assert_matches!(
             command(&mut unreadable, &[Language::Rust]),
             Err(Failure::Metadata(_))
-        ));
+        );
     }
 }
 
 /// A package's command that ran without the variable its gates read would
-/// fail after minutes of other steps: each package that reads one stops the
+/// fail after other steps that pass: each package that reads one stops the
 /// command after cargo's metadata alone, the ports of the examples too.
 #[test]
 fn every_package_s_variable_stops_its_command_before_it_builds() {
@@ -505,18 +534,23 @@ fn every_package_s_variable_stops_its_command_before_it_builds() {
             let mut recorder = Recorder::new();
             recorder.variables.clear();
             let failure = command(&mut recorder, &[language]);
-            assert!(
-                matches!(failure, Err(Failure::Variable(name)) if missing == name),
-                "{language} {failure:?}"
+
+            assert_matches!(
+                failure,
+                Err(Failure::Variable(name)) if missing == name,
+                "{language}"
             );
             assert_eq!(recorder.steps, [gates::metadata()], "{language}");
         }
+
         let mut recorder = Recorder::new();
         recorder.variables.clear();
         let failure = examples(&mut recorder, None, &[language]);
-        assert!(
-            matches!(failure, Err(Failure::Variable(name)) if missing == name),
-            "{language} {failure:?}"
+
+        assert_matches!(
+            failure,
+            Err(Failure::Variable(name)) if missing == name,
+            "{language}"
         );
     }
 }
@@ -533,27 +567,36 @@ fn a_language_s_packages_build_in_release_after_what_they_read() {
     let metadata = metadata();
     let runner = Recorder::new();
     let mut recorder = Recorder::new();
+
     package(&mut recorder, &[Language::Python]).unwrap();
+
     let mut uniffi = vec![gates::metadata(), gates::host_library()];
     uniffi.extend(gates::generators(&metadata));
+
     let mut expected = uniffi.clone();
     expected.extend(plan::steps(&python::release(&metadata)));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(
         recorder.cleared,
         [
             gates::generated(&metadata),
-            gates::packaged(&metadata, "python")
+            gates::packaged(&metadata, Language::Python)
         ]
     );
+
     let mut rust = Recorder::new();
     package(&mut rust, &[Language::Rust]).unwrap();
+
     assert_eq!(rust.steps, [gates::metadata()]);
+
     for apple in [true, false] {
         let mut every = Recorder::new();
         every.apple = apple;
         package(&mut every, &ports::LANGUAGES).unwrap();
+
         let mut releases = uniffi.clone();
+
         for release in [
             capi::release(&metadata),
             java::release(&runner, &metadata).unwrap(),
@@ -563,10 +606,13 @@ fn a_language_s_packages_build_in_release_after_what_they_read() {
         ] {
             releases.extend(plan::steps(&release));
         }
+
         if apple {
             releases.extend(plan::steps(&swift::release(&metadata)));
         }
+
         releases.extend(plan::steps(&web::release(&metadata)));
+
         assert_eq!(every.steps, releases, "{apple}");
     }
 }
@@ -583,6 +629,7 @@ fn a_language_s_packages_build_in_release_after_what_they_read() {
 fn every_package_is_built_in_release_where_an_app_takes_it() {
     let metadata = metadata();
     let runner = Recorder::new();
+
     assert_eq!(
         lines(&python::release(&metadata)),
         [
@@ -601,6 +648,7 @@ fn every_package_is_built_in_release_where_an_app_takes_it() {
             "cd bindings/typescript && npm pack --pack-destination /eranos/target/packages/web",
         ]
     );
+
     let expected = [
         ReleaseLines {
             found: &[
@@ -620,7 +668,7 @@ fn every_package_is_built_in_release_where_an_app_takes_it() {
         ReleaseLines {
             found: &[
                 "cd bindings/kmp && JAVA_HOME='/JAVA_HOME' sh gradlew --warning-mode=fail -PreleaseBuild=true :generated:bundleAndroidMainAar :eranos:bundleAndroidMainAar",
-                "cd bindings/kmp && JAVA_HOME='/JAVA_HOME' sh gradlew --warning-mode=fail :generated:jvmJar :eranos:jvmJar",
+                "cd bindings/kmp && JAVA_HOME='/JAVA_HOME' sh gradlew --warning-mode=fail -Peranos.unbundled :generated:jvmJar :eranos:jvmJar",
                 "cargo build --release --package eranos-kmp",
             ],
             release: kmp::release(&runner, &metadata).unwrap(),
@@ -641,45 +689,49 @@ fn every_package_is_built_in_release_where_an_app_takes_it() {
             release: swift::release(&metadata),
         },
     ];
+
     for ReleaseLines { found, release } in expected {
         let written = lines(&release);
+
         for line in found {
             assert!(written.iter().any(|written| line == written), "{line}");
         }
     }
+
     let swift = lines(&swift::release(&metadata));
     assert!(swift[1].starts_with("cargo build --package eranos-uniffi --lib --release --target "));
     assert!(swift.iter().any(|line| line.starts_with(
         "xcodebuild -create-xcframework -library /eranos/target/aarch64-apple-ios/release/"
     )
         && line.ends_with(" -output /eranos/target/packages/swift/EranosFFI.xcframework")));
+
     for Packaged { language, release } in [
         Packaged {
-            language: "c",
+            language: Language::Capi,
             release: capi::release(&metadata),
         },
         Packaged {
-            language: "java",
+            language: Language::Java,
             release: java::release(&runner, &metadata).unwrap(),
         },
         Packaged {
-            language: "kmp",
+            language: Language::Kmp,
             release: kmp::release(&runner, &metadata).unwrap(),
         },
         Packaged {
-            language: "kotlin",
+            language: Language::Kotlin,
             release: kotlin::release(&runner, &metadata).unwrap(),
         },
         Packaged {
-            language: "python",
+            language: Language::Python,
             release: python::release(&metadata),
         },
         Packaged {
-            language: "swift",
+            language: Language::Swift,
             release: swift::release(&metadata),
         },
         Packaged {
-            language: "web",
+            language: Language::Web,
             release: web::release(&metadata),
         },
     ] {
@@ -729,9 +781,11 @@ fn every_jvm_package_s_variable_stops_the_packages_before_they_build() {
         let mut recorder = Recorder::new();
         recorder.variables = set.to_vec();
         let failure = package(&mut recorder, &[language]);
-        assert!(
-            matches!(failure, Err(Failure::Variable(name)) if missing == name),
-            "{language} {failure:?}"
+
+        assert_matches!(
+            failure,
+            Err(Failure::Variable(name)) if missing == name,
+            "{language}"
         );
         assert_eq!(recorder.steps, [gates::metadata()], "{language}");
     }

@@ -26,7 +26,7 @@ public record MemberAmount(MemberId member, Money amount) {
      * @param share the generated share
      * @return the share
      */
-    static MemberAmount converted(eranos.internal.MemberAmount share) {
+    static MemberAmount converted(final eranos.internal.MemberAmount share) {
         return new MemberAmount(new MemberId(share.member()), Money.converted(share.amount()));
     }
 

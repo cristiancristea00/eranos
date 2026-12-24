@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Failure;
 use crate::gates::Metadata;
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{Step, WORKSPACE};
 
@@ -34,6 +35,7 @@ pub(crate) fn actions() -> Vec<Action> {
         if !version.starts_with(NODE) {
             return Err(Failure::Node(version.trim().to_owned()));
         }
+
         let mut actions = vec![
             Action::clear(Phase::Prepare, generated_sources()),
             Action::clear(Phase::Prepare, bundle()),
@@ -43,6 +45,7 @@ pub(crate) fn actions() -> Vec<Action> {
         actions.push(Action::run(Phase::Prepare, generator()));
         actions.extend(checks());
         actions.extend(package());
+
         Ok(actions)
     })]
 }
@@ -73,6 +76,7 @@ fn wasm_build(options: &[&str], name: &str) -> Step {
         "--lib",
     ];
     arguments.extend(options);
+
     Step::cargo(&arguments, name)
 }
 
@@ -118,6 +122,7 @@ fn generation(options: &[&str], name: &str) -> Step {
         "--no-wasm-build",
     ];
     arguments.extend(options);
+
     Step::new(&arguments, name, "uniffi-bindgen-react-native")
 }
 
@@ -125,9 +130,7 @@ fn generation(options: &[&str], name: &str) -> Step {
 struct Check {
     /// The step's name.
     name: &'static str,
-    /// The phase it belongs to.
     phase: Phase,
-    /// The script.
     script: &'static str,
 }
 
@@ -176,7 +179,10 @@ pub(crate) fn bundle() -> PathBuf {
 #[must_use]
 pub(crate) fn package() -> Vec<Action> {
     vec![
-        Action::run(Phase::Docs, npm("docs", "the TypeScript documentation")),
+        Action::run(
+            Phase::Documentation,
+            npm("docs", "the TypeScript documentation"),
+        ),
         Action::run(Phase::Package, npm("build", "the TypeScript package")),
     ]
 }
@@ -190,8 +196,7 @@ fn npm(script: &str, name: &str) -> Step {
 /// layer and the ports over TypeScript generated from the library whose
 /// identifiers count up, since wasm-bindgen's glue follows the module it is
 /// written for, and one that reads no clock imports less.
-#[must_use]
-pub(crate) fn copied_package(sequential: &Metadata) -> PathBuf {
+fn copied_package(sequential: &Metadata) -> PathBuf {
     PathBuf::from(format!("{}/typescript", sequential.target_directory))
 }
 
@@ -200,6 +205,7 @@ pub(crate) fn copied_package(sequential: &Metadata) -> PathBuf {
 #[must_use]
 pub(crate) fn copied_directories(sequential: &Metadata) -> Vec<PathBuf> {
     let package = copied_package(sequential);
+
     vec![package.join("src"), package.join("examples")]
 }
 
@@ -222,6 +228,7 @@ pub(crate) fn sequential_library(sequential: &Metadata) -> Step {
 pub(crate) fn copy(sequential: &Metadata) -> Vec<Step> {
     let package = copied_package(sequential).to_string_lossy().into_owned();
     let dependencies = format!("{WORKSPACE}/{PROJECT}/node_modules");
+
     vec![
         Step::new(&["-p", &package], "the TypeScript package's copy", "mkdir"),
         Step::new(
@@ -311,13 +318,14 @@ fn target() -> Step {
 /// bundle, and the package's tarball, which `npm install` takes.
 #[must_use]
 pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
-    let packaged = crate::gates::packaged(metadata, "web");
+    let packaged = crate::gates::packaged(metadata, Language::Web);
     let package = packaged.to_string_lossy().into_owned();
     let mut actions = vec![
         Action::clear(Phase::Package, packaged),
         Action::clear(Phase::Package, generated_sources()),
         Action::clear(Phase::Package, bundle()),
     ];
+
     actions.extend(Action::runs(
         Phase::Package,
         vec![
@@ -339,6 +347,7 @@ pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
             .in_directory(PROJECT),
         ],
     ));
+
     actions
 }
 

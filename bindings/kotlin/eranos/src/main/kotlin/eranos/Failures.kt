@@ -744,22 +744,22 @@ internal fun GeneratedIbanReason.converted(): IbanReason =
  */
 public enum class MismatchedField {
     /** The country code of an IBAN, which the library derives from the IBAN. */
-    IBAN_COUNTRY_CODE,
+    IbanCountryCode,
 
     /** The international form of a phone number, which the library writes from its E.164 form. */
-    PHONE_INTERNATIONAL,
+    PhoneInternational,
 
     /**
      * The name, numeric code, or decimal places of a currency, which the library holds for its code; a code in lower case
      * names no currency the library lists either.
      */
-    CURRENCY_DETAILS,
+    CurrencyDetails,
 }
 
 /** The field the generated code reports as [this]. */
 internal fun GeneratedMismatchedField.converted(): MismatchedField =
     when (this) {
-        GeneratedMismatchedField.IBAN_COUNTRY_CODE -> MismatchedField.IBAN_COUNTRY_CODE
-        GeneratedMismatchedField.PHONE_INTERNATIONAL -> MismatchedField.PHONE_INTERNATIONAL
-        GeneratedMismatchedField.CURRENCY_DETAILS -> MismatchedField.CURRENCY_DETAILS
+        GeneratedMismatchedField.IBAN_COUNTRY_CODE -> MismatchedField.IbanCountryCode
+        GeneratedMismatchedField.PHONE_INTERNATIONAL -> MismatchedField.PhoneInternational
+        GeneratedMismatchedField.CURRENCY_DETAILS -> MismatchedField.CurrencyDetails
     }

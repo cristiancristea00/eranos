@@ -56,6 +56,7 @@ internal fun currencies() {
             CurrencyRow(code = currency.code, name = currency.name, numericCode = currency.numericCode, decimalPlaces = currency.decimalPlaces)
         }
     val unknown = refusal { CurrencyCode.of("XYZ") }
+
     println(
         """
         Currencies are the ${CurrencyCode.all.size} active ISO 4217 codes with a minor unit; an unknown code is
@@ -78,6 +79,7 @@ internal fun amounts() {
     // The double nearest 1.005 lies just below it; its shortest form, 1.005, is what rounds.
     val fromDouble = Money.fromDouble(1.005, CurrencyCode.of("EUR"))
     val notANumber = refusal { Money.fromDouble(Double.NaN, CurrencyCode.of("EUR")) }
+
     println("Amounts are exact minor units in their currency:")
     printTable(
         ValueRow.HEADERS,
@@ -109,6 +111,7 @@ internal fun ratios() {
     val rate = ExchangeRate.parse("4.97650")
     // 0.30000000000000004 as a double, which rounds to two decimal places.
     val sum = Percentage.fromDouble(0.1 + 0.2)
+
     println("Percentages, parts, and rates are exact decimals:")
     printTable(
         ValueRow.HEADERS,
@@ -137,6 +140,7 @@ internal fun quantities(people: People) {
     val olives = ExpenseItem("Olives", eur("1.00"), Split.Equal(listOf(people.ana)), Quantity.parse("0.335"))
     val fiveDecimals = refusal { Quantity.parse("0.00005") }
     val zero = refusal { Quantity.parse("0") }
+
     println("Quantities have four decimal places; line totals round half away from zero:")
     printTable(
         ValueRow.HEADERS,
@@ -169,6 +173,7 @@ internal fun datesAndIdentifiers(
     val tabbed = refusal { group.memberBlocking(MemberId("a\tb")) }
     val tooLong = refusal { group.memberBlocking(MemberId("a".repeat(65))) }
     val language = Language.parse("pt-pt")
+
     println("Dates, times, identifiers, and language tags read and print the ISO forms:")
     printTable(
         ValueRow.HEADERS,

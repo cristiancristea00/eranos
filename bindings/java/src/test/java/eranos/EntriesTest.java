@@ -23,7 +23,7 @@ import java.util.Optional;
  * The expenses, members, categories, and transfers, and the splits, costs, items, discounts, and
  * tips they hold.
  */
-class EntriesTest {
+final class EntriesTest {
     /** A line's totals: before its discount, the discount's amount, and the line total. */
     private record LineTotals(Money beforeDiscount, Money discount, Money lineTotal) {}
 
@@ -31,7 +31,7 @@ class EntriesTest {
     private record Refusal(Discount discount, ExpenseFailure failure) {}
 
     /** The totals of {@code item}, as the library computes them. */
-    private static LineTotals lineTotals(ExpenseItem item) throws EranosException {
+    private static LineTotals lineTotals(final ExpenseItem item) throws EranosException {
         return new LineTotals(
                 item.lineTotalBeforeDiscount(), item.discountAmount(), item.lineTotal());
     }
@@ -40,9 +40,9 @@ class EntriesTest {
      * A taxi in lei, itemised, paid by percentages, with a fixed tip shared equally: with {@link
      * #dinner}, every kind of cost, split, and tip.
      */
-    private static Expense taxi(Flat flat) throws EranosException {
-        CurrencyCode lei = CurrencyCode.of("RON");
-        ExpenseItem fare =
+    private static Expense taxi(final Flat flat) throws EranosException {
+        final CurrencyCode lei = CurrencyCode.of("RON");
+        final ExpenseItem fare =
                 ExpenseItem.builder(
                                 "Fare",
                                 new Money(2_500, lei),
@@ -52,6 +52,7 @@ class EntriesTest {
                                                 new MemberParts(flat.bob, Parts.ofHundredths(50)))))
                         .quantity(Quantity.ofWhole(2))
                         .build();
+
         return Expense.builder(
                         "Taxi",
                         new Cost.Converted(new Money(5_000, lei), ExchangeRate.parse("0.2")),
@@ -61,7 +62,7 @@ class EntriesTest {
                                                 flat.ana, Percentage.ofBasisPoints(10_000)))),
                         new ExpenseSplit.Itemised(List.of(fare)),
                         flat.day)
-                .tip(new TipRule(new TipValue.Fixed(new Money(500, lei)), TipDistribution.EQUAL))
+                .tip(new TipRule(new TipValue.Fixed(new Money(500, lei)), TipDistribution.Equal))
                 .time(TimeOfDay.of(9, 5))
                 .category(flat.food)
                 .note("To the airport")
@@ -72,7 +73,7 @@ class EntriesTest {
      * A dinner in euros, split equally, paid by amounts, with a percentage tip: with {@link #taxi},
      * every kind of cost, split, and tip.
      */
-    private static Expense dinner(Flat flat) throws EranosException {
+    private static Expense dinner(final Flat flat) throws EranosException {
         return Expense.builder(
                         "Dinner",
                         new Cost.Local(flat.euros(3_000)),
@@ -89,12 +90,15 @@ class EntriesTest {
      */
     @Test
     void everyKindOfExpenseConvertsAndStoresWhole() throws EranosException {
-        Flat flat = new Flat();
-        for (Expense expense : List.of(taxi(flat), dinner(flat))) {
+        final Flat flat = new Flat();
+
+        for (final Expense expense : List.of(taxi(flat), dinner(flat))) {
             assertEquals(expense, Expense.converted(expense.generated()));
-            ExpenseId id = flat.group.addExpense(expense);
+
+            final ExpenseId id = flat.group.addExpense(expense);
             assertEquals(expense.id(), id);
-            Expense stored = flat.group.expense(id).orElseThrow();
+
+            final Expense stored = flat.group.expense(id).orElseThrow();
             assertEquals(id, stored.id());
             assertEquals(expense.name(), stored.name());
             assertEquals(expense.cost(), stored.cost());
@@ -108,14 +112,16 @@ class EntriesTest {
             assertValue(
                     stored, stored.toBuilder().build(), stored.toBuilder().name("Lunch").build());
         }
-        Expense plain = flat.expense("Lunch", flat.ana, List.of(flat.bob));
-        Expense edited =
+
+        final Expense plain = flat.expense("Lunch", flat.ana, List.of(flat.bob));
+        final Expense edited =
                 plain.toBuilder()
                         .cost(new Cost.Local(flat.euros(1)))
                         .payers(new Split.Equal(List.of(flat.bob)))
                         .split(new ExpenseSplit.Whole(new Split.Equal(List.of(flat.ana))))
                         .date(CalendarDate.of(2026, 9, 24))
                         .build();
+
         assertEquals(new Cost.Local(flat.euros(1)), edited.cost());
         assertEquals(CalendarDate.of(2026, 9, 24), edited.date());
     }
@@ -128,15 +134,18 @@ class EntriesTest {
      */
     @Test
     void anExpenseStartsWithoutATipInTheBuiltInCategoryAndReadsBackSo() throws EranosException {
-        Flat flat = new Flat();
-        Expense plain = flat.expense("Lunch", flat.ana, List.of(flat.bob));
+        final Flat flat = new Flat();
+        final Expense plain = flat.expense("Lunch", flat.ana, List.of(flat.bob));
+
         assertEquals(TipRule.NONE, plain.tip());
         assertEquals(CategoryId.UNCATEGORISED, plain.category());
-        Expense stored = flat.group.expense(flat.group.addExpense(plain)).orElseThrow();
+
+        final Expense stored = flat.group.expense(flat.group.addExpense(plain)).orElseThrow();
         assertEquals(TipRule.NONE, stored.tip());
         assertEquals(CategoryId.UNCATEGORISED, stored.category());
         assertEquals(flat.euros(0), stored.tipAmount());
-        Expense.Builder builder = plain.toBuilder();
+
+        final Expense.Builder builder = plain.toBuilder();
         assertThrows(NullPointerException.class, () -> builder.tip(null));
         assertThrows(NullPointerException.class, () -> builder.category(null));
         assertEquals(plain, builder.build());
@@ -149,19 +158,23 @@ class EntriesTest {
      */
     @Test
     void aZeroTipReadsBackAsTheGroupHoldsIt() throws EranosException {
-        Flat flat = new Flat();
-        Percentage zero = Percentage.ofBasisPoints(0);
-        Expense proportional =
+        final Flat flat = new Flat();
+        final Percentage zero = Percentage.ofBasisPoints(0);
+        final Expense proportional =
                 flat.expense("Lunch", flat.ana, List.of(flat.bob)).toBuilder()
                         .tip(new TipRule(new TipValue.Percentage(zero)))
                         .build();
+
         assertEquals(
                 TipRule.NONE,
                 flat.group.expense(flat.group.addExpense(proportional)).orElseThrow().tip());
-        TipRule equal = new TipRule(new TipValue.Percentage(zero), TipDistribution.EQUAL);
-        Expense shared =
+
+        final TipRule equal = new TipRule(new TipValue.Percentage(zero), TipDistribution.Equal);
+        final Expense shared =
                 flat.expense("Lunch", flat.ana, List.of(flat.bob)).toBuilder().tip(equal).build();
-        TipRule stored = flat.group.expense(flat.group.addExpense(shared)).orElseThrow().tip();
+        final TipRule stored =
+                flat.group.expense(flat.group.addExpense(shared)).orElseThrow().tip();
+
         assertEquals(equal, stored);
         assertNotEquals(TipRule.NONE, stored);
     }
@@ -172,21 +185,24 @@ class EntriesTest {
      */
     @Test
     void anExpenseTellsItsTipTotalAndMembers() throws EranosException {
-        Flat flat = new Flat();
-        CurrencyCode lei = CurrencyCode.of("RON");
-        Expense taxi = taxi(flat);
+        final Flat flat = new Flat();
+        final CurrencyCode lei = CurrencyCode.of("RON");
+        final Expense taxi = taxi(flat);
+
         assertEquals(new Money(500, lei), taxi.tipAmount());
         assertEquals(new Money(5_500, lei), taxi.total());
         assertEquals(List.of(flat.ana, flat.bob), taxi.members());
         assertEquals(flat.euros(300), dinner(flat).tipAmount());
-        Expense unreadable =
+
+        final Expense unreadable =
                 taxi.toBuilder().payers(new Split.Equal(List.of(new MemberId(" nobody")))).build();
         assertThrows(EranosException.Id.class, unreadable::members);
         assertEquals(
                 List.of(flat.ana, flat.bob),
                 new ExpenseSplit.Whole(new Split.Equal(List.of(flat.bob, flat.ana, flat.bob)))
                         .participants());
-        ExpenseSplit unknown =
+
+        final ExpenseSplit unknown =
                 new ExpenseSplit.Whole(new Split.Equal(List.of(new MemberId(" nobody"))));
         assertThrows(EranosException.Id.class, unknown::participants);
         assertThrows(
@@ -204,9 +220,10 @@ class EntriesTest {
                                 .build()
                                 .total());
         assertEquals(
-                List.of(TipDistribution.PROPORTIONAL, TipDistribution.EQUAL),
+                List.of(TipDistribution.Proportional, TipDistribution.Equal),
                 List.of(TipDistribution.values()));
-        for (TipDistribution distribution : TipDistribution.values()) {
+
+        for (final TipDistribution distribution : TipDistribution.values()) {
             assertEquals(distribution, TipDistribution.converted(distribution.generated()));
         }
     }
@@ -221,12 +238,13 @@ class EntriesTest {
      */
     @Test
     void anItemTellsItsLineTotalAsTheLibraryComputesIt() throws EranosException {
-        Flat flat = new Flat();
-        Split ana = new Split.Equal(List.of(flat.ana));
-        ExpenseItem olives =
+        final Flat flat = new Flat();
+        final Split ana = new Split.Equal(List.of(flat.ana));
+        final ExpenseItem olives =
                 ExpenseItem.builder("Olives", flat.euros(100), ana)
                         .quantity(Quantity.parse("0.335"))
                         .build();
+
         assertEquals(
                 flat.euros(1_470),
                 ExpenseItem.builder("Cheese", flat.euros(4_200), ana)
@@ -239,16 +257,19 @@ class EntriesTest {
                         .quantity(Quantity.ofWhole(2))
                         .build()
                         .lineTotal());
+
         // A ten-thousandth of a cent rounds to zero: a free line.
-        ExpenseItem free =
+        final ExpenseItem free =
                 ExpenseItem.builder("Olives", flat.euros(100), ana)
                         .quantity(Quantity.ofTenThousandths(1))
                         .build();
         assertEquals(flat.euros(0), free.lineTotal());
-        for (ExpenseItem item : List.of(olives, free)) {
+
+        for (final ExpenseItem item : List.of(olives, free)) {
             assertEquals(item, ExpenseItem.converted(item.generated()));
         }
-        Expense weighed =
+
+        final Expense weighed =
                 Expense.builder(
                                 "Olives",
                                 new Cost.Local(flat.euros(34)),
@@ -258,7 +279,7 @@ class EntriesTest {
                         .build();
         assertEquals(weighed, flat.group.expense(flat.group.addExpense(weighed)).orElseThrow());
 
-        EranosException.Expense unpaid =
+        final EranosException.Expense unpaid =
                 assertThrows(
                         EranosException.Expense.class,
                         () ->
@@ -275,7 +296,8 @@ class EntriesTest {
         assertEquals(
                 new ExpenseFailure.AmountsDoNotAddUp(flat.euros(0), flat.euros(1)),
                 unpaid.failure());
-        EranosException.Expense overflow =
+
+        final EranosException.Expense overflow =
                 assertThrows(
                         EranosException.Expense.class,
                         () ->
@@ -284,19 +306,24 @@ class EntriesTest {
                                         .build()
                                         .lineTotal());
         assertEquals(new ExpenseFailure.Overflow(), overflow.failure());
-        EranosException.Expense unnamed =
+
+        final EranosException.Expense unnamed =
                 assertThrows(
                         EranosException.Expense.class,
                         () -> ExpenseItem.builder(" ", flat.euros(100), ana).build().lineTotal());
         assertEquals(new ExpenseFailure.EmptyItemName(), unnamed.failure());
-        ExpenseItem.Builder builder = olives.toBuilder();
+
+        final ExpenseItem.Builder builder = olives.toBuilder();
         assertThrows(NullPointerException.class, () -> builder.name(null));
         assertThrows(NullPointerException.class, () -> builder.unitPrice(null));
         assertThrows(NullPointerException.class, () -> builder.split(null));
         assertThrows(NullPointerException.class, () -> builder.quantity(null));
         assertEquals(olives, builder.build());
-        Split bob = new Split.Equal(List.of(flat.bob));
-        ExpenseItem cheese = builder.name("Cheese").unitPrice(flat.euros(4_200)).split(bob).build();
+
+        final Split bob = new Split.Equal(List.of(flat.bob));
+        final ExpenseItem cheese =
+                builder.name("Cheese").unitPrice(flat.euros(4_200)).split(bob).build();
+
         assertEquals("Cheese", cheese.name());
         assertEquals(flat.euros(4_200), cheese.unitPrice());
         assertEquals(bob, cheese.split());
@@ -313,32 +340,37 @@ class EntriesTest {
      */
     @Test
     void aDiscountComesOffTheLineOrEachUnitAsTheLibraryTakesIt() throws EranosException {
-        Flat flat = new Flat();
-        Split ana = new Split.Equal(List.of(flat.ana));
-        ExpenseItem.Builder soups =
+        final Flat flat = new Flat();
+        final Split ana = new Split.Equal(List.of(flat.ana));
+        final ExpenseItem.Builder soups =
                 ExpenseItem.builder("Soup", flat.euros(333), ana).quantity(Quantity.ofWhole(3));
-        DiscountValue half = new DiscountValue.Percentage(Percentage.ofBasisPoints(5_000));
+        final DiscountValue half = new DiscountValue.Percentage(Percentage.ofBasisPoints(5_000));
+
         assertEquals(
                 new LineTotals(flat.euros(999), flat.euros(501), flat.euros(498)),
-                lineTotals(soups.discount(new Discount(half, DiscountScope.UNIT)).build()));
+                lineTotals(soups.discount(new Discount(half, DiscountScope.Unit)).build()));
         assertEquals(
                 new LineTotals(flat.euros(999), flat.euros(500), flat.euros(499)),
                 lineTotals(soups.discount(new Discount(half)).build()));
-        ExpenseItem.Builder lemonades =
+
+        final ExpenseItem.Builder lemonades =
                 ExpenseItem.builder("Lemonade", flat.euros(300), ana).quantity(Quantity.ofWhole(3));
-        DiscountValue oneEuro = new DiscountValue.Fixed(flat.euros(100));
+        final DiscountValue oneEuro = new DiscountValue.Fixed(flat.euros(100));
+
         assertEquals(
                 new LineTotals(flat.euros(900), flat.euros(300), flat.euros(600)),
-                lineTotals(lemonades.discount(new Discount(oneEuro, DiscountScope.UNIT)).build()));
+                lineTotals(lemonades.discount(new Discount(oneEuro, DiscountScope.Unit)).build()));
         assertEquals(
                 new LineTotals(flat.euros(900), flat.euros(100), flat.euros(800)),
                 lineTotals(lemonades.discount(new Discount(oneEuro)).build()));
         assertEquals(
                 new LineTotals(flat.euros(900), flat.euros(0), flat.euros(900)),
                 lineTotals(lemonades.discount(null).build()));
+
         // The whole price, as a percentage or as a fixed amount, makes a free line.
-        ExpenseItem.Builder dessert = ExpenseItem.builder("Papanași", flat.euros(900), ana);
-        for (DiscountValue whole :
+        final ExpenseItem.Builder dessert = ExpenseItem.builder("Papanași", flat.euros(900), ana);
+
+        for (final DiscountValue whole :
                 List.of(
                         new DiscountValue.Percentage(Percentage.ofBasisPoints(10_000)),
                         new DiscountValue.Fixed(flat.euros(900)))) {
@@ -356,12 +388,12 @@ class EntriesTest {
      */
     @Test
     void aDiscountTheLineCannotTakeIsRefused() throws EranosException {
-        Flat flat = new Flat();
-        CurrencyCode lei = CurrencyCode.of("RON");
-        ExpenseItem.Builder lemonades =
+        final Flat flat = new Flat();
+        final CurrencyCode lei = CurrencyCode.of("RON");
+        final ExpenseItem.Builder lemonades =
                 ExpenseItem.builder("Lemonade", flat.euros(300), new Split.Equal(List.of(flat.ana)))
                         .quantity(Quantity.ofWhole(3));
-        List<Refusal> refusals =
+        final List<Refusal> refusals =
                 List.of(
                         new Refusal(
                                 new Discount(new DiscountValue.Fixed(flat.euros(-100))),
@@ -377,17 +409,19 @@ class EntriesTest {
                         new Refusal(
                                 new Discount(
                                         new DiscountValue.Fixed(flat.euros(301)),
-                                        DiscountScope.UNIT),
+                                        DiscountScope.Unit),
                                 new ExpenseFailure.DiscountAbovePrice()),
                         new Refusal(
                                 new Discount(new DiscountValue.Fixed(new Money(100, lei))),
                                 new ExpenseFailure.CurrencyMismatch(flat.euro, lei)));
-        for (Refusal refusal : refusals) {
-            ExpenseItem item = lemonades.discount(refusal.discount()).build();
-            for (Executable total :
+
+        for (final Refusal refusal : refusals) {
+            final ExpenseItem item = lemonades.discount(refusal.discount()).build();
+
+            for (final Executable total :
                     List.<Executable>of(
                             item::lineTotalBeforeDiscount, item::discountAmount, item::lineTotal)) {
-                EranosException.Expense refused =
+                final EranosException.Expense refused =
                         assertThrows(EranosException.Expense.class, total);
                 assertEquals(refusal.failure(), refused.failure());
             }
@@ -403,29 +437,35 @@ class EntriesTest {
      */
     @Test
     void aDiscountConvertsAndStoresWhole() throws EranosException {
-        Flat flat = new Flat();
+        final Flat flat = new Flat();
         assertEquals(
-                List.of(DiscountScope.LINE, DiscountScope.UNIT), List.of(DiscountScope.values()));
-        for (DiscountScope scope : DiscountScope.values()) {
+                List.of(DiscountScope.Line, DiscountScope.Unit), List.of(DiscountScope.values()));
+
+        for (final DiscountScope scope : DiscountScope.values()) {
             assertEquals(scope, DiscountScope.converted(scope.generated()));
         }
-        DiscountValue tenPerCent = new DiscountValue.Percentage(Percentage.ofBasisPoints(1_000));
-        DiscountValue oneEuro = new DiscountValue.Fixed(flat.euros(100));
-        for (DiscountValue value : List.of(tenPerCent, oneEuro)) {
+
+        final DiscountValue tenPerCent =
+                new DiscountValue.Percentage(Percentage.ofBasisPoints(1_000));
+        final DiscountValue oneEuro = new DiscountValue.Fixed(flat.euros(100));
+
+        for (final DiscountValue value : List.of(tenPerCent, oneEuro)) {
             assertEquals(value, Conversions.converted(Conversions.generated(value)));
-            assertEquals(new Discount(value, DiscountScope.LINE), new Discount(value));
-            for (DiscountScope scope : DiscountScope.values()) {
-                Discount discount = new Discount(value, scope);
+            assertEquals(new Discount(value, DiscountScope.Line), new Discount(value));
+
+            for (final DiscountScope scope : DiscountScope.values()) {
+                final Discount discount = new Discount(value, scope);
                 assertEquals(discount, Discount.converted(discount.generated()));
             }
         }
+
         assertThrows(NullPointerException.class, () -> new Discount(null));
         assertThrows(NullPointerException.class, () -> new Discount(oneEuro, null));
         assertThrows(NullPointerException.class, () -> new DiscountValue.Percentage(null));
         assertThrows(NullPointerException.class, () -> new DiscountValue.Fixed(null));
 
-        Discount offEach = new Discount(oneEuro, DiscountScope.UNIT);
-        ExpenseItem lemonades =
+        final Discount offEach = new Discount(oneEuro, DiscountScope.Unit);
+        final ExpenseItem lemonades =
                 ExpenseItem.builder(
                                 "Lemonade",
                                 flat.euros(300),
@@ -433,16 +473,19 @@ class EntriesTest {
                         .quantity(Quantity.ofWhole(3))
                         .discount(offEach)
                         .build();
+
         assertEquals(Optional.of(offEach), lemonades.discount());
-        ExpenseItem undiscounted = lemonades.toBuilder().discount(null).build();
+
+        final ExpenseItem undiscounted = lemonades.toBuilder().discount(null).build();
         assertEquals(Optional.empty(), undiscounted.discount());
         assertValue(lemonades, lemonades.toBuilder().build(), undiscounted);
         assertEquals(lemonades, ExpenseItem.converted(lemonades.generated()));
-        ExpenseItem wine =
+
+        final ExpenseItem wine =
                 ExpenseItem.builder("Wine", flat.euros(1_000), new Split.Equal(List.of(flat.ana)))
                         .discount(new Discount(tenPerCent))
                         .build();
-        ExpenseItem dessert =
+        final ExpenseItem dessert =
                 ExpenseItem.builder("Papanași", flat.euros(900), new Split.Equal(List.of(flat.bob)))
                         .discount(
                                 new Discount(
@@ -450,7 +493,7 @@ class EntriesTest {
                                                 Percentage.ofBasisPoints(10_000))))
                         .build();
         // 6.00 for the lemonades, 9.00 for the wine, and nothing for the dessert.
-        Expense drinks =
+        final Expense drinks =
                 Expense.builder(
                                 "Drinks",
                                 new Cost.Local(flat.euros(1_500)),
@@ -458,7 +501,8 @@ class EntriesTest {
                                 new ExpenseSplit.Itemised(List.of(lemonades, wine, dessert)),
                                 flat.day)
                         .build();
-        ExpenseId id = flat.group.addExpense(drinks);
+        final ExpenseId id = flat.group.addExpense(drinks);
+
         assertEquals(drinks, flat.group.expense(id).orElseThrow());
         assertEquals(
                 List.of(
@@ -472,8 +516,8 @@ class EntriesTest {
      */
     @Test
     void splitsCostsAndTipsConvertWhole() throws EranosException {
-        Flat flat = new Flat();
-        List<Split> splits =
+        final Flat flat = new Flat();
+        final List<Split> splits =
                 List.of(
                         new Split.Equal(List.of(flat.bob, flat.ana)),
                         new Split.Parts(List.of(new MemberParts(flat.bob, Parts.ofHundredths(1)))),
@@ -482,6 +526,7 @@ class EntriesTest {
                                         new MemberPercentage(
                                                 flat.ana, Percentage.ofBasisPoints(1)))),
                         new Split.Amounts(List.of(new MemberAmount(flat.bob, flat.euros(1)))));
+
         assertEquals(
                 List.of(
                         List.of(flat.bob, flat.ana),
@@ -489,31 +534,37 @@ class EntriesTest {
                         List.of(flat.ana),
                         List.of(flat.bob)),
                 splits.stream().map(Split::members).toList());
-        for (Split split : splits) {
+
+        for (final Split split : splits) {
             assertEquals(split, Conversions.converted(Conversions.generated(split)));
         }
-        List<Cost> costs =
+
+        final List<Cost> costs =
                 List.of(
                         new Cost.Local(flat.euros(2)),
                         new Cost.Converted(flat.euros(1), ExchangeRate.parse("0.2")));
-        for (Cost cost : costs) {
+
+        for (final Cost cost : costs) {
             assertEquals(cost, Conversions.converted(Conversions.generated(cost)));
         }
+
         assertEquals(
                 List.of(flat.euros(2), flat.euros(1)), costs.stream().map(Cost::amount).toList());
-        for (TipValue value :
+
+        for (final TipValue value :
                 List.<TipValue>of(
                         new TipValue.Percentage(Percentage.ofBasisPoints(1)),
                         new TipValue.Fixed(flat.euros(1)))) {
             assertEquals(value, Conversions.converted(Conversions.generated(value)));
         }
-        ExpenseItem bread =
+
+        final ExpenseItem bread =
                 ExpenseItem.builder("Bread", flat.euros(1), new Split.Equal(List.of(flat.bob)))
                         .build();
         assertEquals(Quantity.ONE, bread.quantity());
         assertEquals(Optional.empty(), bread.discount());
         assertEquals(
-                TipDistribution.PROPORTIONAL,
+                TipDistribution.Proportional,
                 new TipRule(new TipValue.Fixed(flat.euros(1))).distribution());
     }
 
@@ -523,8 +574,8 @@ class EntriesTest {
      */
     @Test
     void membersAndTransfersConvertAndStoreWhole() throws EranosException {
-        Flat flat = new Flat();
-        List<PaymentAccount> accounts =
+        final Flat flat = new Flat();
+        final List<PaymentAccount> accounts =
                 List.of(
                         new PaymentAccount(
                                 "Main account",
@@ -533,17 +584,20 @@ class EntriesTest {
                         new PaymentAccount(
                                 "Payment app",
                                 new PaymentAccountDetails.Username(Username.parse("carol.pays"))));
-        Member carol =
+        final Member carol =
                 Member.builder("Carol")
                         .lastName("Popa")
                         .email(Email.parse("carol@example.com"))
                         .phone(PhoneNumber.parse("+40712345678"))
                         .accounts(accounts)
                         .build();
+
         assertEquals(carol, Member.converted(carol.generated()));
-        MemberId id = flat.group.addMember(carol);
+
+        final MemberId id = flat.group.addMember(carol);
         assertEquals(carol.id(), id);
-        Member stored = flat.group.member(id).orElseThrow();
+
+        final Member stored = flat.group.member(id).orElseThrow();
         assertEquals(id, stored.id());
         assertEquals(carol.lastName(), stored.lastName());
         assertEquals(carol.email(), stored.email());
@@ -553,14 +607,15 @@ class EntriesTest {
                 stored,
                 stored.toBuilder().build(),
                 stored.toBuilder().firstName("Caroline").build());
-        Member plain = stored.toBuilder().lastName(null).email(null).phone(null).build();
+
+        final Member plain = stored.toBuilder().lastName(null).email(null).phone(null).build();
         assertEquals(Optional.empty(), plain.lastName());
         assertEquals(Optional.empty(), plain.email());
         assertEquals(Optional.empty(), plain.phone());
         assertEquals(List.of(), Member.builder("Dan").build().accounts());
 
-        CurrencyCode lei = CurrencyCode.of("RON");
-        Transfer cash =
+        final CurrencyCode lei = CurrencyCode.of("RON");
+        final Transfer cash =
                 Transfer.builder(
                                 flat.bob,
                                 flat.ana,
@@ -570,10 +625,13 @@ class EntriesTest {
                         .time(TimeOfDay.of(10, 0))
                         .note("Cash")
                         .build();
+
         assertEquals(cash, Transfer.converted(cash.generated()));
-        TransferId payment = flat.group.addTransfer(cash);
+
+        final TransferId payment = flat.group.addTransfer(cash);
         assertEquals(cash.id(), payment);
-        Transfer storedCash = flat.group.transfer(payment).orElseThrow();
+
+        final Transfer storedCash = flat.group.transfer(payment).orElseThrow();
         assertEquals(payment, storedCash.id());
         assertEquals(cash.sender(), storedCash.sender());
         assertEquals(cash.receiver(), storedCash.receiver());
@@ -586,7 +644,8 @@ class EntriesTest {
                 storedCash,
                 storedCash.toBuilder().build(),
                 storedCash.toBuilder().note(null).build());
-        Transfer back =
+
+        final Transfer back =
                 storedCash.toBuilder()
                         .sender(flat.ana)
                         .receiver(flat.bob)
@@ -597,19 +656,22 @@ class EntriesTest {
         assertEquals(flat.ana, back.sender());
         assertEquals(flat.bob, back.receiver());
 
-        Category travel = new Category("Travel");
+        final Category travel = new Category("Travel");
         assertEquals(travel, Category.converted(travel.generated()));
-        CategoryId trip = flat.group.addCategory(travel);
+
+        final CategoryId trip = flat.group.addCategory(travel);
         assertEquals(travel.id(), trip);
-        Category storedTravel = flat.group.category(trip).orElseThrow();
+
+        final Category storedTravel = flat.group.category(trip).orElseThrow();
         assertEquals(trip, storedTravel.id());
         assertValue(storedTravel, storedTravel.renamed("Travel"), storedTravel.renamed("Trips"));
 
-        EranosException.ExpenseGroup again =
+        final EranosException.ExpenseGroup again =
                 assertThrows(
                         EranosException.ExpenseGroup.class, () -> flat.group.addMember(stored));
         assertEquals(new ExpenseGroupFailure.DuplicateMember(id), again.failure());
-        for (PaymentAccount account : accounts) {
+
+        for (final PaymentAccount account : accounts) {
             assertEquals(
                     account.details(),
                     Conversions.converted(Conversions.generated(account.details())));
@@ -623,21 +685,23 @@ class EntriesTest {
      */
     @Test
     void absentOrBlankTextReadsBackAbsent() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
-        Expense lunch =
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
+        final Expense lunch =
                 flat.expense("Lunch", flat.ana, List.of(flat.bob)).toBuilder()
                         .note(" A birthday\n")
                         .build();
-        Member carol = Member.builder("Carol").lastName(" Popa ").build();
-        Transfer cash =
+        final Member carol = Member.builder("Carol").lastName(" Popa ").build();
+        final Transfer cash =
                 Transfer.builder(flat.bob, flat.ana, new Cost.Local(flat.euros(100)), flat.day)
                         .note(" Cash\n")
                         .build();
+
         group.addExpense(lunch);
         group.addMember(carol);
         group.addTransfer(cash);
-        for (String absent : Arrays.asList(null, " ")) {
+
+        for (final String absent : Arrays.asList(null, " ")) {
             group.replaceExpense(lunch);
             group.replaceMember(carol);
             group.replaceTransfer(cash);
@@ -652,13 +716,13 @@ class EntriesTest {
             assertEquals(Optional.empty(), group.member(carol.id()).orElseThrow().lastName());
             assertEquals(Optional.empty(), group.transfer(cash.id()).orElseThrow().note());
 
-            ExpenseId snack =
+            final ExpenseId snack =
                     group.addExpense(
                             flat.expense("Snack", flat.bob, List.of(flat.ana)).toBuilder()
                                     .note(absent)
                                     .build());
-            MemberId dan = group.addMember(Member.builder("Dan").lastName(absent).build());
-            TransferId change =
+            final MemberId dan = group.addMember(Member.builder("Dan").lastName(absent).build());
+            final TransferId change =
                     group.addTransfer(
                             Transfer.builder(
                                             flat.ana,
@@ -667,6 +731,7 @@ class EntriesTest {
                                             flat.day)
                                     .note(absent)
                                     .build());
+
             assertEquals(Optional.empty(), group.expense(snack).orElseThrow().note());
             assertEquals(Optional.empty(), group.member(dan).orElseThrow().lastName());
             assertEquals(Optional.empty(), group.transfer(change).orElseThrow().note());
@@ -681,49 +746,58 @@ class EntriesTest {
      */
     @Test
     void anEntryKeepsTheIdentifierItIsMadeWith() throws EranosException {
-        Flat flat = new Flat();
-        ExpenseGroup group = flat.group;
+        final Flat flat = new Flat();
+        final ExpenseGroup group = flat.group;
 
-        MemberId carol = MemberId.parse("carol");
-        Member member = Member.builder(carol, "Carol").build();
+        final MemberId carol = MemberId.parse("carol");
+        final Member member = Member.builder(carol, "Carol").build();
+
         assertEquals(carol, group.addMember(member));
         assertEquals(carol, group.member(carol).orElseThrow().toBuilder().build().id());
-        EranosException.ExpenseGroup memberAgain =
+
+        final EranosException.ExpenseGroup memberAgain =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.addMember(Member.builder(carol, "Caroline").build()));
         assertEquals(new ExpenseGroupFailure.DuplicateMember(carol), memberAgain.failure());
-        Member generated = Member.builder("Carol").build();
+
+        final Member generated = Member.builder("Carol").build();
         assertNotEquals(carol, generated.id());
         assertNotEquals(generated.id(), Member.builder("Carol").build().id());
         assertEquals(generated.id(), group.addMember(generated));
-        MemberId dan = MemberId.parse("dan");
-        Member unknownMember = member.toBuilder().id(dan).build();
+
+        final MemberId dan = MemberId.parse("dan");
+        final Member unknownMember = member.toBuilder().id(dan).build();
+
         assertEquals(dan, unknownMember.id());
-        EranosException.ExpenseGroup memberUnknown =
+
+        final EranosException.ExpenseGroup memberUnknown =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.replaceMember(unknownMember));
         assertEquals(new ExpenseGroupFailure.UnknownMember(dan), memberUnknown.failure());
 
-        CategoryId travel = CategoryId.parse("travel");
+        final CategoryId travel = CategoryId.parse("travel");
         assertEquals(travel, group.addCategory(new Category(travel, "Travel")));
         assertEquals(travel, group.category(travel).orElseThrow().id());
-        EranosException.ExpenseGroup categoryAgain =
+
+        final EranosException.ExpenseGroup categoryAgain =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.addCategory(new Category(travel, "Trips")));
         assertEquals(new ExpenseGroupFailure.DuplicateCategory(travel), categoryAgain.failure());
         assertNotEquals(new Category("Trips").id(), new Category("Trips").id());
-        CategoryId trips = CategoryId.parse("trips");
-        EranosException.ExpenseGroup categoryUnknown =
+
+        final CategoryId trips = CategoryId.parse("trips");
+        final EranosException.ExpenseGroup categoryUnknown =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.replaceCategory(new Category(trips, "Trips")));
+
         assertEquals(new ExpenseGroupFailure.UnknownCategory(trips), categoryUnknown.failure());
 
-        ExpenseId lunch = ExpenseId.parse("lunch");
-        Expense expense =
+        final ExpenseId lunch = ExpenseId.parse("lunch");
+        final Expense expense =
                 Expense.builder(
                                 lunch,
                                 "Lunch",
@@ -732,46 +806,58 @@ class EntriesTest {
                                 new ExpenseSplit.Whole(new Split.Equal(List.of(flat.bob))),
                                 flat.day)
                         .build();
+
         assertEquals(lunch, group.addExpense(expense));
         assertEquals(lunch, group.expense(lunch).orElseThrow().id());
-        EranosException.ExpenseGroup expenseAgain =
+
+        final EranosException.ExpenseGroup expenseAgain =
                 assertThrows(EranosException.ExpenseGroup.class, () -> group.addExpense(expense));
         assertEquals(new ExpenseGroupFailure.DuplicateExpense(lunch), expenseAgain.failure());
         assertNotEquals(
                 flat.expense("Lunch", flat.ana, List.of(flat.bob)).id(),
                 flat.expense("Lunch", flat.ana, List.of(flat.bob)).id());
-        ExpenseId brunch = ExpenseId.parse("brunch");
-        Expense unknownExpense = expense.toBuilder().id(brunch).build();
+
+        final ExpenseId brunch = ExpenseId.parse("brunch");
+        final Expense unknownExpense = expense.toBuilder().id(brunch).build();
+
         assertEquals(brunch, unknownExpense.id());
-        EranosException.ExpenseGroup expenseUnknown =
+
+        final EranosException.ExpenseGroup expenseUnknown =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.replaceExpense(unknownExpense));
         assertEquals(new ExpenseGroupFailure.UnknownExpense(brunch), expenseUnknown.failure());
 
-        TransferId cash = TransferId.parse("cash");
-        Cost hundred = new Cost.Local(flat.euros(100));
-        Transfer transfer = Transfer.builder(cash, flat.bob, flat.ana, hundred, flat.day).build();
+        final TransferId cash = TransferId.parse("cash");
+        final Cost hundred = new Cost.Local(flat.euros(100));
+        final Transfer transfer =
+                Transfer.builder(cash, flat.bob, flat.ana, hundred, flat.day).build();
+
         assertEquals(cash, group.addTransfer(transfer));
         assertEquals(cash, group.transfer(cash).orElseThrow().id());
-        EranosException.ExpenseGroup transferAgain =
+
+        final EranosException.ExpenseGroup transferAgain =
                 assertThrows(EranosException.ExpenseGroup.class, () -> group.addTransfer(transfer));
         assertEquals(new ExpenseGroupFailure.DuplicateTransfer(cash), transferAgain.failure());
         assertNotEquals(
                 Transfer.builder(flat.bob, flat.ana, hundred, flat.day).build().id(),
                 Transfer.builder(flat.bob, flat.ana, hundred, flat.day).build().id());
-        TransferId card = TransferId.parse("card");
-        Transfer unknownTransfer = transfer.toBuilder().id(card).build();
+
+        final TransferId card = TransferId.parse("card");
+        final Transfer unknownTransfer = transfer.toBuilder().id(card).build();
+
         assertEquals(card, unknownTransfer.id());
-        EranosException.ExpenseGroup transferUnknown =
+
+        final EranosException.ExpenseGroup transferUnknown =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () -> group.replaceTransfer(unknownTransfer));
         assertEquals(new ExpenseGroupFailure.UnknownTransfer(card), transferUnknown.failure());
 
-        String json = group.save();
+        final String json = group.save();
         assertEquals(json, ExpenseGroup.load(json).save());
-        EranosException.Id refused =
+
+        final EranosException.Id refused =
                 assertThrows(
                         EranosException.Id.class,
                         () -> group.addMember(Member.builder(new MemberId(" x"), "Dan").build()));
@@ -784,11 +870,12 @@ class EntriesTest {
      */
     @Test
     void aNullIdentifierIsRefusedWhereItIsGiven() throws EranosException {
-        Flat flat = new Flat();
-        Cost cost = new Cost.Local(flat.euros(100));
-        Split payers = new Split.Equal(List.of(flat.ana));
-        ExpenseSplit split = new ExpenseSplit.Whole(payers);
-        for (Executable call :
+        final Flat flat = new Flat();
+        final Cost cost = new Cost.Local(flat.euros(100));
+        final Split payers = new Split.Equal(List.of(flat.ana));
+        final ExpenseSplit split = new ExpenseSplit.Whole(payers);
+
+        for (final Executable call :
                 List.<Executable>of(
                         () -> Member.builder(null, "Ana"),
                         () -> Member.builder("Ana").id(null),
@@ -799,7 +886,7 @@ class EntriesTest {
                         () -> Transfer.builder(flat.bob, flat.ana, cost, flat.day).id(null),
                         () -> ExpenseGroup.builder(null, "Flat", flat.euro),
                         () -> ExpenseGroup.builder("Flat", flat.euro).id(null))) {
-            NullPointerException refused = assertThrows(NullPointerException.class, call);
+            final NullPointerException refused = assertThrows(NullPointerException.class, call);
             assertEquals("id", refused.getMessage());
         }
     }
@@ -809,17 +896,18 @@ class EntriesTest {
      */
     @Test
     void anEntryKeepsTheListsItWasBuiltWith() throws EranosException {
-        Flat flat = new Flat();
-        List<MemberId> members = new ArrayList<>(List.of(flat.ana));
-        Split split = new Split.Equal(members);
-        List<PaymentAccount> accounts =
+        final Flat flat = new Flat();
+        final List<MemberId> members = new ArrayList<>(List.of(flat.ana));
+        final Split split = new Split.Equal(members);
+        final List<PaymentAccount> accounts =
                 new ArrayList<>(
                         List.of(
                                 new PaymentAccount(
                                         "Payment app",
                                         new PaymentAccountDetails.Username(
                                                 Username.parse("ana.pays")))));
-        Member member = Member.builder("Ana").accounts(accounts).build();
+        final Member member = Member.builder("Ana").accounts(accounts).build();
+
         members.add(flat.bob);
         accounts.clear();
         assertEquals(List.of(flat.ana), split.members());

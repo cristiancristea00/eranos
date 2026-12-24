@@ -26,7 +26,7 @@ public record CategoryTotal(CategoryId category, Money total) {
      * @param categoryTotal the generated value
      * @return the value
      */
-    static CategoryTotal converted(eranos.internal.CategoryTotal categoryTotal) {
+    static CategoryTotal converted(final eranos.internal.CategoryTotal categoryTotal) {
         return new CategoryTotal(
                 new CategoryId(categoryTotal.category()), Money.converted(categoryTotal.total()));
     }

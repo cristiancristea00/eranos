@@ -70,7 +70,7 @@ public final class Main {
         }
     }
 
-    private static Money eur(String text) throws EranosException {
+    private static Money eur(final String text) throws EranosException {
         return Money.parse(text, CurrencyCode.of("EUR"));
     }
 
@@ -78,16 +78,21 @@ public final class Main {
      * Prints how one expense divides: every involved member's rule, what they paid, and what they
      * consumed.
      */
-    private static void report(ExpenseGroup group, ExpenseId id, Map<MemberId, String> rules)
+    private static void report(
+            final ExpenseGroup group, final ExpenseId id, final Map<MemberId, String> rules)
             throws EranosException {
-        Optional<Expense> expense = group.expense(id);
-        Optional<ExpenseShares> shares = group.expenseShares(id);
+        final Optional<Expense> expense = group.expense(id);
+        final Optional<ExpenseShares> shares = group.expenseShares(id);
+
         if (expense.isEmpty() || shares.isEmpty()) {
             return;
         }
+
         System.out.printf("%s, %s:%n", expense.orElseThrow().name(), shares.orElseThrow().total());
-        List<ShareRow> rows = new ArrayList<>();
-        for (MemberShare share : shares.orElseThrow().members()) {
+
+        final List<ShareRow> rows = new ArrayList<>();
+
+        for (final MemberShare share : shares.orElseThrow().members()) {
             rows.add(
                     new ShareRow(
                             names(group, List.of(share.member())),
@@ -95,10 +100,12 @@ public final class Main {
                             share.paid(),
                             share.share()));
         }
+
         printTable(ShareRow.HEADERS, rows, 2);
     }
 
-    private static void equally(ExpenseGroup group, Family family) throws EranosException {
+    private static void equally(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("1. Equally");
         System.out.print(
                 """
@@ -106,7 +113,8 @@ public final class Main {
                 leftover cent; which member it is rotates from expense to expense, so over a trip
                 nobody always pays it.
                 """);
-        ExpenseId taxi =
+
+        final ExpenseId taxi =
                 group.addExpense(
                         Expense.builder(
                                         "Taxi",
@@ -123,14 +131,16 @@ public final class Main {
         report(group, taxi, family.thirds());
     }
 
-    private static void byPercentage(ExpenseGroup group, Family family) throws EranosException {
+    private static void byPercentage(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("2. By percentage");
         System.out.print(
                 """
                 Everyone pays a percentage of the amount; the percentages must add up to exactly
                 100 %. Mia's room is smaller, so she takes 20 %.
                 """);
-        ExpenseId rent =
+
+        final ExpenseId rent =
                 group.addExpense(
                         Expense.builder(
                                         "Flat",
@@ -153,14 +163,16 @@ public final class Main {
         report(group, rent, Map.of(family.ana(), "40%", family.bob(), "40%", family.mia(), "20%"));
     }
 
-    private static ExpenseId byParts(ExpenseGroup group, Family family) throws EranosException {
+    private static ExpenseId byParts(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("3. By parts");
         System.out.print(
                 """
                 Everyone pays in proportion to their parts. Mia, a child, counts as half an adult:
                 2.5 parts in total, so one part is 125.00 / 2.5 = 50.00.
                 """);
-        ExpenseId food =
+
+        final ExpenseId food =
                 group.addExpense(
                         Expense.builder(
                                         "Food",
@@ -184,17 +196,20 @@ public final class Main {
                 group,
                 food,
                 Map.of(family.ana(), "1 part", family.bob(), "1 part", family.mia(), "0.5 parts"));
+
         return food;
     }
 
-    private static void byAmounts(ExpenseGroup group, Family family) throws EranosException {
+    private static void byAmounts(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("4. By exact amounts");
         System.out.print(
                 """
                 Everyone pays a fixed amount, such as a ticket price; the amounts must add up to
                 exactly the expense amount.
                 """);
-        ExpenseId tickets =
+
+        final ExpenseId tickets =
                 group.addExpense(
                         Expense.builder(
                                         "Museum",
@@ -224,14 +239,16 @@ public final class Main {
                         "5.00 EUR"));
     }
 
-    private static void severalPayers(ExpenseGroup group, Family family) throws EranosException {
+    private static void severalPayers(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("5. Several payers");
         System.out.print(
                 """
                 The dinner bill went on two cards: Ana paid 50.00 and Bob 40.00. The payers are
                 divided with the same methods as the participants.
                 """);
-        ExpenseId dinner =
+
+        final ExpenseId dinner =
                 group.addExpense(
                         Expense.builder(
                                         "Dinner",
@@ -253,11 +270,13 @@ public final class Main {
         report(group, dinner, family.thirds());
     }
 
-    private static void mistakes(ExpenseGroup group, Family family) throws EranosException {
+    private static void mistakes(final ExpenseGroup group, final Family family)
+            throws EranosException {
         section("6. Mistakes are refused");
         System.out.println(
                 "A percentage split that adds up to 90 % is refused when the expense is built:");
-        Expense invalid =
+
+        final Expense invalid =
                 Expense.builder(
                                 "Invalid",
                                 new Cost.Local(eur("10.00")),
@@ -273,21 +292,24 @@ public final class Main {
                                                                 Percentage.parse("30"))))),
                                 family.day())
                         .build();
+
         try {
             group.addExpense(invalid);
             throw new IllegalStateException("the split must be refused");
-        } catch (EranosException refusal) {
+        } catch (final EranosException refusal) {
             System.out.println("  error: " + refusal.getMessage());
         }
     }
 
-    private static void printTotals(ExpenseGroup group) {
+    private static void printTotals(final ExpenseGroup group) {
         section("7. The holiday in total");
-        Summary summary = group.summary();
+        final Summary summary = group.summary();
         System.out.printf("%s spent over five expenses:%n", summary.totalSpent());
-        List<TotalRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary totals = summary.member(member.id());
+
+        final List<TotalRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary totals = summary.member(member.id());
             rows.add(
                     new TotalRow(
                             member.firstName(),
@@ -295,6 +317,7 @@ public final class Main {
                             totals.share(),
                             totals.balance().toString()));
         }
+
         printTable(TotalRow.HEADERS, rows, 1);
     }
 
@@ -304,14 +327,14 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
+    public static void main(final String[] arguments) throws EranosException {
         try (ExpenseGroup group =
                 ExpenseGroup.builder("Family holiday", CurrencyCode.of("EUR")).build()) {
-            MemberId ana = group.addMember(Member.builder("Ana").build());
-            MemberId bob = group.addMember(Member.builder("Bob").build());
-            CalendarDate day = CalendarDate.of(2026, 7, 14);
-            MemberId mia = group.addMember(Member.builder("Mia").build());
-            Family family = new Family(ana, bob, mia, day);
+            final MemberId ana = group.addMember(Member.builder("Ana").build());
+            final MemberId bob = group.addMember(Member.builder("Bob").build());
+            final CalendarDate day = CalendarDate.of(2026, 7, 14);
+            final MemberId mia = group.addMember(Member.builder("Mia").build());
+            final Family family = new Family(ana, bob, mia, day);
 
             System.out.println("Family holiday: every way to split an expense");
             System.out.println("═════════════════════════════════════════════");
@@ -321,16 +344,17 @@ public final class Main {
                     different split method; whatever the method, the shares add up to exactly the
                     amount, to the cent.
                     """);
+
             equally(group, family);
             byPercentage(group, family);
-            ExpenseId food = byParts(group, family);
+            final ExpenseId food = byParts(group, family);
             byAmounts(group, family);
             severalPayers(group, family);
             mistakes(group, family);
             printTotals(group);
 
             // Parts: 125.00 over 2.5 parts is 50.00 per part.
-            Optional<Money> consumed =
+            final Optional<Money> consumed =
                     group.expenseShares(food)
                             .flatMap(
                                     shares ->

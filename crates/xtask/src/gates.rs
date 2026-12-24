@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::Failure;
+use crate::language::Language;
 use crate::plan::{self, Action, Phase};
 use crate::ports::{self, Reference};
 use crate::process::{Profile, Runner, Step};
@@ -74,17 +75,23 @@ pub(crate) fn run(runner: &mut impl Runner, part: Part) -> Result<(), Failure> {
     for step in checks() {
         runner.run(&step)?;
     }
+
     check_lock_features(&runner.output(&lock_features())?)?;
+
     let metadata = Metadata::parse(&runner.output(&metadata())?)?;
+
     if Part::Rust == part {
         for example in examples(&metadata) {
             runner.output(&example.step)?;
         }
+
         println!("\nevery gate of the Rust part passed");
+
         return Ok(());
     }
-    // Every package's variables are checked here, before the examples run,
-    // so a missing one stops the gates before minutes of gates that pass.
+
+    // Every package's variables are checked here, so a missing one stops the
+    // gates before the examples run, not at the package that needs it.
     let packages = [
         crate::kotlin::actions(runner, &metadata),
         crate::java::actions(runner, &metadata),
@@ -95,9 +102,12 @@ pub(crate) fn run(runner: &mut impl Runner, part: Part) -> Result<(), Failure> {
     ]
     .into_iter()
     .collect::<Result<Vec<_>, _>>()?;
+
     let mut references = Vec::new();
+
     for example in examples(&metadata) {
         let report = runner.output(&example.step)?;
+
         if "eranos" == example.package {
             references.push(Reference {
                 example: example.name,
@@ -105,19 +115,25 @@ pub(crate) fn run(runner: &mut impl Runner, part: Part) -> Result<(), Failure> {
             });
         }
     }
+
     runner.run(&host_library())?;
     runner.clear(&generated(&metadata))?;
+
     for step in generators(&metadata) {
         runner.run(&step)?;
     }
+
     if runner.builds_apple_platforms() {
         plan::execute(runner, crate::swift::actions(&metadata), &|_| true)?;
     }
+
     for actions in packages {
         plan::execute(runner, actions, &|_| true)?;
     }
+
     ports::run(runner, &metadata, &references, &ports::LANGUAGES)?;
     println!("\nevery gate passed");
+
     Ok(())
 }
 
@@ -154,7 +170,8 @@ pub(crate) fn actions() -> Vec<Action> {
         check_lock_features(&tree).map(|()| Vec::new())
     }));
     actions.extend(Action::runs(Phase::Test, tests()));
-    actions.push(Action::run(Phase::Docs, documentation()));
+    actions.push(Action::run(Phase::Documentation, documentation()));
+
     actions
 }
 
@@ -186,6 +203,7 @@ pub(crate) fn host_lints() -> Vec<Step> {
             &format!("clippy {}", set.words),
         )
     }));
+
     steps
 }
 
@@ -228,16 +246,21 @@ pub(crate) fn target_lints() -> Vec<Step> {
             let mut arguments = vec!["clippy"];
             arguments.extend(scope);
             arguments.extend(["--lib", set.flag]);
+
             for target in targets {
                 arguments.extend(["--target", target]);
             }
+
             arguments.extend(["--", "-D", "warnings"]);
+
             Step::cargo(&arguments, &format!("clippy for {name} {}", set.words))
         })
     };
     let mut add = vec!["target", "add"];
+
     add.extend(MOBILE_TARGETS);
     add.extend([WASI_TARGET, crate::web::TARGET]);
+
     let mut steps = vec![Step::new(&add, "the mobile and wasm targets", "rustup")];
     steps.extend(clippy(
         &["--workspace"],
@@ -254,15 +277,16 @@ pub(crate) fn target_lints() -> Vec<Step> {
         &[crate::web::TARGET],
         "the browser",
     ));
+
     steps
 }
 
 /// The gates after the lints: the tests with every feature and without the
 /// default ones, and the documentation.
-#[must_use]
-pub(crate) fn tests_and_documentation() -> Vec<Step> {
+fn tests_and_documentation() -> Vec<Step> {
     let mut steps = tests();
     steps.push(documentation());
+
     steps
 }
 
@@ -282,8 +306,7 @@ pub(crate) fn tests() -> Vec<Step> {
 
 /// The gate that builds the workspace's documentation with warnings as
 /// errors.
-#[must_use]
-pub(crate) fn documentation() -> Step {
+fn documentation() -> Step {
     Step::cargo(
         &["doc", "--workspace", "--no-deps", "--all-features"],
         "documentation",
@@ -319,19 +342,18 @@ pub(crate) fn lock_features() -> Step {
 /// # Errors
 ///
 /// [`Failure::LockFeatures`] with the features that are on.
-pub(crate) fn check_lock_features(tree: &str) -> Result<(), Failure> {
+fn check_lock_features(tree: &str) -> Result<(), Failure> {
     let mut features: Vec<&str> = tree
         .lines()
         .filter_map(|line| line.strip_prefix("async-lock feature "))
-        .map(|feature| feature.trim_end_matches(" (*)"))
+        .map(|feature| feature.trim_suffix(" (*)"))
         .collect();
     features.sort_unstable();
     features.dedup();
-    if features.is_empty() {
-        Ok(())
-    } else {
-        Err(Failure::LockFeatures(features.join(", ")))
-    }
+
+    features
+        .is_empty()
+        .ok_or_else(|| Failure::LockFeatures(features.join(", ")))
 }
 
 /// The step that lists the workspace's packages and their targets, and
@@ -347,9 +369,7 @@ pub(crate) fn metadata() -> Step {
 /// An example of a workspace package, and the step that runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Example {
-    /// The example's name.
     pub(crate) name: String,
-    /// The package whose example it is.
     pub(crate) package: String,
     /// The step that runs it, with every feature.
     pub(crate) step: Step,
@@ -367,7 +387,7 @@ pub(crate) fn examples(metadata: &Metadata) -> Vec<Example> {
             package
                 .targets
                 .iter()
-                .filter(|target| target.kind == ["example"])
+                .filter(|target| ["example"] == target.kind.as_slice())
                 .map(|target| Example {
                     name: target.name.clone(),
                     package: package.name.clone(),
@@ -427,9 +447,10 @@ pub(crate) fn library_file(library: &str, metadata: &Metadata, profile: Profile)
 }
 
 /// Where the package of `language` goes, a directory each under
-/// `packages` in `metadata`'s target directory.
+/// `packages` in `metadata`'s target directory, named as the command line
+/// names the language.
 #[must_use]
-pub(crate) fn packaged(metadata: &Metadata, language: &str) -> PathBuf {
+pub(crate) fn packaged(metadata: &Metadata, language: Language) -> PathBuf {
     PathBuf::from(format!("{}/packages/{language}", metadata.target_directory))
 }
 
@@ -451,26 +472,23 @@ pub(crate) fn generated(metadata: &Metadata) -> PathBuf {
 pub(crate) fn generators(metadata: &Metadata) -> Vec<Step> {
     let library = host_library_file(metadata, Profile::Debug);
     let directory = |language: &str| format!("{}/uniffi/{language}", metadata.target_directory);
-    let generator = |bin: &str, arguments: &[&str], name: &str| {
+    let generator = |binary: &str, arguments: &[&str], name: &str| {
         let mut command = vec![
             "run",
             "--quiet",
             "--package",
             "eranos-uniffi-bindgen",
             "--bin",
-            bin,
+            binary,
             "--",
             "generate",
         ];
         command.extend(arguments);
+
         Step::cargo(&command, name)
     };
-    let (swift, kotlin, java, python) = (
-        directory("swift"),
-        directory("kotlin"),
-        directory("java"),
-        directory("python"),
-    );
+    let [swift, kotlin, java, python] = ["swift", "kotlin", "java", "python"].map(directory);
+
     vec![
         generator(
             "uniffi-bindgen",

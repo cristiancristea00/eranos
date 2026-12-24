@@ -63,8 +63,10 @@ pub(crate) fn run(runner: &mut impl Runner, scope: Scope, mode: Mode) -> Result<
         Scope::Repository => None,
         Scope::WithCaches => Some(caches(runner)?),
     };
+
     runner.run(&cargo_clean(mode))?;
     let listing = runner.output(&listing())?;
+
     for step in steps(
         &entries(&listing),
         caches.as_ref(),
@@ -75,14 +77,14 @@ pub(crate) fn run(runner: &mut impl Runner, scope: Scope, mode: Mode) -> Result<
             Mode::Remove => runner.run(&step)?,
         }
     }
+
     Ok(())
 }
 
 /// The step that removes cargo's target directory, wherever the workspace
 /// or `CARGO_TARGET_DIR` puts it, or with [`Mode::DryRun`] the one that
 /// prints what it would remove.
-#[must_use]
-pub(crate) fn cargo_clean(mode: Mode) -> Step {
+fn cargo_clean(mode: Mode) -> Step {
     match mode {
         Mode::DryRun => Step::cargo(&["clean", "--dry-run"], "what cargo clean would remove"),
         Mode::Remove => Step::cargo(&["clean"], "cargo's target directory"),
@@ -112,7 +114,9 @@ pub(crate) fn listing() -> Step {
         "--directory",
         "--exclude-per-directory=.gitignore",
     ];
+
     arguments.extend(kept.iter().map(String::as_str));
+
     Step::new(&arguments, "the paths .gitignore ignores", "git")
 }
 
@@ -123,16 +127,19 @@ pub(crate) fn listing() -> Step {
 /// empty path, which is the workspace root; no path is ever empty.
 fn entries(listing: &str) -> Vec<&str> {
     let mut entries: Vec<&str> = Vec::new();
+
     for entry in listing.split_terminator('\0') {
         let removed = entry.is_empty()
             || entry.starts_with(TARGET)
             || entries
                 .iter()
                 .any(|directory| directory.ends_with('/') && entry.starts_with(directory));
+
         if !removed {
             entries.push(entry);
         }
     }
+
     entries
 }
 
@@ -154,6 +161,7 @@ fn caches(runner: &impl Runner) -> Result<Caches, Failure> {
             })
             .ok_or(Failure::Variable("HOME"))
     };
+
     Ok(Caches {
         cargo: root("CARGO_HOME", ".cargo")?,
         gradle: root("GRADLE_USER_HOME", ".gradle")?,
@@ -165,16 +173,17 @@ fn caches(runner: &impl Runner) -> Result<Caches, Failure> {
 /// workspace root, and with `caches` the caches the gates fill: each tool's
 /// own cleaner first, so a missing tool stops the clean before any cache's
 /// directory goes, the Swift package manager's only where the machine builds
-/// for Apple platforms (`apple`), then the directories. Gradle's daemons' registry
-/// goes before its caches: a client finds a daemon only through it, so no
-/// build reaches a daemon whose caches are gone, and each idle one expires
-/// once the registry is, where `gradlew --stop` would stop only its own
-/// Gradle version's daemons and download a missing distribution first.
+/// for Apple platforms (`apple`), then the directories. Gradle's daemons'
+/// registry goes before its caches: a client finds a daemon only through it,
+/// so no build reaches a daemon whose caches are gone, and each idle one
+/// expires once the registry is, where `gradlew --stop` would stop only its
+/// own Gradle version's daemons and download a missing distribution first.
 /// Cargo's `bin`, where it installed the tools Brewfile.develop names, and
 /// Gradle's settings, such as `gradle.properties`, stay. `cargo clean gc` is
 /// not used: on stable it removes only what has gone unused for months.
 fn steps(entries: &[&str], caches: Option<&Caches>, apple: bool) -> Vec<Step> {
     let mut steps: Vec<Step> = entries.iter().map(|entry| removal(entry)).collect();
+
     if let Some(caches) = caches {
         steps
             .push(Step::new(&["cache", "clean"], "uv's cache", "uv").in_directory(python::PROJECT));
@@ -182,12 +191,14 @@ fn steps(entries: &[&str], caches: Option<&Caches>, apple: bool) -> Vec<Step> {
             Step::new(&["cache", "clean", "--force"], "npm's cache", "npm")
                 .in_directory(web::PROJECT),
         );
+
         if apple {
             steps.push(
                 Step::new(&["package", "purge-cache"], "SwiftPM's cache", "swift")
                     .in_directory(swift::PACKAGE),
             );
         }
+
         for directory in [
             format!("{}/daemon", caches.gradle),
             format!("{}/caches", caches.gradle),
@@ -199,6 +210,7 @@ fn steps(entries: &[&str], caches: Option<&Caches>, apple: bool) -> Vec<Step> {
             steps.push(removal(&directory));
         }
     }
+
     steps
 }
 

@@ -16,7 +16,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
     /** The generated read handle this one forwards to. */
     private final eranos.internal.ExpenseGroupReader handle;
 
-    ExpenseGroupReader(eranos.internal.ExpenseGroupReader handle) {
+    ExpenseGroupReader(final eranos.internal.ExpenseGroupReader handle) {
         this.handle = handle;
     }
 
@@ -110,7 +110,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Member> member(MemberId id) throws EranosException {
+    public Optional<Member> member(final MemberId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.member(id.value())).map(Member::converted));
     }
@@ -124,7 +124,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Boolean> isArchived(MemberId id) throws EranosException {
+    public Optional<Boolean> isArchived(final MemberId id) throws EranosException {
         return Converting.call(() -> Optional.ofNullable(handle.isArchived(id.value())));
     }
 
@@ -148,7 +148,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Category> category(CategoryId id) throws EranosException {
+    public Optional<Category> category(final CategoryId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.category(id.value())).map(Category::converted));
     }
@@ -172,7 +172,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Expense> expense(ExpenseId id) throws EranosException {
+    public Optional<Expense> expense(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.expense(id.value())).map(Expense::converted));
     }
@@ -186,7 +186,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<ExpenseShares> expenseShares(ExpenseId id) throws EranosException {
+    public Optional<ExpenseShares> expenseShares(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () ->
                         Optional.ofNullable(handle.expenseShares(id.value()))
@@ -212,7 +212,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Transfer> transfer(TransferId id) throws EranosException {
+    public Optional<Transfer> transfer(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transfer(id.value())).map(Transfer::converted));
     }
@@ -226,7 +226,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Money> transferAmount(TransferId id) throws EranosException {
+    public Optional<Money> transferAmount(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transferAmount(id.value())).map(Money::converted));
     }
@@ -250,7 +250,7 @@ public final class ExpenseGroupReader implements AutoCloseable {
      *     plan of more open balances than its table fits
      * @throws IllegalStateException after {@link #close}
      */
-    public SettlementPlan settlement(SettlementStrategy strategy) throws EranosException {
+    public SettlementPlan settlement(final SettlementStrategy strategy) throws EranosException {
         return Converting.call(
                 () -> SettlementPlan.converted(handle.settlement(strategy.generated())));
     }

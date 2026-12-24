@@ -19,6 +19,7 @@ class ErrorTest {
     @Test
     fun everyFailureOfTheGeneratedCodeConvertsToItsModuleAndFailure() {
         assertEquals(71, conversions.size)
+
         for (conversion in conversions) {
             val converted = assertInstanceOf(EranosException::class.java, conversion.generated.converted())
             assertEquals(conversion.failure, converted.failure())
@@ -382,15 +383,15 @@ private val conversions: List<Conversion> =
             generated = eranos.internal.EranosException.Language(eranos.internal.LanguageFailure.INVALID_LANGUAGE, "detail"),
         ),
         Conversion(
-            failure = MismatchedField.IBAN_COUNTRY_CODE,
+            failure = MismatchedField.IbanCountryCode,
             generated = eranos.internal.EranosException.MismatchedRecord(eranos.internal.MismatchedField.IBAN_COUNTRY_CODE, "detail"),
         ),
         Conversion(
-            failure = MismatchedField.PHONE_INTERNATIONAL,
+            failure = MismatchedField.PhoneInternational,
             generated = eranos.internal.EranosException.MismatchedRecord(eranos.internal.MismatchedField.PHONE_INTERNATIONAL, "detail"),
         ),
         Conversion(
-            failure = MismatchedField.CURRENCY_DETAILS,
+            failure = MismatchedField.CurrencyDetails,
             generated = eranos.internal.EranosException.MismatchedRecord(eranos.internal.MismatchedField.CURRENCY_DETAILS, "detail"),
         ),
         Conversion(

@@ -13,6 +13,7 @@ import eranos.Split
 import eranos.examples.printTable
 import eranos.examples.section
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -33,8 +34,10 @@ internal suspend fun sharing(
                 ExpenseSplit.Whole(Split.Equal(everyone)),
                 october(8),
             )
+
         other.add(coffee)
-        val plan = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS)
+
+        val plan = group.settlement(SettlementStrategy.MinimumTransfers)
         println(
             """
             An app shares the group between its tasks and threads through a SharedExpenseGroup,
@@ -44,6 +47,7 @@ internal suspend fun sharing(
             comes through the first:
             """.trimIndent(),
         )
+
         val rows =
             group.read().use { reader ->
                 plan.payments.map { payment ->
@@ -58,18 +62,22 @@ internal suspend fun sharing(
 
         val before = group.summary()
         val rates = mapOf(CurrencyCode.of("RON") to ExchangeRate.parse("0.2"))
+
         // A report reads the group, holding the shared lock meanwhile, so the change waits for it; a new read would wait
         // behind the change, so the report reads through its own handle.
         val report = group.read()
         // Started at once, the change runs until it waits for the report's lock.
         val change = launch(start = CoroutineStart.UNDISPATCHED) { group.changeCurrency(CurrencyCode.of("EUR"), rates) }
         val reported = report.summary().totalSpent
-        // Cancelling the coroutine cancels the waiting change, which leaves the group as it was.
-        change.cancel()
+
+        // Cancelling the coroutine cancels the waiting change, which leaves the group as it was; the report keeps its lock
+        // until the change has ended, since one granted the lock before the library learns of the cancellation takes effect.
+        change.cancelAndJoin()
         report.close()
-        change.join()
+
         val after = group.summary()
         val currency = group.currency()
+
         println(
             """
             While a report reads the group, a change of its currency to EUR waits for the

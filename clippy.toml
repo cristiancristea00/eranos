@@ -1,5 +1,5 @@
 # Three kinds of exception apply beyond one item: what a test needs to fail
-# loudly, the size of the binding core's error, and duplicate crates that
+# loudly, the size of the library's largest error, and duplicate crates that
 # only a dependency's release can remove. Every other exception is an
 # `#[expect(..., reason = "...")]` in the code.
 

@@ -9,6 +9,7 @@ use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
 use std::path::{Path, PathBuf};
 
 use crate::gates::Metadata;
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{Step, WORKSPACE};
 
@@ -30,6 +31,7 @@ pub(crate) fn actions(metadata: &Metadata) -> Vec<Action> {
     );
     actions.push(Action::clear(Phase::Prepare, documentation()));
     actions.extend(checks());
+
     actions
 }
 
@@ -53,6 +55,7 @@ pub(crate) fn library(metadata: &Metadata) -> Step {
 fn module_into(metadata: &Metadata, package: &str) -> Step {
     let module = format!("{}/uniffi/python/eranos.py", metadata.target_directory);
     let destination = format!("{package}/{INTERNAL}");
+
     Step::new(&[&module, &destination], "the generated Python", "cp")
 }
 
@@ -62,6 +65,7 @@ fn library_into(metadata: &Metadata, package: &str) -> Step {
     let name = format!("{DLL_PREFIX}eranos_uniffi{DLL_SUFFIX}");
     let library = format!("{}/debug/{name}", metadata.target_directory);
     let link = format!("{package}/{INTERNAL}/{name}");
+
     Step::new(
         &["-sf", &library, &link],
         "the link to the host library",
@@ -89,7 +93,6 @@ struct Check {
     command: &'static [&'static str],
     /// The step's name.
     name: &'static str,
-    /// The phase it belongs to.
     phase: Phase,
 }
 
@@ -137,7 +140,7 @@ pub(crate) fn checks() -> Vec<Action> {
                 "build/docs",
             ],
             name: "the Python documentation",
-            phase: Phase::Docs,
+            phase: Phase::Documentation,
         },
     ]
     .into_iter()
@@ -148,8 +151,7 @@ pub(crate) fn checks() -> Vec<Action> {
 /// Where the Python tests and ports run on another build of the library, in
 /// `metadata`'s target directory: a copy of the package, since the
 /// generated module loads the library from its own directory.
-#[must_use]
-pub(crate) fn copied_package(metadata: &Metadata) -> PathBuf {
+fn copied_package(metadata: &Metadata) -> PathBuf {
     PathBuf::from(format!("{}/python", metadata.target_directory))
 }
 
@@ -160,6 +162,7 @@ pub(crate) fn copied_package(metadata: &Metadata) -> PathBuf {
 #[must_use]
 pub(crate) fn copied_directories(metadata: &Metadata) -> Vec<PathBuf> {
     let package = copied_package(metadata);
+
     vec![
         package.join("src"),
         package.join("tests"),
@@ -174,6 +177,7 @@ pub(crate) fn copied_directories(metadata: &Metadata) -> Vec<PathBuf> {
 #[must_use]
 pub(crate) fn copy(metadata: &Metadata) -> Vec<Step> {
     let package = copied_package(metadata).to_string_lossy().into_owned();
+
     vec![
         Step::new(&["-p", &package], "the Python package's copy", "mkdir"),
         Step::new(
@@ -232,8 +236,9 @@ pub(crate) fn port(example: &str, sequential: &Metadata) -> Step {
 /// the layer beside both, as `pyproject.toml` sets it.
 #[must_use]
 pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
-    let packaged = crate::gates::packaged(metadata, "python");
+    let packaged = crate::gates::packaged(metadata, Language::Python);
     let wheel = packaged.to_string_lossy().into_owned();
+
     vec![
         Action::clear(Phase::Package, packaged),
         Action::run(
@@ -261,6 +266,7 @@ pub(crate) fn formats() -> Vec<Action> {
 fn tool(command: &[&str], name: &str) -> Step {
     let mut arguments = vec!["run", "--locked"];
     arguments.extend(command);
+
     Step::new(&arguments, name, "uv").in_directory(PROJECT)
 }
 

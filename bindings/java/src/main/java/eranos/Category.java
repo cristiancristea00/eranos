@@ -19,7 +19,7 @@ public final class Category {
      *
      * @param name the name, which no other category of the group may share
      */
-    public Category(String name) {
+    public Category(final String name) {
         this(CategoryId.generate(), name);
     }
 
@@ -30,7 +30,7 @@ public final class Category {
      * @param id the identifier
      * @param name the name, which no other category of the group may share
      */
-    public Category(CategoryId id, String name) {
+    public Category(final CategoryId id, final String name) {
         this.id = Objects.requireNonNull(id, "id");
         this.name = Objects.requireNonNull(name, "name");
     }
@@ -41,7 +41,7 @@ public final class Category {
      * @param category the generated category
      * @return the category
      */
-    static Category converted(eranos.internal.Category category) {
+    static Category converted(final eranos.internal.Category category) {
         return new Category(new CategoryId(category.id()), category.name());
     }
 
@@ -60,7 +60,7 @@ public final class Category {
      * @param name the new name
      * @return the renamed category
      */
-    public Category renamed(String name) {
+    public Category renamed(final String name) {
         return new Category(id, name);
     }
 
@@ -83,8 +83,8 @@ public final class Category {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof Category category
+    public boolean equals(final Object other) {
+        return other instanceof final Category category
                 && id.equals(category.id)
                 && name.equals(category.name);
     }

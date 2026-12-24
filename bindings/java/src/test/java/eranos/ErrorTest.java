@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 
 /** The conversions of every failure the generated code can report. */
-class ErrorTest {
+final class ErrorTest {
     /** The failure an app must see, beside the failure of the generated code that becomes it. */
     private record Conversion(Object failure, eranos.internal.EranosException generated) {}
 
@@ -30,8 +30,9 @@ class ErrorTest {
     @Test
     void everyFailureOfTheGeneratedCodeConvertsToItsModuleAndFailure() {
         assertEquals(71, CONVERSIONS.size());
-        for (Conversion conversion : CONVERSIONS) {
-            EranosException converted =
+
+        for (final Conversion conversion : CONVERSIONS) {
+            final EranosException converted =
                     assertInstanceOf(
                             EranosException.class, Converting.converted(conversion.generated()));
             assertEquals(conversion.failure(), failure(converted));
@@ -47,7 +48,7 @@ class ErrorTest {
      */
     @Test
     void theBindingsOwnFailuresConvertToTheirStandardExceptions() {
-        EranosException.InvalidJson json =
+        final EranosException.InvalidJson json =
                 assertInstanceOf(
                         EranosException.InvalidJson.class,
                         Converting.converted(
@@ -69,7 +70,7 @@ class ErrorTest {
      */
     @Test
     void theConversionKnowsEveryCaseTheGeneratorWrites() {
-        long cases =
+        final long cases =
                 Arrays.stream(eranos.internal.EranosException.class.getDeclaredClasses())
                         .filter(eranos.internal.EranosException.class::isAssignableFrom)
                         .count();
@@ -78,8 +79,9 @@ class ErrorTest {
 
     /** Checks that {@code generated} converts to a {@code standard} exception with its message. */
     private static void assertStandard(
-            eranos.internal.EranosException generated, Class<? extends Exception> standard) {
-        Exception converted = Converting.converted(generated);
+            final eranos.internal.EranosException generated,
+            final Class<? extends Exception> standard) {
+        final Exception converted = Converting.converted(generated);
         assertEquals(standard, converted.getClass());
         assertEquals("detail", converted.getMessage());
     }
@@ -88,22 +90,22 @@ class ErrorTest {
      * The failure or the field {@code exception} holds, or its position for a saved group that is
      * not JSON.
      */
-    private static Object failure(EranosException exception) {
+    private static Object failure(final EranosException exception) {
         return switch (exception) {
-            case EranosException.Id id -> id.failure();
-            case EranosException.PaymentAccount account -> account.failure();
-            case EranosException.Calendar calendar -> calendar.failure();
-            case EranosException.Category category -> category.failure();
-            case EranosException.Contact contact -> contact.failure();
-            case EranosException.Money money -> money.failure();
-            case EranosException.Member member -> member.failure();
-            case EranosException.Expense expense -> expense.failure();
-            case EranosException.Settlement settlement -> settlement.failure();
-            case EranosException.Transfer transfer -> transfer.failure();
-            case EranosException.ExpenseGroup group -> group.failure();
-            case EranosException.Language language -> language.failure();
-            case EranosException.MismatchedRecord mismatched -> mismatched.field();
-            case EranosException.InvalidJson json -> new Position(json.line(), json.column());
+            case final EranosException.Id id -> id.failure();
+            case final EranosException.PaymentAccount account -> account.failure();
+            case final EranosException.Calendar calendar -> calendar.failure();
+            case final EranosException.Category category -> category.failure();
+            case final EranosException.Contact contact -> contact.failure();
+            case final EranosException.Money money -> money.failure();
+            case final EranosException.Member member -> member.failure();
+            case final EranosException.Expense expense -> expense.failure();
+            case final EranosException.Settlement settlement -> settlement.failure();
+            case final EranosException.Transfer transfer -> transfer.failure();
+            case final EranosException.ExpenseGroup group -> group.failure();
+            case final EranosException.Language language -> language.failure();
+            case final EranosException.MismatchedRecord mismatched -> mismatched.field();
+            case final EranosException.InvalidJson json -> new Position(json.line(), json.column());
         };
     }
 
@@ -112,22 +114,22 @@ class ErrorTest {
      * code, and decimal places that the library's currency of the code does not have, so that a
      * conversion that looked the code up would give another currency than {@link #currency}.
      */
-    private static eranos.internal.CurrencyDetails details(String code) {
+    private static eranos.internal.CurrencyDetails details(final String code) {
         return new eranos.internal.CurrencyDetails(code, "Sent " + code, 999, (byte) 3);
     }
 
     /** The currency an app must see for {@link #details} of {@code code}. */
-    private static CurrencyCode currency(String code) {
+    private static CurrencyCode currency(final String code) {
         return CurrencyCode.converted(details(code));
     }
 
     /** {@code minorUnits} minor units of the euro as {@link #details} describes it. */
-    private static Money euros(long minorUnits) {
+    private static Money euros(final long minorUnits) {
         return new Money(minorUnits, currency("EUR"));
     }
 
     /** {@link #euros} as the generated code sends it. */
-    private static eranos.internal.Money generatedEuros(long minorUnits) {
+    private static eranos.internal.Money generatedEuros(final long minorUnits) {
         return new eranos.internal.Money(minorUnits, details("EUR"));
     }
 
@@ -446,15 +448,15 @@ class ErrorTest {
                             new eranos.internal.EranosException.Language(
                                     eranos.internal.LanguageFailure.INVALID_LANGUAGE, "detail")),
                     new Conversion(
-                            MismatchedField.IBAN_COUNTRY_CODE,
+                            MismatchedField.IbanCountryCode,
                             new eranos.internal.EranosException.MismatchedRecord(
                                     eranos.internal.MismatchedField.IBAN_COUNTRY_CODE, "detail")),
                     new Conversion(
-                            MismatchedField.PHONE_INTERNATIONAL,
+                            MismatchedField.PhoneInternational,
                             new eranos.internal.EranosException.MismatchedRecord(
                                     eranos.internal.MismatchedField.PHONE_INTERNATIONAL, "detail")),
                     new Conversion(
-                            MismatchedField.CURRENCY_DETAILS,
+                            MismatchedField.CurrencyDetails,
                             new eranos.internal.EranosException.MismatchedRecord(
                                     eranos.internal.MismatchedField.CURRENCY_DETAILS, "detail")),
                     new Conversion(

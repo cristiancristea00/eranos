@@ -32,6 +32,7 @@ public class Summary internal constructor(
     /** The totals of the member with the identifier [id]: all zero, and settled, for a member without entries. */
     public fun member(id: MemberId): MemberSummary {
         val zero = Money.zero(totalSpent.currency)
+
         return members.find { it.member == id } ?: MemberSummary(id, zero, zero, zero, zero, zero, Balance.Settled)
     }
 
@@ -47,6 +48,7 @@ public class Summary internal constructor(
         category: CategoryId,
     ): Money {
         val totals = memberCategoryTotals.find { it.member == member }?.totals.orEmpty()
+
         return totals.find { it.category == category }?.total ?: Money.zero(totalSpent.currency)
     }
 
@@ -263,7 +265,7 @@ internal fun eranos.internal.MemberShare.converted(): MemberShare = MemberShare(
 public class SettlementPlan internal constructor(
     /** The payments, ordered by payer and then by recipient. */
     public val payments: List<Payment>,
-    /** The strategy that produced them: the one asked for, or, for [SettlementStrategy.ADAPTIVE], the one whose plan it chose. */
+    /** The strategy that produced them: the one asked for, or, for [SettlementStrategy.Adaptive], the one whose plan it chose. */
     public val strategy: SettlementStrategy,
 ) {
     /** Whether [other] is of the same class, with the same [payments] and [strategy]. */
@@ -305,35 +307,35 @@ internal fun eranos.internal.Payment.converted(): Payment = Payment(MemberId(sen
 public enum class SettlementStrategy {
     /**
      * The fewest payments while at most 20 balances are left after exact opposites pay each other, the greedy plan beyond;
-     * the settlement names the strategy whose plan it is: [MINIMUM_TRANSFERS] or [GREEDY].
+     * the settlement names the strategy whose plan it is: [MinimumTransfers] or [Greedy].
      */
-    ADAPTIVE,
+    Adaptive,
 
     /** The fewest payments possible. */
-    MINIMUM_TRANSFERS,
+    MinimumTransfers,
 
     /** The largest debtor pays the largest creditor, repeatedly, after exact opposites pay each other where that saves a payment. */
-    GREEDY,
+    Greedy,
 
     /** Everyone pays back the people who paid for them. */
-    DIRECT,
+    Direct,
 }
 
 /** The strategy as the generated code holds it. */
 internal val SettlementStrategy.generated: eranos.internal.SettlementStrategy
     get() =
         when (this) {
-            SettlementStrategy.ADAPTIVE -> eranos.internal.SettlementStrategy.ADAPTIVE
-            SettlementStrategy.MINIMUM_TRANSFERS -> eranos.internal.SettlementStrategy.MINIMUM_TRANSFERS
-            SettlementStrategy.GREEDY -> eranos.internal.SettlementStrategy.GREEDY
-            SettlementStrategy.DIRECT -> eranos.internal.SettlementStrategy.DIRECT
+            SettlementStrategy.Adaptive -> eranos.internal.SettlementStrategy.ADAPTIVE
+            SettlementStrategy.MinimumTransfers -> eranos.internal.SettlementStrategy.MINIMUM_TRANSFERS
+            SettlementStrategy.Greedy -> eranos.internal.SettlementStrategy.GREEDY
+            SettlementStrategy.Direct -> eranos.internal.SettlementStrategy.DIRECT
         }
 
 /** The strategy the generated code holds as [this]. */
 internal fun eranos.internal.SettlementStrategy.converted(): SettlementStrategy =
     when (this) {
-        eranos.internal.SettlementStrategy.ADAPTIVE -> SettlementStrategy.ADAPTIVE
-        eranos.internal.SettlementStrategy.MINIMUM_TRANSFERS -> SettlementStrategy.MINIMUM_TRANSFERS
-        eranos.internal.SettlementStrategy.GREEDY -> SettlementStrategy.GREEDY
-        eranos.internal.SettlementStrategy.DIRECT -> SettlementStrategy.DIRECT
+        eranos.internal.SettlementStrategy.ADAPTIVE -> SettlementStrategy.Adaptive
+        eranos.internal.SettlementStrategy.MINIMUM_TRANSFERS -> SettlementStrategy.MinimumTransfers
+        eranos.internal.SettlementStrategy.GREEDY -> SettlementStrategy.Greedy
+        eranos.internal.SettlementStrategy.DIRECT -> SettlementStrategy.Direct
     }

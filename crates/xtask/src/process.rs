@@ -105,6 +105,7 @@ impl Step {
     #[must_use]
     pub(crate) fn in_directory(mut self, directory: &str) -> Self {
         self.directory = Some(directory.to_owned());
+
         self
     }
 
@@ -113,6 +114,7 @@ impl Step {
     #[must_use]
     pub(crate) fn with_variable(mut self, name: &str, value: &str) -> Self {
         self.environment.push(Variable::new(name, value));
+
         self
     }
 
@@ -120,6 +122,7 @@ impl Step {
     #[must_use]
     pub(crate) fn with_environment(mut self, environment: &[Variable]) -> Self {
         self.environment.extend_from_slice(environment);
+
         self
     }
 
@@ -134,6 +137,7 @@ impl Step {
             .chain(self.arguments.iter().cloned())
             .collect::<Vec<_>>()
             .join(" ");
+
         match &self.directory {
             Some(directory) => format!("cd {directory} && {command}"),
             None => command,
@@ -153,20 +157,17 @@ impl Step {
             )
             .current_dir(Path::new(WORKSPACE).join(self.directory.as_deref().unwrap_or_default()))
             .stdin(Stdio::null());
+
         command
     }
 
     /// Succeeds when `status` reports success, and fails as this step
     /// otherwise.
     fn check(&self, status: ExitStatus) -> Result<(), Failure> {
-        if status.success() {
-            Ok(())
-        } else {
-            Err(Failure::Step {
-                status,
-                step: self.name.clone(),
-            })
-        }
+        status.success().ok_or_else(|| Failure::Step {
+            status,
+            step: self.name.clone(),
+        })
     }
 
     /// The failure of a step whose program could not be started.
@@ -192,6 +193,7 @@ pub(crate) fn generated_copy(
 ) -> Vec<Step> {
     let mut arguments = options.to_vec();
     arguments.extend([sources, directory]);
+
     vec![
         Step::new(&["-p", directory], created, "mkdir"),
         Step::new(&arguments, &format!("the generated {language}"), "cp"),
@@ -274,6 +276,7 @@ pub(crate) trait Runner {
         for &name in names {
             self.required(name)?;
         }
+
         Ok(())
     }
 }
@@ -289,6 +292,7 @@ impl Runner for System {
             .command()
             .status()
             .map_err(|source| step.not_started(source))?;
+
         step.check(status)
     }
 
@@ -299,20 +303,23 @@ impl Runner for System {
             .output()
             .map_err(|source| step.not_started(source))?;
         step.check(output.status)?;
+
         // Cargo's JSON is UTF-8; anything else fails as the JSON it is not.
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        Ok(String::from_utf8_lossy_owned(output.stdout))
     }
 
     fn probe(&mut self, step: &Step) -> Option<String> {
         let output = step.command().stderr(Stdio::null()).output().ok()?;
+
         output
             .status
             .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+            .then(|| String::from_utf8_lossy_owned(output.stdout))
     }
 
     fn clear(&mut self, directory: &Path) -> Result<(), Failure> {
         println!("\n==> clearing {}", directory.display());
+
         match fs::remove_dir_all(directory) {
             Err(error) if ErrorKind::NotFound != error.kind() => Err(Failure::Clear {
                 directory: directory.display().to_string(),
@@ -324,6 +331,7 @@ impl Runner for System {
 
     fn create(&mut self, directory: &Path) -> Result<(), Failure> {
         println!("\n==> creating {}", directory.display());
+
         fs::create_dir_all(directory).map_err(|source| Failure::Create {
             directory: directory.display().to_string(),
             source,

@@ -20,10 +20,12 @@ printLines(
     'section below uses another part of the library, from creating the group to saving',
     'it, and checks its key numbers.',
 );
+
 using group = theGroup();
 const people = members(group);
 const categories = addCategories(group);
 const seafood = expenses(group, people, categories);
+
 anotherCurrency(group, people, categories);
 edits(group, people, categories, seafood);
 comingsAndGoings(group, people);

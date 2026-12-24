@@ -63,6 +63,7 @@ internal fun theGroup(): ExpenseGroup {
     section("1. The group")
     val group = ExpenseGroup("Lisbon", CurrencyCode.of("EUR"), "A week by the Atlantic", Language.parse("pt-pt"))
     val blank = refusal { group.renameBlocking("   ") }
+
     group.renameBlocking("Lisbon and Porto")
     group.setNoteBlocking("A week by the Atlantic, with a day in Porto")
     printTable(
@@ -88,6 +89,7 @@ internal fun theGroup(): ExpenseGroup {
     check(ExpenseGroupFailure.EmptyName == (blank as? EranosException.ExpenseGroup)?.failure)
     check("Lisbon and Porto" == group.nameBlocking())
     check("pt-PT" == group.languageBlocking()?.toString())
+
     return group
 }
 
@@ -121,6 +123,7 @@ internal fun validation(group: ExpenseGroup) {
         numbering plan. Required text must not be blank:
         """.trimIndent(),
     )
+
     val iban = { input: String ->
         CheckRow("\"$input\"", "IBAN", outcome({ Iban.parse(input) }, { iban -> "$iban, country ${iban.countryCode}" }))
     }
@@ -128,6 +131,7 @@ internal fun validation(group: ExpenseGroup) {
     val phone = { input: String ->
         CheckRow("\"$input\"", "phone", outcome({ PhoneNumber.parse(input) }, { phone -> "$phone, stored as ${phone.e164}" }))
     }
+
     printTable(
         CheckRow.HEADERS,
         listOf(
@@ -164,9 +168,11 @@ internal fun members(group: ExpenseGroup): People {
     val dan = group.addBlocking(Member("Dan"))
     val eva = group.addBlocking(Member("Eva"))
     val filip = group.addBlocking(Member("Filip"))
+
     // An edit starts from a copy of the member, which keeps its identifier.
     val edited = checkNotNull(group.memberBlocking(bob)) { "Bob is a member" }.copy(lastName = "Ionescu", email = Email.parse("bob@example.com"))
     val before = group.replaceBlocking(edited)
+
     printMembers(group)
     println(
         """
@@ -181,6 +187,7 @@ internal fun members(group: ExpenseGroup): People {
     check(null == before.lastName)
     check("Ionescu" == group.memberBlocking(bob)?.lastName)
     check(2 == group.memberBlocking(ana)?.accounts?.size)
+
     return People(ana, bob, carol, dan, eva, filip)
 }
 
@@ -192,9 +199,12 @@ internal fun addCategories(group: ExpenseGroup): Categories {
     val transport = group.addBlocking(Category("Transport"))
     val homonym = refusal { group.addBlocking(Category("FOOD")) }
     val renamed = checkNotNull(group.categoryBlocking(transport)) { "Transport was added" }.copy(name = "Getting around")
+
     group.replaceBlocking(renamed)
+
     val other = checkNotNull(group.categoryBlocking(CategoryId.UNCATEGORISED)) { "every group has the built-in category" }.copy(name = "Other")
     val builtIn = refusal { group.replaceBlocking(other) }
+
     println(
         """
         Every group has the built-in Uncategorised; this one adds Food, Lodging, under the
@@ -218,5 +228,6 @@ internal fun addCategories(group: ExpenseGroup): Categories {
     check("Getting around" == group.categoryBlocking(transport)?.name)
     check("lodging" == lodging.value)
     check(listOf(CategoryId.UNCATEGORISED, food, transport, lodging) == group.categoriesBlocking().map { category -> category.id })
+
     return Categories(food, lodging, transport)
 }

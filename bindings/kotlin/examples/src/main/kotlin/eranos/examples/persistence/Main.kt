@@ -39,10 +39,12 @@ private data class ComparisonRow(
 fun main() {
     val euro = CurrencyCode.of("EUR")
     val day = CalendarDate.of(year = 2026, month = 9, day = 23)
+
     ExpenseGroup("Road trip", euro).use { group ->
         val ana = group.addBlocking(Member("Ana"))
         val bob = group.addBlocking(Member("Bob"))
         val both = ExpenseSplit.Whole(Split.Equal(listOf(ana, bob)))
+
         group.addBlocking(Expense("Fuel", Cost.Local(Money.parse("70.00", euro)), Split.Equal(listOf(ana)), both, day))
         group.addBlocking(
             Expense(
@@ -86,8 +88,10 @@ fun main() {
                 the totals. The loaded group equals the saved one, and so do its balances:
                 """.trimIndent(),
             )
+
             val before = group.summaryBlocking()
             val after = loaded.summaryBlocking()
+
             printTable(
                 ComparisonRow.HEADERS,
                 listOf(ana, bob).map { member ->
@@ -99,7 +103,8 @@ fun main() {
                 },
                 numbersFrom = 1,
             )
-            val plan = loaded.settlementBlocking(SettlementStrategy.GREEDY)
+
+            val plan = loaded.settlementBlocking(SettlementStrategy.Greedy)
             println("Payments needed to settle the loaded group: ${plan.payments.size}.")
 
             section("3. A corrupted file is refused")
@@ -111,9 +116,11 @@ fun main() {
                 and refuses the file instead of producing balances that do not add up:
                 """.trimIndent(),
             )
+
             // Ana's own entry is the first to name her: the members come before the expenses in the saved form, so the fuel
             // she paid is left naming an identifier no member has.
             val corrupted = saved.replaceFirst(ana.value, "0199a000-0000-7000-8000-00000000ffff")
+
             try {
                 ExpenseGroup.loadBlocking(corrupted).close()
                 error("the file must be refused")

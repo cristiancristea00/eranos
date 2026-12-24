@@ -62,6 +62,7 @@ private fun report(
 ) {
     val expense = group.expenseBlocking(id) ?: return
     val shares = group.expenseSharesBlocking(id) ?: return
+
     println("${expense.name}, ${shares.total}:")
     printTable(
         ShareRow.HEADERS,
@@ -101,6 +102,7 @@ private fun equally(
         nobody always pays it.
         """.trimIndent(),
     )
+
     val taxi =
         group.addBlocking(
             Expense(
@@ -125,6 +127,7 @@ private fun byPercentage(
         100 %. Mia's room is smaller, so she takes 20 %.
         """.trimIndent(),
     )
+
     val rent =
         group.addBlocking(
             Expense(
@@ -157,6 +160,7 @@ private fun byParts(
         2.5 parts in total, so one part is 125.00 / 2.5 = 50.00.
         """.trimIndent(),
     )
+
     val food =
         group.addBlocking(
             Expense(
@@ -176,6 +180,7 @@ private fun byParts(
             ),
         )
     report(group, food, mapOf(family.ana to "1 part", family.bob to "1 part", family.mia to "0.5 parts"))
+
     return food
 }
 
@@ -190,6 +195,7 @@ private fun byAmounts(
         exactly the expense amount.
         """.trimIndent(),
     )
+
     val tickets =
         group.addBlocking(
             Expense(
@@ -222,6 +228,7 @@ private fun severalPayers(
         divided with the same methods as the participants.
         """.trimIndent(),
     )
+
     val dinner =
         group.addBlocking(
             Expense(
@@ -241,6 +248,7 @@ private fun mistakes(
 ) {
     section("6. Mistakes are refused")
     println("A percentage split that adds up to 90 % is refused when the expense is built:")
+
     val invalid =
         Expense(
             "Invalid",
@@ -253,6 +261,7 @@ private fun mistakes(
             ),
             family.day,
         )
+
     try {
         group.addBlocking(invalid)
         error("the split must be refused")
@@ -297,6 +306,7 @@ fun main() {
         )
         equally(group, family)
         byPercentage(group, family)
+
         val food = byParts(group, family)
         byAmounts(group, family)
         severalPayers(group, family)

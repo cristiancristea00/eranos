@@ -355,8 +355,8 @@ internal fun eranos.internal.ExpenseItem.converted(): ExpenseItem =
 public class Discount(
     /** How the discount is expressed. */
     public val value: DiscountValue,
-    /** What the discount is taken off: the line as a whole, [DiscountScope.LINE], unless given. */
-    public val scope: DiscountScope = DiscountScope.LINE,
+    /** What the discount is taken off: the line as a whole, [DiscountScope.Line], unless given. */
+    public val scope: DiscountScope = DiscountScope.Line,
 ) {
     /** The discount as the generated code holds it. */
     internal val generated: eranos.internal.Discount
@@ -426,25 +426,25 @@ internal fun eranos.internal.DiscountValue.converted(): DiscountValue =
 /** What a discount is taken off. */
 public enum class DiscountScope {
     /** The line total, the unit price times the quantity: one discount for the whole line. */
-    LINE,
+    Line,
 
     /** The price of each unit, before it is multiplied by the quantity. */
-    UNIT,
+    Unit,
 }
 
 /** The scope as the generated code holds it. */
 internal val DiscountScope.generated: eranos.internal.DiscountScope
     get() =
         when (this) {
-            DiscountScope.LINE -> eranos.internal.DiscountScope.LINE
-            DiscountScope.UNIT -> eranos.internal.DiscountScope.UNIT
+            DiscountScope.Line -> eranos.internal.DiscountScope.LINE
+            DiscountScope.Unit -> eranos.internal.DiscountScope.UNIT
         }
 
 /** The scope the generated code holds as [this]. */
 internal fun eranos.internal.DiscountScope.converted(): DiscountScope =
     when (this) {
-        eranos.internal.DiscountScope.LINE -> DiscountScope.LINE
-        eranos.internal.DiscountScope.UNIT -> DiscountScope.UNIT
+        eranos.internal.DiscountScope.LINE -> DiscountScope.Line
+        eranos.internal.DiscountScope.UNIT -> DiscountScope.Unit
     }
 
 /** A tip on top of an expense's amount, which its payers cover: [value], shared by [distribution]; [NONE] is no tip. */
@@ -452,7 +452,7 @@ public class TipRule(
     /** How the tip is expressed. */
     public val value: TipValue,
     /** How the tip is shared among the participants: in proportion to each share unless given. */
-    public val distribution: TipDistribution = TipDistribution.PROPORTIONAL,
+    public val distribution: TipDistribution = TipDistribution.Proportional,
 ) {
     /** The tip as the generated code holds it. */
     internal val generated: eranos.internal.TipRule
@@ -528,23 +528,23 @@ internal fun eranos.internal.TipValue.converted(): TipValue =
 /** How a tip is shared among an expense's participants. */
 public enum class TipDistribution {
     /** In proportion to each participant's share of the amount. */
-    PROPORTIONAL,
+    Proportional,
 
     /** The same for every participant with a share of the amount above zero. */
-    EQUAL,
+    Equal,
 }
 
 /** The distribution as the generated code holds it. */
 internal val TipDistribution.generated: eranos.internal.TipDistribution
     get() =
         when (this) {
-            TipDistribution.PROPORTIONAL -> eranos.internal.TipDistribution.PROPORTIONAL
-            TipDistribution.EQUAL -> eranos.internal.TipDistribution.EQUAL
+            TipDistribution.Proportional -> eranos.internal.TipDistribution.PROPORTIONAL
+            TipDistribution.Equal -> eranos.internal.TipDistribution.EQUAL
         }
 
 /** The distribution the generated code holds as [this]. */
 internal fun eranos.internal.TipDistribution.converted(): TipDistribution =
     when (this) {
-        eranos.internal.TipDistribution.PROPORTIONAL -> TipDistribution.PROPORTIONAL
-        eranos.internal.TipDistribution.EQUAL -> TipDistribution.EQUAL
+        eranos.internal.TipDistribution.PROPORTIONAL -> TipDistribution.Proportional
+        eranos.internal.TipDistribution.EQUAL -> TipDistribution.Equal
     }

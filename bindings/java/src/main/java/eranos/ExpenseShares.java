@@ -30,7 +30,7 @@ public record ExpenseShares(List<MemberShare> members, Money total, Money tip) {
      * @param expenseShares the generated value
      * @return the value
      */
-    static ExpenseShares converted(eranos.internal.ExpenseShares expenseShares) {
+    static ExpenseShares converted(final eranos.internal.ExpenseShares expenseShares) {
         return new ExpenseShares(
                 expenseShares.members().stream().map(MemberShare::converted).toList(),
                 Money.converted(expenseShares.total()),

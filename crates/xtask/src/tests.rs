@@ -1,6 +1,7 @@
 //! The command line: each command runs what it names, and anything else is a
 //! usage error that lists the commands.
 
+use std::assert_matches;
 use std::path::{Path, PathBuf};
 
 use super::*;
@@ -32,7 +33,7 @@ pub(crate) const METADATA: &str = r#"{
 
 /// A coverage summary as `llvm-cov export -summary-only` prints it, of a
 /// program whose tests ran every line and every function.
-pub(crate) const COVERED: &str = r#"{
+const COVERED: &str = r#"{
     "data": [{"files": [], "totals": {"functions": {"count": 2, "covered": 2}, "lines": {"count": 3, "covered": 3}}}],
     "type": "llvm.coverage.json.export",
     "version": "3.1.0"
@@ -47,27 +48,26 @@ export RUSTC_WRAPPER=/cargo-llvm-cov
 
 /// What `swift build --show-bin-path` prints: the directory of the built
 /// programs, and a new line.
-pub(crate) const PROGRAMS: &str = "/programs\n";
+const PROGRAMS: &str = "/programs\n";
 
-/// A runner that records every step instead of running it, answers the
-/// step that prints async-lock's features with `tree`, the one that prints
-/// Node's version with `node`, those that print the C and C++ tests'
-/// coverage with `coverage`, the one that prints cargo-llvm-cov's
-/// environment with `exports`, the one that prints the directory of the
-/// Swift examples' programs with [`PROGRAMS`], the one that lists the paths
-/// `.gitignore` ignores with `ignored`, and every other output with
-/// `metadata`,
-/// records every directory it clears or creates and every file it writes,
-/// builds for Apple platforms when `apple`, has set only the environment
-/// variables `variables`, and fails at the step `failing` or at every file
-/// operation of the kind `failing_files`.
+/// A runner that records every step instead of running it, answers the step
+/// that prints async-lock's features with `tree`, the one that prints Node's
+/// version with `node`, those that print the C and C++ tests' coverage with
+/// `coverage`, the one that prints cargo-llvm-cov's environment with
+/// `exports`, the one that prints the directory of the Swift examples'
+/// programs with [`PROGRAMS`], the one that lists the paths `.gitignore`
+/// ignores with `ignored`, and every other output with `metadata`, records
+/// every directory it clears or creates and every file it writes, builds for
+/// Apple platforms when `apple`, has set only the environment variables
+/// `variables`, and fails at the step `failing` or at every file operation of
+/// the kind `failing_files`.
 #[derive(Debug, Default)]
 pub(crate) struct Recorder {
     pub(crate) apple: bool,
     pub(crate) cleared: Vec<PathBuf>,
     pub(crate) coverage: String,
     pub(crate) created: Vec<PathBuf>,
-    pub(crate) exports: String,
+    exports: String,
     pub(crate) ignored: String,
     pub(crate) metadata: String,
     pub(crate) node: String,
@@ -115,11 +115,8 @@ impl Recorder {
     /// Records `step`, and fails if it is the failing one.
     fn record(&mut self, step: &Step) -> Result<(), Failure> {
         self.steps.push(step.clone());
-        if self.failing.as_ref() == Some(step) {
-            Err(Failure::Usage)
-        } else {
-            Ok(())
-        }
+
+        (self.failing.as_ref() != Some(step)).ok_or(Failure::Usage)
     }
 }
 
@@ -130,6 +127,7 @@ impl Runner for Recorder {
 
     fn output(&mut self, step: &Step) -> Result<String, Failure> {
         self.record(step)?;
+
         if *step == gates::lock_features() {
             Ok(self.tree.clone())
         } else if *step == web::node() {
@@ -159,29 +157,20 @@ impl Runner for Recorder {
 
     fn clear(&mut self, directory: &Path) -> Result<(), Failure> {
         self.cleared.push(directory.to_owned());
-        if Some(FileOperation::Clear) == self.failing_files {
-            Err(Failure::Usage)
-        } else {
-            Ok(())
-        }
+
+        (Some(FileOperation::Clear) != self.failing_files).ok_or(Failure::Usage)
     }
 
     fn create(&mut self, directory: &Path) -> Result<(), Failure> {
         self.created.push(directory.to_owned());
-        if Some(FileOperation::Create) == self.failing_files {
-            Err(Failure::Usage)
-        } else {
-            Ok(())
-        }
+
+        (Some(FileOperation::Create) != self.failing_files).ok_or(Failure::Usage)
     }
 
     fn write(&mut self, path: &Path, _contents: &str) -> Result<(), Failure> {
         self.written.push(path.to_owned());
-        if Some(FileOperation::Write) == self.failing_files {
-            Err(Failure::Usage)
-        } else {
-            Ok(())
-        }
+
+        (Some(FileOperation::Write) != self.failing_files).ok_or(Failure::Usage)
     }
 
     fn builds_apple_platforms(&self) -> bool {
@@ -210,9 +199,7 @@ struct CleanLine {
 /// What a clean did: whether it passed, and the steps it ran.
 #[derive(Debug, PartialEq, Eq)]
 struct CleanOutcome {
-    /// Whether it passed.
     passed: bool,
-    /// The steps it ran.
     steps: Vec<Step>,
 }
 
@@ -231,7 +218,9 @@ fn ported(metadata: &Metadata, apple: bool) -> Vec<Step> {
         web::sequential_library(&sequential),
         capi::sequential_library(&sequential),
     ];
+
     steps.extend(gates::generators(&sequential));
+
     if apple {
         steps.extend(swift::copy(&sequential));
         steps.extend(swift::examples(&sequential));
@@ -240,24 +229,29 @@ fn ported(metadata: &Metadata, apple: bool) -> Vec<Step> {
             ["quickstart", "persistence"].map(|example| ports::port("Swift", example, "/programs")),
         );
     }
+
     steps.push(kotlin::ports(metadata));
     steps.extend(
         ["quickstart", "persistence"]
             .map(|example| jvm::port(&kotlin::JVM, example, "/JAVA_HOME", &sequential)),
     );
+
     steps.push(kmp::ports("/JAVA_HOME"));
     steps.extend(
         ["quickstart", "persistence"]
             .map(|example| jvm::port(&kmp::JVM, example, "/JAVA_HOME", &sequential)),
     );
+
     steps.push(java::ports(metadata));
     steps.extend(
         ["quickstart", "persistence"]
             .map(|example| jvm::port(&java::JVM, example, "/JAVA_HOME", &sequential)),
     );
+
     steps.extend(web::copy(&sequential));
     steps.push(web::copied_generator(&sequential));
     steps.extend(["quickstart", "persistence"].map(|example| web::port(example, &sequential)));
+
     for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
         steps.extend(
             ["quickstart", "persistence"]
@@ -267,8 +261,10 @@ fn ported(metadata: &Metadata, apple: bool) -> Vec<Step> {
             ["quickstart", "persistence"].map(|example| capi::port(package, example, &sequential)),
         );
     }
+
     steps.extend(python::copy(&sequential));
     steps.extend(["quickstart", "persistence"].map(|example| python::port(example, &sequential)));
+
     steps
 }
 
@@ -283,18 +279,21 @@ fn ported_cleared(sequential: &Metadata, apple: bool) -> Vec<PathBuf> {
 /// package.
 fn last_packages(metadata: &Metadata) -> Vec<Step> {
     let mut steps = vec![capi::library()];
+
     for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
         steps.push(capi::headers(package));
         steps.extend(capi::tests(package, "/LLVM_HOME", metadata));
         steps.push(capi::coverage(package, "/LLVM_HOME"));
         steps.extend(plan::steps(&capi::checks(package, "/LLVM_HOME")));
     }
+
     steps.extend([
         python::module(metadata),
         python::library(metadata),
         python::environment(),
     ]);
     steps.extend(plan::steps(&python::checks()));
+
     steps
 }
 
@@ -313,6 +312,7 @@ fn gates_runs_every_check_every_example_and_every_generator() {
 
     let metadata = Metadata::parse(METADATA).unwrap();
     let mut expected = gates::checks();
+
     expected.push(gates::lock_features());
     expected.push(gates::metadata());
     expected.extend(
@@ -320,19 +320,24 @@ fn gates_runs_every_check_every_example_and_every_generator() {
             .into_iter()
             .map(|example| example.step),
     );
+
     expected.push(gates::host_library());
     expected.extend(gates::generators(&metadata));
+
     let mut packages = kotlin::libraries();
     packages.extend(kotlin::sources(&metadata));
     packages.extend(plan::steps(&kotlin::checks(&metadata)));
+
     packages.extend(java::sources(&metadata));
     packages.extend(plan::steps(&java::checks(&metadata)));
+
     packages.push(web::node());
     packages.extend(web::library());
     packages.push(web::install());
     packages.push(web::generator());
     packages.extend(plan::steps(&web::checks()));
     packages.extend(plan::steps(&web::package()));
+
     let mut elsewhere_packages = packages.clone();
     packages.extend(plan::steps(&kmp::checks("/JAVA_HOME", true)));
     elsewhere_packages.extend(plan::steps(&kmp::checks("/JAVA_HOME", false)));
@@ -340,6 +345,7 @@ fn gates_runs_every_check_every_example_and_every_generator() {
     elsewhere_packages.extend(last_packages(&metadata));
     packages.extend(ported(&metadata, true));
     elsewhere_packages.extend(ported(&metadata, false));
+
     let sequential = metadata.inner(ports::DIRECTORY);
     let native_cleared = [capi::C_PACKAGE, capi::CPP_PACKAGE]
         .map(|package| {
@@ -352,14 +358,18 @@ fn gates_runs_every_check_every_example_and_every_generator() {
     let mut native_created = [capi::C_PACKAGE, capi::CPP_PACKAGE]
         .map(|package| capi::directory(package, "build"))
         .to_vec();
+
     native_created.extend(
         [capi::C_PACKAGE, capi::CPP_PACKAGE]
             .map(|package| capi::package_directory(package, &sequential)),
     );
+
     let cleared = gates::generated(&metadata);
     let mut elsewhere = Recorder::new();
+
     elsewhere.apple = false;
     run(&words(&["gates"]), &mut elsewhere).unwrap();
+
     assert_eq!(
         elsewhere.steps,
         [expected.clone(), elsewhere_packages].concat()
@@ -387,6 +397,7 @@ fn gates_runs_every_check_every_example_and_every_generator() {
     expected.push(swift::build_examples());
     expected.extend(plan::steps(&swift::checks(&metadata)));
     expected.extend(packages);
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(
         recorder.cleared,
@@ -413,6 +424,7 @@ fn gates_runs_every_check_every_example_and_every_generator() {
 fn coverage_measures_everything_and_ends_with_the_report() {
     let mut recorder = Recorder::new();
     run(&words(&["coverage"]), &mut recorder).unwrap();
+
     assert_eq!(recorder.steps.first(), Some(&gates::metadata()));
     assert_eq!(recorder.steps.last(), Some(&coverage::report()));
 }
@@ -423,6 +435,7 @@ fn coverage_measures_everything_and_ends_with_the_report() {
 fn generate_writes_the_bridge_and_lays_it_out() {
     let mut recorder = Recorder::new();
     run(&words(&["generate"]), &mut recorder).unwrap();
+
     assert_eq!(recorder.written.len(), 2);
     assert_eq!(recorder.steps, [generate::format()]);
 }
@@ -438,13 +451,16 @@ fn every_command_line_runs_what_it_names() {
     let from_line = |line: &[&str]| {
         let mut recorder = Recorder::new();
         run(&words(line), &mut recorder).unwrap();
+
         recorder.steps
     };
     let from_call = |command: &dyn Fn(&mut Recorder) -> Result<(), Failure>| {
         let mut recorder = Recorder::new();
         command(&mut recorder).unwrap();
+
         recorder.steps
     };
+
     assert_eq!(
         from_line(&["gates", "--rust"]),
         from_call(&|recorder| gates::run(recorder, Part::Rust))
@@ -481,18 +497,21 @@ fn every_command_line_runs_what_it_names() {
         from_line(&["examples", "persistence", "--language", "web"]),
         from_call(&|recorder| commands::examples(recorder, Some("persistence"), &[Language::Web]))
     );
+
     // The recorder's machine lacks the tools only cargo's list names, so the
     // doctor fails both ways, having checked the same tools.
     let mut routed = Recorder::new();
     let mut called = Recorder::new();
-    assert!(matches!(
+
+    assert_matches!(
         (
             run(&words(&["doctor"]), &mut routed),
             doctor::run(&mut called)
         ),
         (Err(Failure::Doctor(3)), Err(Failure::Doctor(3)))
-    ));
+    );
     assert_eq!(routed.steps, called.steps);
+
     for line in [
         &["test", "typescript"][..],
         &["lint", "typescript"],
@@ -503,10 +522,8 @@ fn every_command_line_runs_what_it_names() {
     ] {
         let mut refused = Recorder::new();
         let failure = run(&words(line), &mut refused).unwrap_err();
-        assert!(
-            matches!(failure, Failure::Language { .. }),
-            "{line:?} {failure:?}"
-        );
+
+        assert_matches!(failure, Failure::Language { .. }, "{line:?}");
         assert!(refused.steps.is_empty(), "{line:?}");
     }
 }
@@ -521,15 +538,19 @@ fn every_clean_command_line_runs_the_clean_it_names() {
     let outcome = |clean: &dyn Fn(&mut Recorder) -> Result<(), Failure>, home: bool| {
         let mut recorder = Recorder::new();
         recorder.ignored = "bindings/c/build/\0".to_owned();
+
         if home {
             recorder.variables.push("HOME");
         }
+
         let passed = clean(&mut recorder).is_ok();
+
         CleanOutcome {
             passed,
             steps: recorder.steps,
         }
     };
+
     for CleanLine { line, mode, scope } in [
         CleanLine {
             line: &["clean"],
@@ -572,6 +593,7 @@ fn every_clean_command_line_runs_the_clean_it_names() {
 fn help_runs_nothing_and_succeeds() {
     let mut recorder = Recorder::new();
     run(&words(&["help"]), &mut recorder).unwrap();
+
     assert_eq!(recorder.steps, Vec::<Step>::new());
 }
 
@@ -596,7 +618,8 @@ fn anything_but_one_known_command_is_a_usage_error() {
     ] {
         let mut recorder = Recorder::new();
         let failure = run(&words(line), &mut recorder).unwrap_err();
-        assert!(matches!(failure, Failure::Usage), "{line:?}");
+
+        assert_matches!(failure, Failure::Usage, "{line:?}");
         assert!(recorder.steps.is_empty(), "{line:?}");
     }
 }
@@ -606,6 +629,7 @@ fn anything_but_one_known_command_is_a_usage_error() {
 fn a_usage_error_lists_every_command() {
     let message = Failure::Usage.to_string();
     assert!(message.starts_with("unknown command\n\nusage: cargo xtask <command>"));
+
     for command in [
         "clean", "coverage", "doctor", "examples", "format", "gates", "generate", "help", "lint",
         "package", "test",
@@ -639,6 +663,7 @@ fn another_node_names_itself_and_the_setup() {
 fn a_metadata_failure_names_cargo_metadata_and_the_reason() {
     let reason = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let message = Failure::Metadata(reason).to_string();
+
     assert!(
         message.starts_with("cargo metadata printed JSON the gates cannot read: EOF"),
         "{message}"

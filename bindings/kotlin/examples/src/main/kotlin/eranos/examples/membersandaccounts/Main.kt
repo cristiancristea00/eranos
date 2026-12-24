@@ -79,6 +79,7 @@ private fun describe(account: PaymentAccount): String {
             is PaymentAccountDetails.Iban -> details.iban.toString()
             is PaymentAccountDetails.Username -> details.username.toString()
         }
+
     return "${account.name}: $details"
 }
 
@@ -125,6 +126,7 @@ private fun printBalances(group: ExpenseGroup) {
                 balance = totals.balance,
             )
         }
+
     printTable(BalanceRow.HEADERS, rows, numbersFrom = 2)
 }
 
@@ -145,6 +147,7 @@ private fun members(group: ExpenseGroup): Flatmates {
             ),
         )
     val bob = group.addBlocking(Member("Bob"))
+
     printMembers(group)
     println(
         """
@@ -153,6 +156,7 @@ private fun members(group: ExpenseGroup): Flatmates {
         without spaces, the way banking apps accept it.
         """.trimIndent(),
     )
+
     return Flatmates(ana, bob)
 }
 
@@ -167,9 +171,11 @@ private fun validation() {
         phone numbers against their country's numbering plan, stored in E.164 form.
         """.trimIndent(),
     )
+
     val iban = { input: String -> CheckRow(input, "IBAN", outcome({ Iban.parse(input) }, Iban::toString)) }
     val email = { input: String -> CheckRow(input, "email", outcome({ Email.parse(input) }, Email::toString)) }
     val phone = { input: String -> CheckRow(input, "phone", outcome({ PhoneNumber.parse(input) }, PhoneNumber::e164)) }
+
     printTable(
         CheckRow.HEADERS,
         listOf(
@@ -217,6 +223,7 @@ private fun movingOut(
                 CalendarDate.of(year = 2026, month = 9, day = 1),
             ),
         )
+
     group.archiveBlocking(bob)
     println(
         """
@@ -235,11 +242,13 @@ private fun movingOut(
             CalendarDate.of(year = 2026, month = 10, day = 1),
         )
     val refused = refusal { group.addBlocking(utilities) }
+
     println("October's utilities cannot include him:\n  error: ${refused.message}")
+
     val removal = refusal { group.removeBlocking(bob) }
     println("Nor can he be removed while the rent references him:\n  error: ${removal.message}")
 
-    check((refused as? EranosException.ExpenseGroup)?.failure == ExpenseGroupFailure.ArchivedMember(bob))
+    check(ExpenseGroupFailure.ArchivedMember(bob) == (refused as? EranosException.ExpenseGroup)?.failure)
     check((removal as? EranosException.ExpenseGroup)?.failure is ExpenseGroupFailure.MemberInUse)
     check(Balance.Owes(Money.parse("450.00", euro)) == group.summaryBlocking().member(bob).balance)
     check(null != group.expenseBlocking(rent))
@@ -256,6 +265,7 @@ fun main() {
             email, phone, and the accounts they can be paid to are optional.
             """.trimIndent(),
         )
+
         val flatmates = members(group)
         validation()
         movingOut(group, flatmates)

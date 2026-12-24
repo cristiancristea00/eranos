@@ -39,8 +39,9 @@ public record Summary(
      * @param id the member's identifier
      * @return the member's totals
      */
-    public MemberSummary member(MemberId id) {
-        Money zero = Money.zero(totalSpent.currency());
+    public MemberSummary member(final MemberId id) {
+        final Money zero = Money.zero(totalSpent.currency());
+
         return members.stream()
                 .filter(totals -> totals.member().equals(id))
                 .findFirst()
@@ -57,7 +58,7 @@ public record Summary(
      * @param id the category's identifier
      * @return the spending
      */
-    public Money categoryTotal(CategoryId id) {
+    public Money categoryTotal(final CategoryId id) {
         return categoryTotals.stream()
                 .filter(total -> total.category().equals(id))
                 .map(CategoryTotal::total)
@@ -73,7 +74,7 @@ public record Summary(
      * @param category the category's identifier
      * @return the member's share of the spending
      */
-    public Money memberCategoryTotal(MemberId member, CategoryId category) {
+    public Money memberCategoryTotal(final MemberId member, final CategoryId category) {
         return memberCategoryTotals.stream()
                 .filter(totals -> totals.member().equals(member))
                 .flatMap(totals -> totals.totals().stream())
@@ -89,7 +90,7 @@ public record Summary(
      * @param summary the generated value
      * @return the value
      */
-    static Summary converted(eranos.internal.Summary summary) {
+    static Summary converted(final eranos.internal.Summary summary) {
         return new Summary(
                 Money.converted(summary.totalSpent()),
                 summary.members().stream().map(MemberSummary::converted).toList(),

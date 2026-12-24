@@ -48,7 +48,7 @@ public record MemberSummary(
      * @param memberSummary the generated value
      * @return the value
      */
-    static MemberSummary converted(eranos.internal.MemberSummary memberSummary) {
+    static MemberSummary converted(final eranos.internal.MemberSummary memberSummary) {
         return new MemberSummary(
                 new MemberId(memberSummary.member()),
                 Money.converted(memberSummary.paid()),

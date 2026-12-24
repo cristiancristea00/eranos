@@ -22,9 +22,9 @@ import java.util.concurrent.CompletableFuture;
  * whether the change was made:
  *
  * <pre>{@code
- * ExpenseGroup group = ExpenseGroup.builder("Flat", CurrencyCode.of("EUR")).build();
- * MemberId ana = group.addMember(Member.builder("Ana").build());
- * CompletableFuture<MemberId> bob = group.addMemberAsync(Member.builder("Bob").build());
+ * final ExpenseGroup group = ExpenseGroup.builder("Flat", CurrencyCode.of("EUR")).build();
+ * final MemberId ana = group.addMember(Member.builder("Ana").build());
+ * final CompletableFuture<MemberId> bob = group.addMemberAsync(Member.builder("Bob").build());
  * }</pre>
  *
  * <p>Reads share the lock and run together; a change takes it alone, after the reads in progress.
@@ -34,7 +34,7 @@ public final class ExpenseGroup implements AutoCloseable {
     /** The generated group this one forwards to. */
     private final eranos.internal.ExpenseGroup handle;
 
-    private ExpenseGroup(eranos.internal.ExpenseGroup handle) {
+    private ExpenseGroup(final eranos.internal.ExpenseGroup handle) {
         this.handle = handle;
     }
 
@@ -47,7 +47,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param currency the group currency
      * @return the builder
      */
-    public static Builder builder(String name, CurrencyCode currency) {
+    public static Builder builder(final String name, final CurrencyCode currency) {
         return builder(ExpenseGroupId.generate(), name, currency);
     }
 
@@ -61,7 +61,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param currency the group currency
      * @return the builder
      */
-    public static Builder builder(ExpenseGroupId id, String name, CurrencyCode currency) {
+    public static Builder builder(
+            final ExpenseGroupId id, final String name, final CurrencyCode currency) {
         return new Builder(id, name, currency);
     }
 
@@ -77,7 +78,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.UnsupportedFormat} for a
      *     format this release cannot read, and the failures of entries that do not fit together
      */
-    public static ExpenseGroup load(String json) throws EranosException {
+    public static ExpenseGroup load(final String json) throws EranosException {
         return new ExpenseGroup(Converting.call(() -> eranos.internal.ExpenseGroup.load(json)));
     }
 
@@ -90,7 +91,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param json the saved group
      * @return a future of the group
      */
-    public static CompletableFuture<ExpenseGroup> loadAsync(String json) {
+    public static CompletableFuture<ExpenseGroup> loadAsync(final String json) {
         return Converting.answered(
                 cancellation -> Eranos.loadExpenseGroupAsync(json, cancellation),
                 ExpenseGroup::new);
@@ -201,7 +202,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.EmptyName} for a blank
      *     name
      */
-    public void setName(String name) throws EranosException {
+    public void setName(final String name) throws EranosException {
         Converting.run(() -> handle.setName(name));
     }
 
@@ -214,7 +215,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param name the new name
      * @return a future of the call's end
      */
-    public CompletableFuture<Void> setNameAsync(String name) {
+    public CompletableFuture<Void> setNameAsync(final String name) {
         return Converting.answered(
                 cancellation -> handle.setNameAsync(name, cancellation), _ -> null);
     }
@@ -247,7 +248,8 @@ public final class ExpenseGroup implements AutoCloseable {
      *     a currency in use without a rate, and {@link ExpenseGroupFailure.UnexpectedExchangeRate}
      *     for a rate of the new group currency
      */
-    public void changeCurrency(CurrencyCode currency, Map<CurrencyCode, ExchangeRate> rates)
+    public void changeCurrency(
+            final CurrencyCode currency, final Map<CurrencyCode, ExchangeRate> rates)
             throws EranosException {
         Converting.run(() -> handle.changeCurrency(currency.code(), rates(rates)));
     }
@@ -265,7 +267,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> changeCurrencyAsync(
-            CurrencyCode currency, Map<CurrencyCode, ExchangeRate> rates) {
+            final CurrencyCode currency, final Map<CurrencyCode, ExchangeRate> rates) {
         return Converting.answered(
                 cancellation ->
                         handle.changeCurrencyAsync(currency.code(), rates(rates), cancellation),
@@ -295,7 +297,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *
      * @param note the new note
      */
-    public void setNote(String note) {
+    public void setNote(final String note) {
         Objects.requireNonNull(note, "note");
         handle.setNote(note);
     }
@@ -306,8 +308,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param note the new note
      * @return a future of the call's end
      */
-    public CompletableFuture<Void> setNoteAsync(String note) {
+    public CompletableFuture<Void> setNoteAsync(final String note) {
         Objects.requireNonNull(note, "note");
+
         return Converting.answered(
                 cancellation -> handle.setNoteAsync(note, cancellation), _ -> null);
     }
@@ -351,7 +354,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *
      * @param language the new language
      */
-    public void setLanguage(Language language) {
+    public void setLanguage(final Language language) {
         Converting.runUnfailing(() -> handle.setLanguage(language.toString()));
     }
 
@@ -361,7 +364,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param language the new language
      * @return a future of the call's end
      */
-    public CompletableFuture<Void> setLanguageAsync(Language language) {
+    public CompletableFuture<Void> setLanguageAsync(final Language language) {
         return Converting.answered(
                 cancellation -> handle.setLanguageAsync(language.toString(), cancellation),
                 _ -> null);
@@ -430,7 +433,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the member, if the group holds them
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Member> member(MemberId id) throws EranosException {
+    public Optional<Member> member(final MemberId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.member(id.value())).map(Member::converted));
     }
@@ -443,7 +446,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the member, if the group holds them
      */
-    public CompletableFuture<Optional<Member>> memberAsync(MemberId id) {
+    public CompletableFuture<Optional<Member>> memberAsync(final MemberId id) {
         return Converting.answered(
                 cancellation -> handle.memberAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Member::converted));
@@ -457,7 +460,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return whether the member is archived, if the group holds them
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Boolean> isArchived(MemberId id) throws EranosException {
+    public Optional<Boolean> isArchived(final MemberId id) throws EranosException {
         return Converting.call(() -> Optional.ofNullable(handle.isArchived(id.value())));
     }
 
@@ -470,7 +473,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of whether the member is archived, if the group holds them
      */
-    public CompletableFuture<Optional<Boolean>> isArchivedAsync(MemberId id) {
+    public CompletableFuture<Optional<Boolean>> isArchivedAsync(final MemberId id) {
         return Converting.answered(
                 cancellation -> handle.isArchivedAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value));
@@ -489,7 +492,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     identifier the group holds
      * @throws EranosException.Id for an identifier that is not one
      */
-    public MemberId addMember(Member member) throws EranosException {
+    public MemberId addMember(final Member member) throws EranosException {
         return Converting.call(() -> new MemberId(handle.addMember(member.generated())));
     }
 
@@ -505,7 +508,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param member the member
      * @return a future of the member's identifier
      */
-    public CompletableFuture<MemberId> addMemberAsync(Member member) {
+    public CompletableFuture<MemberId> addMemberAsync(final Member member) {
         return Converting.answered(
                 cancellation -> handle.addMemberAsync(member.generated(), cancellation),
                 value -> new MemberId(value));
@@ -523,7 +526,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     identifier the group does not hold
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Member replaceMember(Member member) throws EranosException {
+    public Member replaceMember(final Member member) throws EranosException {
         return Converting.call(() -> Member.converted(handle.replaceMember(member.generated())));
     }
 
@@ -539,7 +542,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param member the member
      * @return a future of the member as they were
      */
-    public CompletableFuture<Member> replaceMemberAsync(Member member) {
+    public CompletableFuture<Member> replaceMemberAsync(final Member member) {
         return Converting.answered(
                 cancellation -> handle.replaceMemberAsync(member.generated(), cancellation),
                 value -> Member.converted(value));
@@ -553,7 +556,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.UnknownMember}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public void archiveMember(MemberId id) throws EranosException {
+    public void archiveMember(final MemberId id) throws EranosException {
         Converting.run(() -> handle.archiveMember(id.value()));
     }
 
@@ -568,7 +571,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the call's end
      */
-    public CompletableFuture<Void> archiveMemberAsync(MemberId id) {
+    public CompletableFuture<Void> archiveMemberAsync(final MemberId id) {
         return Converting.answered(
                 cancellation -> handle.archiveMemberAsync(id.value(), cancellation), _ -> null);
     }
@@ -580,7 +583,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.UnknownMember}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public void unarchiveMember(MemberId id) throws EranosException {
+    public void unarchiveMember(final MemberId id) throws EranosException {
         Converting.run(() -> handle.unarchiveMember(id.value()));
     }
 
@@ -594,7 +597,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the call's end
      */
-    public CompletableFuture<Void> unarchiveMemberAsync(MemberId id) {
+    public CompletableFuture<Void> unarchiveMemberAsync(final MemberId id) {
         return Converting.answered(
                 cancellation -> handle.unarchiveMemberAsync(id.value(), cancellation), _ -> null);
     }
@@ -609,7 +612,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     such a member instead
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Member removeMember(MemberId id) throws EranosException {
+    public Member removeMember(final MemberId id) throws EranosException {
         return Converting.call(() -> Member.converted(handle.removeMember(id.value())));
     }
 
@@ -624,7 +627,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the member as they were
      */
-    public CompletableFuture<Member> removeMemberAsync(MemberId id) {
+    public CompletableFuture<Member> removeMemberAsync(final MemberId id) {
         return Converting.answered(
                 cancellation -> handle.removeMemberAsync(id.value(), cancellation),
                 value -> Member.converted(value));
@@ -660,7 +663,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the category, if the group holds it
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Category> category(CategoryId id) throws EranosException {
+    public Optional<Category> category(final CategoryId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.category(id.value())).map(Category::converted));
     }
@@ -673,7 +676,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the category, if the group holds it
      */
-    public CompletableFuture<Optional<Category>> categoryAsync(CategoryId id) {
+    public CompletableFuture<Optional<Category>> categoryAsync(final CategoryId id) {
         return Converting.answered(
                 cancellation -> handle.categoryAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Category::converted));
@@ -690,7 +693,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     a name another category has, compared caselessly
      * @throws EranosException.Id for an identifier that is not one
      */
-    public CategoryId addCategory(Category category) throws EranosException {
+    public CategoryId addCategory(final Category category) throws EranosException {
         return Converting.call(() -> new CategoryId(handle.addCategory(category.generated())));
     }
 
@@ -706,7 +709,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param category the category
      * @return a future of the category's identifier
      */
-    public CompletableFuture<CategoryId> addCategoryAsync(Category category) {
+    public CompletableFuture<CategoryId> addCategoryAsync(final Category category) {
         return Converting.answered(
                 cancellation -> handle.addCategoryAsync(category.generated(), cancellation),
                 value -> new CategoryId(value));
@@ -723,7 +726,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     {@link ExpenseGroupFailure.DuplicateCategoryName}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Category replaceCategory(Category category) throws EranosException {
+    public Category replaceCategory(final Category category) throws EranosException {
         return Converting.call(
                 () -> Category.converted(handle.replaceCategory(category.generated())));
     }
@@ -740,7 +743,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param category the category
      * @return a future of the category as it was
      */
-    public CompletableFuture<Category> replaceCategoryAsync(Category category) {
+    public CompletableFuture<Category> replaceCategoryAsync(final Category category) {
         return Converting.answered(
                 cancellation -> handle.replaceCategoryAsync(category.generated(), cancellation),
                 value -> Category.converted(value));
@@ -756,7 +759,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     {@link ExpenseGroupFailure.BuiltInCategory}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Category removeCategory(CategoryId id) throws EranosException {
+    public Category removeCategory(final CategoryId id) throws EranosException {
         return Converting.call(() -> Category.converted(handle.removeCategory(id.value())));
     }
 
@@ -771,7 +774,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the category as it was
      */
-    public CompletableFuture<Category> removeCategoryAsync(CategoryId id) {
+    public CompletableFuture<Category> removeCategoryAsync(final CategoryId id) {
         return Converting.answered(
                 cancellation -> handle.removeCategoryAsync(id.value(), cancellation),
                 value -> Category.converted(value));
@@ -805,7 +808,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the expense, if the group holds it
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Expense> expense(ExpenseId id) throws EranosException {
+    public Optional<Expense> expense(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.expense(id.value())).map(Expense::converted));
     }
@@ -818,7 +821,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the expense, if the group holds it
      */
-    public CompletableFuture<Optional<Expense>> expenseAsync(ExpenseId id) {
+    public CompletableFuture<Optional<Expense>> expenseAsync(final ExpenseId id) {
         return Converting.answered(
                 cancellation -> handle.expenseAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Expense::converted));
@@ -832,7 +835,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the shares, if the group holds the expense
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<ExpenseShares> expenseShares(ExpenseId id) throws EranosException {
+    public Optional<ExpenseShares> expenseShares(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () ->
                         Optional.ofNullable(handle.expenseShares(id.value()))
@@ -848,7 +851,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the shares, if the group holds the expense
      */
-    public CompletableFuture<Optional<ExpenseShares>> expenseSharesAsync(ExpenseId id) {
+    public CompletableFuture<Optional<ExpenseShares>> expenseSharesAsync(final ExpenseId id) {
         return Converting.answered(
                 cancellation -> handle.expenseSharesAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(ExpenseShares::converted));
@@ -866,7 +869,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     ExpenseGroupFailure.UnknownMember}, or {@link ExpenseGroupFailure.ArchivedMember}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public ExpenseId addExpense(Expense expense) throws EranosException {
+    public ExpenseId addExpense(final Expense expense) throws EranosException {
         return Converting.call(() -> new ExpenseId(handle.addExpense(expense.generated())));
     }
 
@@ -883,7 +886,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param expense the expense
      * @return a future of the expense's identifier
      */
-    public CompletableFuture<ExpenseId> addExpenseAsync(Expense expense) {
+    public CompletableFuture<ExpenseId> addExpenseAsync(final Expense expense) {
         return Converting.answered(
                 cancellation -> handle.addExpenseAsync(expense.generated(), cancellation),
                 value -> new ExpenseId(value));
@@ -899,7 +902,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     identifier the group does not hold, and as adding one does
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Expense replaceExpense(Expense expense) throws EranosException {
+    public Expense replaceExpense(final Expense expense) throws EranosException {
         return Converting.call(() -> Expense.converted(handle.replaceExpense(expense.generated())));
     }
 
@@ -914,7 +917,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param expense the expense
      * @return a future of the expense as it was
      */
-    public CompletableFuture<Expense> replaceExpenseAsync(Expense expense) {
+    public CompletableFuture<Expense> replaceExpenseAsync(final Expense expense) {
         return Converting.answered(
                 cancellation -> handle.replaceExpenseAsync(expense.generated(), cancellation),
                 value -> Expense.converted(value));
@@ -928,7 +931,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.UnknownExpense}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Expense removeExpense(ExpenseId id) throws EranosException {
+    public Expense removeExpense(final ExpenseId id) throws EranosException {
         return Converting.call(() -> Expense.converted(handle.removeExpense(id.value())));
     }
 
@@ -942,7 +945,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the expense as it was
      */
-    public CompletableFuture<Expense> removeExpenseAsync(ExpenseId id) {
+    public CompletableFuture<Expense> removeExpenseAsync(final ExpenseId id) {
         return Converting.answered(
                 cancellation -> handle.removeExpenseAsync(id.value(), cancellation),
                 value -> Expense.converted(value));
@@ -976,7 +979,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the transfer, if the group holds it
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Transfer> transfer(TransferId id) throws EranosException {
+    public Optional<Transfer> transfer(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transfer(id.value())).map(Transfer::converted));
     }
@@ -989,7 +992,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the transfer, if the group holds it
      */
-    public CompletableFuture<Optional<Transfer>> transferAsync(TransferId id) {
+    public CompletableFuture<Optional<Transfer>> transferAsync(final TransferId id) {
         return Converting.answered(
                 cancellation -> handle.transferAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Transfer::converted));
@@ -1003,7 +1006,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return the amount, if the group holds the transfer
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Optional<Money> transferAmount(TransferId id) throws EranosException {
+    public Optional<Money> transferAmount(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transferAmount(id.value())).map(Money::converted));
     }
@@ -1017,7 +1020,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the amount, if the group holds the transfer
      */
-    public CompletableFuture<Optional<Money>> transferAmountAsync(TransferId id) {
+    public CompletableFuture<Optional<Money>> transferAmountAsync(final TransferId id) {
         return Converting.answered(
                 cancellation -> handle.transferAmountAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Money::converted));
@@ -1034,7 +1037,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     an identifier the group holds, and {@link ExpenseGroupFailure.UnknownMember}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public TransferId addTransfer(Transfer transfer) throws EranosException {
+    public TransferId addTransfer(final Transfer transfer) throws EranosException {
         return Converting.call(() -> new TransferId(handle.addTransfer(transfer.generated())));
     }
 
@@ -1050,7 +1053,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param transfer the transfer
      * @return a future of the transfer's identifier
      */
-    public CompletableFuture<TransferId> addTransferAsync(Transfer transfer) {
+    public CompletableFuture<TransferId> addTransferAsync(final Transfer transfer) {
         return Converting.answered(
                 cancellation -> handle.addTransferAsync(transfer.generated(), cancellation),
                 value -> new TransferId(value));
@@ -1067,7 +1070,7 @@ public final class ExpenseGroup implements AutoCloseable {
      *     identifier the group does not hold, and as adding one does
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Transfer replaceTransfer(Transfer transfer) throws EranosException {
+    public Transfer replaceTransfer(final Transfer transfer) throws EranosException {
         return Converting.call(
                 () -> Transfer.converted(handle.replaceTransfer(transfer.generated())));
     }
@@ -1084,7 +1087,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param transfer the transfer
      * @return a future of the transfer as it was
      */
-    public CompletableFuture<Transfer> replaceTransferAsync(Transfer transfer) {
+    public CompletableFuture<Transfer> replaceTransferAsync(final Transfer transfer) {
         return Converting.answered(
                 cancellation -> handle.replaceTransferAsync(transfer.generated(), cancellation),
                 value -> Transfer.converted(value));
@@ -1098,7 +1101,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.ExpenseGroup with {@link ExpenseGroupFailure.UnknownTransfer}
      * @throws EranosException.Id for an identifier that is not one
      */
-    public Transfer removeTransfer(TransferId id) throws EranosException {
+    public Transfer removeTransfer(final TransferId id) throws EranosException {
         return Converting.call(() -> Transfer.converted(handle.removeTransfer(id.value())));
     }
 
@@ -1112,7 +1115,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param id the identifier
      * @return a future of the transfer as it was
      */
-    public CompletableFuture<Transfer> removeTransferAsync(TransferId id) {
+    public CompletableFuture<Transfer> removeTransferAsync(final TransferId id) {
         return Converting.answered(
                 cancellation -> handle.removeTransferAsync(id.value(), cancellation),
                 value -> Transfer.converted(value));
@@ -1146,7 +1149,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.Settlement with {@link SettlementFailure.OutOfMemory} for an exact
      *     plan of more open balances than its table fits
      */
-    public SettlementPlan settlement(SettlementStrategy strategy) throws EranosException {
+    public SettlementPlan settlement(final SettlementStrategy strategy) throws EranosException {
         return Converting.call(
                 () -> SettlementPlan.converted(handle.settlement(strategy.generated())));
     }
@@ -1160,7 +1163,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param strategy the strategy
      * @return a future of the payments
      */
-    public CompletableFuture<SettlementPlan> settlementAsync(SettlementStrategy strategy) {
+    public CompletableFuture<SettlementPlan> settlementAsync(final SettlementStrategy strategy) {
         return Converting.answered(
                 cancellation -> handle.settlementAsync(strategy.generated(), cancellation),
                 value -> SettlementPlan.converted(value));
@@ -1173,7 +1176,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @param rates the rates
      * @return the generated rates
      */
-    static List<CurrencyRate> rates(Map<CurrencyCode, ExchangeRate> rates) {
+    static List<CurrencyRate> rates(final Map<CurrencyCode, ExchangeRate> rates) {
         return rates.entrySet().stream()
                 .map(rate -> new CurrencyRate(rate.getKey().code(), rate.getValue().toString()))
                 .toList();
@@ -1187,7 +1190,7 @@ public final class ExpenseGroup implements AutoCloseable {
         private String note;
         private Language language;
 
-        private Builder(ExpenseGroupId id, String name, CurrencyCode currency) {
+        private Builder(final ExpenseGroupId id, final String name, final CurrencyCode currency) {
             this.id = Objects.requireNonNull(id, "id");
             this.name = Objects.requireNonNull(name, "name");
             this.currency = Objects.requireNonNull(currency, "currency");
@@ -1199,8 +1202,9 @@ public final class ExpenseGroup implements AutoCloseable {
          * @param id the identifier
          * @return this builder
          */
-        public Builder id(ExpenseGroupId id) {
+        public Builder id(final ExpenseGroupId id) {
             this.id = Objects.requireNonNull(id, "id");
+
             return this;
         }
 
@@ -1210,8 +1214,9 @@ public final class ExpenseGroup implements AutoCloseable {
          * @param note the note, or {@code null}
          * @return this builder
          */
-        public Builder note(String note) {
+        public Builder note(final String note) {
             this.note = note;
+
             return this;
         }
 
@@ -1221,8 +1226,9 @@ public final class ExpenseGroup implements AutoCloseable {
          * @param language the language, or {@code null}
          * @return this builder
          */
-        public Builder language(Language language) {
+        public Builder language(final Language language) {
             this.language = language;
+
             return this;
         }
 
@@ -1235,13 +1241,14 @@ public final class ExpenseGroup implements AutoCloseable {
          * @throws EranosException.Id for an identifier that is not one
          */
         public ExpenseGroup build() throws EranosException {
-            NewExpenseGroup group =
+            final NewExpenseGroup group =
                     new NewExpenseGroup(
                             id.value(),
                             name,
                             currency.code(),
                             note,
                             null == language ? null : language.toString());
+
             return new ExpenseGroup(Converting.call(() -> new eranos.internal.ExpenseGroup(group)));
         }
     }

@@ -10,7 +10,7 @@ public final class CalendarDate {
     private final int month;
     private final int day;
 
-    private CalendarDate(int year, int month, int day) {
+    private CalendarDate(final int year, final int month, final int day) {
         this.year = year;
         this.month = month;
         this.day = day;
@@ -26,9 +26,11 @@ public final class CalendarDate {
      * @throws EranosException.Calendar with {@link CalendarFailure.InvalidDate} for a day that does
      *     not exist, such as 30 February
      */
-    public static CalendarDate of(int year, int month, int day) throws EranosException {
-        CalendarDate date = new CalendarDate(year, month, day);
+    public static CalendarDate of(final int year, final int month, final int day)
+            throws EranosException {
+        final CalendarDate date = new CalendarDate(year, month, day);
         Converting.run(() -> Eranos.calendarDateCheck(date.generated()));
+
         return date;
     }
 
@@ -39,7 +41,7 @@ public final class CalendarDate {
      * @return the date
      * @throws EranosException.Calendar with {@link CalendarFailure.InvalidDate}
      */
-    public static CalendarDate parse(String text) throws EranosException {
+    public static CalendarDate parse(final String text) throws EranosException {
         return Converting.call(() -> converted(Eranos.calendarDateParse(text)));
     }
 
@@ -49,7 +51,7 @@ public final class CalendarDate {
      * @param date the generated date
      * @return the date
      */
-    static CalendarDate converted(eranos.internal.CalendarDate date) {
+    static CalendarDate converted(final eranos.internal.CalendarDate date) {
         return new CalendarDate(date.year(), date.month(), date.day());
     }
 
@@ -90,8 +92,8 @@ public final class CalendarDate {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof CalendarDate date
+    public boolean equals(final Object other) {
+        return other instanceof final CalendarDate date
                 && year == date.year
                 && month == date.month
                 && day == date.day;

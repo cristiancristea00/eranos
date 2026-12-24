@@ -2,6 +2,8 @@
 //! it, and the report, in that order, stopping at the first that fails, and
 //! none of them without the variables the suites need.
 
+use std::{assert_matches, iter};
+
 use super::*;
 use crate::tests::{EXPORTS, FileOperation, METADATA, Recorder};
 
@@ -21,25 +23,34 @@ fn measured() -> Metadata {
 #[test]
 fn the_rust_tests_run_then_every_foreign_suite_on_the_instrumented_glue_then_the_report() {
     let environment = environment(EXPORTS);
+
     for apple in [true, false] {
         let mut recorder = Recorder::new();
         recorder.apple = apple;
         run(&mut recorder).unwrap();
+
         let mut expected = vec![gates::metadata(), show_environment(&measured())];
         expected.extend(steps(&measured(), "/LLVM_HOME", &environment, apple));
+
         assert_eq!(recorder.steps, expected, "{apple}");
         assert_eq!(recorder.cleared, cleared(&measured(), apple), "{apple}");
         assert_eq!(recorder.created, created(&measured()), "{apple}");
     }
+
     let every = steps(&measured(), "/LLVM_HOME", &environment, true);
-    for step in swift::copy(&measured()).into_iter().chain([
-        swift::copy_tests(&measured()),
-        kotlin::tests(&measured()),
-        java::tests(&measured()),
-        python::copy_tests(&measured()),
-    ]) {
+
+    for step in iter::chain(
+        swift::copy(&measured()),
+        [
+            swift::copy_tests(&measured()),
+            kotlin::tests(&measured()),
+            java::tests(&measured()),
+            python::copy_tests(&measured()),
+        ],
+    ) {
         assert!(every.contains(&step.with_environment(&environment)));
     }
+
     assert_eq!(every.first(), rust().first());
     assert!(
         every
@@ -62,6 +73,7 @@ fn the_rust_runs_start_clean_and_leave_the_glue_out() {
     let lines: Vec<String> = rust().iter().map(Step::command_line).collect();
     let excluded = "--exclude eranos-capi --exclude eranos-glue-macros --exclude eranos-kmp \
                     --exclude eranos-uniffi --exclude eranos-uniffi-bindgen --exclude eranos-web";
+
     assert_eq!(
         lines,
         [
@@ -105,15 +117,16 @@ export OPEN='value
 }
 
 /// Coverage without the Android SDK, a JDK, or an LLVM would fail in its
-/// first suite, after minutes of Rust runs; it fails first, naming the
-/// variable.
+/// first suite, after the Rust runs; it fails first, naming the variable.
 #[test]
 fn a_missing_variable_stops_the_coverage_before_any_step() {
     for name in ["ANDROID_HOME", "JAVA_HOME", "LLVM_HOME"] {
         let mut recorder = Recorder::new();
         recorder.variables.retain(|&variable| name != variable);
-        assert!(
-            matches!(run(&mut recorder), Err(Failure::Variable(missing)) if missing == name),
+
+        assert_matches!(
+            run(&mut recorder),
+            Err(Failure::Variable(missing)) if missing == name,
             "{name}"
         );
         assert!(recorder.steps.is_empty(), "{name}");
@@ -133,16 +146,21 @@ fn a_failure_stops_the_coverage_where_it_happens() {
     ] {
         let mut recorder = Recorder::new();
         recorder.failing = Some(failing.clone());
-        assert!(matches!(run(&mut recorder), Err(Failure::Usage)));
+
+        assert_matches!(run(&mut recorder), Err(Failure::Usage));
         assert_eq!(recorder.steps.last(), Some(&failing));
     }
+
     let mut unreadable = Recorder::new();
     unreadable.metadata = String::new();
-    assert!(matches!(run(&mut unreadable), Err(Failure::Metadata(_))));
+
+    assert_matches!(run(&mut unreadable), Err(Failure::Metadata(_)));
+
     for operation in [FileOperation::Clear, FileOperation::Create] {
         let mut recorder = Recorder::new();
         recorder.failing_files = Some(operation);
-        assert!(matches!(run(&mut recorder), Err(Failure::Usage)));
+
+        assert_matches!(run(&mut recorder), Err(Failure::Usage));
         assert_eq!(recorder.steps.len(), 2);
     }
 }

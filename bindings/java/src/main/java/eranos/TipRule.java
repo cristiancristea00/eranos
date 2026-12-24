@@ -33,8 +33,8 @@ public record TipRule(TipValue value, TipDistribution distribution) {
      *
      * @param value how the tip is expressed
      */
-    public TipRule(TipValue value) {
-        this(value, TipDistribution.PROPORTIONAL);
+    public TipRule(final TipValue value) {
+        this(value, TipDistribution.Proportional);
     }
 
     /**
@@ -43,7 +43,7 @@ public record TipRule(TipValue value, TipDistribution distribution) {
      * @param tip the generated tip
      * @return the tip
      */
-    static TipRule converted(eranos.internal.TipRule tip) {
+    static TipRule converted(final eranos.internal.TipRule tip) {
         return new TipRule(
                 Conversions.converted(tip.value()), TipDistribution.converted(tip.distribution()));
     }

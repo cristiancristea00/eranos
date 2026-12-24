@@ -63,6 +63,7 @@ pub(crate) fn run(
     languages: &[Language],
 ) -> Result<(), Failure> {
     let actions = actions(runner, metadata, references, languages)?;
+
     plan::execute(runner, actions, &|_| true)
 }
 
@@ -94,19 +95,24 @@ fn actions(
 ) -> Result<Vec<Action>, Failure> {
     let languages = runnable(languages, runner.builds_apple_platforms());
     let sequential = metadata.inner(DIRECTORY);
+
     // Each language's ports read their variables before any action is made,
     // so a missing one stops the ports before any step runs.
     let ports = languages_ports(runner, metadata, &sequential, references, &languages)?;
     let mut actions = libraries(&sequential, &languages);
+
     actions.extend(
         cleared(&sequential, &languages)
             .into_iter()
             .map(|directory| Action::clear(Phase::Prepare, directory)),
     );
+
     if languages.iter().any(|language| language.reads_uniffi()) {
         actions.extend(Action::runs(Phase::Prepare, gates::generators(&sequential)));
     }
+
     actions.extend(ports);
+
     Ok(actions)
 }
 
@@ -117,18 +123,23 @@ fn actions(
 fn libraries(sequential: &Metadata, languages: &[Language]) -> Vec<Action> {
     let ported = |language| languages.contains(&language);
     let mut steps = Vec::new();
+
     if languages.iter().any(|language| language.reads_uniffi()) {
         steps.push(library(sequential));
     }
+
     if ported(Language::Kmp) {
         steps.push(kmp::sequential_library(sequential));
     }
+
     if ported(Language::Web) {
         steps.push(web::sequential_library(sequential));
     }
+
     if ported(Language::Capi) {
         steps.push(capi::sequential_library(sequential));
     }
+
     Action::runs(Phase::Prepare, steps)
 }
 
@@ -152,27 +163,35 @@ fn languages_ports(
 ) -> Result<Vec<Action>, Failure> {
     let ported = |language| languages.contains(&language);
     let mut ports = Vec::new();
+
     if ported(Language::Swift) {
         ports.extend(swift_ports(sequential, references));
     }
+
     if ported(Language::Kotlin) {
         let jdk = runner.required(kotlin::JDK)?;
         let build = kotlin::ports(metadata);
+
         ports.extend(jvm_ports(build, &kotlin::JVM, &jdk, sequential, references));
     }
+
     if ported(Language::Kmp) {
         let [sdk, jdk] = kmp::VARIABLES.map(|name| runner.required(name));
         // Gradle finds the Android SDK through the environment the ports run in.
         sdk?;
         let jdk = jdk?;
         let build = kmp::ports(&jdk);
+
         ports.extend(jvm_ports(build, &kmp::JVM, &jdk, sequential, references));
     }
+
     if ported(Language::Java) {
         let jdk = runner.required(kotlin::JDK)?;
         let build = java::ports(metadata);
+
         ports.extend(jvm_ports(build, &java::JVM, &jdk, sequential, references));
     }
+
     if ported(Language::Web) {
         ports.extend(Action::runs(Phase::Prepare, web::copy(sequential)));
         ports.push(Action::write(
@@ -188,8 +207,10 @@ fn languages_ports(
             web::port(example, sequential)
         }));
     }
+
     if ported(Language::Capi) {
         let llvm = runner.required(capi::VARIABLE)?;
+
         for package in [capi::C_PACKAGE, capi::CPP_PACKAGE] {
             ports.push(Action::create(
                 Phase::Prepare,
@@ -206,12 +227,14 @@ fn languages_ports(
             }));
         }
     }
+
     if ported(Language::Python) {
         ports.extend(Action::runs(Phase::Prepare, python::copy(sequential)));
         ports.extend(checks("Python", references, &|example| {
             python::port(example, sequential)
         }));
     }
+
     Ok(ports)
 }
 
@@ -230,6 +253,7 @@ fn jvm_ports(
     ports.extend(checks(jvm.language, references, &|example| {
         jvm::port(jvm, example, jdk, sequential)
     }));
+
     ports
 }
 
@@ -240,17 +264,20 @@ fn jvm_ports(
 fn swift_ports(sequential: &Metadata, references: &[Reference]) -> Vec<Action> {
     let mut actions = Action::runs(Phase::Prepare, swift::copy(sequential));
     actions.extend(Action::runs(Phase::Prepare, swift::examples(sequential)));
+
     let references = references.to_vec();
     actions.push(Action::read(
         Phase::Prepare,
         swift::examples_directory(sequential),
         move |programs| {
             let programs = programs.trim().to_owned();
+
             Ok(checks("Swift", &references, &|example| {
                 port("Swift", example, &programs)
             }))
         },
     ));
+
     actions
 }
 
@@ -266,6 +293,7 @@ fn checks(
         .iter()
         .map(|reference| {
             let reference = reference.clone();
+
             Action::read(Phase::Test, port(&reference.example), move |report| {
                 compare(language, &reference, &report).map(|()| Vec::new())
             })
@@ -283,24 +311,30 @@ fn checks(
 pub(crate) fn cleared(sequential: &Metadata, languages: &[Language]) -> Vec<PathBuf> {
     let ported = |language| languages.contains(&language);
     let mut directories = Vec::new();
+
     if languages.iter().any(|language| language.reads_uniffi()) {
         directories.push(gates::generated(sequential));
     }
+
     if ported(Language::Swift) {
         directories.extend(swift::copied_directories(sequential));
     }
+
     if ported(Language::Web) {
         directories.extend(web::copied_directories(sequential));
     }
+
     if ported(Language::Capi) {
         directories.extend(
             [capi::C_PACKAGE, capi::CPP_PACKAGE]
                 .map(|package| capi::package_directory(package, sequential)),
         );
     }
+
     if ported(Language::Python) {
         directories.extend(python::copied_directories(sequential));
     }
+
     directories
 }
 
@@ -339,14 +373,11 @@ pub(crate) fn port(language: &str, example: &str, programs: &str) -> Step {
 ///
 /// [`Failure::Port`] with the first line that differs and both versions of
 /// it, the end of a report standing for a line it lacks.
-pub(crate) fn compare(
-    language: &'static str,
-    reference: &Reference,
-    report: &str,
-) -> Result<(), Failure> {
+fn compare(language: &'static str, reference: &Reference, report: &str) -> Result<(), Failure> {
     if reference.report == report {
         return Ok(());
     }
+
     let expected: Vec<&str> = reference.report.split('\n').collect();
     let found: Vec<&str> = report.split('\n').collect();
     let index = expected
@@ -360,6 +391,7 @@ pub(crate) fn compare(
             |line| format!("{line:?}"),
         )
     };
+
     Err(Failure::Port {
         example: reference.example.clone(),
         expected: line(&expected),

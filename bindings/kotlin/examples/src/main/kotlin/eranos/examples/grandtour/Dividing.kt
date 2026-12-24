@@ -162,6 +162,6 @@ internal fun tourWithATip(
         Split.Equal(listOf(people.dan)),
         ExpenseSplit.Whole(Split.Equal(listOf(people.ana, people.bob, people.carol, people.dan, people.eva))),
         october(5),
-        tip = TipRule(TipValue.Fixed(eur("5.00")), TipDistribution.EQUAL),
+        tip = TipRule(TipValue.Fixed(eur("5.00")), TipDistribution.Equal),
         category = categories.transport,
     )

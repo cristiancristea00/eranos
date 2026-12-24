@@ -73,11 +73,13 @@ export function summary(group: ExpenseGroup, people: People, categories: Categor
     printLines('The spending per category:');
     printCategories(group);
     printLines("And each member's consumption per category:");
+
     const zero = Money.zero(group.currencySync());
     printTable(
         memberCategoryColumns,
         group.membersSync().map((member) => {
             const total = (category: CategoryId): Money => summaryMemberCategoryTotal(summary, member.id, category);
+
             return {
                 name: member.firstName,
                 food: total(categories.food),
@@ -99,6 +101,7 @@ export function summary(group: ExpenseGroup, people: People, categories: Categor
     assert.ok(is(eur('800.00'), summaryCategoryTotal(summary, categories.lodging)));
     assert.ok(is(eur('188.50'), summaryCategoryTotal(summary, categories.transport)));
     assert.ok(is(eur('60.00'), summaryCategoryTotal(summary, UNCATEGORISED)));
+
     for (const found of summary.members) {
         assert.ok(
             is(
@@ -110,6 +113,7 @@ export function summary(group: ExpenseGroup, people: People, categories: Categor
             ),
         );
     }
+
     assert.equal(
         sum(
             zero.currency,
@@ -123,6 +127,7 @@ export function removingACategory(group: ExpenseGroup, categories: Categories): 
     section('9. Removing a category');
     const removed = group.removeCategorySync(categories.transport);
     const builtIn = refusal(() => group.removeCategorySync(UNCATEGORISED));
+
     printLines(
         `Removing ${removed.name} moves its expenses to Uncategorised and the category`,
         'totals with them; no balance changes. The built-in category cannot be removed:',
@@ -143,6 +148,7 @@ export function newCurrency(group: ExpenseGroup, people: People): void {
     const missing = refusal(() => {
         group.changeCurrencySync(leu, []);
     });
+
     group.changeCurrencySync(leu, [{ currency: euro, rate: ExchangeRate.parse('5') }]);
     printLines(
         'Home again, the group moves its books to RON. The change needs a rate into RON',
@@ -187,6 +193,7 @@ export function settlingUp(group: ExpenseGroup): void {
         const settlement = group.settlementSync(strategy);
         // The group's open balances are well within the adaptive strategy's limit, so it settles them exactly.
         assert.equal(settlement.strategy, SettlementStrategy.ADAPTIVE === strategy ? SettlementStrategy.MINIMUM_TRANSFERS : strategy);
+
         return { strategy: strategyName(strategy), computedBy: strategyName(settlement.strategy), payments: settlement.payments.length };
     });
     printLines(
@@ -196,6 +203,7 @@ export function settlingUp(group: ExpenseGroup): void {
         "and greedy's beyond, naming the strategy whose plan it chose.",
     );
     printTable(strategyColumns, counts, 2);
+
     const plan = group.settlementSync(SettlementStrategy.MINIMUM_TRANSFERS);
     printLines('The group follows the minimum plan:');
     printTable(
@@ -203,9 +211,11 @@ export function settlingUp(group: ExpenseGroup): void {
         plan.payments.map((payment) => ({ sender: name(group, payment.sender), receiver: name(group, payment.receiver), amount: payment.amount })),
         2,
     );
+
     for (const payment of plan.payments) {
         group.addTransferSync(createTransferFromPayment(payment, october(7)));
     }
+
     printLines('Each payment, once made, is recorded as a transfer, and every balance is settled:');
     printBalances(group);
 

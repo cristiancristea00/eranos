@@ -14,7 +14,7 @@ use crate::process::{Runner, Step};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Phase {
     /// The documentation, built with warnings as errors.
-    Docs,
+    Documentation,
     /// The formatters applied, which rewrite the sources: a list of its own
     /// per package, which the gates never run, since they check the format
     /// instead.
@@ -43,28 +43,16 @@ pub(crate) enum Work {
     Create(PathBuf),
     /// Runs a step and hands its standard output to the continuation, whose
     /// actions run next.
-    Read {
-        /// The step it runs.
-        step: Step,
-        /// The continuation its standard output goes to.
-        then: Continuation,
-    },
+    Read { step: Step, then: Continuation },
     /// Runs a step.
     Run(Step),
     /// Writes a file, replacing what it held.
-    Write {
-        /// What the file holds after it.
-        contents: String,
-        /// The file it writes.
-        path: PathBuf,
-    },
+    Write { contents: String, path: PathBuf },
 }
 
 /// One piece of a package's gates.
 pub(crate) struct Action {
-    /// The phase it belongs to.
     pub(crate) phase: Phase,
-    /// What it does.
     pub(crate) work: Work,
 }
 
@@ -142,15 +130,18 @@ pub(crate) fn execute(
     selected: &dyn Fn(Phase) -> bool,
 ) -> Result<(), Failure> {
     let mut queue = VecDeque::from(actions);
+
     while let Some(action) = queue.pop_front() {
         if !selected(action.phase) {
             continue;
         }
+
         match action.work {
             Work::Clear(directory) => runner.clear(&directory)?,
             Work::Create(directory) => runner.create(&directory)?,
             Work::Read { step, then } => {
                 let output = runner.output(&step)?;
+
                 for next in then(output)?.into_iter().rev() {
                     queue.push_front(next);
                 }
@@ -159,6 +150,7 @@ pub(crate) fn execute(
             Work::Write { contents, path } => runner.write(&path, &contents)?,
         }
     }
+
     Ok(())
 }
 

@@ -16,11 +16,11 @@ final class Conversions {
      * @param details the generated details
      * @return the details
      */
-    static PaymentAccountDetails converted(eranos.internal.PaymentAccountDetails details) {
+    static PaymentAccountDetails converted(final eranos.internal.PaymentAccountDetails details) {
         return switch (details) {
-            case eranos.internal.PaymentAccountDetails.Iban iban ->
+            case final eranos.internal.PaymentAccountDetails.Iban iban ->
                     new PaymentAccountDetails.Iban(Iban.known(iban.iban(), iban.countryCode()));
-            case eranos.internal.PaymentAccountDetails.Username username ->
+            case final eranos.internal.PaymentAccountDetails.Username username ->
                     new PaymentAccountDetails.Username(Username.known(username.username()));
         };
     }
@@ -31,12 +31,12 @@ final class Conversions {
      * @param details the details
      * @return the generated details
      */
-    static eranos.internal.PaymentAccountDetails generated(PaymentAccountDetails details) {
+    static eranos.internal.PaymentAccountDetails generated(final PaymentAccountDetails details) {
         return switch (details) {
-            case PaymentAccountDetails.Iban iban ->
+            case final PaymentAccountDetails.Iban iban ->
                     new eranos.internal.PaymentAccountDetails.Iban(
                             iban.iban().toString(), iban.iban().countryCode());
-            case PaymentAccountDetails.Username username ->
+            case final PaymentAccountDetails.Username username ->
                     new eranos.internal.PaymentAccountDetails.Username(
                             username.username().toString());
         };
@@ -48,12 +48,12 @@ final class Conversions {
      * @param balance the generated balance
      * @return the balance
      */
-    static Balance converted(eranos.internal.Balance balance) {
+    static Balance converted(final eranos.internal.Balance balance) {
         return switch (balance) {
-            case eranos.internal.Balance.Owes owes ->
+            case final eranos.internal.Balance.Owes owes ->
                     new Balance.Owes(Money.converted(owes.amount()));
             case eranos.internal.Balance.Settled _ -> new Balance.Settled();
-            case eranos.internal.Balance.GetsBack getsBack ->
+            case final eranos.internal.Balance.GetsBack getsBack ->
                     new Balance.GetsBack(Money.converted(getsBack.amount()));
         };
     }
@@ -64,11 +64,12 @@ final class Conversions {
      * @param balance the balance
      * @return the generated balance
      */
-    static eranos.internal.Balance generated(Balance balance) {
+    static eranos.internal.Balance generated(final Balance balance) {
         return switch (balance) {
-            case Balance.Owes owes -> new eranos.internal.Balance.Owes(owes.amount().generated());
+            case final Balance.Owes owes ->
+                    new eranos.internal.Balance.Owes(owes.amount().generated());
             case Balance.Settled _ -> new eranos.internal.Balance.Settled();
-            case Balance.GetsBack getsBack ->
+            case final Balance.GetsBack getsBack ->
                     new eranos.internal.Balance.GetsBack(getsBack.amount().generated());
         };
     }
@@ -79,7 +80,7 @@ final class Conversions {
      * @param balance the balance
      * @return the text: "owes 12.00 EUR"
      */
-    static String formatted(Balance balance) {
+    static String formatted(final Balance balance) {
         return Eranos.balanceFormat(generated(balance));
     }
 
@@ -89,11 +90,11 @@ final class Conversions {
      * @param cost the generated cost
      * @return the cost
      */
-    static Cost converted(eranos.internal.Cost cost) {
+    static Cost converted(final eranos.internal.Cost cost) {
         return switch (cost) {
-            case eranos.internal.Cost.Local local ->
+            case final eranos.internal.Cost.Local local ->
                     new Cost.Local(Money.converted(local.amount()));
-            case eranos.internal.Cost.Converted converted ->
+            case final eranos.internal.Cost.Converted converted ->
                     new Cost.Converted(
                             Money.converted(converted.amount()),
                             ExchangeRate.known(converted.rate()));
@@ -106,10 +107,11 @@ final class Conversions {
      * @param cost the cost
      * @return the generated cost
      */
-    static eranos.internal.Cost generated(Cost cost) {
+    static eranos.internal.Cost generated(final Cost cost) {
         return switch (cost) {
-            case Cost.Local local -> new eranos.internal.Cost.Local(local.amount().generated());
-            case Cost.Converted converted ->
+            case final Cost.Local local ->
+                    new eranos.internal.Cost.Local(local.amount().generated());
+            case final Cost.Converted converted ->
                     new eranos.internal.Cost.Converted(
                             converted.amount().generated(), converted.rate().toString());
         };
@@ -121,11 +123,11 @@ final class Conversions {
      * @param split the generated split
      * @return the split
      */
-    static ExpenseSplit converted(eranos.internal.ExpenseSplit split) {
+    static ExpenseSplit converted(final eranos.internal.ExpenseSplit split) {
         return switch (split) {
-            case eranos.internal.ExpenseSplit.Whole whole ->
+            case final eranos.internal.ExpenseSplit.Whole whole ->
                     new ExpenseSplit.Whole(converted(whole.split()));
-            case eranos.internal.ExpenseSplit.Itemised itemised ->
+            case final eranos.internal.ExpenseSplit.Itemised itemised ->
                     new ExpenseSplit.Itemised(
                             itemised.items().stream().map(ExpenseItem::converted).toList());
         };
@@ -137,11 +139,11 @@ final class Conversions {
      * @param split the split
      * @return the generated split
      */
-    static eranos.internal.ExpenseSplit generated(ExpenseSplit split) {
+    static eranos.internal.ExpenseSplit generated(final ExpenseSplit split) {
         return switch (split) {
-            case ExpenseSplit.Whole whole ->
+            case final ExpenseSplit.Whole whole ->
                     new eranos.internal.ExpenseSplit.Whole(generated(whole.split()));
-            case ExpenseSplit.Itemised itemised ->
+            case final ExpenseSplit.Itemised itemised ->
                     new eranos.internal.ExpenseSplit.Itemised(
                             itemised.items().stream().map(ExpenseItem::generated).toList());
         };
@@ -153,18 +155,18 @@ final class Conversions {
      * @param split the generated split
      * @return the split
      */
-    static Split converted(eranos.internal.Split split) {
+    static Split converted(final eranos.internal.Split split) {
         return switch (split) {
-            case eranos.internal.Split.Equal equal ->
+            case final eranos.internal.Split.Equal equal ->
                     new Split.Equal(equal.members().stream().map(MemberId::new).toList());
-            case eranos.internal.Split.Parts parts ->
+            case final eranos.internal.Split.Parts parts ->
                     new Split.Parts(parts.shares().stream().map(MemberParts::converted).toList());
-            case eranos.internal.Split.Percentages percentages ->
+            case final eranos.internal.Split.Percentages percentages ->
                     new Split.Percentages(
                             percentages.shares().stream()
                                     .map(MemberPercentage::converted)
                                     .toList());
-            case eranos.internal.Split.Amounts amounts ->
+            case final eranos.internal.Split.Amounts amounts ->
                     new Split.Amounts(
                             amounts.shares().stream().map(MemberAmount::converted).toList());
         };
@@ -176,20 +178,20 @@ final class Conversions {
      * @param split the split
      * @return the generated split
      */
-    static eranos.internal.Split generated(Split split) {
+    static eranos.internal.Split generated(final Split split) {
         return switch (split) {
-            case Split.Equal equal ->
+            case final Split.Equal equal ->
                     new eranos.internal.Split.Equal(
                             equal.members().stream().map(MemberId::value).toList());
-            case Split.Parts parts ->
+            case final Split.Parts parts ->
                     new eranos.internal.Split.Parts(
                             parts.shares().stream().map(MemberParts::generated).toList());
-            case Split.Percentages percentages ->
+            case final Split.Percentages percentages ->
                     new eranos.internal.Split.Percentages(
                             percentages.shares().stream()
                                     .map(MemberPercentage::generated)
                                     .toList());
-            case Split.Amounts amounts ->
+            case final Split.Amounts amounts ->
                     new eranos.internal.Split.Amounts(
                             amounts.shares().stream().map(MemberAmount::generated).toList());
         };
@@ -201,11 +203,11 @@ final class Conversions {
      * @param value the generated value
      * @return the value
      */
-    static DiscountValue converted(eranos.internal.DiscountValue value) {
+    static DiscountValue converted(final eranos.internal.DiscountValue value) {
         return switch (value) {
-            case eranos.internal.DiscountValue.Percentage percentage ->
+            case final eranos.internal.DiscountValue.Percentage percentage ->
                     new DiscountValue.Percentage(Percentage.known(percentage.basisPoints()));
-            case eranos.internal.DiscountValue.Fixed fixed ->
+            case final eranos.internal.DiscountValue.Fixed fixed ->
                     new DiscountValue.Fixed(Money.converted(fixed.amount()));
         };
     }
@@ -216,12 +218,12 @@ final class Conversions {
      * @param value the value
      * @return the generated value
      */
-    static eranos.internal.DiscountValue generated(DiscountValue value) {
+    static eranos.internal.DiscountValue generated(final DiscountValue value) {
         return switch (value) {
-            case DiscountValue.Percentage percentage ->
+            case final DiscountValue.Percentage percentage ->
                     new eranos.internal.DiscountValue.Percentage(
                             percentage.percentage().basisPoints());
-            case DiscountValue.Fixed fixed ->
+            case final DiscountValue.Fixed fixed ->
                     new eranos.internal.DiscountValue.Fixed(fixed.amount().generated());
         };
     }
@@ -232,11 +234,11 @@ final class Conversions {
      * @param value the generated value
      * @return the value
      */
-    static TipValue converted(eranos.internal.TipValue value) {
+    static TipValue converted(final eranos.internal.TipValue value) {
         return switch (value) {
-            case eranos.internal.TipValue.Percentage percentage ->
+            case final eranos.internal.TipValue.Percentage percentage ->
                     new TipValue.Percentage(Percentage.known(percentage.basisPoints()));
-            case eranos.internal.TipValue.Fixed fixed ->
+            case final eranos.internal.TipValue.Fixed fixed ->
                     new TipValue.Fixed(Money.converted(fixed.amount()));
         };
     }
@@ -247,11 +249,11 @@ final class Conversions {
      * @param value the value
      * @return the generated value
      */
-    static eranos.internal.TipValue generated(TipValue value) {
+    static eranos.internal.TipValue generated(final TipValue value) {
         return switch (value) {
-            case TipValue.Percentage percentage ->
+            case final TipValue.Percentage percentage ->
                     new eranos.internal.TipValue.Percentage(percentage.percentage().basisPoints());
-            case TipValue.Fixed fixed ->
+            case final TipValue.Fixed fixed ->
                     new eranos.internal.TipValue.Fixed(fixed.amount().generated());
         };
     }

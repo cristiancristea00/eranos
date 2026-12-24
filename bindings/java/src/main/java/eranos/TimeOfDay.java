@@ -9,7 +9,7 @@ public final class TimeOfDay {
     private final int hour;
     private final int minute;
 
-    private TimeOfDay(int hour, int minute) {
+    private TimeOfDay(final int hour, final int minute) {
         this.hour = hour;
         this.minute = minute;
     }
@@ -23,9 +23,10 @@ public final class TimeOfDay {
      * @throws EranosException.Calendar with {@link CalendarFailure.InvalidTime} for an hour or a
      *     minute out of range
      */
-    public static TimeOfDay of(int hour, int minute) throws EranosException {
-        TimeOfDay time = new TimeOfDay(hour, minute);
+    public static TimeOfDay of(final int hour, final int minute) throws EranosException {
+        final TimeOfDay time = new TimeOfDay(hour, minute);
         Converting.run(() -> Eranos.timeOfDayCheck(time.generated()));
+
         return time;
     }
 
@@ -36,7 +37,7 @@ public final class TimeOfDay {
      * @return the time
      * @throws EranosException.Calendar with {@link CalendarFailure.InvalidTime}
      */
-    public static TimeOfDay parse(String text) throws EranosException {
+    public static TimeOfDay parse(final String text) throws EranosException {
         return Converting.call(() -> converted(Eranos.timeOfDayParse(text)));
     }
 
@@ -46,7 +47,7 @@ public final class TimeOfDay {
      * @param time the generated time
      * @return the time
      */
-    static TimeOfDay converted(eranos.internal.TimeOfDay time) {
+    static TimeOfDay converted(final eranos.internal.TimeOfDay time) {
         return new TimeOfDay(time.hour(), time.minute());
     }
 
@@ -78,8 +79,8 @@ public final class TimeOfDay {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof TimeOfDay time && hour == time.hour && minute == time.minute;
+    public boolean equals(final Object other) {
+        return other instanceof final TimeOfDay time && hour == time.hour && minute == time.minute;
     }
 
     @Override

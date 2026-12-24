@@ -3,6 +3,7 @@
 //! an action that ran after one failed would show a command a state no
 //! gates run ever had.
 
+use std::assert_matches;
 use std::path::{Path, PathBuf};
 
 use super::*;
@@ -20,19 +21,22 @@ fn step(name: &str) -> Step {
 fn actions_run_in_order_and_a_read_s_continuation_runs_next() {
     let mut recorder = Recorder::new();
     recorder.metadata = "the output".to_owned();
+
     let actions = vec![
         Action::clear(Phase::Prepare, PathBuf::from("/cleared")),
         Action::create(Phase::Prepare, PathBuf::from("/created")),
         Action::read(Phase::Test, step("first"), |output| {
             assert_eq!(output, "the output");
+
             Ok(vec![
                 Action::run(Phase::Test, step("second")),
-                Action::write(Phase::Docs, PathBuf::from("/written"), output),
+                Action::write(Phase::Documentation, PathBuf::from("/written"), output),
             ])
         }),
         Action::run(Phase::Lint, step("third")),
     ];
     execute(&mut recorder, actions, &|_| true).unwrap();
+
     assert_eq!(
         recorder.steps,
         [step("first"), step("second"), step("third")]
@@ -55,12 +59,14 @@ fn only_the_selected_phases_run() {
                 Action::run(Phase::Test, step("test")),
             ])
         }),
-        Action::read(Phase::Docs, step("docs"), unselected),
+        Action::read(Phase::Documentation, step("docs"), unselected),
     ];
+
     execute(&mut recorder, actions, &|phase| {
         matches!(phase, Phase::Prepare | Phase::Test)
     })
     .unwrap();
+
     assert_eq!(
         recorder.steps,
         [step("prepare"), step("read"), step("test")]
@@ -81,14 +87,16 @@ fn unselected(_output: String) -> Result<Vec<Action>, Failure> {
 fn a_failure_stops_the_actions_after_it() {
     let mut recorder = Recorder::new();
     recorder.failing = Some(step("failing"));
+
     let actions = vec![
         Action::run(Phase::Prepare, step("failing")),
         Action::run(Phase::Prepare, step("after")),
     ];
-    assert!(matches!(
+
+    assert_matches!(
         execute(&mut recorder, actions, &|_| true),
         Err(Failure::Usage)
-    ));
+    );
     assert_eq!(recorder.steps, [step("failing")]);
 
     let mut refused = Recorder::new();
@@ -96,10 +104,11 @@ fn a_failure_stops_the_actions_after_it() {
         Action::read(Phase::Test, step("read"), |_| Err(Failure::Usage)),
         Action::run(Phase::Test, step("after")),
     ];
-    assert!(matches!(
+
+    assert_matches!(
         execute(&mut refused, refusing, &|_| true),
         Err(Failure::Usage)
-    ));
+    );
     assert_eq!(refused.steps, [step("read")]);
 
     for operation in [
@@ -109,12 +118,14 @@ fn a_failure_stops_the_actions_after_it() {
     ] {
         let mut blocked = Recorder::new();
         blocked.failing_files = Some(operation);
+
         let operations = vec![
             Action::clear(Phase::Prepare, PathBuf::from("/cleared")),
             Action::create(Phase::Prepare, PathBuf::from("/created")),
             Action::write(Phase::Prepare, PathBuf::from("/written"), String::new()),
             Action::run(Phase::Prepare, step("after")),
         ];
+
         assert!(
             execute(&mut blocked, operations, &|_| true).is_err(),
             "{operation:?}"

@@ -17,7 +17,7 @@ public final class Report {
      *
      * @param title the title
      */
-    public static void title(String title) {
+    public static void title(final String title) {
         System.out.println(title);
         System.out.println("═".repeat(width(title)));
     }
@@ -27,7 +27,7 @@ public final class Report {
      *
      * @param title the heading
      */
-    public static void section(String title) {
+    public static void section(final String title) {
         System.out.println();
         System.out.println(title);
         System.out.println("─".repeat(width(title)));
@@ -56,68 +56,84 @@ public final class Report {
      * @param rows the rows
      * @param numbersFrom the first column aligned to the right
      */
-    public static void printTable(List<String> headers, List<? extends Row> rows, int numbersFrom) {
-        List<List<String>> heading = lines(headers);
-        List<List<List<String>>> body = rows.stream().map(row -> lines(row.cells())).toList();
-        int[] widths = new int[headers.size()];
+    public static void printTable(
+            final List<String> headers, final List<? extends Row> rows, final int numbersFrom) {
+        final List<List<String>> heading = lines(headers);
+        final List<List<List<String>>> body = rows.stream().map(row -> lines(row.cells())).toList();
+        final int[] widths = new int[headers.size()];
+
         widen(widths, heading);
-        for (List<List<String>> row : body) {
+
+        for (final List<List<String>> row : body) {
             widen(widths, row);
         }
-        StringBuilder output = new StringBuilder();
+
+        final StringBuilder output = new StringBuilder();
         output.append(border(widths, "╭", "┬", "╮"));
         append(output, heading, widths, numbersFrom);
         output.append(border(widths, "├", "┼", "┤"));
-        for (List<List<String>> row : body) {
+
+        for (final List<List<String>> row : body) {
             append(output, row, widths, numbersFrom);
         }
+
         output.append(border(widths, "╰", "┴", "╯"));
         System.out.print(output);
     }
 
     /** The lines of every cell of {@code cells}. */
-    private static List<List<String>> lines(List<String> cells) {
+    private static List<List<String>> lines(final List<String> cells) {
         return cells.stream().map(cell -> List.of(cell.split("\n", -1))).toList();
     }
 
     /** Widens each of {@code widths} to the widest line of its column in {@code row}. */
-    private static void widen(int[] widths, List<List<String>> row) {
+    private static void widen(final int[] widths, final List<List<String>> row) {
         for (int column = 0; column < widths.length; column++) {
-            for (String line : row.get(column)) {
+            for (final String line : row.get(column)) {
                 widths[column] = Math.max(widths[column], width(line));
             }
         }
     }
 
     /** A border line of the table whose columns are {@code widths} wide. */
-    private static String border(int[] widths, String left, String middle, String right) {
-        List<String> lines = new ArrayList<>();
-        for (int width : widths) {
+    private static String border(
+            final int[] widths, final String left, final String middle, final String right) {
+        final List<String> lines = new ArrayList<>();
+
+        for (final int width : widths) {
             lines.add("─".repeat(width + 2));
         }
+
         return left + String.join(middle, lines) + right + "\n";
     }
 
     /** Appends the lines of {@code row} to {@code output}. */
     private static void append(
-            StringBuilder output, List<List<String>> row, int[] widths, int numbersFrom) {
-        int height = row.stream().mapToInt(List::size).max().orElse(1);
+            final StringBuilder output,
+            final List<List<String>> row,
+            final int[] widths,
+            final int numbersFrom) {
+        final int height = row.stream().mapToInt(List::size).max().orElse(1);
+
         for (int index = 0; index < height; index++) {
             output.append('│');
+
             for (int column = 0; column < widths.length; column++) {
-                List<String> lines = row.get(column);
-                String text = index < lines.size() ? lines.get(index) : "";
-                String padding = " ".repeat(widths[column] - width(text));
+                final List<String> lines = row.get(column);
+                final String text = index < lines.size() ? lines.get(index) : "";
+                final String padding = " ".repeat(widths[column] - width(text));
+
                 output.append(' ')
                         .append(numbersFrom <= column ? padding + text : text + padding)
                         .append(" │");
             }
+
             output.append('\n');
         }
     }
 
     /** The number of characters of {@code text}, each one column wide in the reports. */
-    private static int width(String text) {
+    private static int width(final String text) {
         return text.codePointCount(0, text.length());
     }
 
@@ -130,11 +146,14 @@ public final class Report {
      * @return the names
      * @throws EranosException for an identifier that is not one
      */
-    public static String names(ExpenseGroup group, List<MemberId> members) throws EranosException {
-        List<String> names = new ArrayList<>();
-        for (MemberId member : members) {
+    public static String names(final ExpenseGroup group, final List<MemberId> members)
+            throws EranosException {
+        final List<String> names = new ArrayList<>();
+
+        for (final MemberId member : members) {
             names.add(group.member(member).map(Member::firstName).orElse("?"));
         }
+
         return String.join(", ", names);
     }
 
@@ -143,7 +162,7 @@ public final class Report {
      *
      * @param holds whether the number is the example's
      */
-    public static void check(boolean holds) {
+    public static void check(final boolean holds) {
         if (!holds) {
             throw new IllegalStateException("a number of the report is not the example's");
         }

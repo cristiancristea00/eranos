@@ -51,7 +51,7 @@ public record CategoryId(String value) {
      *     {@link IdFailure.TooLong} for more than 64 bytes of UTF-8, {@link
      *     IdFailure.ControlCharacter}, and {@link IdFailure.SurroundingWhitespace}
      */
-    public static CategoryId parse(String text) throws EranosException {
+    public static CategoryId parse(final String text) throws EranosException {
         return Converting.call(() -> new CategoryId(Eranos.identifierParse(text)));
     }
 

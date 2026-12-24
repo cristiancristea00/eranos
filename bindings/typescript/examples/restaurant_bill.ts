@@ -111,6 +111,7 @@ function receipt(ana: MemberId, bob: MemberId, carol: MemberId): ExpenseItemInpu
 function secondRound(ana: MemberId, bob: MemberId, carol: MemberId): ExpenseItemInput[] {
     // The scale reports the weight as a double.
     const weight = Quantity.fromNumber(0.35);
+
     return [
         {
             name: 'Telemea',
@@ -141,6 +142,7 @@ function secondRound(ana: MemberId, bob: MemberId, carol: MemberId): ExpenseItem
  */
 function preview(group: ExpenseGroup, expense: Expense): ExpenseShares | undefined {
     using copy = ExpenseGroup.loadSync(group.saveSync());
+
     return copy.expenseSharesSync(copy.addExpenseSync(expense));
 }
 
@@ -150,6 +152,7 @@ function consumed(shares: ExpenseShares | undefined, member: MemberId): Money | 
 }
 
 await load();
+
 using group = ExpenseGroup.create("Dinner at Caru' cu Bere", CurrencyCode.of('EUR'));
 const ana = group.addMemberSync(createMember({ firstName: 'Ana' }));
 const bob = group.addMemberSync(createMember({ firstName: 'Bob' }));
@@ -201,6 +204,7 @@ const ordered = preview(group, untipped);
 const proportional = group.addExpenseSync(bill(TipDistribution.PROPORTIONAL));
 const byConsumption = group.expenseSharesSync(proportional);
 const even = preview(group, bill(TipDistribution.EQUAL));
+
 printLines(
     `Ana paid the bill plus a 10 % tip (${byConsumption?.tip.toString() ?? '?'}). A tip can be shared in proportion to what`,
     'each person ordered, or equally; both are shown:',
@@ -211,7 +215,9 @@ printTable(
         const subtotal = consumed(ordered, member);
         const proportionalTotal = consumed(byConsumption, member);
         const equalTotal = consumed(even, member);
+
         assert.ok(undefined !== subtotal && undefined !== proportionalTotal && undefined !== equalTotal, 'every member ordered');
+
         return {
             name: names(group, [member]),
             subtotal,
@@ -238,6 +244,7 @@ const mismatch = refusal(() =>
     ),
 );
 assert.ok(undefined !== mismatch, 'the mismatch must be refused');
+
 printLines('An amount of 55.00 EUR with these lines is refused when the expense is built:', `  error: ${mismatch.message}`);
 
 // The second round's lines, each with its total before the discount, the discount, and its line total, and a discount
@@ -256,8 +263,10 @@ printTable(
     })),
     1,
 );
+
 const [telemea, lemonade, papanasi] = round;
 assert.ok(undefined !== telemea && undefined !== lemonade && undefined !== papanasi, 'the second round has three lines');
+
 const nine = eur('9.00');
 const ten = eur('10.00');
 const refused = refusal(() =>
@@ -268,7 +277,9 @@ const refused = refusal(() =>
         discount: { value: { kind: 'fixed', amount: ten } },
     }),
 );
+
 assert.ok(undefined !== refused, 'the discount must be refused');
+
 const weight = (telemea.quantity ?? Quantity.ONE).toString();
 printLines(
     `The scale reports ${weight} kg as a double just below it; the quantity reads its shortest`,

@@ -30,12 +30,12 @@ public record Discount(DiscountValue value, DiscountScope scope) {
     }
 
     /**
-     * The discount of {@code value}, taken off the line, {@link DiscountScope#LINE}.
+     * The discount of {@code value}, taken off the line, {@link DiscountScope#Line}.
      *
      * @param value how the discount is expressed
      */
-    public Discount(DiscountValue value) {
-        this(value, DiscountScope.LINE);
+    public Discount(final DiscountValue value) {
+        this(value, DiscountScope.Line);
     }
 
     /**
@@ -44,7 +44,7 @@ public record Discount(DiscountValue value, DiscountScope scope) {
      * @param discount the generated discount
      * @return the discount
      */
-    static Discount converted(eranos.internal.Discount discount) {
+    static Discount converted(final eranos.internal.Discount discount) {
         return new Discount(
                 Conversions.converted(discount.value()), DiscountScope.converted(discount.scope()));
     }

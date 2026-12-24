@@ -3,6 +3,8 @@
 //! stopping at the first that fails, and none of them without the Android
 //! SDK or the JDK.
 
+use std::assert_matches;
+
 use super::*;
 use crate::plan;
 use crate::tests::Recorder;
@@ -19,6 +21,7 @@ struct Removed {
 /// Runs the package's gates with `runner`, as the gates run them.
 fn run(runner: &mut Recorder) -> Result<(), Failure> {
     let actions = actions(runner)?;
+
     plan::execute(runner, actions, &|_| true)
 }
 
@@ -29,13 +32,16 @@ fn run(runner: &mut Recorder) -> Result<(), Failure> {
 fn the_package_is_tested_built_for_every_target_and_linted_in_order() {
     let mut recorder = Recorder::new();
     run(&mut recorder).unwrap();
+
     assert_eq!(recorder.steps, plan::steps(&checks("/JAVA_HOME", true)));
     assert_eq!(recorder.cleared, Vec::<std::path::PathBuf>::new());
+
     let gradle = "cd bindings/kmp && JAVA_HOME='/JAVA_HOME' sh gradlew --warning-mode=fail";
     let apple = APPLE_TARGETS
         .map(|target| format!(":eranos:compileKotlin{target}"))
         .join(" ");
     let lines: Vec<String> = recorder.steps.iter().map(Step::command_line).collect();
+
     assert_eq!(
         lines,
         [
@@ -56,6 +62,7 @@ fn the_apple_libraries_build_only_where_the_machine_builds_for_apple_platforms()
     let mut recorder = Recorder::new();
     recorder.apple = false;
     run(&mut recorder).unwrap();
+
     assert_eq!(recorder.steps, plan::steps(&checks("/JAVA_HOME", false)));
     assert_eq!(
         recorder.steps[1].command_line(),
@@ -81,8 +88,10 @@ fn a_missing_variable_stops_the_kotlin_multiplatform_gates_before_any_step() {
         let mut recorder = Recorder::new();
         recorder.variables.retain(|name| !missing.contains(name));
         let failure = run(&mut recorder).unwrap_err();
-        assert!(
-            matches!(failure, Failure::Variable(name) if name == reported),
+
+        assert_matches!(
+            failure,
+            Failure::Variable(name) if name == reported,
             "{missing:?}"
         );
         assert_eq!(recorder.steps, Vec::<Step>::new());

@@ -19,7 +19,8 @@ public final class CurrencyCode {
     private final int numericCode;
     private final int decimalPlaces;
 
-    private CurrencyCode(String code, String name, int numericCode, int decimalPlaces) {
+    private CurrencyCode(
+            final String code, final String name, final int numericCode, final int decimalPlaces) {
         this.code = code;
         this.name = name;
         this.numericCode = numericCode;
@@ -52,7 +53,7 @@ public final class CurrencyCode {
      * @throws EranosException.Money with {@link MoneyFailure.UnknownCurrency} for a code that names
      *     no currency with minor units
      */
-    public static CurrencyCode of(String code) throws EranosException {
+    public static CurrencyCode of(final String code) throws EranosException {
         return Converting.call(() -> converted(Eranos.currencyDetails(code)));
     }
 
@@ -66,7 +67,7 @@ public final class CurrencyCode {
      * @param details the description
      * @return the currency
      */
-    static CurrencyCode converted(CurrencyDetails details) {
+    static CurrencyCode converted(final CurrencyDetails details) {
         return new CurrencyCode(
                 details.code(),
                 details.name(),
@@ -120,8 +121,8 @@ public final class CurrencyCode {
     }
 
     @Override
-    public boolean equals(Object other) {
-        return other instanceof CurrencyCode currency
+    public boolean equals(final Object other) {
+        return other instanceof final CurrencyCode currency
                 && code.equals(currency.code)
                 && name.equals(currency.name)
                 && numericCode == currency.numericCode

@@ -21,6 +21,7 @@ pub(crate) fn languages(name: &str, known: &[Language]) -> Result<Vec<Language>,
     if "all" == name {
         return Ok(known.to_vec());
     }
+
     Language::parse(name)
         .filter(|language| known.contains(language))
         .map(|language| vec![language])
@@ -67,6 +68,7 @@ pub(crate) fn lint(runner: &mut impl Runner, languages: &[Language]) -> Result<(
 pub(crate) fn format(runner: &mut impl Runner, languages: &[Language]) -> Result<(), Failure> {
     let languages = runnable(runner, languages)?;
     let mut formats = Vec::new();
+
     for language in languages {
         formats.extend(match language {
             Language::Capi => capi::formats(&runner.required(capi::VARIABLE)?),
@@ -82,6 +84,7 @@ pub(crate) fn format(runner: &mut impl Runner, languages: &[Language]) -> Result
             Language::Web => web::formats(),
         });
     }
+
     plan::execute(runner, formats, &|_| true)
 }
 
@@ -98,6 +101,7 @@ pub(crate) fn package(runner: &mut impl Runner, languages: &[Language]) -> Resul
     let languages = runnable(runner, languages)?;
     let metadata = Metadata::parse(&runner.output(&gates::metadata())?)?;
     let mut releases = vec![uniffi(&metadata, &languages)];
+
     for language in languages {
         releases.push(match language {
             Language::Capi => capi::release(&metadata),
@@ -110,9 +114,11 @@ pub(crate) fn package(runner: &mut impl Runner, languages: &[Language]) -> Resul
             Language::Web => web::release(&metadata),
         });
     }
+
     for actions in releases {
         plan::execute(runner, actions, &|_| true)?;
     }
+
     Ok(())
 }
 
@@ -134,6 +140,7 @@ pub(crate) fn examples(
         actions: prepared,
         metadata,
     } = prepared(runner, languages)?;
+
     let every: Vec<gates::Example> = gates::examples(&metadata)
         .into_iter()
         .filter(|found| "eranos" == found.package)
@@ -147,24 +154,30 @@ pub(crate) fn examples(
         .into_iter()
         .filter(|found| example.is_none_or(|name| name == found.name))
         .collect();
+
     if selected.is_empty() {
         return Err(Failure::Example {
             example: example.unwrap_or_default().to_owned(),
             known,
         });
     }
+
     let mut references = Vec::new();
+
     for found in selected {
         references.push(Reference {
             report: runner.output(&found.step)?,
             example: found.name,
         });
     }
+
     for actions in prepared {
         plan::execute(runner, actions, &|phase| Phase::Prepare == phase)?;
     }
+
     ports::run(runner, &metadata, &references, languages)?;
     println!("\nevery port printed its example's report");
+
     Ok(())
 }
 
@@ -179,6 +192,7 @@ fn run(runner: &mut impl Runner, languages: &[Language], phase: Phase) -> Result
             Phase::Prepare == found || phase == found
         })?;
     }
+
     Ok(())
 }
 
@@ -188,7 +202,6 @@ struct Prepared {
     /// The actions that build the host library of eranos-uniffi and its
     /// sources, none when no language reads them, then each language's.
     actions: Vec<Vec<Action>>,
-    /// Cargo's metadata.
     metadata: Metadata,
 }
 
@@ -208,6 +221,7 @@ fn prepared(runner: &mut impl Runner, languages: &[Language]) -> Result<Prepared
     let languages = runnable(runner, languages)?;
     let metadata = Metadata::parse(&runner.output(&gates::metadata())?)?;
     let mut prepared = vec![uniffi(&metadata, &languages)];
+
     for language in languages {
         prepared.push(match language {
             Language::Capi => capi::actions(runner, &metadata)?,
@@ -220,6 +234,7 @@ fn prepared(runner: &mut impl Runner, languages: &[Language]) -> Result<Prepared
             Language::Web => web::actions(),
         });
     }
+
     Ok(Prepared {
         actions: prepared,
         metadata,
@@ -234,11 +249,13 @@ fn uniffi(metadata: &Metadata, languages: &[Language]) -> Vec<Action> {
     if !languages.iter().any(|language| language.reads_uniffi()) {
         return Vec::new();
     }
+
     let mut actions = vec![
         Action::run(Phase::Prepare, gates::host_library()),
         Action::clear(Phase::Prepare, gates::generated(metadata)),
     ];
     actions.extend(Action::runs(Phase::Prepare, gates::generators(metadata)));
+
     actions
 }
 
@@ -251,9 +268,11 @@ fn uniffi(metadata: &Metadata, languages: &[Language]) -> Vec<Action> {
 /// machine does not build for Apple platforms, which would run nothing.
 fn runnable(runner: &impl Runner, languages: &[Language]) -> Result<Vec<Language>, Failure> {
     let apple = runner.builds_apple_platforms();
+
     if !apple && [Language::Swift] == languages {
         return Err(Failure::Apple);
     }
+
     Ok(ports::runnable(languages, apple))
 }
 

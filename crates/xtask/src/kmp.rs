@@ -9,6 +9,7 @@ use crate::Failure;
 use crate::gates::Metadata;
 use crate::jvm::{self, Jvm};
 use crate::kotlin::JDK;
+use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{Profile, Runner, Step};
 
@@ -36,8 +37,11 @@ pub(crate) const VARIABLES: [&str; 2] = ["ANDROID_HOME", JDK];
 
 /// The Apple targets of the package, as Kotlin names them: those the
 /// package's `UniFFI` plugin builds for.
-pub(crate) const APPLE_TARGETS: [&str; 4] =
-    ["IosArm64", "IosSimulatorArm64", "IosX64", "MacosArm64"];
+const APPLE_TARGETS: [&str; 4] = ["IosArm64", "IosSimulatorArm64", "IosX64", "MacosArm64"];
+
+/// The Gradle property that leaves the library the plugin bundles out of the
+/// JVM's JAR, so that the JVM loads the one on JNA's path.
+const UNBUNDLED: &str = "-Peranos.unbundled";
 
 /// The Kotlin Multiplatform package's gates, in order; the Apple targets
 /// compile only where the machine builds for Apple platforms.
@@ -49,6 +53,7 @@ pub(crate) fn actions(runner: &impl Runner) -> Result<Vec<Action>, Failure> {
     let [sdk, jdk] = VARIABLES.map(|name| runner.required(name));
     // Gradle finds the Android SDK through the environment the gates run in.
     sdk?;
+
     Ok(checks(&jdk?, runner.builds_apple_platforms()))
 }
 
@@ -61,6 +66,7 @@ pub(crate) fn actions(runner: &impl Runner) -> Result<Vec<Action>, Failure> {
 #[must_use]
 pub(crate) fn checks(jdk: &str, apple: bool) -> Vec<Action> {
     let mut compiled = Vec::new();
+
     if apple {
         compiled.extend(
             APPLE_TARGETS
@@ -68,11 +74,13 @@ pub(crate) fn checks(jdk: &str, apple: bool) -> Vec<Action> {
                 .map(|target| format!(":eranos:compileKotlin{target}")),
         );
     }
+
     let mut libraries = vec![
         ":generated:bundleAndroidMainAar",
         ":eranos:bundleAndroidMainAar",
     ];
     libraries.extend(compiled.iter().map(String::as_str));
+
     vec![
         Action::run(
             Phase::Test,
@@ -108,7 +116,11 @@ fn gradle(jdk: &str, tasks: &[&str], name: &str) -> Step {
 /// with, into one directory, Gradle running on the JDK at `jdk`.
 #[must_use]
 pub(crate) fn ports(jdk: &str) -> Step {
-    gradle(jdk, &[":examples:ports"], "the Kotlin Multiplatform ports")
+    gradle(
+        jdk,
+        &[UNBUNDLED, ":examples:ports"],
+        "the Kotlin Multiplatform ports",
+    )
 }
 
 /// The step that builds eranos-kmp's library for the host, with identifiers
@@ -160,8 +172,10 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
     // Gradle finds the Android SDK through the environment the packages build in.
     sdk?;
     let jdk = jdk?;
-    let packaged = crate::gates::packaged(metadata, "kmp");
+
+    let packaged = crate::gates::packaged(metadata, Language::Kmp);
     let package = packaged.to_string_lossy().into_owned();
+
     Ok(vec![
         Action::clear(Phase::Package, packaged),
         Action::run(
@@ -180,7 +194,7 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
             Phase::Package,
             gradle(
                 &jdk,
-                &[":generated:jvmJar", ":eranos:jvmJar"],
+                &[UNBUNDLED, ":generated:jvmJar", ":eranos:jvmJar"],
                 "the Kotlin Multiplatform packages' JVM JARs",
             ),
         ),

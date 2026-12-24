@@ -57,11 +57,14 @@ export class CurrencyCode {
      */
     static converted(details: internal.CurrencyDetails): CurrencyCode {
         const kept = CurrencyCode.interned.get(details.code);
+
         if (undefined !== kept) {
             return kept;
         }
+
         const currency = new CurrencyCode(details.code, details.name, details.numericCode, details.decimalPlaces);
         CurrencyCode.interned.set(details.code, currency);
+
         return currency;
     }
 

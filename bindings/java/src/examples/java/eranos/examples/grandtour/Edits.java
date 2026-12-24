@@ -52,12 +52,13 @@ import java.util.Optional;
 final class Edits {
     private Edits() {}
 
-    static void anotherCurrency(ExpenseGroup group, People people, Categories categories)
+    static void anotherCurrency(
+            final ExpenseGroup group, final People people, final Categories categories)
             throws EranosException {
         section("5. Another currency");
-        CurrencyCode euro = CurrencyCode.of("EUR");
-        ExchangeRate rate = ExchangeRate.parse("0.2");
-        ExpenseId parking =
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final ExchangeRate rate = ExchangeRate.parse("0.2");
+        final ExpenseId parking =
                 group.addExpense(
                         Expense.builder(
                                         "Airport parking",
@@ -69,7 +70,7 @@ final class Edits {
                                         october(6))
                                 .category(categories.transport())
                                 .build());
-        TransferId cash =
+        final TransferId cash =
                 group.addTransfer(
                         Transfer.builder(
                                         people.bob(),
@@ -79,6 +80,7 @@ final class Edits {
                                 .time(TimeOfDay.of(7, 40))
                                 .note("Cash for the parking")
                                 .build());
+
         System.out.print(
                 """
                 Back at the Bucharest airport, Ana paid the parking in RON and Bob paid her back in
@@ -86,8 +88,10 @@ final class Edits {
                 many EUR one RON is worth, and is converted once, when it is entered:
                 """);
         printEntries(group, currency -> !euro.equals(currency));
-        Transfer transfer = group.transfer(cash).orElseThrow();
-        Money converted = ExchangeRate.parse("0.2011").convert(ron("250.00"), euro);
+
+        final Transfer transfer = group.transfer(cash).orElseThrow();
+        final Money converted = ExchangeRate.parse("0.2011").convert(ron("250.00"), euro);
+
         System.out.print(
                 """
                 Bob's transfer, at %s ("%s"), counts as %s.
@@ -111,7 +115,7 @@ final class Edits {
     /**
      * Bob's coffee, which Ana, Bob, and Carol share, under the identifier its builder generates.
      */
-    static Expense coffee(People people, Categories categories) throws EranosException {
+    static Expense coffee(final People people, final Categories categories) throws EranosException {
         return Expense.builder(
                         "Coffee",
                         new Cost.Local(eur("6.00")),
@@ -126,21 +130,26 @@ final class Edits {
 
     /** Replaces an expense and a transfer, and removes one of each; returns what changed. */
     static List<EditRow> replaceAndRemove(
-            ExpenseGroup group, People people, Categories categories, ExpenseId seafood)
+            final ExpenseGroup group,
+            final People people,
+            final Categories categories,
+            final ExpenseId seafood)
             throws EranosException {
         // The dinner's receipt said 99.00.
-        Expense corrected =
+        final Expense corrected =
                 group.expense(seafood).orElseThrow().toBuilder()
                         .cost(new Cost.Local(eur("99.00")))
                         .note("Cervejaria Ramiro")
                         .build();
-        Expense previous = group.replaceExpense(corrected);
+        final Expense previous = group.replaceExpense(corrected);
+
         // Bob entered the coffee twice.
         group.addExpense(coffee(people, categories));
-        ExpenseId copy = group.addExpense(coffee(people, categories));
-        Expense removed = group.removeExpense(copy);
+        final ExpenseId copy = group.addExpense(coffee(people, categories));
+        final Expense removed = group.removeExpense(copy);
+
         // Dan's part of the apartment was 120.00, not 100.00.
-        TransferId first =
+        final TransferId first =
                 group.addTransfer(
                         Transfer.builder(
                                         people.dan(),
@@ -148,14 +157,15 @@ final class Edits {
                                         new Cost.Local(eur("100.00")),
                                         october(5))
                                 .build());
-        Transfer fixed =
+        final Transfer fixed =
                 group.transfer(first).orElseThrow().toBuilder()
                         .cost(new Cost.Local(eur("120.00")))
                         .note("Apartment")
                         .build();
-        Transfer replaced = group.replaceTransfer(fixed);
+        final Transfer replaced = group.replaceTransfer(fixed);
+
         // Carol sent 10.00 to the wrong member.
-        TransferId mistake =
+        final TransferId mistake =
                 group.addTransfer(
                         Transfer.builder(
                                         people.carol(),
@@ -163,15 +173,17 @@ final class Edits {
                                         new Cost.Local(eur("10.00")),
                                         october(5))
                                 .build());
-        Transfer undone = group.removeTransfer(mistake);
+        final Transfer undone = group.removeTransfer(mistake);
 
         check(eur("90.00").equals(previous.cost().amount()));
         check(group.expense(copy).isEmpty());
         check(Optional.of(eur("120.00")).equals(group.transferAmount(first)));
         check(group.transfer(mistake).isEmpty());
-        Money zero = Money.zero(CurrencyCode.of("EUR"));
-        Optional<Expense> dinner = group.expense(seafood);
-        Optional<Transfer> apartment = group.transfer(first);
+
+        final Money zero = Money.zero(CurrencyCode.of("EUR"));
+        final Optional<Expense> dinner = group.expense(seafood);
+        final Optional<Transfer> apartment = group.transfer(first);
+
         return List.of(
                 new EditRow(
                         previous.name(),
@@ -198,10 +210,14 @@ final class Edits {
                         "%s sent to the wrong member; removed".formatted(undone.cost().amount())));
     }
 
-    static void edits(ExpenseGroup group, People people, Categories categories, ExpenseId seafood)
+    static void edits(
+            final ExpenseGroup group,
+            final People people,
+            final Categories categories,
+            final ExpenseId seafood)
             throws EranosException {
         section("6. Edits");
-        List<EditRow> changes = replaceAndRemove(group, people, categories, seafood);
+        final List<EditRow> changes = replaceAndRemove(group, people, categories, seafood);
         System.out.print(
                 """
                 Entries are values: an edit starts from a copy made with to_builder, keeps the
@@ -211,8 +227,8 @@ final class Edits {
         System.out.println("The balances after the edits:");
         printBalances(group);
 
-        Summary before = group.summary();
-        Expense taxi =
+        final Summary before = group.summary();
+        final Expense taxi =
                 Expense.builder(
                                 "Taxi",
                                 new Cost.Local(eur("30.00")),
@@ -228,13 +244,13 @@ final class Edits {
                                                                 Percentage.parse("49.99"))))),
                                 october(6))
                         .build();
-        Optional<EranosException> unbalanced = refusal(() -> group.addExpense(taxi));
-        Transfer toHerself =
+        final Optional<EranosException> unbalanced = refusal(() -> group.addExpense(taxi));
+        final Transfer toHerself =
                 Transfer.builder(
                                 people.ana(), people.ana(), new Cost.Local(eur("5.00")), october(6))
                         .build();
-        Optional<EranosException> herself = refusal(() -> group.addTransfer(toHerself));
-        Expense souvenirs =
+        final Optional<EranosException> herself = refusal(() -> group.addTransfer(toHerself));
+        final Expense souvenirs =
                 Expense.builder(
                                 "Souvenirs",
                                 new Cost.Local(ron("40.00")),
@@ -242,7 +258,8 @@ final class Edits {
                                 new ExpenseSplit.Whole(new Split.Equal(List.of(people.ana()))),
                                 october(6))
                         .build();
-        Optional<EranosException> unrated = refusal(() -> group.addExpense(souvenirs));
+        final Optional<EranosException> unrated = refusal(() -> group.addExpense(souvenirs));
+
         System.out.println("A change that does not fit is refused, and the group stays as it was:");
         printTable(
                 RefusalRow.HEADERS,
@@ -273,11 +290,13 @@ final class Edits {
         check(before.equals(group.summary()));
     }
 
-    static void comingsAndGoings(ExpenseGroup group, People people) throws EranosException {
+    static void comingsAndGoings(final ExpenseGroup group, final People people)
+            throws EranosException {
         section("7. Members come and go");
-        Member removed = group.removeMember(people.filip());
+        final Member removed = group.removeMember(people.filip());
         group.archiveMember(people.dan());
-        Expense dinner =
+
+        final Expense dinner =
                 Expense.builder(
                                 "Farewell dinner",
                                 new Cost.Local(eur("40.00")),
@@ -291,8 +310,9 @@ final class Edits {
                                                         people.dan()))),
                                 october(6))
                         .build();
-        Optional<EranosException> farewell = refusal(() -> group.addExpense(dinner));
-        Optional<EranosException> inUse = refusal(() -> group.removeMember(people.dan()));
+        final Optional<EranosException> farewell = refusal(() -> group.addExpense(dinner));
+        final Optional<EranosException> inUse = refusal(() -> group.removeMember(people.dan()));
+
         System.out.print(
                 """
                 %s was never part of an entry, so removing him leaves no trace. Dan flew home
@@ -300,10 +320,12 @@ final class Edits {
                 cannot include him, and he cannot be removed while entries reference him.
                 """
                         .formatted(removed.firstName()));
-        Summary summary = group.summary();
-        List<StatusRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary found = summary.member(member.id());
+
+        final Summary summary = group.summary();
+        final List<StatusRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary found = summary.member(member.id());
             rows.add(
                     new StatusRow(
                             member.firstName(),
@@ -312,6 +334,7 @@ final class Edits {
                                     .orElse("not in the group"),
                             found.balance()));
         }
+
         printTable(StatusRow.HEADERS, rows, 2);
         printTable(
                 RefusalRow.HEADERS,
@@ -319,6 +342,7 @@ final class Edits {
                         new RefusalRow("A farewell dinner with Dan", message(farewell)),
                         new RefusalRow("Removing Dan", message(inUse))),
                 2);
+
         group.unarchiveMember(people.dan());
         System.out.println("When Dan joins the next trip, unarchiving him makes him active again.");
 

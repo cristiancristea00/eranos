@@ -9,8 +9,8 @@ plugins {
 kotlin {
     jvmToolchain(25)
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        allWarningsAsErrors.set(true)
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        allWarningsAsErrors = true
     }
 }
 
@@ -42,13 +42,15 @@ val detekt =
     tasks.register<JavaExec>("detekt") {
         description = "Runs every detekt rule on the examples."
         group = "verification"
+
         val sources = files("src/main/kotlin")
         val configurations = files("../eranos/detekt.yml", "detekt.yml")
         val report = layout.buildDirectory.file("reports/detekt/detekt.txt")
+
         inputs.files(sources, configurations)
         outputs.file(report)
         classpath = detektCli
-        mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+        mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
         argumentProviders.add {
             listOf(
                 "--input",

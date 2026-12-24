@@ -3,6 +3,8 @@
 //! the package's build, tests, linters, and documentation, in that order,
 //! stopping at the first that fails.
 
+use std::assert_matches;
+
 use super::*;
 use crate::Failure;
 use crate::plan;
@@ -26,15 +28,19 @@ fn every_apple_target_builds_one_library_of_the_framework() {
         .flat_map(|library| library.targets.iter().copied())
         .collect();
     assert_eq!(targets.len(), 13);
+
     let steps = libraries(&metadata());
     assert_eq!(
         steps[0].command_line(),
         format!("rustup target add {}", targets.join(" "))
     );
+
     let build = steps[1].command_line();
+
     for target in &targets {
         assert!(build.contains(&format!("--target {target}")), "{target}");
     }
+
     let joined: Vec<String> = steps
         .iter()
         .filter(|step| step.command_line().starts_with("lipo"))
@@ -47,6 +53,7 @@ fn every_apple_target_builds_one_library_of_the_framework() {
          -output /eranos/target/apple/ios-simulator/liberanos_uniffi.a"
     );
     assert_eq!(joined.len(), 3);
+
     let framework = package(&metadata())[0].command_line();
     assert_eq!(framework.matches(" -library ").count(), 10);
     assert!(framework.contains("-library /eranos/target/aarch64-apple-ios/debug/liberanos_uniffi.a -headers /eranos/target/apple/headers"));
@@ -54,7 +61,7 @@ fn every_apple_target_builds_one_library_of_the_framework() {
 }
 
 /// The package would build against a stale framework or stale generated
-/// Swift, or the analyzer would read a log that names no file or none of
+/// Swift, or the analyser would read a log that names no file or none of
 /// the examples, if the steps ran in another order; the examples' earlier
 /// build is cleared as the package's is, since an incremental build names
 /// only what it compiles again.
@@ -62,17 +69,20 @@ fn every_apple_target_builds_one_library_of_the_framework() {
 fn the_package_is_built_tested_linted_and_documented_in_order() {
     let mut recorder = Recorder::new();
     run(&mut recorder, &metadata()).unwrap();
+
     let mut expected = libraries(&metadata());
     expected.extend(package(&metadata()));
     expected.push(build());
     expected.push(build_examples());
     expected.extend(plan::steps(&checks(&metadata())));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(
         recorder.cleared,
         [Path::new(WORKSPACE).join("bindings/swift/EranosFFI.xcframework")]
     );
     assert_eq!(recorder.written, [build_log(&metadata())]);
+
     let cleared: Vec<String> = package(&metadata())[3..]
         .iter()
         .map(Step::command_line)
@@ -88,6 +98,7 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
         build_examples().command_line(),
         "swift build --package-path bindings/swift/examples --verbose"
     );
+
     let lines: Vec<String> = plan::steps(&checks(&metadata()))
         .iter()
         .map(Step::command_line)
@@ -104,7 +115,7 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
 }
 
 /// The framework is made in a cleared place once the libraries are built,
-/// and the analyzer reads a log the builds wrote: a framework that cannot be
+/// and the analyser reads a log the builds wrote: a framework that cannot be
 /// cleared stops the gates after the libraries, and a log that cannot be
 /// written stops them after the examples' build. That a failing step stops
 /// the gates is the plan's claim.
@@ -112,17 +123,13 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
 fn a_framework_or_a_log_the_gates_cannot_write_stops_the_swift_gates() {
     let mut unclear = Recorder::new();
     unclear.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(
-        run(&mut unclear, &metadata()),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut unclear, &metadata()), Err(Failure::Usage));
     assert_eq!(unclear.steps, libraries(&metadata()));
 
     let mut unwritten = Recorder::new();
     unwritten.failing_files = Some(FileOperation::Write);
-    assert!(matches!(
-        run(&mut unwritten, &metadata()),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut unwritten, &metadata()), Err(Failure::Usage));
     assert_eq!(unwritten.steps.last(), Some(&build_examples()));
 }

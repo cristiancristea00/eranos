@@ -37,13 +37,13 @@ import java.util.concurrent.CompletableFuture;
 final class Sharing {
     private Sharing() {}
 
-    static void sharing(ExpenseGroup group, People people) throws EranosException {
+    static void sharing(final ExpenseGroup group, final People people) throws EranosException {
         section("14. Sharing the group");
         // Another handle on the same group, as another thread holds: a group is shared as it is.
-        ExpenseGroup other = group;
-        List<MemberId> everyone =
+        final ExpenseGroup other = group;
+        final List<MemberId> everyone =
                 List.of(people.ana(), people.bob(), people.carol(), people.dan(), people.eva());
-        Expense coffee =
+        final Expense coffee =
                 Expense.builder(
                                 "Airport coffee",
                                 new Cost.Local(ron("75.00")),
@@ -51,8 +51,11 @@ final class Sharing {
                                 new ExpenseSplit.Whole(new Split.Equal(everyone)),
                                 october(8))
                         .build();
+
         other.addExpenseAsync(coffee).join();
-        SettlementPlan plan = group.settlementAsync(SettlementStrategy.MINIMUM_TRANSFERS).join();
+
+        final SettlementPlan plan =
+                group.settlementAsync(SettlementStrategy.MinimumTransfers).join();
         System.out.print(
                 """
                 An app shares the group between its tasks and threads through a SharedExpenseGroup,
@@ -61,9 +64,11 @@ final class Sharing {
                 Bob adds the airport coffee through another handle, and the plan that settles it
                 comes through the first:
                 """);
-        List<PaymentRow> rows = new ArrayList<>();
+
+        final List<PaymentRow> rows = new ArrayList<>();
+
         try (ExpenseGroupReader reader = group.readAsync().join()) {
-            for (Payment payment : plan.payments()) {
+            for (final Payment payment : plan.payments()) {
                 rows.add(
                         new PaymentRow(
                                 reader.member(payment.sender()).map(Member::firstName).orElse("?"),
@@ -73,22 +78,30 @@ final class Sharing {
                                 payment.amount()));
             }
         }
+
         printTable(PaymentRow.HEADERS, rows, 2);
 
-        Summary before = group.summaryAsync().join();
-        Map<CurrencyCode, ExchangeRate> rates =
+        final Summary before = group.summaryAsync().join();
+        final Map<CurrencyCode, ExchangeRate> rates =
                 Map.of(CurrencyCode.of("RON"), ExchangeRate.parse("0.2"));
         // A report reads the group, holding the shared lock meanwhile, so the change waits for
         // it; a new read would wait behind the change, so the report reads through its own
         // handle.
-        ExpenseGroupReader report = group.readAsync().join();
-        CompletableFuture<Void> change = group.changeCurrencyAsync(CurrencyCode.of("EUR"), rates);
-        Money reported = report.summary().totalSpent();
-        // Cancelling the future cancels the waiting change, which leaves the group as it was.
-        check(change.cancel(true));
+        final ExpenseGroupReader report = group.readAsync().join();
+        final CompletableFuture<Void> change =
+                group.changeCurrencyAsync(CurrencyCode.of("EUR"), rates);
+        final Money reported = report.summary().totalSpent();
+
+        // Cancelling the future cancels the waiting change, which leaves the group as it was; the
+        // future is cancelled when the library has answered, which may be after `cancel` returns.
+        change.cancel(true);
+        final boolean cancelled = change.handle((_, _) -> change.isCancelled()).join();
+
         report.close();
-        Summary after = group.summaryAsync().join();
-        CurrencyCode currency = group.currencyAsync().join();
+
+        final Summary after = group.summaryAsync().join();
+        final CurrencyCode currency = group.currencyAsync().join();
+
         System.out.print(
                 """
                 While a report reads the group, a change of its currency to EUR waits for the
@@ -101,10 +114,12 @@ final class Sharing {
                 group.expensesAsync().join().size());
 
         check(4 == plan.payments().size());
-        for (Payment payment : plan.payments()) {
+
+        for (final Payment payment : plan.payments()) {
             check(people.bob().equals(payment.receiver()) && ron("15.00").equals(payment.amount()));
         }
-        check(change.isCancelled());
+
+        check(cancelled);
         check(before.equals(after));
         check(reported.equals(after.totalSpent()));
         check(CurrencyCode.of("RON").equals(currency));

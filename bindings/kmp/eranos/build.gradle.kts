@@ -17,11 +17,11 @@ kotlin {
     jvmToolchain(25)
     explicitApi()
     compilerOptions {
-        allWarningsAsErrors.set(true)
+        allWarningsAsErrors = true
     }
     jvm {
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
+            jvmTarget = JvmTarget.JVM_17
         }
         testRuns["test"].executionTask.configure {
             useJUnitPlatform()
@@ -32,7 +32,7 @@ kotlin {
         compileSdk = 37
         minSdk = 26
         compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
+            jvmTarget = JvmTarget.JVM_17
         }
     }
     iosArm64()

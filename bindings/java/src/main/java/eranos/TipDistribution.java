@@ -3,10 +3,10 @@ package eranos;
 /** How a tip is shared among an expense's participants. */
 public enum TipDistribution {
     /** In proportion to each participant's share of the amount. */
-    PROPORTIONAL,
+    Proportional,
 
     /** The same for every participant with a share of the amount above zero. */
-    EQUAL;
+    Equal;
 
     /**
      * The distribution the generated code holds as {@code distribution}.
@@ -14,10 +14,10 @@ public enum TipDistribution {
      * @param distribution the generated distribution
      * @return the distribution
      */
-    static TipDistribution converted(eranos.internal.TipDistribution distribution) {
+    static TipDistribution converted(final eranos.internal.TipDistribution distribution) {
         return switch (distribution) {
-            case PROPORTIONAL -> PROPORTIONAL;
-            case EQUAL -> EQUAL;
+            case PROPORTIONAL -> Proportional;
+            case EQUAL -> Equal;
         };
     }
 
@@ -28,8 +28,8 @@ public enum TipDistribution {
      */
     eranos.internal.TipDistribution generated() {
         return switch (this) {
-            case PROPORTIONAL -> eranos.internal.TipDistribution.PROPORTIONAL;
-            case EQUAL -> eranos.internal.TipDistribution.EQUAL;
+            case Proportional -> eranos.internal.TipDistribution.PROPORTIONAL;
+            case Equal -> eranos.internal.TipDistribution.EQUAL;
         };
     }
 }

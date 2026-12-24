@@ -53,11 +53,13 @@ export function printTable<Row>(columns: Columns<Row>, rows: readonly Row[], num
                 .map((size, column) => {
                     const text = row[column]?.[index] ?? '';
                     const padding = ' '.repeat(size - width(text));
+
                     return ` ${numbersFrom <= column ? padding + text : text + padding} `;
                 })
                 .reduce((line, cell) => `${line}${cell}│`, '│'),
         );
     const [header = [], ...body] = table;
+
     printLines(border('╭', '┬', '╮'), ...lines(header), border('├', '┼', '┤'), ...body.flatMap(lines), border('╰', '┴', '╯'));
 }
 
@@ -90,11 +92,13 @@ export function status(group: ExpenseGroup, member: MemberId): string {
 export function refusal(change: () => unknown): EranosError | undefined {
     try {
         change();
+
         return undefined;
     } catch (error) {
         if (error instanceof EranosError) {
             return error;
         }
+
         throw error;
     }
 }

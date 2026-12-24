@@ -12,7 +12,10 @@ import kotlin.coroutines.cancellation.CancellationException
  * try {
  *     group.remove(member)
  * } catch (exception: EranosException.ExpenseGroup) {
- *     if (exception.failure !is ExpenseGroupFailure.MemberInUse) throw exception
+ *     if (exception.failure !is ExpenseGroupFailure.MemberInUse) {
+ *         throw exception
+ *     }
+ *
  *     group.archive(member) // The member still has entries; archive them instead.
  * }
  * ```

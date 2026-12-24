@@ -126,7 +126,6 @@ const INSTALLED: [Installed; 3] = [
 /// A variable the gates read, the program under it that prints its
 /// version, and the entry of Brewfile.develop that installs what it names.
 struct Directory {
-    /// The variable.
     variable: &'static str,
     /// The program under the directory it names, which prints the version.
     program: &'static str,
@@ -170,27 +169,36 @@ pub(crate) fn run(runner: &mut impl Runner) -> Result<(), Failure> {
             println!("{name:<28} {fix}");
         }
     };
-    let tools = if runner.builds_apple_platforms() {
-        [TOOLS.as_slice(), APPLE_TOOLS.as_slice()].concat()
+
+    let apple_tools = if runner.builds_apple_platforms() {
+        APPLE_TOOLS.as_slice()
     } else {
-        TOOLS.to_vec()
+        &[]
     };
-    for tool in tools {
+
+    for tool in TOOLS.iter().chain(apple_tools) {
         let found = version(runner, &step(tool.name, tool.program, tool.arguments))
             .ok_or_else(|| missing_from(tool.source));
         report(tool.name, found);
     }
+
     let installed = runner.probe(&installed()).unwrap_or_default();
+
     for Installed { entry, name } in INSTALLED {
         let found = installed
             .lines()
-            .find(|line| line.starts_with(&format!("{name} v")))
-            .map(|line| line.trim_end_matches(':').to_owned())
+            .find(|line| {
+                line.strip_prefix(name)
+                    .is_some_and(|rest| rest.starts_with(" v"))
+            })
+            .map(|line| line.trim_suffix(':').to_owned())
             .ok_or_else(|| missing_from(Source::Brewfile(entry)));
         report(name, found);
     }
+
     let node_entry = Source::Brewfile("brew \"node@24\"");
     let node = version(runner, &web::node()).ok_or_else(|| missing_from(node_entry));
+
     report(
         "node",
         node.and_then(|found| {
@@ -204,18 +212,17 @@ pub(crate) fn run(runner: &mut impl Runner) -> Result<(), Failure> {
             }
         }),
     );
+
     for directory in DIRECTORIES {
         let found = found_directory(runner, &directory);
         report(directory.variable, found);
     }
+
     let python = version(runner, &python())
         .ok_or_else(|| missing_from(Source::Brewfile("brew \"python@3.14\"")));
     report("Python", python);
-    if 0 == missing {
-        Ok(())
-    } else {
-        Err(Failure::Doctor(missing))
-    }
+
+    (0 == missing).ok_or(Failure::Doctor(missing))
 }
 
 /// What the doctor finds of `directory`: the variable's value and the
@@ -227,6 +234,7 @@ fn found_directory(runner: &mut impl Runner, directory: &Directory) -> Result<St
         .variable(directory.variable)
         .ok_or_else(|| format!("not set: {install}, then docs/DEVELOPMENT.md § 1"))?;
     let program = format!("{value}/{}", directory.program);
+
     version(runner, &step(directory.variable, &program, &["--version"]))
         .map(|found| format!("{value}: {found}"))
         .ok_or_else(|| format!("{value} holds no {}: {install}", directory.program))

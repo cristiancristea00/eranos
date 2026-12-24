@@ -5,9 +5,9 @@
 //! (paid, consumed, and spent agree; balances sum to zero; categories add up),
 //! every strategy's plan must clear every balance, the fewest-payments plan
 //! must beat or match greedy, a plan awaited in an executor must equal the
-//! one computed on the caller's thread, and a group must not depend on the
-//! order its entries arrived in (two devices syncing the same entries must
-//! agree). Entries draw identifiers an app gives as well as generated ones.
+//! one computed on the caller's thread, a saved group must load as it was, and
+//! a group must not depend on the order its entries arrived in (two devices
+//! syncing the same entries must agree). Entries draw identifiers an app gives as well as generated ones.
 #![forbid(unsafe_code)]
 #![expect(
     clippy::unwrap_used,
@@ -576,6 +576,28 @@ proptest! {
             let expense = group.remove_expense(id).unwrap();
             prop_assert_eq!(group.add_expense(expense), Ok(id));
             prop_assert_eq!(group.summary(), &summary);
+        }
+    }
+}
+
+#[cfg(feature = "serde")]
+proptest! {
+    /// A group loads as it was saved, whatever it holds: a load that resolved
+    /// an entry, or added up a total, in another way than the group did would
+    /// move the balances of every device that syncs it.
+    #[test]
+    fn a_saved_group_loads_with_its_totals_and_plans(recipe in group_recipe()) {
+        let Entries { members, expenses, transfers } = entries(&recipe);
+        let group = group(&base(&members), &expenses, &transfers);
+        let saved = serde_json::to_string(&group).unwrap();
+        let loaded: ExpenseGroup = serde_json::from_str(&saved).unwrap();
+
+        prop_assert_eq!(&loaded, &group);
+        prop_assert_eq!(loaded.summary(), group.summary());
+        prop_assert_eq!(serde_json::to_string(&loaded).unwrap(), saved);
+
+        for &strategy in SettlementStrategy::all() {
+            prop_assert_eq!(loaded.settlement(strategy).unwrap(), group.settlement(strategy).unwrap());
         }
     }
 }

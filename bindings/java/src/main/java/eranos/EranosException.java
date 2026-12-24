@@ -16,10 +16,11 @@ import java.util.function.Function;
  * <pre>{@code
  * try {
  *     group.removeMember(member);
- * } catch (EranosException.ExpenseGroup exception) {
+ * } catch (final EranosException.ExpenseGroup exception) {
  *     if (!(exception.failure() instanceof ExpenseGroupFailure.MemberInUse)) {
  *         throw exception;
  *     }
+ *
  *     group.archiveMember(member); // The member still has entries; archive them instead.
  * }
  * }</pre>
@@ -47,7 +48,7 @@ public abstract sealed class EranosException extends Exception
                 EranosException.Language,
                 EranosException.MismatchedRecord,
                 EranosException.InvalidJson {
-    private EranosException(String message) {
+    private EranosException(final String message) {
         super(message);
     }
 
@@ -62,7 +63,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Id(IdFailure failure, String message) {
+        public Id(final IdFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -88,7 +89,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public PaymentAccount(PaymentAccountFailure failure, String message) {
+        public PaymentAccount(final PaymentAccountFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -114,7 +115,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Calendar(CalendarFailure failure, String message) {
+        public Calendar(final CalendarFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -140,7 +141,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Category(CategoryFailure failure, String message) {
+        public Category(final CategoryFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -166,7 +167,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Contact(ContactFailure failure, String message) {
+        public Contact(final ContactFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -192,7 +193,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Money(MoneyFailure failure, String message) {
+        public Money(final MoneyFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -218,7 +219,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Member(MemberFailure failure, String message) {
+        public Member(final MemberFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -244,7 +245,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Expense(ExpenseFailure failure, String message) {
+        public Expense(final ExpenseFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -270,7 +271,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Settlement(SettlementFailure failure, String message) {
+        public Settlement(final SettlementFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -296,7 +297,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Transfer(TransferFailure failure, String message) {
+        public Transfer(final TransferFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -322,7 +323,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public ExpenseGroup(ExpenseGroupFailure failure, String message) {
+        public ExpenseGroup(final ExpenseGroupFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -348,7 +349,7 @@ public abstract sealed class EranosException extends Exception
          * @param failure what the module reports
          * @param message the library's message
          */
-        public Language(LanguageFailure failure, String message) {
+        public Language(final LanguageFailure failure, final String message) {
             super(message);
             this.failure = Objects.requireNonNull(failure, "failure");
         }
@@ -378,7 +379,7 @@ public abstract sealed class EranosException extends Exception
          * @param field the field whose text is not the library's
          * @param message the library's message
          */
-        public MismatchedRecord(MismatchedField field, String message) {
+        public MismatchedRecord(final MismatchedField field, final String message) {
             super(message);
             this.field = Objects.requireNonNull(field);
         }
@@ -412,7 +413,7 @@ public abstract sealed class EranosException extends Exception
          * @param column the column of the fault, from 1
          * @param message the library's message
          */
-        public InvalidJson(long line, long column, String message) {
+        public InvalidJson(final long line, final long column, final String message) {
             super(message);
             this.line = line;
             this.column = column;
@@ -452,7 +453,7 @@ public abstract sealed class EranosException extends Exception
      */
     private static Map<Class<?>, Function<eranos.internal.EranosException, Exception>>
             conversions() {
-        Map<Class<?>, Function<eranos.internal.EranosException, Exception>> conversions =
+        final Map<Class<?>, Function<eranos.internal.EranosException, Exception>> conversions =
                 new HashMap<>();
         register(
                 conversions,
@@ -522,21 +523,22 @@ public abstract sealed class EranosException extends Exception
                 conversions,
                 eranos.internal.EranosException.Released.class,
                 exception -> new IllegalStateException(exception.detail()));
+
         return Map.copyOf(conversions);
     }
 
     /**
      * Adds the conversion of the generated exceptions of {@code type} to {@code conversions}.
      *
-     * @param <G> the generated exception
+     * @param <Generated> the generated exception
      * @param conversions the table
      * @param type the generated exception's class
      * @param conversion its conversion
      */
-    private static <G extends eranos.internal.EranosException> void register(
-            Map<Class<?>, Function<eranos.internal.EranosException, Exception>> conversions,
-            Class<G> type,
-            Function<G, Exception> conversion) {
+    private static <Generated extends eranos.internal.EranosException> void register(
+            final Map<Class<?>, Function<eranos.internal.EranosException, Exception>> conversions,
+            final Class<Generated> type,
+            final Function<Generated, Exception> conversion) {
         conversions.put(type, exception -> conversion.apply(type.cast(exception)));
     }
 
@@ -548,7 +550,7 @@ public abstract sealed class EranosException extends Exception
      * @param exception the generated code's exception
      * @return the exception to throw
      */
-    static Exception converted(eranos.internal.EranosException exception) {
+    static Exception converted(final eranos.internal.EranosException exception) {
         return CONVERSIONS.get(exception.getClass()).apply(exception);
     }
 
@@ -558,7 +560,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static IdFailure converted(eranos.internal.IdFailure failure) {
+    static IdFailure converted(final eranos.internal.IdFailure failure) {
         return switch (failure) {
             case EMPTY -> new IdFailure.Empty();
             case TOO_LONG -> new IdFailure.TooLong();
@@ -573,11 +575,11 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static PaymentAccountFailure converted(eranos.internal.PaymentAccountFailure failure) {
+    static PaymentAccountFailure converted(final eranos.internal.PaymentAccountFailure failure) {
         return switch (failure) {
             case eranos.internal.PaymentAccountFailure.EmptyName _ ->
                     new PaymentAccountFailure.EmptyName();
-            case eranos.internal.PaymentAccountFailure.InvalidIban invalidIban ->
+            case final eranos.internal.PaymentAccountFailure.InvalidIban invalidIban ->
                     new PaymentAccountFailure.InvalidIban(converted(invalidIban.reason()));
             case eranos.internal.PaymentAccountFailure.EmptyUsername _ ->
                     new PaymentAccountFailure.EmptyUsername();
@@ -590,7 +592,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static CalendarFailure converted(eranos.internal.CalendarFailure failure) {
+    static CalendarFailure converted(final eranos.internal.CalendarFailure failure) {
         return switch (failure) {
             case INVALID_DATE -> new CalendarFailure.InvalidDate();
             case INVALID_TIME -> new CalendarFailure.InvalidTime();
@@ -603,7 +605,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static CategoryFailure converted(eranos.internal.CategoryFailure failure) {
+    static CategoryFailure converted(final eranos.internal.CategoryFailure failure) {
         return switch (failure) {
             case EMPTY_NAME -> new CategoryFailure.EmptyName();
         };
@@ -615,7 +617,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static ContactFailure converted(eranos.internal.ContactFailure failure) {
+    static ContactFailure converted(final eranos.internal.ContactFailure failure) {
         return switch (failure) {
             case INVALID_EMAIL -> new ContactFailure.InvalidEmail();
             case INVALID_PHONE_NUMBER -> new ContactFailure.InvalidPhoneNumber();
@@ -628,14 +630,14 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static MoneyFailure converted(eranos.internal.MoneyFailure failure) {
+    static MoneyFailure converted(final eranos.internal.MoneyFailure failure) {
         return switch (failure) {
             case eranos.internal.MoneyFailure.InvalidAmount _ -> new MoneyFailure.InvalidAmount();
-            case eranos.internal.MoneyFailure.TooManyDecimals tooManyDecimals ->
+            case final eranos.internal.MoneyFailure.TooManyDecimals tooManyDecimals ->
                     new MoneyFailure.TooManyDecimals(
                             CurrencyCode.converted(tooManyDecimals.currency()),
                             tooManyDecimals.allowed());
-            case eranos.internal.MoneyFailure.CurrencyMismatch currencyMismatch ->
+            case final eranos.internal.MoneyFailure.CurrencyMismatch currencyMismatch ->
                     new MoneyFailure.CurrencyMismatch(
                             CurrencyCode.converted(currencyMismatch.left()),
                             CurrencyCode.converted(currencyMismatch.right()));
@@ -659,7 +661,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static MemberFailure converted(eranos.internal.MemberFailure failure) {
+    static MemberFailure converted(final eranos.internal.MemberFailure failure) {
         return switch (failure) {
             case EMPTY_FIRST_NAME -> new MemberFailure.EmptyFirstName();
         };
@@ -671,31 +673,31 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static ExpenseFailure converted(eranos.internal.ExpenseFailure failure) {
+    static ExpenseFailure converted(final eranos.internal.ExpenseFailure failure) {
         return switch (failure) {
             case eranos.internal.ExpenseFailure.EmptyName _ -> new ExpenseFailure.EmptyName();
             case eranos.internal.ExpenseFailure.NonPositiveAmount _ ->
                     new ExpenseFailure.NonPositiveAmount();
-            case eranos.internal.ExpenseFailure.CurrencyMismatch currencyMismatch ->
+            case final eranos.internal.ExpenseFailure.CurrencyMismatch currencyMismatch ->
                     new ExpenseFailure.CurrencyMismatch(
                             CurrencyCode.converted(currencyMismatch.expected()),
                             CurrencyCode.converted(currencyMismatch.found()));
             case eranos.internal.ExpenseFailure.EmptySplit _ -> new ExpenseFailure.EmptySplit();
-            case eranos.internal.ExpenseFailure.DuplicateMember duplicateMember ->
+            case final eranos.internal.ExpenseFailure.DuplicateMember duplicateMember ->
                     new ExpenseFailure.DuplicateMember(new MemberId(duplicateMember.member()));
-            case eranos.internal.ExpenseFailure.NonPositiveShare nonPositiveShare ->
+            case final eranos.internal.ExpenseFailure.NonPositiveShare nonPositiveShare ->
                     new ExpenseFailure.NonPositiveShare(new MemberId(nonPositiveShare.member()));
-            case eranos.internal.ExpenseFailure.AmountsDoNotAddUp amountsDoNotAddUp ->
+            case final eranos.internal.ExpenseFailure.AmountsDoNotAddUp amountsDoNotAddUp ->
                     new ExpenseFailure.AmountsDoNotAddUp(
                             eranos.Money.converted(amountsDoNotAddUp.expected()),
                             eranos.Money.converted(amountsDoNotAddUp.actual()));
-            case eranos.internal.ExpenseFailure.PercentagesDoNotAddUp percentagesDoNotAddUp ->
+            case final eranos.internal.ExpenseFailure.PercentagesDoNotAddUp percentagesDoNotAddUp ->
                     new ExpenseFailure.PercentagesDoNotAddUp(
                             percentagesDoNotAddUp.totalBasisPoints());
             case eranos.internal.ExpenseFailure.NoItems _ -> new ExpenseFailure.NoItems();
             case eranos.internal.ExpenseFailure.EmptyItemName _ ->
                     new ExpenseFailure.EmptyItemName();
-            case eranos.internal.ExpenseFailure.ItemsDoNotAddUp itemsDoNotAddUp ->
+            case final eranos.internal.ExpenseFailure.ItemsDoNotAddUp itemsDoNotAddUp ->
                     new ExpenseFailure.ItemsDoNotAddUp(
                             eranos.Money.converted(itemsDoNotAddUp.expected()),
                             eranos.Money.converted(itemsDoNotAddUp.actual()));
@@ -716,9 +718,9 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static SettlementFailure converted(eranos.internal.SettlementFailure failure) {
+    static SettlementFailure converted(final eranos.internal.SettlementFailure failure) {
         return switch (failure) {
-            case eranos.internal.SettlementFailure.OutOfMemory outOfMemory ->
+            case final eranos.internal.SettlementFailure.OutOfMemory outOfMemory ->
                     new SettlementFailure.OutOfMemory(outOfMemory.balances());
         };
     }
@@ -729,7 +731,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static TransferFailure converted(eranos.internal.TransferFailure failure) {
+    static TransferFailure converted(final eranos.internal.TransferFailure failure) {
         return switch (failure) {
             case SAME_MEMBER -> new TransferFailure.SameMember();
             case NON_POSITIVE_AMOUNT -> new TransferFailure.NonPositiveAmount();
@@ -742,51 +744,54 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static ExpenseGroupFailure converted(eranos.internal.ExpenseGroupFailure failure) {
+    static ExpenseGroupFailure converted(final eranos.internal.ExpenseGroupFailure failure) {
         return switch (failure) {
-            case eranos.internal.ExpenseGroupFailure.UnsupportedFormat unsupportedFormat ->
+            case final eranos.internal.ExpenseGroupFailure.UnsupportedFormat unsupportedFormat ->
                     new ExpenseGroupFailure.UnsupportedFormat(unsupportedFormat.format());
             case eranos.internal.ExpenseGroupFailure.EmptyName _ ->
                     new ExpenseGroupFailure.EmptyName();
-            case eranos.internal.ExpenseGroupFailure.MissingExchangeRate missingExchangeRate ->
+            case final eranos.internal.ExpenseGroupFailure.MissingExchangeRate
+                            missingExchangeRate ->
                     new ExpenseGroupFailure.MissingExchangeRate(
                             CurrencyCode.converted(missingExchangeRate.currency()));
             case eranos.internal.ExpenseGroupFailure.UnexpectedExchangeRate _ ->
                     new ExpenseGroupFailure.UnexpectedExchangeRate();
-            case eranos.internal.ExpenseGroupFailure.DuplicateExchangeRate duplicateExchangeRate ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateExchangeRate
+                            duplicateExchangeRate ->
                     new ExpenseGroupFailure.DuplicateExchangeRate(
                             CurrencyCode.converted(duplicateExchangeRate.currency()));
-            case eranos.internal.ExpenseGroupFailure.DuplicateMember duplicateMember ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateMember duplicateMember ->
                     new ExpenseGroupFailure.DuplicateMember(new MemberId(duplicateMember.member()));
-            case eranos.internal.ExpenseGroupFailure.UnknownMember unknownMember ->
+            case final eranos.internal.ExpenseGroupFailure.UnknownMember unknownMember ->
                     new ExpenseGroupFailure.UnknownMember(new MemberId(unknownMember.member()));
-            case eranos.internal.ExpenseGroupFailure.ArchivedMember archivedMember ->
+            case final eranos.internal.ExpenseGroupFailure.ArchivedMember archivedMember ->
                     new ExpenseGroupFailure.ArchivedMember(new MemberId(archivedMember.member()));
-            case eranos.internal.ExpenseGroupFailure.MemberInUse memberInUse ->
+            case final eranos.internal.ExpenseGroupFailure.MemberInUse memberInUse ->
                     new ExpenseGroupFailure.MemberInUse(
                             new MemberId(memberInUse.member()),
                             memberInUse.expenses().stream().map(ExpenseId::new).toList(),
                             memberInUse.transfers().stream().map(TransferId::new).toList());
-            case eranos.internal.ExpenseGroupFailure.DuplicateCategory duplicateCategory ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateCategory duplicateCategory ->
                     new ExpenseGroupFailure.DuplicateCategory(
                             new CategoryId(duplicateCategory.category()));
-            case eranos.internal.ExpenseGroupFailure.DuplicateCategoryName duplicateCategoryName ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateCategoryName
+                            duplicateCategoryName ->
                     new ExpenseGroupFailure.DuplicateCategoryName(
                             new CategoryId(duplicateCategoryName.existing()));
-            case eranos.internal.ExpenseGroupFailure.UnknownCategory unknownCategory ->
+            case final eranos.internal.ExpenseGroupFailure.UnknownCategory unknownCategory ->
                     new ExpenseGroupFailure.UnknownCategory(
                             new CategoryId(unknownCategory.category()));
             case eranos.internal.ExpenseGroupFailure.BuiltInCategory _ ->
                     new ExpenseGroupFailure.BuiltInCategory();
-            case eranos.internal.ExpenseGroupFailure.DuplicateExpense duplicateExpense ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateExpense duplicateExpense ->
                     new ExpenseGroupFailure.DuplicateExpense(
                             new ExpenseId(duplicateExpense.expense()));
-            case eranos.internal.ExpenseGroupFailure.UnknownExpense unknownExpense ->
+            case final eranos.internal.ExpenseGroupFailure.UnknownExpense unknownExpense ->
                     new ExpenseGroupFailure.UnknownExpense(new ExpenseId(unknownExpense.expense()));
-            case eranos.internal.ExpenseGroupFailure.DuplicateTransfer duplicateTransfer ->
+            case final eranos.internal.ExpenseGroupFailure.DuplicateTransfer duplicateTransfer ->
                     new ExpenseGroupFailure.DuplicateTransfer(
                             new TransferId(duplicateTransfer.transfer()));
-            case eranos.internal.ExpenseGroupFailure.UnknownTransfer unknownTransfer ->
+            case final eranos.internal.ExpenseGroupFailure.UnknownTransfer unknownTransfer ->
                     new ExpenseGroupFailure.UnknownTransfer(
                             new TransferId(unknownTransfer.transfer()));
             case eranos.internal.ExpenseGroupFailure.Busy _ -> new ExpenseGroupFailure.Busy();
@@ -801,7 +806,7 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static LanguageFailure converted(eranos.internal.LanguageFailure failure) {
+    static LanguageFailure converted(final eranos.internal.LanguageFailure failure) {
         return switch (failure) {
             case INVALID_LANGUAGE -> new LanguageFailure.InvalidLanguage();
         };
@@ -813,12 +818,12 @@ public abstract sealed class EranosException extends Exception
      * @param failure the generated failure
      * @return the failure
      */
-    static IbanReason converted(eranos.internal.IbanReason failure) {
+    static IbanReason converted(final eranos.internal.IbanReason failure) {
         return switch (failure) {
             case eranos.internal.IbanReason.InvalidCharacter _ -> new IbanReason.InvalidCharacter();
             case eranos.internal.IbanReason.InvalidFormat _ -> new IbanReason.InvalidFormat();
             case eranos.internal.IbanReason.UnknownCountry _ -> new IbanReason.UnknownCountry();
-            case eranos.internal.IbanReason.WrongLength wrongLength ->
+            case final eranos.internal.IbanReason.WrongLength wrongLength ->
                     new IbanReason.WrongLength(wrongLength.expected(), wrongLength.found());
             case eranos.internal.IbanReason.InvalidStructure _ -> new IbanReason.InvalidStructure();
             case eranos.internal.IbanReason.InvalidChecksum _ -> new IbanReason.InvalidChecksum();

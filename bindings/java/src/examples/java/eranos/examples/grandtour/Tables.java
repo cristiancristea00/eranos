@@ -241,11 +241,12 @@ final class Tables {
         }
     }
 
-    static void printBalances(ExpenseGroup group) {
-        Summary summary = group.summary();
-        List<BalanceRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary totals = summary.member(member.id());
+    static void printBalances(final ExpenseGroup group) {
+        final Summary summary = group.summary();
+        final List<BalanceRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary totals = summary.member(member.id());
             rows.add(
                     new BalanceRow(
                             member.firstName(),
@@ -255,14 +256,16 @@ final class Tables {
                             totals.received(),
                             totals.balance()));
         }
+
         printTable(BalanceRow.HEADERS, rows, 1);
     }
 
-    static void printCategories(ExpenseGroup group) throws EranosException {
-        List<Expense> expenses = group.expenses();
-        List<CategoryRow> rows = new ArrayList<>();
-        for (CategoryTotal total : group.summary().categoryTotals()) {
-            long count =
+    static void printCategories(final ExpenseGroup group) throws EranosException {
+        final List<Expense> expenses = group.expenses();
+        final List<CategoryRow> rows = new ArrayList<>();
+
+        for (final CategoryTotal total : group.summary().categoryTotals()) {
+            final long count =
                     expenses.stream()
                             .filter(expense -> expense.category().equals(total.category()))
                             .count();
@@ -272,6 +275,7 @@ final class Tables {
                             count,
                             total.total()));
         }
+
         printTable(CategoryRow.HEADERS, rows, 1);
     }
 
@@ -279,13 +283,14 @@ final class Tables {
      * Every expense and transfer in a currency {@code shown} accepts, as entered and in the group
      * currency.
      */
-    static void printEntries(ExpenseGroup group, Predicate<CurrencyCode> shown)
+    static void printEntries(final ExpenseGroup group, final Predicate<CurrencyCode> shown)
             throws EranosException {
-        Money zero = Money.zero(group.currency());
-        List<EntryRow> rows = new ArrayList<>();
-        for (Expense expense : group.expenses()) {
+        final Money zero = Money.zero(group.currency());
+        final List<EntryRow> rows = new ArrayList<>();
+
+        for (final Expense expense : group.expenses()) {
             if (shown.test(expense.cost().amount().currency())) {
-                Optional<ExpenseShares> shares = group.expenseShares(expense.id());
+                final Optional<ExpenseShares> shares = group.expenseShares(expense.id());
                 rows.add(
                         new EntryRow(
                                 expense.name(),
@@ -295,9 +300,10 @@ final class Tables {
                                 shares.map(ExpenseShares::total).orElse(zero)));
             }
         }
-        for (Transfer transfer : group.transfers()) {
+
+        for (final Transfer transfer : group.transfers()) {
             if (shown.test(transfer.cost().amount().currency())) {
-                Optional<Money> amount = group.transferAmount(transfer.id());
+                final Optional<Money> amount = group.transferAmount(transfer.id());
                 rows.add(
                         new EntryRow(
                                 "Transfer to " + name(group, transfer.receiver()),
@@ -307,6 +313,7 @@ final class Tables {
                                 amount.orElse(zero)));
             }
         }
+
         printTable(EntryRow.HEADERS, rows, 2);
     }
 }

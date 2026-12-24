@@ -21,7 +21,7 @@ import java.util.Set;
  * The currencies, amounts, ratios, quantities, dates, times, contact details, and identifiers, and
  * the values an expense starts at.
  */
-class ValuesTest {
+final class ValuesTest {
     /**
      * A text the identifier rules refuse, the failure that names why, and the library's message.
      */
@@ -33,26 +33,29 @@ class ValuesTest {
      */
     @Test
     void currenciesAndAmountsReadAndWriteAsTheLibraryDoes() throws EranosException {
-        CurrencyCode euro = CurrencyCode.of("EUR");
+        final CurrencyCode euro = CurrencyCode.of("EUR");
         assertEquals("EUR", euro.code());
         assertEquals("Euro", euro.name());
         assertEquals("EUR", euro.toString());
         assertEquals(978, euro.numericCode());
         assertEquals(2, euro.decimalPlaces());
         assertTrue(CurrencyCode.all().contains(euro));
-        CurrencyCode lei = CurrencyCode.of("RON");
+
+        final CurrencyCode lei = CurrencyCode.of("RON");
         assertValue(euro, CurrencyCode.of("EUR"), lei);
-        EranosException.Money unknown =
+
+        final EranosException.Money unknown =
                 assertThrows(EranosException.Money.class, () -> CurrencyCode.of("XYZ"));
         assertEquals(new MoneyFailure.UnknownCurrency(), unknown.failure());
         assertEquals("unknown currency code", unknown.getMessage());
 
-        Money price = Money.parse("12.5", euro);
+        final Money price = Money.parse("12.5", euro);
         assertEquals(new Money(1_250, euro), price);
         assertEquals("12.50 EUR", price.toString());
         assertEquals(new Money(1_300, euro), price.plus(new Money(50, euro)));
         assertEquals(new Money(1_200, euro), price.minus(new Money(50, euro)));
-        Money zero = Money.zero(euro);
+
+        final Money zero = Money.zero(euro);
         assertEquals(new Money(0, euro), zero);
         assertEquals(
                 List.of(true, false, false),
@@ -60,11 +63,13 @@ class ValuesTest {
         assertEquals(
                 List.of(false, true, false),
                 List.of(price.isZero(), price.isPositive(), price.isNegative()));
-        Money refund = zero.minus(price);
+
+        final Money refund = zero.minus(price);
         assertEquals(
                 List.of(false, false, true),
                 List.of(refund.isZero(), refund.isPositive(), refund.isNegative()));
-        EranosException.Money mismatch =
+
+        final EranosException.Money mismatch =
                 assertThrows(EranosException.Money.class, () -> price.plus(new Money(1, lei)));
         assertEquals(new MoneyFailure.CurrencyMismatch(euro, lei), mismatch.failure());
         assertThrows(
@@ -83,11 +88,13 @@ class ValuesTest {
      */
     @Test
     void anAmountCarriesTheDetailsOfItsCurrencyAsTheLibrarySendsThem() {
-        eranos.internal.CurrencyDetails sent =
+        final eranos.internal.CurrencyDetails sent =
                 new eranos.internal.CurrencyDetails("EUR", "Sent euro", 999, (byte) 3);
-        Money amount = Money.converted(new eranos.internal.Money(-1_234, sent));
+        final Money amount = Money.converted(new eranos.internal.Money(-1_234, sent));
+
         assertEquals(-1_234, amount.minorUnits());
-        CurrencyCode currency = amount.currency();
+
+        final CurrencyCode currency = amount.currency();
         assertEquals("EUR", currency.code());
         assertEquals("Sent euro", currency.name());
         assertEquals(999, currency.numericCode());
@@ -95,9 +102,10 @@ class ValuesTest {
         assertEquals("-1.234 EUR", amount.toString());
         assertEquals(new eranos.internal.Money(-1_234, sent), amount.generated());
 
-        eranos.internal.CurrencyDetails manyPlaces =
+        final eranos.internal.CurrencyDetails manyPlaces =
                 new eranos.internal.CurrencyDetails("XYZ", "Unlisted", 999, (byte) 200);
-        CurrencyCode unlisted = CurrencyCode.converted(manyPlaces);
+        final CurrencyCode unlisted = CurrencyCode.converted(manyPlaces);
+
         assertEquals(200, unlisted.decimalPlaces());
         assertEquals(manyPlaces, unlisted.generated());
     }
@@ -108,7 +116,7 @@ class ValuesTest {
      */
     @Test
     void amountsWriteTheDecimalPlacesOfTheirCurrency() throws EranosException {
-        Money yen = new Money(1_234, CurrencyCode.of("JPY"));
+        final Money yen = new Money(1_234, CurrencyCode.of("JPY"));
         assertEquals(0, yen.currency().decimalPlaces());
         assertEquals("1234 JPY", yen.toString());
     }
@@ -121,17 +129,21 @@ class ValuesTest {
      */
     @Test
     void anAmountWhoseCurrencyIsNotTheLibrarysIsRefused() throws EranosException {
-        Flat flat = new Flat();
-        CurrencyCode altered =
+        final Flat flat = new Flat();
+        final CurrencyCode altered =
                 CurrencyCode.converted(
                         new eranos.internal.CurrencyDetails("EUR", "Euro", 978, (byte) 3));
+
         assertNotEquals(flat.euro, altered);
-        Money amount = new Money(1_000, altered);
-        EranosException.MismatchedRecord added =
+
+        final Money amount = new Money(1_000, altered);
+        final EranosException.MismatchedRecord added =
                 assertThrows(
                         EranosException.MismatchedRecord.class, () -> amount.plus(flat.euros(1)));
-        assertEquals(MismatchedField.CURRENCY_DETAILS, added.field());
-        EranosException.MismatchedRecord transferred =
+
+        assertEquals(MismatchedField.CurrencyDetails, added.field());
+
+        final EranosException.MismatchedRecord transferred =
                 assertThrows(
                         EranosException.MismatchedRecord.class,
                         () ->
@@ -142,7 +154,7 @@ class ValuesTest {
                                                         new Cost.Local(amount),
                                                         flat.day)
                                                 .build()));
-        assertEquals(MismatchedField.CURRENCY_DETAILS, transferred.field());
+        assertEquals(MismatchedField.CurrencyDetails, transferred.field());
     }
 
     /**
@@ -151,11 +163,13 @@ class ValuesTest {
      */
     @Test
     void ratesPercentagesAndPartsReadAndWriteAsTheLibraryDoes() throws EranosException {
-        ExchangeRate rate = ExchangeRate.parse("4.970");
+        final ExchangeRate rate = ExchangeRate.parse("4.970");
         assertEquals("4.97", rate.toString());
         assertValue(rate, ExchangeRate.parse("4.97"), ExchangeRate.parse("5"));
-        CurrencyCode lei = CurrencyCode.of("RON");
-        CurrencyCode euro = CurrencyCode.of("EUR");
+
+        final CurrencyCode lei = CurrencyCode.of("RON");
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+
         assertEquals(
                 new Money(1, euro), ExchangeRate.parse("0.25").convert(new Money(2, lei), euro));
         assertThrows(EranosException.Money.class, () -> ExchangeRate.parse("0"));
@@ -163,20 +177,22 @@ class ValuesTest {
                 EranosException.Money.class,
                 () -> ExchangeRate.parse("2").convert(new Money(Long.MAX_VALUE, lei), euro));
 
-        Percentage percentage = Percentage.parse("12.5 %");
+        final Percentage percentage = Percentage.parse("12.5 %");
         assertEquals(1_250, percentage.basisPoints());
         assertEquals("12.5%", percentage.toString());
         assertValue(percentage, Percentage.ofBasisPoints(1_250), Percentage.ofBasisPoints(1));
-        EranosException.Money negative =
+
+        final EranosException.Money negative =
                 assertThrows(EranosException.Money.class, () -> Percentage.ofBasisPoints(-1));
         assertEquals(new MoneyFailure.InvalidPercentage(), negative.failure());
         assertThrows(EranosException.Money.class, () -> Percentage.parse("half"));
 
-        Parts parts = Parts.parse("0.5");
+        final Parts parts = Parts.parse("0.5");
         assertEquals(50, parts.hundredths());
         assertEquals("0.5", parts.toString());
         assertValue(parts, Parts.ofHundredths(50), Parts.ofHundredths(1));
-        EranosException.Money none =
+
+        final EranosException.Money none =
                 assertThrows(EranosException.Money.class, () -> Parts.ofHundredths(0));
         assertEquals(new MoneyFailure.InvalidParts(), none.failure());
         assertThrows(EranosException.Money.class, () -> Parts.parse("half"));
@@ -188,20 +204,22 @@ class ValuesTest {
      */
     @Test
     void quantitiesReadAndWriteAsTheLibraryDoes() throws EranosException {
-        Quantity weight = Quantity.parse("0.452");
+        final Quantity weight = Quantity.parse("0.452");
         assertEquals(4_520, weight.tenThousandths());
         assertEquals("0.452", weight.toString());
         assertValue(weight, Quantity.ofTenThousandths(4_520), Quantity.ONE);
         assertEquals(Long.MAX_VALUE, Quantity.parse("922337203685477.5807").tenThousandths());
         assertEquals(10_000, Quantity.ONE.tenThousandths());
         assertEquals("1", Quantity.ONE.toString());
-        Quantity three = Quantity.ofWhole(3);
+
+        final Quantity three = Quantity.ofWhole(3);
         assertEquals(30_000, three.tenThousandths());
         assertEquals("3", three.toString());
         assertEquals(
                 9_223_372_036_854_770_000L,
                 Quantity.ofWhole(922_337_203_685_477L).tenThousandths());
-        EranosException.Money zero =
+
+        final EranosException.Money zero =
                 assertThrows(EranosException.Money.class, () -> Quantity.ofTenThousandths(0));
         assertEquals(new MoneyFailure.InvalidQuantity(), zero.failure());
         assertEquals(
@@ -216,7 +234,7 @@ class ValuesTest {
     }
 
     /** The failure of the money module that {@code call} throws. */
-    private static MoneyFailure moneyFailure(Executable call) {
+    private static MoneyFailure moneyFailure(final Executable call) {
         return assertThrows(EranosException.Money.class, call).failure();
     }
 
@@ -226,7 +244,7 @@ class ValuesTest {
      */
     @Test
     void amountsConvertFromDoublesAsTheLibraryConvertsThem() throws EranosException {
-        CurrencyCode euro = CurrencyCode.of("EUR");
+        final CurrencyCode euro = CurrencyCode.of("EUR");
         // The double nearest 1.005 lies just below it; its shortest form, 1.005, is what rounds.
         assertEquals(new Money(101, euro), Money.fromDouble(1.005, euro));
         assertEquals(new MoneyFailure.Overflow(), moneyFailure(() -> Money.fromDouble(1e21, euro)));
@@ -267,13 +285,14 @@ class ValuesTest {
      */
     @Test
     void datesAndTimesReadAndWriteAsTheLibraryDoes() throws EranosException {
-        CalendarDate date = CalendarDate.of(2026, 9, 23);
+        final CalendarDate date = CalendarDate.of(2026, 9, 23);
         assertEquals("2026-09-23", date.toString());
         assertEquals(2026, date.year());
         assertEquals(9, date.month());
         assertEquals(23, date.day());
         assertValue(date, CalendarDate.parse("2026-09-23"), CalendarDate.of(2026, 9, 24));
-        EranosException.Calendar invalid =
+
+        final EranosException.Calendar invalid =
                 assertThrows(EranosException.Calendar.class, () -> CalendarDate.of(2026, 2, 30));
         assertEquals(new CalendarFailure.InvalidDate(), invalid.failure());
         assertEquals(
@@ -281,7 +300,7 @@ class ValuesTest {
                 invalid.getMessage());
         assertThrows(EranosException.Calendar.class, () -> CalendarDate.parse("2026-02-30"));
 
-        TimeOfDay time = TimeOfDay.of(18, 30);
+        final TimeOfDay time = TimeOfDay.of(18, 30);
         assertEquals("18:30", time.toString());
         assertEquals(18, time.hour());
         assertEquals(30, time.minute());
@@ -298,24 +317,25 @@ class ValuesTest {
      */
     @Test
     void contactAndAccountDetailsReadAsTheLibraryDoes() throws EranosException {
-        Email email = Email.parse(" ana@example.com ");
+        final Email email = Email.parse(" ana@example.com ");
         assertEquals("ana@example.com", email.toString());
         assertValue(email, Email.parse("ana@example.com"), Email.parse("bob@example.com"));
         assertThrows(EranosException.Contact.class, () -> Email.parse("ana"));
 
-        PhoneNumber phone = PhoneNumber.parse("+40 712 345 678");
+        final PhoneNumber phone = PhoneNumber.parse("+40 712 345 678");
         assertEquals("+40712345678", phone.e164());
         assertEquals("+40 712 345 678", phone.international());
         assertEquals("+40 712 345 678", phone.toString());
         assertValue(phone, PhoneNumber.parse("+40712345678"), PhoneNumber.parse("+40712345679"));
         assertThrows(EranosException.Contact.class, () -> PhoneNumber.parse("0712345678"));
 
-        Iban iban = Iban.parse("ro49 aaaa 1b31 0075 9384 0000");
+        final Iban iban = Iban.parse("ro49 aaaa 1b31 0075 9384 0000");
         assertEquals("RO49AAAA1B31007593840000", iban.toString());
         assertEquals("RO", iban.countryCode());
         assertValue(
                 iban, Iban.parse("RO49AAAA1B31007593840000"), Iban.parse("GB82WEST12345698765432"));
-        EranosException.PaymentAccount refused =
+
+        final EranosException.PaymentAccount refused =
                 assertThrows(
                         EranosException.PaymentAccount.class,
                         () -> Iban.parse("RO49AAAA1B31007593840001"));
@@ -324,15 +344,16 @@ class ValuesTest {
                 refused.failure());
         assertEquals("invalid IBAN: the check digits do not match", refused.getMessage());
 
-        Username username = Username.parse(" ana.pays ");
+        final Username username = Username.parse(" ana.pays ");
         assertEquals("ana.pays", username.toString());
         assertValue(username, Username.parse("ana.pays"), Username.parse("bob.pays"));
         assertThrows(EranosException.PaymentAccount.class, () -> Username.parse(" "));
 
-        Language language = Language.parse("pt-pt");
+        final Language language = Language.parse("pt-pt");
         assertEquals("pt-PT", language.toString());
         assertValue(language, Language.parse("pt-PT"), Language.parse("ro-RO"));
-        EranosException.Language tag =
+
+        final EranosException.Language tag =
                 assertThrows(EranosException.Language.class, () -> Language.parse("not a tag"));
         assertEquals(new LanguageFailure.InvalidLanguage(), tag.failure());
         assertEquals(
@@ -346,7 +367,7 @@ class ValuesTest {
      */
     @Test
     void anIdentifierIsItsText() {
-        String text = "0192f1c3-0000-7000-8000-000000000001";
+        final String text = "0192f1c3-0000-7000-8000-000000000001";
         assertEquals(text, new ExpenseGroupId(text).value());
         assertEquals(text, new ExpenseGroupId(text).toString());
         assertEquals(text, new MemberId(text).toString());
@@ -363,17 +384,19 @@ class ValuesTest {
      */
     @Test
     void generatedIdentifiersFollowTheRulesAndCountUp() throws EranosException {
-        ExpenseGroupId group = ExpenseGroupId.generate();
-        MemberId member = MemberId.generate();
-        CategoryId category = CategoryId.generate();
-        ExpenseId expense = ExpenseId.generate();
-        TransferId transfer = TransferId.generate();
+        final ExpenseGroupId group = ExpenseGroupId.generate();
+        final MemberId member = MemberId.generate();
+        final CategoryId category = CategoryId.generate();
+        final ExpenseId expense = ExpenseId.generate();
+        final TransferId transfer = TransferId.generate();
+
         assertEquals(group, ExpenseGroupId.parse(group.value()));
         assertEquals(member, MemberId.parse(member.value()));
         assertEquals(category, CategoryId.parse(category.value()));
         assertEquals(expense, ExpenseId.parse(expense.value()));
         assertEquals(transfer, TransferId.parse(transfer.value()));
-        List<String> texts =
+
+        final List<String> texts =
                 List.of(
                         group.value(),
                         member.value(),
@@ -393,15 +416,16 @@ class ValuesTest {
     void identifiersParseAsTheLibraryReadsThem() throws EranosException {
         // Kept as it is, case and inner spaces included; the limit is 64 bytes of UTF-8, which 32
         // two-byte characters reach.
-        for (String text : List.of("-food", "!a", "Lisboa · 2026", "é".repeat(32))) {
+        for (final String text : List.of("-food", "!a", "Lisboa · 2026", "é".repeat(32))) {
             assertEquals(new ExpenseGroupId(text), ExpenseGroupId.parse(text));
             assertEquals(new MemberId(text), MemberId.parse(text));
             assertEquals(new CategoryId(text), CategoryId.parse(text));
             assertEquals(new ExpenseId(text), ExpenseId.parse(text));
             assertEquals(new TransferId(text), TransferId.parse(text));
         }
+
         // Each refusal names the first rule the text breaks.
-        for (IdentifierRefusal refusal :
+        for (final IdentifierRefusal refusal :
                 List.of(
                         new IdentifierRefusal(
                                 "", new IdFailure.Empty(), "an identifier must not be empty"),
@@ -417,7 +441,7 @@ class ValuesTest {
                                 " x",
                                 new IdFailure.SurroundingWhitespace(),
                                 "an identifier cannot start or end with whitespace"))) {
-            EranosException.Id refused =
+            final EranosException.Id refused =
                     assertThrows(EranosException.Id.class, () -> MemberId.parse(refusal.text()));
             assertEquals(refusal.failure(), refused.failure());
             assertEquals(refusal.message(), refused.getMessage());
@@ -440,7 +464,7 @@ class ValuesTest {
         assertEquals(
                 new TipRule(
                         new TipValue.Percentage(Percentage.ofBasisPoints(0)),
-                        TipDistribution.PROPORTIONAL),
+                        TipDistribution.Proportional),
                 TipRule.NONE);
         assertEquals(TipRule.converted(eranos.internal.Eranos.tipRuleNone()), TipRule.NONE);
     }
@@ -453,9 +477,10 @@ class ValuesTest {
      */
     @Test
     void aPhoneNumberAndAnIbanReadTheirDerivedTextFromTheirRecord() {
-        eranos.internal.PhoneNumber sent =
+        final eranos.internal.PhoneNumber sent =
                 new eranos.internal.PhoneNumber("+40712345678", "as the record holds it");
-        PhoneNumber phone = PhoneNumber.converted(sent);
+        final PhoneNumber phone = PhoneNumber.converted(sent);
+
         assertEquals("+40712345678", phone.e164());
         assertEquals("as the record holds it", phone.international());
         assertEquals("as the record holds it", phone.toString());
@@ -465,7 +490,7 @@ class ValuesTest {
                 PhoneNumber.converted(
                         new eranos.internal.PhoneNumber("+40712345678", "+40 712 345 678")));
 
-        Iban iban = Iban.known("RO49AAAA1B31007593840000", "as the record holds it");
+        final Iban iban = Iban.known("RO49AAAA1B31007593840000", "as the record holds it");
         assertEquals("RO49AAAA1B31007593840000", iban.toString());
         assertEquals("as the record holds it", iban.countryCode());
         assertEquals(
@@ -482,21 +507,22 @@ class ValuesTest {
      */
     @Test
     void aPhoneNumberOrAnIbanWhoseDerivedTextIsNotTheLibrarysIsRefused() throws EranosException {
-        Flat flat = new Flat();
-        Member grouped =
+        final Flat flat = new Flat();
+        final Member grouped =
                 Member.builder("Carol")
                         .phone(
                                 PhoneNumber.converted(
                                         new eranos.internal.PhoneNumber(
                                                 "+40712345678", "+40 7123 45678")))
                         .build();
-        EranosException.MismatchedRecord phone =
+        final EranosException.MismatchedRecord phone =
                 assertThrows(
                         EranosException.MismatchedRecord.class,
                         () -> flat.group.addMember(grouped));
-        assertEquals(MismatchedField.PHONE_INTERNATIONAL, phone.field());
 
-        Member banked =
+        assertEquals(MismatchedField.PhoneInternational, phone.field());
+
+        final Member banked =
                 Member.builder("Dan")
                         .accounts(
                                 List.of(
@@ -507,10 +533,11 @@ class ValuesTest {
                                                                 "RO49AAAA1B31007593840000",
                                                                 "GB")))))
                         .build();
-        EranosException.MismatchedRecord iban =
+        final EranosException.MismatchedRecord iban =
                 assertThrows(
                         EranosException.MismatchedRecord.class, () -> flat.group.addMember(banked));
-        assertEquals(MismatchedField.IBAN_COUNTRY_CODE, iban.field());
+
+        assertEquals(MismatchedField.IbanCountryCode, iban.field());
         assertEquals(
                 List.of(flat.ana, flat.bob),
                 flat.group.members().stream().map(Member::id).toList());

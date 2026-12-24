@@ -82,6 +82,7 @@ function printEntries(group: ExpenseGroup): void {
         rate: rate(transfer.cost),
         converted: group.transferAmountSync(transfer.id) ?? zero,
     }));
+
     printTable(entryColumns, [...expenses, ...transfers], 2);
 }
 
@@ -91,6 +92,7 @@ function printBalances(group: ExpenseGroup): void {
         balanceColumns,
         group.membersSync().map((member) => {
             const found = summaryMember(summary, member.id);
+
             return {
                 name: member.firstName,
                 paid: found.paid,
@@ -176,6 +178,7 @@ function newCurrency(group: ExpenseGroup): void {
 }
 
 await load();
+
 const euro = CurrencyCode.of('EUR');
 const leu = CurrencyCode.of('RON');
 using group = ExpenseGroup.create('Danube road trip', euro);
@@ -202,6 +205,7 @@ repayment(group, ana, bob);
 assert.deepEqual(summaryMember(group.summarySync(), bob).balance, { kind: 'settled' });
 
 newCurrency(group);
+
 // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
 const summary = group.summarySync();
 assert.ok(Money.parse('1000.00', leu).equals(summary.totalSpent));

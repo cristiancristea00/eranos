@@ -140,5 +140,6 @@ internal fun printEntries(
                 converted = group.transferAmountBlocking(transfer.id) ?: zero,
             )
         }
+
     printTable(EntryRow.HEADERS, expenses + transfers, numbersFrom = 2)
 }

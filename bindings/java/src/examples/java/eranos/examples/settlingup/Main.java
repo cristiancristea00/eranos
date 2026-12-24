@@ -84,22 +84,22 @@ public final class Main {
     private record Counts(int adaptive, int minimum, int greedy, int direct) {}
 
     /** The name of {@code strategy} as the apps show it. */
-    private static String strategyName(SettlementStrategy strategy) {
+    private static String strategyName(final SettlementStrategy strategy) {
         return switch (strategy) {
-            case ADAPTIVE -> "Adaptive";
-            case MINIMUM_TRANSFERS -> "MinimumTransfers";
-            case GREEDY -> "Greedy";
-            case DIRECT -> "Direct";
+            case Adaptive -> "Adaptive";
+            case MinimumTransfers -> "MinimumTransfers";
+            case Greedy -> "Greedy";
+            case Direct -> "Direct";
         };
     }
 
     /** Records an expense of {@code amount} EUR paid by {@code payer} and split equally. */
     private static void spend(
-            ExpenseGroup group,
-            String name,
-            String amount,
-            MemberId payer,
-            List<MemberId> participants)
+            final ExpenseGroup group,
+            final String name,
+            final String amount,
+            final MemberId payer,
+            final List<MemberId> participants)
             throws EranosException {
         group.addExpense(
                 Expense.builder(
@@ -111,37 +111,41 @@ public final class Main {
                         .build());
     }
 
-    private static void printBalances(ExpenseGroup group) {
-        Summary summary = group.summary();
-        List<BalanceRow> rows = new ArrayList<>();
-        for (Member member : group.members()) {
-            MemberSummary totals = summary.member(member.id());
+    private static void printBalances(final ExpenseGroup group) {
+        final Summary summary = group.summary();
+        final List<BalanceRow> rows = new ArrayList<>();
+
+        for (final Member member : group.members()) {
+            final MemberSummary totals = summary.member(member.id());
             rows.add(
                     new BalanceRow(
                             member.firstName(), totals.paid(), totals.share(), totals.balance()));
         }
+
         printTable(BalanceRow.HEADERS, rows, 1);
     }
 
-    private static void printPayments(ExpenseGroup group, SettlementPlan settlement)
+    private static void printPayments(final ExpenseGroup group, final SettlementPlan settlement)
             throws EranosException {
-        List<PaymentRow> rows = new ArrayList<>();
-        for (Payment payment : settlement.payments()) {
+        final List<PaymentRow> rows = new ArrayList<>();
+
+        for (final Payment payment : settlement.payments()) {
             rows.add(
                     new PaymentRow(
                             names(group, List.of(payment.sender())),
                             names(group, List.of(payment.receiver())),
                             payment.amount()));
         }
+
         printTable(PaymentRow.HEADERS, rows, 2);
     }
 
     /**
      * Prints each strategy's plan with what it promises; returns the number of payments of each.
      */
-    private static Counts strategies(ExpenseGroup group) throws EranosException {
+    private static Counts strategies(final ExpenseGroup group) throws EranosException {
         section("3. Minimum transfers");
-        SettlementPlan minimum = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS);
+        final SettlementPlan minimum = group.settlement(SettlementStrategy.MinimumTransfers);
         System.out.print(
                 """
                 The fewest payments possible. Finding them is NP-hard; the solver does it exactly by
@@ -153,7 +157,7 @@ public final class Main {
         printPayments(group, minimum);
 
         section("4. Greedy");
-        SettlementPlan greedy = group.settlement(SettlementStrategy.GREEDY);
+        final SettlementPlan greedy = group.settlement(SettlementStrategy.Greedy);
         System.out.print(
                 """
                 The largest debtor pays the largest creditor, again and again: fast, at most one
@@ -164,7 +168,7 @@ public final class Main {
         printPayments(group, greedy);
 
         section("5. Direct");
-        SettlementPlan direct = group.settlement(SettlementStrategy.DIRECT);
+        final SettlementPlan direct = group.settlement(SettlementStrategy.Direct);
         System.out.print(
                 """
                 No simplification: everyone pays back the people who paid for them, with the debts
@@ -175,7 +179,7 @@ public final class Main {
         printPayments(group, direct);
 
         section("6. Adaptive");
-        SettlementPlan adaptive = group.settlement(SettlementStrategy.ADAPTIVE);
+        final SettlementPlan adaptive = group.settlement(SettlementStrategy.Adaptive);
         System.out.print(
                 """
                 The fewest payments while they are quick to find, greedy's beyond: up to 20 open
@@ -210,6 +214,7 @@ public final class Main {
                                 "as MinimumTransfers, then Greedy",
                                 adaptive.payments().size())),
                 3);
+
         return new Counts(
                 adaptive.payments().size(),
                 minimum.payments().size(),
@@ -223,12 +228,15 @@ public final class Main {
      */
     private static int festival() throws EranosException {
         section("8. A larger group");
+
         try (ExpenseGroup group =
                 ExpenseGroup.builder("Festival", CurrencyCode.of("EUR")).build()) {
-            List<MemberId> friends = new ArrayList<>();
+            final List<MemberId> friends = new ArrayList<>();
+
             for (int number = 1; 21 >= number; number++) {
                 friends.add(group.addMember(Member.builder("Friend " + number).build()));
             }
+
             // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i² cents with
             // nothing to round, and friend i's balance is 21·i² − 3311 cents: never zero, and
             // never the opposite of another's.
@@ -245,12 +253,14 @@ public final class Main {
                                         CalendarDate.of(2026, 9, 18))
                                 .build());
             }
-            long open =
+
+            final long open =
                     group.summary().members().stream()
                             .filter(member -> 0 != member.net().minorUnits())
                             .count();
-            SettlementPlan adaptive = group.settlement(SettlementStrategy.ADAPTIVE);
-            SettlementPlan greedy = group.settlement(SettlementStrategy.GREEDY);
+            final SettlementPlan adaptive = group.settlement(SettlementStrategy.Adaptive);
+            final SettlementPlan greedy = group.settlement(SettlementStrategy.Greedy);
+
             System.out.print(
                     """
                     Twenty-one friends at a festival each bought one round for everyone, each round
@@ -262,9 +272,11 @@ public final class Main {
                                     open,
                                     strategyName(adaptive.strategy()),
                                     adaptive.payments().size()));
+
             check(21 == open);
-            check(SettlementStrategy.GREEDY == adaptive.strategy());
+            check(SettlementStrategy.Greedy == adaptive.strategy());
             check(adaptive.payments().equals(greedy.payments()));
+
             return adaptive.payments().size();
         }
     }
@@ -275,15 +287,15 @@ public final class Main {
      * @param arguments none
      * @throws EranosException if the library refuses a value the example gives it
      */
-    public static void main(String[] arguments) throws EranosException {
+    public static void main(final String[] arguments) throws EranosException {
         try (ExpenseGroup group =
                 ExpenseGroup.builder("Ski week", CurrencyCode.of("EUR")).build()) {
-            MemberId ana = group.addMember(Member.builder("Ana").build());
-            MemberId bob = group.addMember(Member.builder("Bob").build());
-            MemberId carol = group.addMember(Member.builder("Carol").build());
-            MemberId dan = group.addMember(Member.builder("Dan").build());
-            MemberId eva = group.addMember(Member.builder("Eva").build());
-            MemberId filip = group.addMember(Member.builder("Filip").build());
+            final MemberId ana = group.addMember(Member.builder("Ana").build());
+            final MemberId bob = group.addMember(Member.builder("Bob").build());
+            final MemberId carol = group.addMember(Member.builder("Carol").build());
+            final MemberId dan = group.addMember(Member.builder("Dan").build());
+            final MemberId eva = group.addMember(Member.builder("Eva").build());
+            final MemberId filip = group.addMember(Member.builder("Filip").build());
 
             System.out.println("Ski week: four ways to settle up");
             System.out.println("════════════════════════════════");
@@ -299,8 +311,10 @@ public final class Main {
             spend(group, "Groceries", "6.00", carol, List.of(bob, dan));
             spend(group, "Coffee", "2.00", ana, List.of(dan, eva));
             spend(group, "Snacks", "1.00", filip, List.of(ana));
-            List<ExpenseRow> expenses = new ArrayList<>();
-            for (Expense expense : group.expenses()) {
+
+            final List<ExpenseRow> expenses = new ArrayList<>();
+
+            for (final Expense expense : group.expenses()) {
                 expenses.add(
                         new ExpenseRow(
                                 expense.name(),
@@ -308,20 +322,23 @@ public final class Main {
                                 names(group, expense.split().participants()),
                                 expense.total()));
             }
+
             printTable(ExpenseRow.HEADERS, expenses, 3);
 
             section("2. Balances");
             System.out.println("Four members are owed money and two owe it:");
             printBalances(group);
 
-            Counts payments = strategies(group);
-            int festivalPayments = festival();
+            final Counts payments = strategies(group);
+            final int festivalPayments = festival();
 
             section("9. Settling up for real");
-            SettlementPlan plan = group.settlement(SettlementStrategy.MINIMUM_TRANSFERS);
-            for (Payment payment : plan.payments()) {
+            final SettlementPlan plan = group.settlement(SettlementStrategy.MinimumTransfers);
+
+            for (final Payment payment : plan.payments()) {
                 group.addTransfer(Transfer.builder(payment, CalendarDate.of(2026, 9, 27)).build());
             }
+
             System.out.print(
                     """
                     Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards
@@ -330,7 +347,7 @@ public final class Main {
             printBalances(group);
             System.out.printf(
                     "Payments still needed: %d.%n",
-                    group.settlement(SettlementStrategy.MINIMUM_TRANSFERS).payments().size());
+                    group.settlement(SettlementStrategy.MinimumTransfers).payments().size());
 
             // {Ana, Dan, Eva} and {Bob, Carol, Filip} each sum to zero, so four payments suffice,
             // and the adaptive plan is that one; greedy pays the largest amounts first and needs
@@ -338,8 +355,10 @@ public final class Main {
             check(new Counts(4, 4, 5, 7).equals(payments));
             // Greedy settles the festival's 21 balances in 19 payments.
             check(19 == festivalPayments);
-            Summary summary = group.summary();
-            for (MemberId member : List.of(ana, bob, carol, dan, eva, filip)) {
+
+            final Summary summary = group.summary();
+
+            for (final MemberId member : List.of(ana, bob, carol, dan, eva, filip)) {
                 check(new Balance.Settled().equals(summary.member(member).balance()));
             }
         }

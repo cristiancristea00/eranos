@@ -44,16 +44,21 @@ internal fun savingAndLoading(
         Ana's accounts are saved in clear text, as the library holds them:
         """.trimIndent(),
     )
+
     val ana = checkNotNull(group.memberBlocking(people.ana)) { "Ana is a member" }
+
     for (account in ana.accounts) {
         val details =
             when (val held = account.details) {
                 is PaymentAccountDetails.Iban -> held.iban.toString()
                 is PaymentAccountDetails.Username -> held.username.toString()
             }
+
         check(details in saved) { "$details is saved as it is" }
+
         println("  ${account.name}: $details")
     }
+
     ExpenseGroup.loadBlocking(saved).use { loaded ->
         println(
             """
@@ -62,6 +67,7 @@ internal fun savingAndLoading(
             loading it with into_expense_group reports a refusal as a typed error, not as text:
             """.trimIndent(),
         )
+
         val tampered =
             listOf(
                 Tampering(change = "\"format\": 5", text = saved.replaceFirst("\"format\": 4", "\"format\": 5")),
@@ -70,12 +76,15 @@ internal fun savingAndLoading(
             )
         val rows = mutableListOf<LoadRow>()
         val errors = mutableListOf<EranosException>()
+
         for (tampering in tampered) {
             check(saved != tampering.text) { "${tampering.change} changes the file" }
+
             val error = loadRefusal(tampering.text)
             rows.add(LoadRow(change = tampering.change, message = message(error)))
             errors.add(error)
         }
+
         printTable(LoadRow.HEADERS, rows, numbersFrom = 2)
 
         check(saved == loaded.saveBlocking())

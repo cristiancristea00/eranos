@@ -26,7 +26,7 @@ public record MemberParts(MemberId member, Parts parts) {
      * @param share the generated share
      * @return the share
      */
-    static MemberParts converted(eranos.internal.MemberParts share) {
+    static MemberParts converted(final eranos.internal.MemberParts share) {
         return new MemberParts(new MemberId(share.member()), Parts.known(share.hundredths()));
     }
 

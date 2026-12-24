@@ -6,16 +6,16 @@ package eranos;
  */
 public enum MismatchedField {
     /** The country code of an IBAN, which the library derives from the IBAN. */
-    IBAN_COUNTRY_CODE,
+    IbanCountryCode,
 
     /** The international form of a phone number, which the library writes from its E.164 form. */
-    PHONE_INTERNATIONAL,
+    PhoneInternational,
 
     /**
      * The name, numeric code, or decimal places of a currency, which the library holds for its
      * code; a code in lower case names no currency the library lists either.
      */
-    CURRENCY_DETAILS;
+    CurrencyDetails;
 
     /**
      * The field the generated code holds as {@code field}.
@@ -23,11 +23,11 @@ public enum MismatchedField {
      * @param field the generated field
      * @return the field
      */
-    static MismatchedField converted(eranos.internal.MismatchedField field) {
+    static MismatchedField converted(final eranos.internal.MismatchedField field) {
         return switch (field) {
-            case IBAN_COUNTRY_CODE -> IBAN_COUNTRY_CODE;
-            case PHONE_INTERNATIONAL -> PHONE_INTERNATIONAL;
-            case CURRENCY_DETAILS -> CURRENCY_DETAILS;
+            case IBAN_COUNTRY_CODE -> IbanCountryCode;
+            case PHONE_INTERNATIONAL -> PhoneInternational;
+            case CURRENCY_DETAILS -> CurrencyDetails;
         };
     }
 }

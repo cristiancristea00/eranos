@@ -121,6 +121,7 @@ function expenses(flat: Flat): Expenses {
         date: flat.day,
         tip: { value: { kind: 'percentage', percentage: Percentage.ofBasisPoints(1_000) } },
     });
+
     return { dinner, taxi };
 }
 
@@ -132,11 +133,14 @@ void describe('the expenses, members, categories, and transfers', () => {
     void it('converts and stores every kind of expense whole', () => {
         const flat = new Flat();
         const { dinner, taxi } = expenses(flat);
+
         assert.deepEqual(convertedExpense(generatedExpense(taxi)), taxi);
         assert.deepEqual(convertedExpense(generatedExpense(dinner)), dinner);
+
         for (const expense of [taxi, dinner]) {
             const id = flat.group.addExpenseSync(expense);
             assert.equal(id, expense.id);
+
             const stored = flat.group.expenseSync(id);
             assert.ok(undefined !== stored);
             assert.equal(stored.id, id);
@@ -161,6 +165,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const flat = new Flat();
         const group = flat.group;
         const { dinner, taxi } = expenses(flat);
+
         assert.ok('itemised' === taxi.split.kind);
         assert.equal(taxi.split.items[1]?.quantity, Quantity.ONE);
         assert.equal(dinner.tip.distribution, TipDistribution.PROPORTIONAL);
@@ -168,6 +173,7 @@ void describe('the expenses, members, categories, and transfers', () => {
 
         const zoe = parseMemberId('zoe');
         const account = { name: 'Main account', details: { kind: 'username', username: Username.parse('zoe.pays') } } as const;
+
         assert.equal(await group.addMember({ id: zoe, firstName: 'Zoe', accounts: [account] }), zoe);
         assert.deepEqual(group.replaceMemberSync({ id: zoe, firstName: 'Zoë' }), { id: zoe, firstName: 'Zoe', accounts: [account] });
         assert.deepEqual(group.memberSync(zoe), { id: zoe, firstName: 'Zoë', accounts: [] });
@@ -182,9 +188,12 @@ void describe('the expenses, members, categories, and transfers', () => {
             date: flat.day,
         };
         const tip = { value: { kind: 'percentage', percentage: Percentage.ofBasisPoints(1_000) } } as const;
+
         assert.equal(await group.addExpense({ ...bare, tip }), bare.id);
+
         const filled = { ...bare, split: { kind: 'itemised', items: [{ ...toll, quantity: Quantity.ONE }] }, tip: NO_TIP, category: UNCATEGORISED };
         const tipped = { ...filled, tip: { ...tip, distribution: TipDistribution.PROPORTIONAL } };
+
         assert.deepEqual(group.expenseSync(bare.id), tipped);
         assert.deepEqual(await group.replaceExpense({ ...bare, category: flat.food }), tipped);
         assert.equal(group.expenseSync(bare.id)?.category, flat.food);
@@ -202,16 +211,21 @@ void describe('the expenses, members, categories, and transfers', () => {
         const flat = new Flat();
         const group = flat.group;
         const { taxi } = expenses(flat);
+
         group.addExpenseSync(taxi);
+
         const member = group.memberSync(flat.ana);
         const expense = group.expenseSync(taxi.id);
+
         assert.ok(undefined !== member && 'itemised' === expense?.split.kind);
+
         // Every output type is assignable to its input type.
         const memberInput: MemberInput = member;
         const items: readonly ExpenseItemInput[] = expense.split.items;
         const split: ExpenseSplitInput = { kind: 'itemised', items };
         const tip: TipRuleInput = expense.tip;
         const expenseInput: ExpenseInput = { ...expense, split, tip };
+
         assert.deepEqual(await group.replaceMember(memberInput), member);
         assert.deepEqual(group.replaceExpenseSync(expenseInput), expense);
         assert.deepEqual(group.expenseSync(taxi.id), expense);
@@ -246,6 +260,7 @@ void describe('the expenses, members, categories, and transfers', () => {
             // @ts-expect-error: a discount read back has its scope.
             (): Discount => ({ value }),
         ];
+
         assert.equal(uncompiled.length, 11);
     });
 
@@ -260,17 +275,21 @@ void describe('the expenses, members, categories, and transfers', () => {
         assert.equal(flat.group.categoriesSync()[0]?.id, UNCATEGORISED);
         assert.deepEqual(NO_TIP, convertedTipRule(internal.tipRuleNone()));
         assert.deepEqual(generatedTipRule(NO_TIP), internal.tipRuleNone());
+
         const taxi = flat.expense('Taxi', flat.ana, [flat.ana, flat.bob]);
         assert.equal(taxi.tip, NO_TIP);
         assert.equal(taxi.category, UNCATEGORISED);
+
         const stored = flat.group.expenseSync(flat.group.addExpenseSync(taxi));
         assert.ok(undefined !== stored);
         assert.deepEqual(stored.tip, NO_TIP);
         assert.equal(stored.category, UNCATEGORISED);
         assert.deepEqual(stored, convertedExpense(generatedExpense(taxi)));
+
         // Plain JavaScript can pass `undefined` where the types leave a field out.
         const untyped = { ...taxi, tip: undefined, category: undefined } as unknown as Parameters<typeof createExpense>[0];
         const filled = createExpense(untyped);
+
         assert.deepEqual(filled, { ...taxi, id: filled.id });
     });
 
@@ -282,9 +301,12 @@ void describe('the expenses, members, categories, and transfers', () => {
         const flat = new Flat();
         const zero = { kind: 'percentage', percentage: Percentage.ofBasisPoints(0) } as const;
         const proportional = { ...flat.expense('Water', flat.ana, [flat.ana]), tip: { value: zero, distribution: TipDistribution.PROPORTIONAL } };
+
         assert.deepEqual(flat.group.expenseSync(flat.group.addExpenseSync(proportional))?.tip, NO_TIP);
+
         const equal = { ...flat.expense('Bread', flat.ana, [flat.ana]), tip: { value: zero, distribution: TipDistribution.EQUAL } };
         const stored = flat.group.expenseSync(flat.group.addExpenseSync(equal))?.tip;
+
         assert.deepEqual(stored, equal.tip);
         assert.notDeepEqual(stored, NO_TIP);
     });
@@ -294,6 +316,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const flat = new Flat();
         const lei = CurrencyCode.of('RON');
         const { dinner, taxi } = expenses(flat);
+
         assert.ok(expenseTipAmount(taxi).equals(new Money(500n, lei)));
         assert.ok(expenseTotal(taxi).equals(new Money(5_500n, lei)));
         assert.deepEqual(expenseMembers(taxi), [flat.ana, flat.bob]);
@@ -320,6 +343,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const olives = { name: 'Olives', unitPrice: flat.euros(100n), split: sharing, quantity: Quantity.parse('0.335') };
         // A ten-thousandth of 1.00 EUR is a hundredth of a cent, which rounds to zero: a free line.
         const free = { ...olives, name: 'Bread', quantity: Quantity.ofTenThousandths(1n) };
+
         assert.ok(expenseItemLineTotal(cheese).equals(flat.euros(1_470n)));
         assert.ok(expenseItemLineTotal(free).equals(flat.euros(0n)));
         assert.ok(expenseItemLineTotal({ ...olives, quantity: Quantity.ofWhole(2n) }).equals(flat.euros(200n)));
@@ -333,12 +357,14 @@ void describe('the expenses, members, categories, and transfers', () => {
             { item: { ...olives, unitPrice: flat.euros(9_223_372_036_854_775_807n), quantity: Quantity.ofWhole(2n) }, failure: { kind: 'overflow' } },
             { item: { ...olives, name: ' ' }, failure: { kind: 'emptyItemName' } },
         ];
+
         for (const refusal of refusals) {
             assert.throws(
                 () => expenseItemLineTotal(refusal.item),
                 (error: unknown) => {
                     assert.ok(error instanceof ExpenseError);
                     assert.deepEqual(error.failure, refusal.failure);
+
                     return true;
                 },
             );
@@ -369,6 +395,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const juice = { name: 'Juice', unitPrice: flat.euros(333n), split: sharing, quantity: Quantity.ofWhole(3n) };
         const offEachJuice = { ...juice, discount: { value: half, scope: DiscountScope.UNIT } };
         const offTheJuice = { ...juice, discount: { value: half } };
+
         assert.ok(expenseItemLineTotalBeforeDiscount(offEachJuice).equals(flat.euros(999n)));
         assert.ok(expenseItemDiscountAmount(offEachJuice).equals(flat.euros(501n)));
         assert.ok(expenseItemLineTotal(offEachJuice).equals(flat.euros(498n)));
@@ -380,6 +407,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const lemonade = { name: 'Lemonade', unitPrice: flat.euros(300n), split: sharing, quantity: Quantity.ofWhole(3n) };
         const offEachLemonade = { ...lemonade, discount: { value: euro, scope: DiscountScope.UNIT } };
         const offTheLemonade = { ...lemonade, discount: { value: euro, scope: DiscountScope.LINE } };
+
         assert.ok(expenseItemDiscountAmount(offEachLemonade).equals(flat.euros(300n)));
         assert.ok(expenseItemLineTotal(offEachLemonade).equals(flat.euros(600n)));
         assert.ok(expenseItemDiscountAmount(offTheLemonade).equals(flat.euros(100n)));
@@ -392,6 +420,7 @@ void describe('the expenses, members, categories, and transfers', () => {
         const onTheHouse = { name: 'Papanași', unitPrice: flat.euros(900n), split: { kind: 'equal', members: [flat.bob] } } as const;
         const free = { ...onTheHouse, discount: { value: { kind: 'percentage', percentage: Percentage.parse('100') } } } as const;
         const eachFree = { ...lemonade, discount: { value: { kind: 'fixed', amount: flat.euros(300n) }, scope: DiscountScope.UNIT } } as const;
+
         assert.ok(expenseItemDiscountAmount(free).equals(flat.euros(900n)));
         assert.ok(expenseItemLineTotal(free).equals(flat.euros(0n)));
         assert.ok(expenseItemLineTotal(eachFree).equals(flat.euros(0n)));
@@ -406,6 +435,7 @@ void describe('the expenses, members, categories, and transfers', () => {
             date: flat.day,
         });
         const shares = flat.group.expenseSharesSync(flat.group.addExpenseSync(round));
+
         assert.ok(undefined !== shares);
         assert.ok(shares.members.find((share) => flat.bob === share.member)?.share.equals(flat.euros(249n)));
         assert.ok(shares.members.find((share) => flat.ana === share.member)?.share.equals(flat.euros(1_049n)));
@@ -437,19 +467,23 @@ void describe('the expenses, members, categories, and transfers', () => {
                 failure: { kind: 'currencyMismatch', expected: flat.euro, found: lei },
             },
         ] as const;
+
         for (const refusal of refusals) {
             const item = { ...papanasi, quantity: 'quantity' in refusal ? refusal.quantity : Quantity.ONE, discount: refusal.discount };
+
             for (const told of [expenseItemLineTotalBeforeDiscount, expenseItemDiscountAmount, expenseItemLineTotal]) {
                 assert.throws(
                     () => told(item),
                     (error: unknown) => {
                         assert.ok(error instanceof ExpenseError);
                         assert.deepEqual(error.failure, refusal.failure);
+
                         return true;
                     },
                 );
             }
         }
+
         assert.throws(
             () => expenseItemLineTotal({ ...papanasi, discount: { value: { kind: 'fixed', amount: flat.euros(1_000n) } } }),
             (error: unknown) => error instanceof ExpenseError && 'the discount is larger than the price it reduces' === error.message,
@@ -486,7 +520,9 @@ void describe('the expenses, members, categories, and transfers', () => {
             split: { kind: 'itemised', items },
             date: flat.day,
         });
+
         assert.ok('itemised' === round.split.kind);
+
         const discounts: ReadonlyArray<Discount | undefined> = round.split.items.map((item) => item.discount);
         assert.deepEqual(discounts, [
             { value: tenth, scope: DiscountScope.LINE },
@@ -502,18 +538,23 @@ void describe('the expenses, members, categories, and transfers', () => {
         // A record read back is passed again as it is, and a replacement without a line's discount clears it.
         const stored = flat.group.expenseSync(round.id);
         assert.ok('itemised' === stored?.split.kind);
+
         const discount: DiscountInput | undefined = stored.split.items[0]?.discount;
         assert.deepEqual(discount, { value: tenth, scope: DiscountScope.LINE });
         assert.deepEqual(flat.group.replaceExpenseSync(stored), round);
+
         const [telemea, ...rest] = stored.split.items;
         assert.ok(undefined !== telemea);
+
         const undiscounted = { name: telemea.name, unitPrice: telemea.unitPrice, split: telemea.split, quantity: telemea.quantity };
         const fullPrice = {
             ...stored,
             cost: { kind: 'local', amount: flat.euros(4_420n) },
             split: { kind: 'itemised', items: [undiscounted, ...rest] },
         } as const;
+
         flat.group.replaceExpenseSync(fullPrice);
+
         const replaced = flat.group.expenseSync(round.id);
         assert.ok('itemised' === replaced?.split.kind);
         assert.equal(replaced.split.items[0]?.discount, undefined);
@@ -529,6 +570,7 @@ void describe('the expenses, members, categories, and transfers', () => {
             { kind: 'percentages', shares: [{ member: flat.ana, percentage: Percentage.ofBasisPoints(1) }] },
             { kind: 'amounts', shares: [{ member: flat.bob, amount: flat.euros(1n) }] },
         ];
+
         assert.deepEqual(splits.map(splitMembers), [[flat.bob, flat.ana], [flat.bob], [flat.ana], [flat.bob]]);
     });
 
@@ -548,7 +590,9 @@ void describe('the expenses, members, categories, and transfers', () => {
                 { name: 'Payment app', details: { kind: 'username', username: Username.parse('carol.pays') } },
             ],
         });
+
         assert.deepEqual(convertedMember(generatedMember(carol)), carol);
+
         const dan = createMember({ firstName: 'Dan' });
         assert.deepEqual(dan, { id: dan.id, firstName: 'Dan', accounts: [] });
         assert.deepEqual(convertedMember(generatedMember(dan)), dan);
@@ -564,6 +608,7 @@ void describe('the expenses, members, categories, and transfers', () => {
             time: TimeOfDay.of(10, 0),
             note: 'Cash',
         });
+
         assert.deepEqual(convertedTransfer(generatedTransfer(cash)), cash);
         assert.equal(flat.group.addTransferSync(cash), cash.id);
         assert.deepEqual(flat.group.transferSync(cash.id), cash);
@@ -587,10 +632,12 @@ void describe('the expenses, members, categories, and transfers', () => {
         const carol = createMember({ firstName: 'Carol' });
         group.addMemberSync({ ...carol, lastName: ' Popa\n' });
         assert.deepEqual(group.memberSync(carol.id), { ...carol, lastName: 'Popa' });
+
         for (const member of [carol, { ...carol, lastName: ' ' }]) {
             group.replaceMemberSync({ ...carol, lastName: 'Popa' });
             group.replaceMemberSync(member);
             assert.deepEqual(group.memberSync(carol.id), carol);
+
             const added = { ...member, id: generateMemberId() };
             group.addMemberSync(added);
             assert.deepEqual(group.memberSync(added.id), { ...carol, id: added.id });
@@ -599,10 +646,12 @@ void describe('the expenses, members, categories, and transfers', () => {
         const lunch = flat.expense('Lunch', flat.ana, [flat.ana, flat.bob]);
         group.addExpenseSync({ ...lunch, note: ' At the market\n' });
         assert.deepEqual(group.expenseSync(lunch.id), { ...lunch, note: 'At the market' });
+
         for (const expense of [lunch, { ...lunch, note: ' ' }]) {
             group.replaceExpenseSync({ ...lunch, note: 'At the market' });
             group.replaceExpenseSync(expense);
             assert.deepEqual(group.expenseSync(lunch.id), lunch);
+
             const added = { ...expense, id: generateExpenseId() };
             group.addExpenseSync(added);
             assert.deepEqual(group.expenseSync(added.id), { ...lunch, id: added.id });
@@ -611,10 +660,12 @@ void describe('the expenses, members, categories, and transfers', () => {
         const cash = createTransfer({ sender: flat.bob, receiver: flat.ana, cost: { kind: 'local', amount: flat.euros(500n) }, date: flat.day });
         group.addTransferSync({ ...cash, note: ' Cash\n' });
         assert.deepEqual(group.transferSync(cash.id), { ...cash, note: 'Cash' });
+
         for (const transfer of [cash, { ...cash, note: ' ' }]) {
             group.replaceTransferSync({ ...cash, note: 'Cash' });
             group.replaceTransferSync(transfer);
             assert.deepEqual(group.transferSync(cash.id), cash);
+
             const added = { ...transfer, id: generateTransferId() };
             group.addTransferSync(added);
             assert.deepEqual(group.transferSync(added.id), { ...cash, id: added.id });
@@ -633,19 +684,23 @@ void describe('the expenses, members, categories, and transfers', () => {
         const category = group.categorySync(flat.food);
         const expense = group.expenseSync(flat.dinner);
         const transfer = group.transferSync(flat.repayment);
+
         assert.ok(undefined !== member && undefined !== category && undefined !== expense && undefined !== transfer);
 
         const memberCopy = createMember({ ...member });
         assert.notEqual(memberCopy.id, member.id);
         assert.deepEqual(memberCopy, { ...member, id: memberCopy.id });
         assert.equal(group.addMemberSync(memberCopy), memberCopy.id);
+
         const categoryCopy = createCategory({ ...category, name: 'Groceries' });
         assert.notEqual(categoryCopy.id, category.id);
         assert.equal(group.addCategorySync(categoryCopy), categoryCopy.id);
+
         const expenseCopy = createExpense({ ...expense });
         assert.notEqual(expenseCopy.id, expense.id);
         assert.deepEqual(expenseCopy, { ...expense, id: expenseCopy.id });
         assert.equal(group.addExpenseSync(expenseCopy), expenseCopy.id);
+
         const transferCopy = createTransfer({ ...transfer });
         assert.notEqual(transferCopy.id, transfer.id);
         assert.deepEqual(transferCopy, { ...transfer, id: transferCopy.id });
@@ -678,13 +733,16 @@ void describe('the expenses, members, categories, and transfers', () => {
             { replace: () => group.replaceExpenseSync(taxi), failure: { kind: 'unknownExpense', expense: taxi.id } },
             { replace: () => group.replaceTransferSync(cash), failure: { kind: 'unknownTransfer', transfer: cash.id } },
         ];
+
         for (const unknown of unknowns) {
             assert.throws(unknown.replace, (error: unknown) => {
                 assert.ok(error instanceof ExpenseGroupError);
                 assert.deepEqual(error.failure, unknown.failure);
+
                 return true;
             });
         }
+
         await assert.rejects(
             group.replaceMember(zoe),
             (error: unknown) => error instanceof ExpenseGroupError && 'unknownMember' === error.failure.kind,
@@ -703,11 +761,14 @@ void describe('the expenses, members, categories, and transfers', () => {
         const flat = new Flat();
         const group = flat.group;
         const carol = parseMemberId('carol');
+
         assert.equal(group.addMemberSync({ id: carol, firstName: 'Carol' }), carol);
         assert.deepEqual(group.memberSync(carol), { id: carol, firstName: 'Carol', accounts: [] });
+
         // Identifiers compare byte for byte: two spellings of é that Unicode holds equivalent are two identifiers.
         const composed = parseMemberId('\u00e9');
         const decomposed = parseMemberId('e\u0301');
+
         assert.equal(await group.addMember({ id: composed, firstName: 'Élise' }), composed);
         assert.equal(await group.addMember({ id: decomposed, firstName: 'Emil' }), decomposed);
         assert.equal(group.memberSync(composed)?.firstName, 'Élise');
@@ -730,6 +791,7 @@ void describe('the expenses, members, categories, and transfers', () => {
             cost: { kind: 'local', amount: flat.euros(1_500n) },
             date: flat.day,
         } as const;
+
         assert.equal(group.addTransferSync(cash), repayment);
         assert.deepEqual(group.transferSync(repayment), cash);
 
@@ -742,13 +804,16 @@ void describe('the expenses, members, categories, and transfers', () => {
             },
             { add: () => group.addTransferSync({ ...cash, note: 'Again' }), failure: { kind: 'duplicateTransfer', transfer: repayment } },
         ];
+
         for (const duplicate of duplicates) {
             assert.throws(duplicate.add, (error: unknown) => {
                 assert.ok(error instanceof ExpenseGroupError);
                 assert.deepEqual(error.failure, duplicate.failure);
+
                 return true;
             });
         }
+
         assert.equal(group.memberSync(carol)?.firstName, 'Carol');
         assert.equal(group.categorySync(travel)?.name, 'Travel');
         assert.equal(group.expenseSync(flight)?.name, 'Flight');

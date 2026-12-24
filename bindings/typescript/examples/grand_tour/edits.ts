@@ -71,14 +71,17 @@ export function anotherCurrency(group: ExpenseGroup, people: People, categories:
             note: 'Cash for the parking',
         }),
     );
+
     printLines(
         'Back at the Bucharest airport, Ana paid the parking in RON and Bob paid her back in',
         'cash. An entry in another currency carries the rate into the group currency, how',
         'many EUR one RON is worth, and is converted once, when it is entered:',
     );
     printEntries(group, (currency) => euro.code !== currency.code);
+
     const transfer = group.transferSync(cash);
     assert.ok(undefined !== transfer, 'the cash was recorded');
+
     const converted = ExchangeRate.parse('0.2011').convert(ron('250.00'), euro);
     printLines(
         `Bob's transfer, at ${transfer.time?.toString() ?? ''} ("${transfer.note ?? ''}"), counts as ${(group.transferAmountSync(cash) ?? Money.zero(euro)).toString()}.`,
@@ -97,7 +100,9 @@ function replaceAndRemove(group: ExpenseGroup, people: People, categories: Categ
     // The dinner's receipt said 99.00.
     const dinner = group.expenseSync(seafood);
     assert.ok(undefined !== dinner, 'the dinner was added');
+
     const previous = group.replaceExpenseSync({ ...dinner, cost: { kind: 'local', amount: eur('99.00') }, note: 'Cervejaria Ramiro' });
+
     // Bob entered the coffee twice.
     const coffee = (): Expense =>
         createExpense({
@@ -108,16 +113,22 @@ function replaceAndRemove(group: ExpenseGroup, people: People, categories: Categ
             date: october(5),
             category: categories.food,
         });
+
     group.addExpenseSync(coffee());
+
     const copy = group.addExpenseSync(coffee());
     const removed = group.removeExpenseSync(copy);
+
     // Dan's part of the apartment was 120.00, not 100.00.
     const first = group.addTransferSync(
         createTransfer({ sender: people.dan, receiver: people.ana, cost: { kind: 'local', amount: eur('100.00') }, date: october(5) }),
     );
     const stored = group.transferSync(first);
+
     assert.ok(undefined !== stored, 'the transfer was added');
+
     const replaced = group.replaceTransferSync({ ...stored, cost: { kind: 'local', amount: eur('120.00') }, note: 'Apartment' });
+
     // Carol sent 10.00 to the wrong member.
     const mistake = group.addTransferSync(
         createTransfer({ sender: people.carol, receiver: people.bob, cost: { kind: 'local', amount: eur('10.00') }, date: october(5) }),
@@ -128,9 +139,11 @@ function replaceAndRemove(group: ExpenseGroup, people: People, categories: Categ
     assert.equal(group.expenseSync(copy), undefined);
     assert.ok(eur('120.00').equals(group.transferAmountSync(first) ?? eur('0')));
     assert.equal(group.transferSync(mistake), undefined);
+
     const zero = Money.zero(CurrencyCode.of('EUR'));
     const corrected = group.expenseSync(seafood);
     const apartment = group.transferSync(first);
+
     return [
         {
             entry: previous.name,
@@ -196,6 +209,7 @@ export function edits(group: ExpenseGroup, people: People, categories: Categorie
             }),
         ),
     );
+
     printLines('A change that does not fit is refused, and the group stays as it was:');
     printTable(
         refusalColumns,
@@ -221,6 +235,7 @@ export function comingsAndGoings(group: ExpenseGroup, people: People): void {
     section('7. Members come and go');
     const removed = group.removeMemberSync(people.filip);
     group.archiveMemberSync(people.dan);
+
     const farewell = refusal(() =>
         group.addExpenseSync(
             createExpense({
@@ -233,16 +248,19 @@ export function comingsAndGoings(group: ExpenseGroup, people: People): void {
         ),
     );
     const inUse = refusal(() => group.removeMemberSync(people.dan));
+
     printLines(
         `${removed.firstName} was never part of an entry, so removing him leaves no trace. Dan flew home`,
         'early and was archived: his history and his balance stay, but a new expense',
         'cannot include him, and he cannot be removed while entries reference him.',
     );
+
     const summary = group.summarySync();
     printTable(
         statusColumns,
         group.membersSync().map((member) => {
             const found = summaryMember(summary, member.id);
+
             return { name: member.firstName, status: status(group, member.id), balance: found.balance };
         }),
         2,

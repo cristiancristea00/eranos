@@ -90,12 +90,14 @@ function how(expense: Expense): string {
     const count = splitMembers(expense.payers).length;
     const payers = 1 === count ? '' : `, ${String(count)} payers`;
     let tip = '';
+
     if (0n !== expenseTipAmount(expense).minorUnits) {
         tip =
             'percentage' === expense.tip.value.kind
                 ? `, ${expense.tip.value.percentage.toString()} tip`
                 : `, ${expense.tip.value.amount.toString()} tip`;
     }
+
     return split + payers + tip;
 }
 
@@ -106,6 +108,7 @@ function printShares(group: ExpenseGroup, expenses: readonly ExpenseId[]): void 
         expenses.flatMap((id) => {
             const expense = group.expenseSync(id);
             const shares = group.expenseSharesSync(id);
+
             return undefined === expense || undefined === shares
                 ? []
                 : [
@@ -124,9 +127,11 @@ function printShares(group: ExpenseGroup, expenses: readonly ExpenseId[]): void 
 
 function printItems(group: ExpenseGroup, id: ExpenseId): void {
     const split = group.expenseSync(id)?.split;
+
     if ('itemised' !== split?.kind) {
         return;
     }
+
     printTable(
         itemColumns,
         split.items.map((item) => ({
@@ -285,6 +290,7 @@ function addExpenses(group: ExpenseGroup, people: People, categories: Categories
             category: categories.transport,
         }),
     );
+
     return { apartment, fado, groceries, museum, seafood, tour, train };
 }
 
@@ -298,6 +304,7 @@ function printFado(group: ExpenseGroup, fado: Expense): void {
     const tip = fado.tip;
     const rule = 'percentage' === tip.value.kind ? tip.value.percentage.toString() : tip.value.amount.toString();
     const shared = TipDistribution.EQUAL === tip.distribution ? 'equally' : 'in proportion to what each member ordered';
+
     printLines(
         "The groceries' 10.00 EUR did not divide into thirds, so one member consumed the",
         "leftover cent; the expense's identifier picks which, so it moves from expense to",
@@ -322,8 +329,10 @@ export function expenses(group: ExpenseGroup, people: People, categories: Catego
         "tip. Every member's consumption adds up to the expense's total, to the cent:",
     );
     printShares(group, [groceries, apartment, seafood, train, museum, fado, tour]);
+
     const fadoExpense = group.expenseSync(fado);
     assert.ok(undefined !== fadoExpense, 'the fado night was added');
+
     printFado(group, fadoExpense);
 
     const thirds = [people.ana, people.bob, people.carol].map((member) => consumed(group, groceries, member)?.minorUnits);
@@ -336,6 +345,7 @@ export function expenses(group: ExpenseGroup, people: People, categories: Catego
     assert.ok(isEuros('15.00', consumed(group, train, people.eva)));
     assert.ok(isEuros('30.00', group.expenseSharesSync(museum)?.members.find((share) => share.member === people.bob)?.paid));
     assert.ok(isEuros('15.00', consumed(group, museum, people.dan)));
+
     const museumExpense = group.expenseSync(museum);
     assert.equal(undefined === museumExpense ? 0 : expenseMembers(museumExpense).length, 4);
     assert.ok(isEuros('59.40', expenseTotal(fadoExpense)));
@@ -343,5 +353,6 @@ export function expenses(group: ExpenseGroup, people: People, categories: Catego
     assert.ok(isEuros('21.45', consumed(group, fado, people.carol)));
     assert.ok(isEuros('6.60', consumed(group, fado, people.eva)));
     assert.ok(isEuros('10.00', consumed(group, tour, people.eva)));
+
     return seafood;
 }

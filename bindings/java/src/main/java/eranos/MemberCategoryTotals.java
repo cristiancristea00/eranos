@@ -28,7 +28,7 @@ public record MemberCategoryTotals(MemberId member, List<CategoryTotal> totals) 
      * @return the value
      */
     static MemberCategoryTotals converted(
-            eranos.internal.MemberCategoryTotals memberCategoryTotals) {
+            final eranos.internal.MemberCategoryTotals memberCategoryTotals) {
         return new MemberCategoryTotals(
                 new MemberId(memberCategoryTotals.member()),
                 memberCategoryTotals.totals().stream().map(CategoryTotal::converted).toList());

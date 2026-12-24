@@ -18,7 +18,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
     /** The generated write handle this one forwards to. */
     private final eranos.internal.ExpenseGroupWriter handle;
 
-    ExpenseGroupWriter(eranos.internal.ExpenseGroupWriter handle) {
+    ExpenseGroupWriter(final eranos.internal.ExpenseGroupWriter handle) {
         this.handle = handle;
     }
 
@@ -112,7 +112,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Member> member(MemberId id) throws EranosException {
+    public Optional<Member> member(final MemberId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.member(id.value())).map(Member::converted));
     }
@@ -126,7 +126,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Boolean> isArchived(MemberId id) throws EranosException {
+    public Optional<Boolean> isArchived(final MemberId id) throws EranosException {
         return Converting.call(() -> Optional.ofNullable(handle.isArchived(id.value())));
     }
 
@@ -150,7 +150,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Category> category(CategoryId id) throws EranosException {
+    public Optional<Category> category(final CategoryId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.category(id.value())).map(Category::converted));
     }
@@ -174,7 +174,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Expense> expense(ExpenseId id) throws EranosException {
+    public Optional<Expense> expense(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.expense(id.value())).map(Expense::converted));
     }
@@ -188,7 +188,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<ExpenseShares> expenseShares(ExpenseId id) throws EranosException {
+    public Optional<ExpenseShares> expenseShares(final ExpenseId id) throws EranosException {
         return Converting.call(
                 () ->
                         Optional.ofNullable(handle.expenseShares(id.value()))
@@ -214,7 +214,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Transfer> transfer(TransferId id) throws EranosException {
+    public Optional<Transfer> transfer(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transfer(id.value())).map(Transfer::converted));
     }
@@ -228,7 +228,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Optional<Money> transferAmount(TransferId id) throws EranosException {
+    public Optional<Money> transferAmount(final TransferId id) throws EranosException {
         return Converting.call(
                 () -> Optional.ofNullable(handle.transferAmount(id.value())).map(Money::converted));
     }
@@ -252,7 +252,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      *     plan of more open balances than its table fits
      * @throws IllegalStateException after {@link #close}
      */
-    public SettlementPlan settlement(SettlementStrategy strategy) throws EranosException {
+    public SettlementPlan settlement(final SettlementStrategy strategy) throws EranosException {
         return Converting.call(
                 () -> SettlementPlan.converted(handle.settlement(strategy.generated())));
     }
@@ -265,7 +265,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      *     name
      * @throws IllegalStateException after {@link #close}
      */
-    public void setName(String name) throws EranosException {
+    public void setName(final String name) throws EranosException {
         Converting.run(() -> handle.setName(name));
     }
 
@@ -280,7 +280,8 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      *     for a rate of the new group currency
      * @throws IllegalStateException after {@link #close}
      */
-    public void changeCurrency(CurrencyCode currency, Map<CurrencyCode, ExchangeRate> rates)
+    public void changeCurrency(
+            final CurrencyCode currency, final Map<CurrencyCode, ExchangeRate> rates)
             throws EranosException {
         Converting.run(() -> handle.changeCurrency(currency.code(), ExpenseGroup.rates(rates)));
     }
@@ -291,7 +292,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @param note the new note
      * @throws IllegalStateException after {@link #close}
      */
-    public void setNote(String note) {
+    public void setNote(final String note) {
         Objects.requireNonNull(note, "note");
         Converting.runUnfailing(() -> handle.setNote(note));
     }
@@ -311,7 +312,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @param language the new language
      * @throws IllegalStateException after {@link #close}
      */
-    public void setLanguage(Language language) {
+    public void setLanguage(final Language language) {
         Converting.runUnfailing(() -> handle.setLanguage(language.toString()));
     }
 
@@ -338,7 +339,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public MemberId addMember(Member member) throws EranosException {
+    public MemberId addMember(final Member member) throws EranosException {
         return Converting.call(() -> new MemberId(handle.addMember(member.generated())));
     }
 
@@ -355,7 +356,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Member replaceMember(Member member) throws EranosException {
+    public Member replaceMember(final Member member) throws EranosException {
         return Converting.call(() -> Member.converted(handle.replaceMember(member.generated())));
     }
 
@@ -368,7 +369,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public void archiveMember(MemberId id) throws EranosException {
+    public void archiveMember(final MemberId id) throws EranosException {
         Converting.run(() -> handle.archiveMember(id.value()));
     }
 
@@ -380,7 +381,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public void unarchiveMember(MemberId id) throws EranosException {
+    public void unarchiveMember(final MemberId id) throws EranosException {
         Converting.run(() -> handle.unarchiveMember(id.value()));
     }
 
@@ -395,7 +396,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Member removeMember(MemberId id) throws EranosException {
+    public Member removeMember(final MemberId id) throws EranosException {
         return Converting.call(() -> Member.converted(handle.removeMember(id.value())));
     }
 
@@ -411,7 +412,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public CategoryId addCategory(Category category) throws EranosException {
+    public CategoryId addCategory(final Category category) throws EranosException {
         return Converting.call(() -> new CategoryId(handle.addCategory(category.generated())));
     }
 
@@ -427,7 +428,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Category replaceCategory(Category category) throws EranosException {
+    public Category replaceCategory(final Category category) throws EranosException {
         return Converting.call(
                 () -> Category.converted(handle.replaceCategory(category.generated())));
     }
@@ -443,7 +444,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Category removeCategory(CategoryId id) throws EranosException {
+    public Category removeCategory(final CategoryId id) throws EranosException {
         return Converting.call(() -> Category.converted(handle.removeCategory(id.value())));
     }
 
@@ -460,7 +461,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public ExpenseId addExpense(Expense expense) throws EranosException {
+    public ExpenseId addExpense(final Expense expense) throws EranosException {
         return Converting.call(() -> new ExpenseId(handle.addExpense(expense.generated())));
     }
 
@@ -475,7 +476,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Expense replaceExpense(Expense expense) throws EranosException {
+    public Expense replaceExpense(final Expense expense) throws EranosException {
         return Converting.call(() -> Expense.converted(handle.replaceExpense(expense.generated())));
     }
 
@@ -488,7 +489,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Expense removeExpense(ExpenseId id) throws EranosException {
+    public Expense removeExpense(final ExpenseId id) throws EranosException {
         return Converting.call(() -> Expense.converted(handle.removeExpense(id.value())));
     }
 
@@ -504,7 +505,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public TransferId addTransfer(Transfer transfer) throws EranosException {
+    public TransferId addTransfer(final Transfer transfer) throws EranosException {
         return Converting.call(() -> new TransferId(handle.addTransfer(transfer.generated())));
     }
 
@@ -520,7 +521,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Transfer replaceTransfer(Transfer transfer) throws EranosException {
+    public Transfer replaceTransfer(final Transfer transfer) throws EranosException {
         return Converting.call(
                 () -> Transfer.converted(handle.replaceTransfer(transfer.generated())));
     }
@@ -534,7 +535,7 @@ public final class ExpenseGroupWriter implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      * @throws IllegalStateException after {@link #close}
      */
-    public Transfer removeTransfer(TransferId id) throws EranosException {
+    public Transfer removeTransfer(final TransferId id) throws EranosException {
         return Converting.call(() -> Transfer.converted(handle.removeTransfer(id.value())));
     }
 }

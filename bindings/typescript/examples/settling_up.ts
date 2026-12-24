@@ -122,6 +122,7 @@ function printBalances(group: ExpenseGroup): void {
         balanceColumns,
         group.membersSync().map((member) => {
             const found = summaryMember(summary, member.id);
+
             return { name: member.firstName, paid: found.paid, consumed: found.share, balance: found.balance };
         }),
         1,
@@ -200,6 +201,7 @@ function strategies(group: ExpenseGroup): Counts {
         ],
         3,
     );
+
     return {
         adaptive: adaptive.payments.length,
         minimum: minimum.payments.length,
@@ -217,9 +219,11 @@ function festival(): number {
     const euro = CurrencyCode.of('EUR');
     using group = ExpenseGroup.create('Festival', euro);
     const friends: MemberId[] = [];
+
     for (let number = 1; 21 >= number; number += 1) {
         friends.push(group.addMemberSync(createMember({ firstName: `Friend ${String(number)}` })));
     }
+
     // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i² cents with nothing to round, and friend i's
     // balance is 21·i² − 3311 cents: never zero, and never the opposite of another's.
     for (const [index, payer] of friends.entries()) {
@@ -234,9 +238,11 @@ function festival(): number {
             }),
         );
     }
+
     const open = group.summarySync().members.filter((member) => 0n !== member.net.minorUnits).length;
     const adaptive = group.settlementSync(SettlementStrategy.ADAPTIVE);
     const greedy = group.settlementSync(SettlementStrategy.GREEDY);
+
     printLines(
         'Twenty-one friends at a festival each bought one round for everyone, each round',
         `at another price, so all ${String(open)} end with a balance and no two of them cancel out.`,
@@ -246,10 +252,12 @@ function festival(): number {
     assert.equal(open, 21);
     assert.equal(adaptive.strategy, SettlementStrategy.GREEDY);
     assert.deepEqual(adaptive.payments, greedy.payments);
+
     return adaptive.payments.length;
 }
 
 await load();
+
 using group = ExpenseGroup.create('Ski week', CurrencyCode.of('EUR'));
 const ana = group.addMemberSync(createMember({ firstName: 'Ana' }));
 const bob = group.addMemberSync(createMember({ firstName: 'Bob' }));
@@ -287,9 +295,11 @@ const festivalPayments = festival();
 
 section('9. Settling up for real');
 const plan = group.settlementSync(SettlementStrategy.MINIMUM_TRANSFERS);
+
 for (const payment of plan.payments) {
     group.addTransferSync(createTransferFromPayment(payment, CalendarDate.of(2026, 9, 27)));
 }
+
 printLines(
     'Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards',
     'every balance is zero and a new settlement has nothing left to pay:',
@@ -302,7 +312,9 @@ printLines(`Payments still needed: ${String(group.settlementSync(SettlementStrat
 assert.deepEqual(counts, { adaptive: 4, minimum: 4, greedy: 5, direct: 7 });
 // Greedy settles the festival's 21 balances in 19 payments.
 assert.equal(festivalPayments, 19);
+
 const summary = group.summarySync();
+
 for (const member of [ana, bob, carol, dan, eva, filip]) {
     assert.deepEqual(summaryMember(summary, member).balance, { kind: 'settled' });
 }

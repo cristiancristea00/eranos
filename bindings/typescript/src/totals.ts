@@ -82,6 +82,7 @@ export interface Summary {
  */
 export function summaryMember(summary: Summary, id: MemberId): MemberSummary {
     const zero = Money.zero(summary.totalSpent.currency);
+
     return (
         summary.members.find((totals) => totals.member === id) ?? {
             member: id,
@@ -117,6 +118,7 @@ export function summaryCategoryTotal(summary: Summary, id: CategoryId): Money {
  */
 export function summaryMemberCategoryTotal(summary: Summary, member: MemberId, category: CategoryId): Money {
     const totals = summary.memberCategoryTotals.find((entry) => entry.member === member)?.totals ?? [];
+
     return totals.find((total) => total.category === category)?.total ?? Money.zero(summary.totalSpent.currency);
 }
 

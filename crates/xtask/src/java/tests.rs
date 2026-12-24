@@ -2,6 +2,8 @@
 //! package's format, tests, documentation, and JAR, in that order, stopping
 //! at the first that fails, and none of them without the JDK.
 
+use std::assert_matches;
+
 use super::*;
 use crate::plan;
 use crate::tests::{FileOperation, METADATA, Recorder};
@@ -9,6 +11,7 @@ use crate::tests::{FileOperation, METADATA, Recorder};
 /// Runs the package's gates with `runner`, as the gates run them.
 fn run(runner: &mut Recorder, metadata: &Metadata) -> Result<(), Failure> {
     let actions = actions(runner, metadata)?;
+
     plan::execute(runner, actions, &|_| true)
 }
 
@@ -23,14 +26,17 @@ fn metadata() -> Metadata {
 fn the_package_is_formatted_tested_documented_and_packed_in_order() {
     let mut recorder = Recorder::new();
     run(&mut recorder, &metadata()).unwrap();
+
     let mut expected = sources(&metadata());
     expected.extend(plan::steps(&checks(&metadata())));
+
     assert_eq!(recorder.steps, expected);
     assert_eq!(recorder.cleared, [generated_sources()]);
     assert_eq!(
         generated_sources(),
         Path::new(WORKSPACE).join("bindings/java/src/generated")
     );
+
     let copied: Vec<String> = sources(&metadata())
         .iter()
         .map(Step::command_line)
@@ -42,12 +48,14 @@ fn the_package_is_formatted_tested_documented_and_packed_in_order() {
             "cp -R /eranos/target/uniffi/java/eranos/internal bindings/java/src/generated/java/eranos",
         ]
     );
+
     let lines: Vec<String> = plan::steps(&checks(&metadata()))
         .iter()
         .map(Step::command_line)
         .collect();
     let gradle =
         "cd bindings/java && sh gradlew --warning-mode=fail -Peranos.library=/eranos/target/debug";
+
     assert_eq!(
         lines,
         [
@@ -67,10 +75,11 @@ fn the_package_is_formatted_tested_documented_and_packed_in_order() {
 fn a_missing_jdk_stops_the_java_gates_before_any_step() {
     let mut recorder = Recorder::new();
     recorder.variables.retain(|name| "JAVA_HOME" != *name);
-    assert!(matches!(
+
+    assert_matches!(
         run(&mut recorder, &metadata()),
         Err(Failure::Variable("JAVA_HOME"))
-    ));
+    );
     assert_eq!(recorder.steps, Vec::<Step>::new());
     assert_eq!(recorder.cleared, Vec::<PathBuf>::new());
 }
@@ -83,9 +92,7 @@ fn a_missing_jdk_stops_the_java_gates_before_any_step() {
 fn generated_sources_that_cannot_be_cleared_stop_the_java_gates() {
     let mut unclear = Recorder::new();
     unclear.failing_files = Some(FileOperation::Clear);
-    assert!(matches!(
-        run(&mut unclear, &metadata()),
-        Err(Failure::Usage)
-    ));
+
+    assert_matches!(run(&mut unclear, &metadata()), Err(Failure::Usage));
     assert_eq!(unclear.steps, Vec::<Step>::new());
 }

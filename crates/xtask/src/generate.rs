@@ -54,7 +54,7 @@ fn write_bridge(runner: &mut impl Runner, directory: &Path) -> Result<(), Failur
 ///
 /// [`Failure::Read`] for a directory or a source that cannot be read, and
 /// [`Failure::Bridge`] for sources the generator cannot write a bridge from.
-pub(crate) fn bridge(directory: &Path) -> Result<Vec<Generated>, Failure> {
+fn bridge(directory: &Path) -> Result<Vec<Generated>, Failure> {
     let sources = fs::read_dir(directory)
         .and_then(|entries| {
             entries
@@ -64,6 +64,7 @@ pub(crate) fn bridge(directory: &Path) -> Result<Vec<Generated>, Failure> {
         .and_then(|mut paths| {
             paths.retain(|path| Some("rs".as_ref()) == path.extension());
             paths.sort();
+
             paths
                 .iter()
                 .map(fs::read_to_string)
@@ -73,16 +74,17 @@ pub(crate) fn bridge(directory: &Path) -> Result<Vec<Generated>, Failure> {
             path: directory.display().to_string(),
             source,
         })?;
+
     eranos_glue::capi_bridge(&sources).map_err(Failure::Bridge)
 }
 
 /// The directory of the bridge's files.
-pub(crate) fn directory() -> PathBuf {
+fn directory() -> PathBuf {
     Path::new(WORKSPACE).join(GLUE).join(GENERATED)
 }
 
 /// Where the bridge's file `file` goes.
-pub(crate) fn destination(file: &Generated) -> PathBuf {
+fn destination(file: &Generated) -> PathBuf {
     Path::new(WORKSPACE).join(GLUE).join(file.path())
 }
 
@@ -90,7 +92,7 @@ pub(crate) fn destination(file: &Generated) -> PathBuf {
 /// generator no longer writes is not left behind as a module, and made
 /// again; each file written; and the C glue laid out by `cargo fmt`, as
 /// gate 1 checks it.
-pub(crate) fn actions(files: &[Generated]) -> Vec<Action> {
+fn actions(files: &[Generated]) -> Vec<Action> {
     let mut actions = vec![
         Action::clear(Phase::Prepare, directory()),
         Action::create(Phase::Prepare, directory()),
@@ -101,6 +103,7 @@ pub(crate) fn actions(files: &[Generated]) -> Vec<Action> {
             .map(|file| Action::write(Phase::Prepare, destination(file), file.text())),
     );
     actions.push(Action::run(Phase::Prepare, format()));
+
     actions
 }
 

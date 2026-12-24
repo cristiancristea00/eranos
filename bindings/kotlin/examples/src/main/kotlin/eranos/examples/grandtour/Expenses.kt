@@ -74,8 +74,10 @@ internal fun how(expense: Expense): String {
                 "${divided.items.size} items"
             }
         }
+
     val count = expense.payers.members.size
     val payers = if (1 == count) "" else ", $count payers"
+
     val tip =
         if (0L == expense.tipAmount().minorUnits) {
             ""
@@ -85,6 +87,7 @@ internal fun how(expense: Expense): String {
                 is TipValue.Fixed -> ", ${value.amount} tip"
             }
         }
+
     return split + payers + tip
 }
 
@@ -97,6 +100,7 @@ internal fun printShares(
         expenses.mapNotNull { id ->
             val expense = group.expenseBlocking(id)
             val shares = group.expenseSharesBlocking(id)
+
             if (null == expense || null == shares) {
                 null
             } else {
@@ -117,6 +121,7 @@ internal fun printItems(
     id: ExpenseId,
 ) {
     val split = group.expenseBlocking(id)?.split
+
     if (split is ExpenseSplit.Itemised) {
         printTable(
             ItemRow.HEADERS,
@@ -156,11 +161,13 @@ internal fun printFado(
             is TipValue.Percentage -> "${value.percentage}"
             is TipValue.Fixed -> "${value.amount}"
         }
+
     val shared =
         when (fado.tip.distribution) {
-            TipDistribution.PROPORTIONAL -> "in proportion to what each member ordered"
-            TipDistribution.EQUAL -> "equally"
+            TipDistribution.Proportional -> "in proportion to what each member ordered"
+            TipDistribution.Equal -> "equally"
         }
+
     println(
         """
         The groceries' 10.00 EUR did not divide into thirds, so one member consumed the
@@ -186,6 +193,7 @@ private fun addExpenses(
     val museum = group.addBlocking(museumWithTwoPayers(people))
     val fado = group.addBlocking(fadoItemByItem(people, categories))
     val tour = group.addBlocking(tourWithATip(people, categories))
+
     return Expenses(apartment, fado, groceries, museum, seafood, tour, train)
 }
 
@@ -207,6 +215,7 @@ internal fun expenses(
         group,
         listOf(expenses.groceries, expenses.apartment, expenses.seafood, expenses.train, expenses.museum, expenses.fado, expenses.tour),
     )
+
     val fadoExpense = checkNotNull(group.expenseBlocking(expenses.fado)) { "the fado night was added" }
     printFado(group, fadoExpense)
 
@@ -230,5 +239,6 @@ internal fun expenses(
     check(eur("21.45") == consumed(group, expenses.fado, people.carol))
     check(eur("6.60") == consumed(group, expenses.fado, people.eva))
     check(eur("10.00") == consumed(group, expenses.tour, people.eva))
+
     return expenses.seafood
 }
