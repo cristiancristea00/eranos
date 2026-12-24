@@ -406,10 +406,10 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 
 /// Zero in the currency of @p group, as the library writes it.
 [[nodiscard]] static Line zeroOf(EranosExpenseGroup const *const group) {
-    EranosCurrencyDetails *const currency = eranosExpenseGroupCurrency(group);
+    EranosCurrency *const currency = eranosExpenseGroupCurrency(group);
     EranosMoney *const zero = eranosMoneyCreate(0, currency);
 
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
 
     return moneyLine(zero);
 }
@@ -1932,7 +1932,7 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
 
 /// Whether @p error is the currency @p currency, as the currency it names.
 [[nodiscard]] static bool namesCurrency(EranosError const *const error, char const *const currency) {
-    EranosCurrencyDetails *const named = eranosErrorCurrency(error);
+    EranosCurrency *const named = eranosErrorCurrency(error);
 
     return nullptr != named && 0 == strcmp(currencyLine(named).text, currency);
 }
@@ -2578,41 +2578,41 @@ static void currencies(void) {
     EranosText *const name = eranosTextCreate();
 
     for (size_t index = 0U; 4U > index; ++index) {
-        EranosCurrencyDetails *details = nullptr;
-        must(eranosCurrencyDetailsOf(codes[index], &details));
-        eranosCurrencyDetailsCode(details, code);
-        eranosCurrencyDetailsName(details, name);
+        EranosCurrency *listed = nullptr;
+        must(eranosCurrencyOf(codes[index], &listed));
+        eranosCurrencyCode(listed, code);
+        eranosCurrencyName(listed, name);
         addCurrencyRow(table, &(CurrencyRow){
                                   .code = textLine(code),
                                   .name = textLine(name),
-                                  .numericCode = lineOf("%ld", (long)eranosCurrencyDetailsNumericCode(details)),
-                                  .decimalPlaces = lineOf("%ld", (long)eranosCurrencyDetailsDecimalPlaces(details)),
+                                  .numericCode = lineOf("%ld", (long)eranosCurrencyNumericCode(listed)),
+                                  .decimalPlaces = lineOf("%ld", (long)eranosCurrencyDecimalPlaces(listed)),
                               });
-        eranosCurrencyDetailsDestroy(details);
+        eranosCurrencyDestroy(listed);
     }
 
     eranosTextDestroy(name);
     eranosTextDestroy(code);
 
-    EranosCurrencyDetails *unknownDetails = nullptr;
-    EranosError *const unknown = eranosCurrencyDetailsOf("XYZ", &unknownDetails);
+    EranosCurrency *unlisted = nullptr;
+    EranosError *const unknown = eranosCurrencyOf("XYZ", &unlisted);
 
-    check(nullptr != unknown && nullptr == unknownDetails, "an unknown code is refused");
+    check(nullptr != unknown && nullptr == unlisted, "an unknown code is refused");
 
-    EranosCurrencyDetailsList *const all = eranosCurrencyDetailsListAll();
+    EranosCurrencyList *const all = eranosCurrencyListAll();
     Line const message = messageLine(unknown);
 
     printFormatted("Currencies are the %zu active ISO 4217 codes with a minor unit; an unknown code is\n"
                    "refused (%s):",
-                   eranosCurrencyDetailsListLength(all), message.text);
-    eranosCurrencyDetailsListDestroy(all);
+                   eranosCurrencyListLength(all), message.text);
+    eranosCurrencyListDestroy(all);
     tablePrint(table);
 
-    EranosCurrencyDetails *dinar = nullptr;
-    must(eranosCurrencyDetailsOf("BHD", &dinar));
-    check(3 == eranosCurrencyDetailsDecimalPlaces(dinar), "the dinar has three decimal places");
+    EranosCurrency *dinar = nullptr;
+    must(eranosCurrencyOf("BHD", &dinar));
+    check(3 == eranosCurrencyDecimalPlaces(dinar), "the dinar has three decimal places");
 
-    eranosCurrencyDetailsDestroy(dinar);
+    eranosCurrencyDestroy(dinar);
 }
 
 /// The sum of @p left and @p right, or the refusal of the sum; destroys both.
@@ -2635,13 +2635,13 @@ static void currencies(void) {
 /// The message of the refusal of the amount @p text of @p currency.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the amount's text, then its currency's code, as an amount is written.
 [[nodiscard]] static Line amountRefusal(char const *const text, char const *const currency) {
-    EranosCurrencyDetails *details = nullptr;
-    must(eranosCurrencyDetailsOf(currency, &details));
+    EranosCurrency *listed = nullptr;
+    must(eranosCurrencyOf(currency, &listed));
 
     EranosMoney *money = nullptr;
-    EranosError *const refused = eranosMoneyParse(text, details, &money);
+    EranosError *const refused = eranosMoneyParse(text, listed, &money);
 
-    eranosCurrencyDetailsDestroy(details);
+    eranosCurrencyDestroy(listed);
     check(nullptr != refused && nullptr == money, "the amount is refused");
 
     return messageLine(refused);
@@ -2665,8 +2665,8 @@ static void amounts(void) {
     Line const mixed = sumOf(eur("1.00"), ron("1.00"), &unused);
     Line const decimals = amountRefusal("1.005", "EUR");
 
-    EranosCurrencyDetails *euro = nullptr;
-    must(eranosCurrencyDetailsOf("EUR", &euro));
+    EranosCurrency *euro = nullptr;
+    must(eranosCurrencyOf("EUR", &euro));
 
     // The double nearest 1.005 lies just below it; its shortest form, 1.005, is what rounds.
     EranosMoney *fromDouble = nullptr;
@@ -2680,7 +2680,7 @@ static void amounts(void) {
     check(isFailure(notFinite, ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_NOT_FINITE) && nullptr == notANumber, "NaN is no amount");
 
     Line const notFiniteLine = messageLine(notFinite);
-    eranosCurrencyDetailsDestroy(euro);
+    eranosCurrencyDestroy(euro);
 
     EranosMoney *const yen = amountOf("1500", "JPY");
     int64_t const yenUnits = eranosMoneyMinorUnits(yen);
@@ -3001,10 +3001,8 @@ static void receiveUnit(void *const context, EranosError *const error) { finish(
 /// Receives text.
 static void receiveText(void *const context, EranosError *const error, EranosText *const text) { finish(context, error, text); }
 
-/// Receives a currency's details.
-static void receiveCurrency(void *const context, EranosError *const error, EranosCurrencyDetails *const currency) {
-    finish(context, error, currency);
-}
+/// Receives a currency.
+static void receiveCurrency(void *const context, EranosError *const error, EranosCurrency *const currency) { finish(context, error, currency); }
 
 /// Receives the expenses.
 static void receiveExpenses(void *const context, EranosError *const error, EranosExpenseList *const expenses) { finish(context, error, expenses); }
@@ -3153,7 +3151,7 @@ static void sharing(EranosExpenseGroup *const group, People const *const people)
     EranosSummary *const after = summaryAsync(group);
     Waiter currency;
 
-    EranosCurrencyDetailsCallback const currencyCallback = {.context = waiting(&currency), .run = receiveCurrency};
+    EranosCurrencyCallback const currencyCallback = {.context = waiting(&currency), .run = receiveCurrency};
     eranosExpenseGroupCurrencyAsync(group, nullptr, &currencyCallback);
 
     Line const code = currencyLine(awaited(&currency));

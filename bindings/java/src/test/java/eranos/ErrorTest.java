@@ -29,7 +29,7 @@ final class ErrorTest {
      */
     @Test
     void everyFailureOfTheGeneratedCodeConvertsToItsModuleAndFailure() {
-        assertEquals(71, CONVERSIONS.size());
+        assertEquals(70, CONVERSIONS.size());
 
         for (final Conversion conversion : CONVERSIONS) {
             final EranosException converted =
@@ -109,28 +109,27 @@ final class ErrorTest {
         };
     }
 
-    /**
-     * The details the generated code sends for the currency {@code code}, with a name, a numeric
-     * code, and decimal places that the library's currency of the code does not have, so that a
-     * conversion that looked the code up would give another currency than {@link #currency}.
-     */
-    private static eranos.internal.CurrencyDetails details(final String code) {
-        return new eranos.internal.CurrencyDetails(code, "Sent " + code, 999, (byte) 3);
-    }
-
-    /** The currency an app must see for {@link #details} of {@code code}. */
+    /** The currency of {@code code}, which the library lists. */
     private static CurrencyCode currency(final String code) {
-        return CurrencyCode.converted(details(code));
+        return CurrencyCode.all().stream()
+                .filter(currency -> code.equals(currency.code()))
+                .findFirst()
+                .orElseThrow();
     }
 
-    /** {@code minorUnits} minor units of the euro as {@link #details} describes it. */
+    /** The numeric code as which the generated code sends the currency of {@code code}. */
+    private static int number(final String code) {
+        return currency(code).numericCode();
+    }
+
+    /** {@code minorUnits} minor units of the euro. */
     private static Money euros(final long minorUnits) {
         return new Money(minorUnits, currency("EUR"));
     }
 
     /** {@link #euros} as the generated code sends it. */
     private static eranos.internal.Money generatedEuros(final long minorUnits) {
-        return new eranos.internal.Money(minorUnits, details("EUR"));
+        return new eranos.internal.Money(minorUnits, number("EUR"));
     }
 
     /** Every failure the generated code can report, with every reason of a refused IBAN. */
@@ -196,13 +195,13 @@ final class ErrorTest {
                             new MoneyFailure.TooManyDecimals(currency("RON"), 29L),
                             new eranos.internal.EranosException.Money(
                                     new eranos.internal.MoneyFailure.TooManyDecimals(
-                                            details("RON"), 29L),
+                                            number("RON"), 29L),
                                     "detail")),
                     new Conversion(
                             new MoneyFailure.CurrencyMismatch(currency("RON"), currency("USD")),
                             new eranos.internal.EranosException.Money(
                                     new eranos.internal.MoneyFailure.CurrencyMismatch(
-                                            details("RON"), details("USD")),
+                                            number("RON"), number("USD")),
                                     "detail")),
                     new Conversion(
                             new MoneyFailure.UnknownCurrency(),
@@ -251,7 +250,7 @@ final class ErrorTest {
                             new ExpenseFailure.CurrencyMismatch(currency("USD"), currency("GBP")),
                             new eranos.internal.EranosException.Expense(
                                     new eranos.internal.ExpenseFailure.CurrencyMismatch(
-                                            details("USD"), details("GBP")),
+                                            number("USD"), number("GBP")),
                                     "detail")),
                     new Conversion(
                             new ExpenseFailure.EmptySplit(),
@@ -342,7 +341,7 @@ final class ErrorTest {
                             new ExpenseGroupFailure.MissingExchangeRate(currency("RON")),
                             new eranos.internal.EranosException.ExpenseGroup(
                                     new eranos.internal.ExpenseGroupFailure.MissingExchangeRate(
-                                            details("RON")),
+                                            number("RON")),
                                     "detail")),
                     new Conversion(
                             new ExpenseGroupFailure.UnexpectedExchangeRate(),
@@ -354,7 +353,7 @@ final class ErrorTest {
                             new ExpenseGroupFailure.DuplicateExchangeRate(currency("GBP")),
                             new eranos.internal.EranosException.ExpenseGroup(
                                     new eranos.internal.ExpenseGroupFailure.DuplicateExchangeRate(
-                                            details("GBP")),
+                                            number("GBP")),
                                     "detail")),
                     new Conversion(
                             new ExpenseGroupFailure.DuplicateMember(new MemberId("member-16")),
@@ -455,10 +454,6 @@ final class ErrorTest {
                             MismatchedField.PhoneInternational,
                             new eranos.internal.EranosException.MismatchedRecord(
                                     eranos.internal.MismatchedField.PHONE_INTERNATIONAL, "detail")),
-                    new Conversion(
-                            MismatchedField.CurrencyDetails,
-                            new eranos.internal.EranosException.MismatchedRecord(
-                                    eranos.internal.MismatchedField.CURRENCY_DETAILS, "detail")),
                     new Conversion(
                             new PaymentAccountFailure.InvalidIban(
                                     new IbanReason.InvalidCharacter()),

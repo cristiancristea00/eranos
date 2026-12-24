@@ -4,9 +4,11 @@ import asyncio
 import copy
 import dataclasses
 import enum
+import functools
 import inspect
+import itertools
 import pickle
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final, final
 
 import pytest
@@ -46,10 +48,9 @@ from eranos import (
 )
 from eranos._contact import iban_of, phone_number_of
 from eranos._crossing import variant
-from eranos._currency_code import currency_of, generated_currency
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
-from eranos._money import money_of
+from eranos._money import generated_money, money_of
 
 
 @final
@@ -110,8 +111,11 @@ _FAILURES: Final[Mapping[str, _Conversion[Any]]] = {
 }
 """How each module's failure converts, by the module's name."""
 
-_UNLISTED: Final[generated.CurrencyDetails] = generated.CurrencyDetails(code='XTS', name='Testing', numeric_code=963, decimal_places=4)
-"""The details of a currency the library does not list: a lookup of its code is refused."""
+_EURO: Final[int] = 978
+"""The numeric code of the euro, as which it crosses."""
+
+_DINAR: Final[int] = 48
+"""The numeric code of the Bahraini dinar, which has three decimal places."""
 
 _REGROUPED: Final[generated.PhoneNumber] = generated.PhoneNumber(e164='+40712345678', international='+40-712-345-678')
 """A phone number with an international form the library does not write for it: it groups the number ``+40 712 345 678``."""
@@ -136,7 +140,7 @@ def _cases(kind: type) -> list[type]:
 
 def _instance(case: type) -> object:
     """
-    Make a case of a generated data enum, each field an example of its type: a currency's code for text, and an unlisted currency's details.
+    Make a case of a generated data enum, each field an example of its type: a currency's code for text, and its number for an integer.
 
     Args:
         case: The case.
@@ -147,9 +151,8 @@ def _instance(case: type) -> object:
     """
     examples: Final[Mapping[str, object]] = {
         'str': 'EUR',
-        'int': 1,
-        'CurrencyDetails': _UNLISTED,
-        'Money': generated.Money(minor_units=1, currency=_UNLISTED),
+        'int': _EURO,
+        'Money': generated.Money(minor_units=1, currency=_EURO),
         'typing.List[str]': ['EUR'],
         'IbanReason': generated.IbanReason.INVALID_FORMAT(),
     }
@@ -281,7 +284,7 @@ def test_an_error_survives_a_copy_and_a_pickle() -> None:
         for failure in (list(conversion.kind) if issubclass(conversion.kind, enum.Enum) else map(_instance, _cases(conversion.kind)))
     ]
     errors.append(_converted(generated.EranosError.InvalidJson(line=2, column=3, detail='the message')))
-    errors.append(_converted(generated.EranosError.MismatchedRecord(field=generated.MismatchedField.CURRENCY_DETAILS, detail='the message')))
+    errors.append(_converted(generated.EranosError.MismatchedRecord(field=generated.MismatchedField.PHONE_INTERNATIONAL, detail='the message')))
 
     for error in errors:
         for twin in (pickle.loads(pickle.dumps(error)), copy.copy(error), copy.deepcopy(error)):
@@ -312,69 +315,75 @@ def test_the_librarys_own_errors_convert_to_the_standard_errors_they_stand_for()
     assert isinstance(_converted(generated.EranosError.Released('released')), RuntimeError)
 
 
-def test_an_amount_and_a_failure_hold_the_details_the_library_gives_without_a_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_amount_and_a_failure_find_their_currency_by_its_number_without_a_call(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    A currency looked up by its code for each amount and failure the library answers with would cost a call of the library each.
+    A currency crosses as its numeric code alone, so a table that gave another one for a code would show amounts in the wrong currency.
 
-    The details are of a currency the library does not list, which no lookup returns, and a lookup fails the test.
+    A currency looked up in the library for each amount and failure it answers with would cost a call each, so a lookup fails the test.
     """
 
-    def looked_up(code: str) -> generated.CurrencyDetails:
+    def looked_up(code: str) -> int:
         raise AssertionError(code)
 
-    monkeypatch.setattr(generated, 'currency_details', looked_up)
+    monkeypatch.setattr(generated, 'currency_parse', looked_up)
 
-    amount: Final[Money] = money_of(generated.Money(minor_units=-12345, currency=_UNLISTED))
-    assert generated_currency(amount.currency) == _UNLISTED
-    assert str(amount) == '-1.2345 XTS'
+    for currency in CurrencyCode.all():
+        amount = money_of(generated.Money(minor_units=-12345, currency=currency.numeric_code))
+        assert amount.currency is currency
+        assert generated_money(amount).currency == currency.numeric_code
+
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    dinar: Final[CurrencyCode] = CurrencyCode('BHD')
+    assert euro.numeric_code == _EURO
+    assert dinar.numeric_code == _DINAR
 
     decimals: Final[BaseException] = _converted(
-        generated.EranosError.Money(failure=generated.MoneyFailure.TOO_MANY_DECIMALS(currency=_UNLISTED, allowed=4), detail='the message')
+        generated.EranosError.Money(failure=generated.MoneyFailure.TOO_MANY_DECIMALS(currency=_EURO, allowed=4), detail='the message')
     )
     assert isinstance(decimals, MoneyError)
-    assert isinstance(decimals.failure, MoneyError.TooManyDecimals)
-    assert generated_currency(decimals.failure.currency) == _UNLISTED
+    assert decimals.failure == MoneyError.TooManyDecimals(currency=euro, allowed=4)
 
     amounts: Final[BaseException] = _converted(
-        generated.EranosError.Money(failure=generated.MoneyFailure.CURRENCY_MISMATCH(left=_UNLISTED, right=_UNLISTED), detail='the message')
+        generated.EranosError.Money(failure=generated.MoneyFailure.CURRENCY_MISMATCH(left=_EURO, right=_DINAR), detail='the message')
     )
     assert isinstance(amounts, MoneyError)
-    assert isinstance(amounts.failure, MoneyError.CurrencyMismatch)
-    assert generated_currency(amounts.failure.left) == _UNLISTED
-    assert generated_currency(amounts.failure.right) == _UNLISTED
+    assert amounts.failure == MoneyError.CurrencyMismatch(left=euro, right=dinar)
 
     parts: Final[BaseException] = _converted(
-        generated.EranosError.Expense(failure=generated.ExpenseFailure.CURRENCY_MISMATCH(expected=_UNLISTED, found=_UNLISTED), detail='the message')
+        generated.EranosError.Expense(failure=generated.ExpenseFailure.CURRENCY_MISMATCH(expected=_EURO, found=_DINAR), detail='the message')
     )
     assert isinstance(parts, ExpenseError)
-    assert isinstance(parts.failure, ExpenseError.CurrencyMismatch)
-    assert generated_currency(parts.failure.expected) == _UNLISTED
-    assert generated_currency(parts.failure.found) == _UNLISTED
+    assert parts.failure == ExpenseError.CurrencyMismatch(expected=euro, found=dinar)
 
     missing: Final[BaseException] = _converted(
-        generated.EranosError.ExpenseGroup(failure=generated.ExpenseGroupFailure.MISSING_EXCHANGE_RATE(_UNLISTED), detail='the message')
+        generated.EranosError.ExpenseGroup(failure=generated.ExpenseGroupFailure.MISSING_EXCHANGE_RATE(_EURO), detail='the message')
     )
     assert isinstance(missing, ExpenseGroupError)
-    assert isinstance(missing.failure, ExpenseGroupError.MissingExchangeRate)
-    assert generated_currency(missing.failure.currency) == _UNLISTED
+    assert missing.failure == ExpenseGroupError.MissingExchangeRate(currency=euro)
 
     twice: Final[BaseException] = _converted(
-        generated.EranosError.ExpenseGroup(failure=generated.ExpenseGroupFailure.DUPLICATE_EXCHANGE_RATE(_UNLISTED), detail='the message')
+        generated.EranosError.ExpenseGroup(failure=generated.ExpenseGroupFailure.DUPLICATE_EXCHANGE_RATE(_EURO), detail='the message')
     )
     assert isinstance(twice, ExpenseGroupError)
-    assert isinstance(twice.failure, ExpenseGroupError.DuplicateExchangeRate)
-    assert generated_currency(twice.failure.currency) == _UNLISTED
+    assert twice.failure == ExpenseGroupError.DuplicateExchangeRate(currency=euro)
 
 
-def test_every_listed_currency_holds_the_details_the_library_looks_up() -> None:
-    """A currency that held other details than the library's for its code would format its amounts otherwise than the library does."""
+def test_every_listed_currency_holds_the_details_the_library_gives() -> None:
+    """A currency that held other details than the library's for its code would show another name or number of decimal places."""
     listed: Final[tuple[CurrencyCode, ...]] = CurrencyCode.all()
-    assert [currency.code for currency in listed] == [details.code for details in generated.currencies()]
 
-    for currency in listed:
-        looked_up = generated.currency_details(currency.code)
-        assert generated_currency(currency) == looked_up, currency
-        assert generated_currency(CurrencyCode(currency.code)) == looked_up, currency
+    for currency, details in zip(listed, generated.currencies(), strict=True):
+        assert currency.code == details.code
+        assert currency.name == details.name
+        assert currency.numeric_code == details.numeric_code == generated.currency_parse(currency.code)
+        assert currency.decimal_places == details.decimal_places
+        assert CurrencyCode(currency.code) == currency
+        # Written another way than listed, so the library reads it.
+        assert CurrencyCode(currency.code.lower()) == currency
+
+    with pytest.raises(MoneyError) as refused:
+        CurrencyCode('XTS')
+    assert refused.value.failure == MoneyError.UnknownCurrency()
 
 
 def test_every_amount_the_library_answers_with_holds_the_listed_currency(flat: Flat) -> None:
@@ -387,28 +396,57 @@ def test_every_amount_the_library_answers_with_holds_the_listed_currency(flat: F
     assert all(member.net.currency is listed for member in summary.members)
 
 
-def test_an_amount_whose_currency_details_are_not_the_librarys_is_refused() -> None:
-    """
-    An amount whose currency held other details than the library's for its code, taken, would show other decimal places than the group holds.
+@final
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class _Refusal:
+    """Why an amount was refused."""
 
-    An app makes a currency only from its code, which the library looks up, so only the package's private conversion makes one.
+    failure: Final[object]
+    """The failure."""
+
+    message: Final[str]
+    """The library's message."""
+
+
+def _outcome(compute: Callable[[], Money]) -> Money | _Refusal:
+    """
+    Run compute, for a sum or its refusal.
+
+    Args:
+        compute: What gives the sum.
+
+    Returns:
+        The sum, or the refusal of the error it raises.
+
+    """
+    try:
+        return compute()
+    except MoneyError as error:
+        return _Refusal(failure=error.failure, message=str(error))
+
+
+def test_amounts_add_and_subtract_as_the_library_does_up_to_the_ends_of_the_range() -> None:
+    """
+    A sum the layer worked out where the library refuses it would leave the range of an amount, and one it refused in range would lose an amount.
+
+    The two agree on every pair of amounts at the ends of the range and around zero, and on one in another currency.
     """
     euro: Final[CurrencyCode] = CurrencyCode('EUR')
+    ends: Final[tuple[int, ...]] = (-(2**63), 1 - 2**63, -2, -1, 0, 1, 2, 2**63 - 2, 2**63 - 1)
 
-    for details in (
-        generated.CurrencyDetails(code='eur', name='Euro', numeric_code=978, decimal_places=2),
-        generated.CurrencyDetails(code='EUR', name='Euros', numeric_code=978, decimal_places=2),
-        generated.CurrencyDetails(code='EUR', name='Euro', numeric_code=840, decimal_places=2),
-        generated.CurrencyDetails(code='EUR', name='Euro', numeric_code=978, decimal_places=3),
-    ):
-        with pytest.raises(MismatchedRecordError) as mismatched:
-            Money(minor_units=1, currency=currency_of(details)).plus(Money(minor_units=1, currency=euro))
-        assert mismatched.value.field is MismatchedField.CurrencyDetails, details
-        assert str(mismatched.value) == "the currency's details are not the library's for its code"
+    def answered(call: Callable[..., generated.Money], *, left: Money, right: Money) -> Money:
+        with library_errors():
+            return money_of(call(left=generated_money(left), right=generated_money(right)))
 
-    with pytest.raises(MoneyError) as refused:
-        Money(minor_units=1, currency=currency_of(_UNLISTED)).plus(Money(minor_units=1, currency=euro))
-    assert refused.value.failure == MoneyError.UnknownCurrency()
+    amounts: Final[Sequence[Money]] = [
+        *(Money(minor_units=minor_units, currency=euro) for minor_units in ends),
+        Money(minor_units=1, currency=CurrencyCode('BHD')),
+    ]
+    for left, right in itertools.product(amounts, repeat=2):
+        assert _outcome(functools.partial(left.plus, right)) == _outcome(functools.partial(answered, generated.money_add, left=left, right=right))
+        assert _outcome(functools.partial(left.minus, right)) == _outcome(
+            functools.partial(answered, generated.money_subtract, left=left, right=right)
+        )
 
 
 def test_a_phone_number_and_an_iban_hold_the_text_the_library_gives_without_a_call(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -475,7 +513,7 @@ def test_a_value_the_library_gives_is_not_checked_again_and_one_an_app_makes_is_
     ):
         monkeypatch.setattr(generated, check, checked)
 
-    price: Final[generated.Money] = generated.Money(minor_units=2**63, currency=_UNLISTED)
+    price: Final[generated.Money] = generated.Money(minor_units=2**63, currency=_EURO)
     parts: Final[generated.Split] = variant(kind=generated.Split, value=generated.Split.PARTS([generated.MemberParts(member='ana', hundredths=0)]))
     percentages: Final[generated.Split] = variant(
         kind=generated.Split, value=generated.Split.PERCENTAGES([generated.MemberPercentage(member='ana', basis_points=-1)])

@@ -347,12 +347,14 @@ fn crate_roots() -> Vec<PathBuf> {
     roots
 }
 
-/// Every crate root forbids unsafe code but eranos-capi's, where the
-/// workspace's table only denies it, so that the bridge's one `unsafe impl
-/// Send` can carry its `#[expect]`; a root without the attribute would let
-/// an `#[expect(unsafe_code)]` through unnoticed.
+/// Every crate root forbids unsafe code but those of the glue crates, where
+/// the workspace's table only denies it, so that the C bridge's one `unsafe
+/// impl Send`, and the `UniFFI` glue's conversions, whose trait is unsafe to
+/// implement, can carry their `#[expect]`s; a root without the
+/// attribute would let an `#[expect(unsafe_code)]` through unnoticed.
 #[test]
-fn every_crate_root_but_the_c_glue_s_forbids_unsafe_code() {
+fn every_crate_root_but_the_glue_s_forbids_unsafe_code() {
+    const GLUE: [&str; 4] = ["eranos-capi", "eranos-kmp", "eranos-uniffi", "eranos-web"];
     let crates = Path::new(WORKSPACE).join("crates");
     let roots = crate_roots();
 
@@ -373,11 +375,8 @@ fn every_crate_root_but_the_c_glue_s_forbids_unsafe_code() {
             .any(|line| "#![forbid(unsafe_code)]" == line);
         let shown = root.display();
 
-        assert_eq!(
-            !root.starts_with(crates.join("eranos-capi")),
-            forbids,
-            "{shown}"
-        );
+        let glue = GLUE.iter().any(|name| root.starts_with(crates.join(name)));
+        assert_eq!(!glue, forbids, "{shown}");
     }
 }
 

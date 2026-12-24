@@ -37,7 +37,7 @@ public class ExpenseGroupReader internal constructor(
      *
      * @throws IllegalStateException after [close].
      */
-    public fun currency(): CurrencyCode = converting { handle.currency().converted() }
+    public fun currency(): CurrencyCode = converting { CurrencyCode.numbered(handle.currency()) }
 
     /**
      * The group's note.

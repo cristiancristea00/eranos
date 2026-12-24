@@ -18,7 +18,6 @@
 #[diplomat::attr(cpp, namespace = "eranos::detail")]
 pub mod ffi {
     use crate::error::ffi::EranosError;
-    use crate::generated::records::ffi::EranosCurrencyDetails;
     use diplomat_runtime::{DiplomatStr, DiplomatWrite};
 
     /// A day of the calendar.
@@ -104,7 +103,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[diplomat::transparent_convert]
     #[derive(Debug)]
-    pub struct EranosTextList(pub(crate) Vec<String>);
+    pub struct EranosTextList(pub(crate) Vec<eranos_bindings::Text>);
 
     impl EranosTextList {
         /// An empty list.
@@ -119,7 +118,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn push(&mut self, text: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.push(crate::text(text)?.to_owned());
+            self.0.push(crate::text(text)?.into());
             Ok(())
         }
 
@@ -143,30 +142,109 @@ pub mod ffi {
 
         /// Writes the text at `index`, if the list holds one there; absent past the end.
         pub fn get(&self, index: usize, write: &mut DiplomatWrite) -> Option<()> {
-            crate::write_optional(write, self.0.get(index).map(String::as_str))
+            crate::write_optional(write, self.0.get(index).map(eranos_bindings::Text::as_str))
+        }
+    }
+
+    /// A currency of the ISO 4217 list, which only the library makes, so an amount in one needs
+    /// no check of its own.
+    #[diplomat::opaque]
+    #[diplomat::transparent_convert]
+    #[derive(Debug, Clone, Copy)]
+    pub struct EranosCurrency(pub(crate) eranos_bindings::Currency);
+
+    impl EranosCurrency {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0)))
+        }
+
+        /// The currency of the ISO 4217 code `code`.
+        ///
+        /// # Errors
+        ///
+        /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
+        /// kind `InvalidText` for text that is not UTF-8.
+        pub fn of(code: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
+            eranos_bindings::currency_parse(crate::text(code)?)
+                .map(|currency| Box::new(Self(currency)))
+                .map_err(crate::failed)
+        }
+
+        /// The three-letter code: "EUR".
+        pub fn code(&self, write: &mut DiplomatWrite) {
+            crate::write_text(write, self.0.code());
+        }
+
+        /// The English name: "Euro".
+        pub fn name(&self, write: &mut DiplomatWrite) {
+            crate::write_text(write, self.0.name());
+        }
+
+        /// The three-digit numeric code: 978 for the euro.
+        #[must_use]
+        pub fn numeric_code(&self) -> i32 {
+            self.0.numeric_code()
+        }
+
+        /// How many decimal places its minor unit has: 2 for the euro.
+        #[must_use]
+        pub const fn decimal_places(&self) -> u8 {
+            self.0.decimal_places()
+        }
+    }
+
+    /// The currencies of the ISO 4217 list.
+    #[diplomat::opaque]
+    #[derive(Debug)]
+    pub struct EranosCurrencyList(Vec<eranos_bindings::Currency>);
+
+    impl EranosCurrencyList {
+        /// Every currency of the ISO 4217 list that the library knows, by code.
+        #[must_use]
+        pub fn all() -> Box<Self> {
+            Box::new(Self(eranos_bindings::Currency::all().collect()))
+        }
+
+        /// How many currencies the list holds.
+        #[must_use]
+        pub const fn len(&self) -> usize {
+            self.0.len()
+        }
+
+        /// Whether the list holds no currency.
+        #[must_use]
+        pub const fn is_empty(&self) -> bool {
+            self.0.is_empty()
+        }
+
+        /// The currency at `index`, absent past the end.
+        #[must_use]
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCurrency> {
+            self.0.get(index).map(EranosCurrency::transparent_convert)
         }
     }
 
     /// An amount: a whole number of minor units of a currency, cents for the euro.
     #[diplomat::opaque]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosMoney(pub(crate) eranos_bindings::Money);
 
     impl EranosMoney {
-        /// `minor_units` of `currency`, whose details come from the library: from
-        /// `EranosCurrencyDetails::of`, the list of every currency, or another amount, so the
+        /// `minor_units` of `currency`, which comes from the library: from
+        /// `EranosCurrency::of`, the list of every currency, or another amount, so the
         /// amount needs no lookup and no check of its own.
         #[must_use]
-        pub fn create(minor_units: i64, currency: &EranosCurrencyDetails) -> Box<Self> {
+        pub fn create(minor_units: i64, currency: &EranosCurrency) -> Box<Self> {
             Box::new(Self(eranos_bindings::Money {
                 minor_units,
-                currency: currency.0.clone(),
+                currency: currency.0,
             }))
         }
 
-        /// `minor_units` of the currency of the ISO 4217 code `code`, whose details the library
-        /// looks up.
+        /// `minor_units` of the currency of the ISO 4217 code `code`, which the library looks up.
         ///
         /// # Errors
         ///
@@ -176,7 +254,7 @@ pub mod ffi {
             minor_units: i64,
             code: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::currency_details(crate::text(code)?)
+            eranos_bindings::currency_parse(crate::text(code)?)
                 .map(|currency| {
                     Box::new(Self(eranos_bindings::Money {
                         minor_units,
@@ -189,7 +267,7 @@ pub mod ffi {
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// The amount in minor units: cents for the euro, none for the yen.
@@ -198,14 +276,13 @@ pub mod ffi {
             self.0.minor_units
         }
 
-        /// The currency, with what ISO 4217 says of it.
+        /// The currency.
         #[must_use]
-        pub fn currency<'object>(&'object self) -> &'object EranosCurrencyDetails {
-            EranosCurrencyDetails::transparent_convert(&self.0.currency)
+        pub fn currency<'object>(&'object self) -> &'object EranosCurrency {
+            EranosCurrency::transparent_convert(&self.0.currency)
         }
 
-        /// The amount written `text` in `currency`, whose details come from the library, as for
-        /// `create`: "12.50", "12.5", or "-3".
+        /// The amount written `text` in `currency`, which comes from the library, as for `create`: "12.50", "12.5", or "-3".
         ///
         /// # Errors
         ///
@@ -213,15 +290,14 @@ pub mod ffi {
         /// `InvalidText` for text that is not UTF-8.
         pub fn parse(
             text: &DiplomatStr,
-            currency: &EranosCurrencyDetails,
+            currency: &EranosCurrency,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::money_parse(crate::text(text)?, &currency.0.code)
+            eranos_bindings::money_parse(crate::text(text)?, currency.0.code())
                 .map(|money| Box::new(Self(money)))
                 .map_err(crate::failed)
         }
 
-        /// The amount of the double `value` in `currency`, whose details come from the library, as
-        /// for `create`: 1.005 in EUR is 1.01 EUR. The library writes the double in its shortest
+        /// The amount of the double `value` in `currency`, which comes from the library, as for `create`: 1.005 in EUR is 1.01 EUR. The library writes the double in its shortest
         /// decimal form, rounds it half away from zero to the currency's decimal places, and parses
         /// it, so every binding gets the same amount from the same double.
         ///
@@ -231,9 +307,9 @@ pub mod ffi {
         /// out of range.
         pub fn from_double(
             value: f64,
-            currency: &EranosCurrencyDetails,
+            currency: &EranosCurrency,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::money_from_f64(value, &currency.0.code)
+            eranos_bindings::money_from_f64(value, currency.0.code())
                 .map(|money| Box::new(Self(money)))
                 .map_err(crate::failed)
         }

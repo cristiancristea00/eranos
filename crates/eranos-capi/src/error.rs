@@ -10,8 +10,7 @@
 #[diplomat::bridge]
 #[diplomat::attr(cpp, namespace = "eranos::detail")]
 pub mod ffi {
-    use crate::generated::records::ffi::EranosCurrencyDetails;
-    use crate::values::ffi::{EranosMoney, EranosTextList};
+    use crate::values::ffi::{EranosCurrency, EranosMoney, EranosTextList};
     use diplomat_runtime::DiplomatWrite;
 
     /// The module of the library that refused a call, or the core's own case.
@@ -198,8 +197,6 @@ pub mod ffi {
         /// A phone number record whose international form is not the one the library writes from
         /// its E.164 form.
         MismatchedRecordPhoneInternational,
-        /// Currency details other than the library's for their code, a code in lower case included.
-        MismatchedRecordCurrencyDetails,
     }
 
     /// Why an IBAN was refused.
@@ -288,12 +285,12 @@ pub mod ffi {
         /// more decimal places than the value allows. Present for the failures `DuplicateExchangeRate`,
         /// `MissingExchangeRate`, `TooManyDecimals`.
         #[must_use]
-        pub fn currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
+        pub fn currency<'object>(&'object self) -> Option<&'object EranosCurrency> {
             self.0
                 .payload
                 .currency
                 .as_ref()
-                .map(EranosCurrencyDetails::transparent_convert)
+                .map(EranosCurrency::transparent_convert)
         }
 
         /// The category that has the name. Present for the failure `DuplicateCategoryName`. Writes
@@ -314,12 +311,12 @@ pub mod ffi {
 
         /// The expense's currency. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn expected_currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
+        pub fn expected_currency<'object>(&'object self) -> Option<&'object EranosCurrency> {
             self.0
                 .payload
                 .expected_currency
                 .as_ref()
-                .map(EranosCurrencyDetails::transparent_convert)
+                .map(EranosCurrency::transparent_convert)
         }
 
         /// How many characters the country's IBANs have. Present for the failure `WrongLength`.
@@ -352,12 +349,12 @@ pub mod ffi {
 
         /// The currency of the amount inside it. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn found_currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
+        pub fn found_currency<'object>(&'object self) -> Option<&'object EranosCurrency> {
             self.0
                 .payload
                 .found_currency
                 .as_ref()
-                .map(EranosCurrencyDetails::transparent_convert)
+                .map(EranosCurrency::transparent_convert)
         }
 
         /// How many characters the IBAN has. Present for the failure `WrongLength`.
@@ -368,12 +365,12 @@ pub mod ffi {
 
         /// The currency of the first amount. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn left<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
+        pub fn left<'object>(&'object self) -> Option<&'object EranosCurrency> {
             self.0
                 .payload
                 .left
                 .as_ref()
-                .map(EranosCurrencyDetails::transparent_convert)
+                .map(EranosCurrency::transparent_convert)
         }
 
         /// The line of the saved group where the text stops being one, from 1. Present for the
@@ -399,12 +396,12 @@ pub mod ffi {
 
         /// The currency of the second amount. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn right<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
+        pub fn right<'object>(&'object self) -> Option<&'object EranosCurrency> {
             self.0
                 .payload
                 .right
                 .as_ref()
-                .map(EranosCurrencyDetails::transparent_convert)
+                .map(EranosCurrency::transparent_convert)
         }
 
         /// What the percentages add up to, in basis points. Present for the failure

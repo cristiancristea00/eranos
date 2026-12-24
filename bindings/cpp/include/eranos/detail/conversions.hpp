@@ -336,14 +336,31 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     return promise.get_future();
 }
 
-/// The currency of @p details, which the library made.
-[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrencyDetails const &details) noexcept {
-    return CurrencyCode({
-        .code = details.code(),
-        .name = details.name(),
-        .numericCode = details.numeric_code(),
-        .decimalPlaces = details.decimal_places(),
-    });
+/// Every currency the library lists, at the index of its number.
+[[nodiscard]] inline std::vector<std::optional<CurrencyCode>> currenciesByNumber() noexcept {
+    std::vector<std::optional<CurrencyCode>> table(1'000UZ);
+    auto const currencies{EranosCurrencyList::all()};
+
+    for (auto index{0UZ}; index < currencies->len(); ++index) {
+        auto const *const currency{currencies->get(index)};
+        auto const number{currency->numeric_code()};
+        table.at(static_cast<std::size_t>(number)) = CurrencyCode({
+            .code = currency->code(),
+            .name = currency->name(),
+            .numericCode = number,
+            .decimalPlaces = currency->decimal_places(),
+        });
+    }
+
+    return table;
+}
+
+/// The currency of @p value, which the library made: the one of the library's list, which the first call reads, so that an amount reads neither
+/// its code nor its name.
+[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrency const &value) noexcept {
+    static std::vector<std::optional<CurrencyCode>> const LISTED{currenciesByNumber()};
+
+    return LISTED.at(static_cast<std::size_t>(value.numeric_code())).value();
 }
 
 /// The amount of @p value, which the library made.
@@ -353,10 +370,10 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 /// again.
 [[nodiscard]] inline Money amountIn(CurrencyCode const &currency, EranosMoney const &value) noexcept { return {value.minor_units(), currency}; }
 
-/// The library's details of @p value.
-[[nodiscard]] inline std::unique_ptr<EranosCurrencyDetails> toDetail(CurrencyCode const &value) noexcept {
+/// The library's currency of @p value.
+[[nodiscard]] inline std::unique_ptr<EranosCurrency> toDetail(CurrencyCode const &value) noexcept {
     // A currency is one the library lists.
-    return known(EranosCurrencyDetails::of(value.code()));
+    return known(EranosCurrency::of(value.code()));
 }
 
 /// The generated amount of @p value.

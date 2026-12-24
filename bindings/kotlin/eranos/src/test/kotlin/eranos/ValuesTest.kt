@@ -4,11 +4,20 @@
 
 package eranos
 
+import eranos.internal.moneyAdd
+import eranos.internal.moneySubtract
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+
+/** Why an amount was refused, and the library's message. */
+private data class RefusedSum(
+    val failure: MoneyFailure,
+    val message: String?,
+)
 
 /** The currencies, amounts, ratios, quantities, dates, times, contact details, and identifiers. */
 class ValuesTest {
@@ -67,54 +76,49 @@ class ValuesTest {
     }
 
     /**
-     * An amount that looked its currency up by its code, rather than keeping the details the library gave, would show an app
-     * another currency than the library's, or none for a code its list lacks.
+     * A sum the layer worked out where the library refuses it would wrap an amount around, and one it refused where the
+     * library gives it would lose an amount; the two agree on every pair of amounts at the ends of the range, around half
+     * of it, and around zero.
      */
     @Test
-    fun anAmountKeepsTheCurrencyDetailsTheLibraryGives() {
-        val details = eranos.internal.CurrencyDetails("ZZZ", "Unlisted", 999, 7u)
-        val amount = eranos.internal.Money(-5, details).converted()
+    fun amountsAddAndSubtractAsTheLibraryDoesUpToTheEndsOfTheRange() {
+        val euro = CurrencyCode.of("EUR")
+        val lowest = listOf(Long.MIN_VALUE, Long.MIN_VALUE + 1, Long.MIN_VALUE / 2 - 1, Long.MIN_VALUE / 2)
+        val highest = listOf(Long.MAX_VALUE / 2, Long.MAX_VALUE / 2 + 1, Long.MAX_VALUE - 1, Long.MAX_VALUE)
+        val amounts = (lowest + listOf(-1, 0, 1) + highest).map { Money(it, euro) }
 
-        assertEquals(-5L, amount.minorUnits)
-        assertEquals("ZZZ", amount.currency.code)
-        assertEquals("Unlisted", amount.currency.name)
-        assertEquals(999, amount.currency.numericCode)
-        assertEquals(7, amount.currency.decimalPlaces)
-        assertEquals(details, amount.generated.currency)
-        assertEquals("-0.0000005 ZZZ", amount.toString())
+        /** What [compute] gives, or the refusal it throws. */
+        fun outcome(compute: () -> Money): Any =
+            try {
+                compute()
+            } catch (exception: EranosException.Money) {
+                RefusedSum(exception.failure, exception.message)
+            }
+
+        for (left in amounts) {
+            for (right in amounts) {
+                assertEquals(outcome { converting { moneyAdd(left.generated, right.generated).converted() } }, outcome { left + right })
+                assertEquals(outcome { converting { moneySubtract(left.generated, right.generated).converted() } }, outcome { left - right })
+            }
+        }
     }
 
     /**
-     * An amount in a currency whose details are not the library's for its code would be divided by another number of
-     * decimal places than the library holds, so the library refuses it. An app cannot build such a currency, whose
-     * constructor is internal; a test of the package can.
+     * An amount crosses with its currency's numeric code alone, so a table that gave another currency for a code would show
+     * every amount in the wrong one.
      */
     @Test
-    fun anAmountInCurrencyDetailsOtherThanTheLibrarysIsRefused() {
-        val flat = Flat()
-        val euro = flat.euro
-        val forgeries =
-            listOf(
-                CurrencyCode("eur", euro.name, euro.numericCode, euro.decimalPlaces),
-                CurrencyCode(euro.code, "Euro dollar", euro.numericCode, euro.decimalPlaces),
-                CurrencyCode(euro.code, euro.name, 979, euro.decimalPlaces),
-                CurrencyCode(euro.code, euro.name, euro.numericCode, 3),
-            )
+    fun anAmountFindsItsCurrencyByTheNumericCode() {
+        for (currency in CurrencyCode.all) {
+            val generated = Money(-5, currency).generated
 
-        for (forgery in forgeries) {
-            val amount = Money(1_250, forgery)
-            val sum = assertThrows<EranosException.MismatchedRecord> { amount + flat.euros(1) }
-
-            assertEquals(MismatchedField.CurrencyDetails, sum.field)
-
-            val taxi =
-                Expense("Taxi", Cost.Local(amount), Split.Equal(listOf(flat.ana)), ExpenseSplit.Whole(Split.Equal(listOf(flat.bob))), flat.day)
-            val added = assertThrows<EranosException.MismatchedRecord> { flat.group.addBlocking(taxi) }
-
-            assertEquals(MismatchedField.CurrencyDetails, added.field)
+            assertEquals(currency.numericCode, generated.currency)
+            assertSame(currency, generated.converted().currency)
+            assertSame(currency, CurrencyCode.of(currency.code))
         }
 
-        assertEquals("1.250 EUR", Money(1_250, forgeries.last()).toString())
+        assertEquals("Euro", CurrencyCode.of("EUR").name)
+        assertEquals(978, CurrencyCode.of("EUR").numericCode)
     }
 
     /**

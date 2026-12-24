@@ -13,7 +13,6 @@ from eranos._internal import eranos as generated
 __all__: Final[tuple[str, ...]] = (
     'CurrencyCode',
     'currency_of',
-    'generated_currency',
 )
 
 
@@ -24,8 +23,8 @@ class CurrencyCode:
     A currency with minor units, as ISO 4217 lists it: the only currencies an amount can be in.
 
     An app makes a currency from its code, which names one of the currencies the library lists; a currency the library
-    answers with, in an amount, as a group's currency, or in a failure, holds the details the answer carries. An amount
-    formats from the details its currency holds. Currencies compare, hash, and order by code.
+    answers with, in an amount, as a group's currency, or in a failure, is the listed one. Currencies compare, hash, and
+    order by code.
     """
 
     __slots__: Final[tuple[str, ...]] = ('_details',)
@@ -41,8 +40,9 @@ class CurrencyCode:
             code: The three-letter code: ``"EUR"``.
 
         """
-        listed: Final[CurrencyCode | None] = _LISTED.get(code)
-        self._details: Final[generated.CurrencyDetails] = _looked_up(code) if listed is None else generated_currency(listed)
+        listed: Final[CurrencyCode] = _BY_CODE.get(code) or _looked_up(code)
+        # The listed currency is of this class, and nothing changes its details, so the two share them.
+        self._details: Final[generated.CurrencyDetails] = listed._details  # ruff: ignore[private-member-access]
 
     @classmethod
     def all(cls) -> tuple[CurrencyCode, ...]:
@@ -53,7 +53,7 @@ class CurrencyCode:
             The currencies.
 
         """
-        return tuple(_LISTED.values())
+        return tuple(_BY_CODE.values())
 
     @property
     def code(self) -> str:
@@ -140,19 +140,19 @@ class CurrencyCode:
         return self._details.code
 
 
-def _looked_up(code: str) -> generated.CurrencyDetails:
+def _looked_up(code: str) -> CurrencyCode:
     """
-    Look up the details of the currency of the ISO 4217 code code in the library, which refuses a code that names none.
+    Look up the currency of the ISO 4217 code code in the library, which reads it in either case and refuses a code that names none.
 
     Args:
         code: The code.
 
     Returns:
-        The generated details.
+        The listed currency.
 
     """
     with _errors.library_errors():
-        return generated.currency_details(code)
+        return currency_of(generated.currency_parse(code))
 
 
 def _holding(details: generated.CurrencyDetails) -> CurrencyCode:
@@ -172,44 +172,22 @@ def _holding(details: generated.CurrencyDetails) -> CurrencyCode:
     return currency
 
 
-_LISTED: Final[Mapping[str, CurrencyCode]] = {details.code: _holding(details) for details in generated.currencies()}
-"""Every currency the library lists, by its code: the object that each amount, group, and failure the library answers with holds."""
+_BY_CODE: Final[Mapping[str, CurrencyCode]] = {details.code: _holding(details) for details in generated.currencies()}
+"""Every currency the library lists, by its code."""
+
+_BY_NUMERIC_CODE: Final[Mapping[int, CurrencyCode]] = {currency.numeric_code: currency for currency in _BY_CODE.values()}
+"""The same currencies by their numeric codes, as which they cross: the objects the amounts, groups, and failures of the library's answers hold."""
 
 
-def currency_of(details: generated.CurrencyDetails) -> CurrencyCode:
+def currency_of(numeric_code: int) -> CurrencyCode:
     """
-    Convert the currency the generated module holds as details, without looking its code up in the library.
+    Find the currency that crosses as numeric_code, without a call of the library.
 
     Args:
-        details: The generated details.
+        numeric_code: The numeric code of a currency the library lists.
 
     Returns:
-        The listed currency with these details, or one of its own that holds them, which the library refuses in a call.
+        The listed currency.
 
     """
-    listed: Final[CurrencyCode | None] = _LISTED.get(details.code)
-
-    # Field by field: the generated record's own comparison is a call, and every amount the library answers with comes here.
-    if (
-        listed is not None
-        and listed.name == details.name
-        and listed.numeric_code == details.numeric_code
-        and listed.decimal_places == details.decimal_places
-    ):
-        return listed
-
-    return _holding(details)
-
-
-def generated_currency(currency: CurrencyCode) -> generated.CurrencyDetails:
-    """
-    Convert currency into the details the generated module holds.
-
-    Args:
-        currency: The currency.
-
-    Returns:
-        The generated details, which the currency holds: nothing changes them.
-
-    """
-    return currency._details  # ruff: ignore[private-member-access]
+    return _BY_NUMERIC_CODE[numeric_code]

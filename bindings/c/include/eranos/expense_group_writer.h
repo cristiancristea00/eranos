@@ -71,11 +71,11 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// The group currency, with what ISO 4217 says of it.
 ///
 /// @param writer The group writer
-/// @param currency Receives the currency details on success, which the caller destroys, and nullptr on failure
+/// @param currency Receives the currency on success, which the caller destroys, and nullptr on failure
 /// @return nullptr on success, or the error, which the caller destroys with eranosErrorDestroy: one of the kind ERANOS_ERROR_KIND_RELEASED after
 ///   eranosExpenseGroupWriterRelease()
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterCurrency(EranosExpenseGroupWriter const *const writer,
-                                                                          EranosCurrencyDetails **const currency) {
+                                                                          EranosCurrency **const currency) {
     EranosExpenseGroupWriter_currency_result const result = EranosExpenseGroupWriter_currency(writer);
     *currency = result.is_ok ? result.ok : nullptr;
 

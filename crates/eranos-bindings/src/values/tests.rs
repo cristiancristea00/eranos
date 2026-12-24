@@ -32,32 +32,15 @@ fn lei(minor_units: i64) -> Money {
     ))
 }
 
-/// Details of a currency the library does not list, with `decimal_places`
-/// decimal places.
-fn unlisted(decimal_places: u8) -> CurrencyDetails {
-    CurrencyDetails {
-        code: "XYZ".to_owned(),
-        name: "Unlisted".to_owned(),
-        numeric_code: 999,
-        decimal_places,
-    }
-}
-
-fn unknown_money() -> Money {
-    Money {
-        minor_units: 1,
-        currency: unlisted(2),
-    }
-}
-
 /// The identifier of the member `number`; members sort by number.
-fn member(number: u8) -> String {
+fn member(number: u8) -> Text {
     MemberId::new(&format!("member-{number:03}"))
         .unwrap()
-        .to_string()
+        .as_str()
+        .into()
 }
 
-fn equal(members: &[String]) -> Split {
+fn equal(members: &[Text]) -> Split {
     Split::Equal {
         members: members.to_vec(),
     }
@@ -67,8 +50,8 @@ fn equal(members: &[String]) -> Split {
 /// the third and second share, listed in that order.
 fn dinner() -> Expense {
     Expense {
-        id: identifier_generate(),
-        name: "Dinner".to_owned(),
+        id: identifier_generate().into(),
+        name: "Dinner".into(),
         cost: Cost::Local {
             amount: euros(3_000),
         },
@@ -174,7 +157,10 @@ fn generated_identifiers_are_distinct_and_valid() {
 fn the_built_in_category_is_named_by_the_nil_uuid() {
     let uncategorised = category_id_uncategorised();
     assert_eq!(uncategorised, "00000000-0000-0000-0000-000000000000");
-    assert_eq!(identifier_parse(&uncategorised), Ok(uncategorised.clone()));
+    assert_eq!(
+        identifier_parse(&uncategorised),
+        Ok(uncategorised.to_string())
+    );
 }
 
 /// Amounts would be read or written another way than the library's, or a
@@ -210,8 +196,6 @@ fn amounts_parse_format_and_add_as_the_library_does() {
                 ..
             })
         ));
-        assert!(is_unknown_currency(&helper(&unknown_money(), &euros(1))));
-        assert!(is_unknown_currency(&helper(&euros(1), &unknown_money())));
     }
     assert!(matches!(
         money_add(&euros(i64::MAX), &euros(1)),
@@ -253,11 +237,6 @@ fn rates_parse_and_convert_as_the_library_does() {
             ..
         })
     ));
-    assert!(is_unknown_currency(&exchange_rate_convert(
-        "1",
-        &unknown_money(),
-        "EUR"
-    )));
     assert!(is_unknown_currency(&exchange_rate_convert(
         "1",
         &lei(1),
@@ -727,12 +706,10 @@ fn balances_and_currencies_read_as_the_library_writes_them() {
     );
     assert_eq!(balance_format(&Balance::Settled), "settled");
 
-    let euro = currency_details("EUR").unwrap();
-    assert_eq!(euro.name, "Euro");
-    assert!(is_unknown_currency(&currency_details("XYZ")));
+    assert_eq!(currency_parse("eur"), Ok(Currency::from(CurrencyCode::EUR)));
+    assert!(is_unknown_currency(&currency_parse("XYZ")));
     let all = currencies();
     assert_eq!(all.len(), CurrencyCode::all().len());
-    assert!(all.contains(&euro));
     assert!(all.windows(2).all(|pair| pair[0].code < pair[1].code));
 }
 
@@ -764,29 +741,6 @@ fn amounts_and_balances_format_as_the_library_writes_them() {
     assert_eq!(decimal_places, BTreeSet::from([0, 2, 3, 4]));
 }
 
-/// A record whose currency has more decimal places than an `i64` has
-/// digits would overflow while it is written, or fail where the apps show
-/// it, though nothing about it can fail.
-#[test]
-fn an_amount_with_any_number_of_decimal_places_formats() {
-    let most = Money {
-        minor_units: -5,
-        currency: unlisted(u8::MAX),
-    };
-    assert_eq!(money_format(&most), format!("-0.{}5 XYZ", "0".repeat(254)));
-    let past_an_i64 = Money {
-        minor_units: i64::MIN,
-        currency: unlisted(19),
-    };
-    assert_eq!(money_format(&past_an_i64), "-0.9223372036854775808 XYZ");
-    assert_eq!(
-        balance_format(&Balance::GetsBack {
-            amount: past_an_i64
-        }),
-        "gets back -0.9223372036854775808 XYZ"
-    );
-}
-
 /// Contact and account details would be kept in another form than the
 /// library's, or one the library refuses would come back as a value.
 #[test]
@@ -805,8 +759,8 @@ fn contact_and_account_details_parse_as_the_library_does() {
     assert_eq!(
         phone_number_parse("+40 712 345 678"),
         Ok(PhoneNumber {
-            e164: "+40712345678".to_owned(),
-            international: "+40 712 345 678".to_owned(),
+            e164: "+40712345678".into(),
+            international: "+40 712 345 678".into(),
         })
     );
     assert!(matches!(
@@ -819,8 +773,8 @@ fn contact_and_account_details_parse_as_the_library_does() {
     assert_eq!(
         iban_parse("ro49 aaaa 1b31 0075 9384 0000"),
         Ok(Iban {
-            iban: "RO49AAAA1B31007593840000".to_owned(),
-            country_code: "RO".to_owned(),
+            iban: "RO49AAAA1B31007593840000".into(),
+            country_code: "RO".into(),
         })
     );
     for refused in [iban_parse("RO49AAAA1B31007593840001"), iban_parse("RO49")] {
@@ -873,14 +827,22 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
     assert_eq!(expense_tip_amount(&untipped), Ok(euros(0)));
     assert_eq!(expense_total(&untipped), Ok(euros(3_000)));
 
-    let unknown = Expense {
-        cost: Cost::Local {
-            amount: unknown_money(),
+    let unreadable = Expense {
+        cost: Cost::Converted {
+            amount: lei(3_000),
+            rate: "0".into(),
         },
         ..dinner()
     };
-    assert!(is_unknown_currency(&expense_tip_amount(&unknown)));
-    assert!(is_unknown_currency(&expense_total(&unknown)));
+    for refused in [expense_tip_amount(&unreadable), expense_total(&unreadable)] {
+        assert!(matches!(
+            refused,
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidExchangeRate,
+                ..
+            })
+        ));
+    }
     let negative = Expense {
         tip: TipRule {
             value: TipValue::Percentage { basis_points: -1 },
@@ -941,7 +903,7 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
 fn an_item_derives_its_line_total_as_the_library_does() {
     // 0.335 at 1.00 is 33.5 cents.
     let olives = ExpenseItem {
-        name: "Olives".to_owned(),
+        name: "Olives".into(),
         unit_price: euros(100),
         split: equal(&[member(1), member(2)]),
         quantity: 3_350,
@@ -972,7 +934,7 @@ fn an_item_derives_its_line_total_as_the_library_does() {
     assert_eq!(
         expense_item_line_total(&ExpenseItem {
             quantity: 0,
-            ..olives.clone()
+            ..olives
         }),
         Err(money_failure(
             MoneyFailure::InvalidQuantity,
@@ -1003,12 +965,6 @@ fn an_item_derives_its_line_total_as_the_library_does() {
         }),
         Err(EranosError::from(eranos::error::ExpenseError::Overflow))
     );
-    assert!(is_unknown_currency(&expense_item_line_total(
-        &ExpenseItem {
-            unit_price: unknown_money(),
-            ..olives
-        }
-    )));
 }
 
 /// The receipt the apps show for a discounted item would differ from the
@@ -1019,7 +975,7 @@ fn an_item_derives_its_line_total_as_the_library_does() {
 fn an_item_derives_its_discount_as_the_library_does() {
     // Three lemonades at 3.33, half off.
     let lemonades = |scope| ExpenseItem {
-        name: "Lemonade".to_owned(),
+        name: "Lemonade".into(),
         unit_price: euros(333),
         split: equal(&[member(1), member(2)]),
         quantity: 30_000,
@@ -1085,14 +1041,14 @@ fn an_expense_and_a_split_list_their_members() {
         split: ExpenseSplit::Itemised {
             items: vec![
                 ExpenseItem {
-                    name: "Soup".to_owned(),
+                    name: "Soup".into(),
                     unit_price: euros(2_500),
                     split: equal(&[member(3), member(2)]),
                     quantity: 10_000,
                     discount: None,
                 },
                 ExpenseItem {
-                    name: "Bread".to_owned(),
+                    name: "Bread".into(),
                     unit_price: euros(500),
                     split: equal(&[member(2)]),
                     quantity: 10_000,
@@ -1109,7 +1065,7 @@ fn an_expense_and_a_split_list_their_members() {
     assert_eq!(expense_split_participants(&dinner().split), sharing);
     assert_eq!(expense_split_participants(&itemised.split), sharing);
 
-    let unreadable = equal(&[" nobody".to_owned()]);
+    let unreadable = equal(&[" nobody".into()]);
     let refused = [
         expense_members(&Expense {
             payers: unreadable.clone(),
@@ -1139,7 +1095,7 @@ fn an_expense_and_a_split_list_their_members() {
     let bad_item = Expense {
         split: ExpenseSplit::Itemised {
             items: vec![ExpenseItem {
-                name: "Soup".to_owned(),
+                name: "Soup".into(),
                 unit_price: euros(3_000),
                 split: equal(&[member(2)]),
                 quantity: 0,

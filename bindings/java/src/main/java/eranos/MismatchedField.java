@@ -9,13 +9,7 @@ public enum MismatchedField {
     IbanCountryCode,
 
     /** The international form of a phone number, which the library writes from its E.164 form. */
-    PhoneInternational,
-
-    /**
-     * The name, numeric code, or decimal places of a currency, which the library holds for its
-     * code; a code in lower case names no currency the library lists either.
-     */
-    CurrencyDetails;
+    PhoneInternational;
 
     /**
      * The field the generated code holds as {@code field}.
@@ -27,7 +21,6 @@ public enum MismatchedField {
         return switch (field) {
             case IBAN_COUNTRY_CODE -> IbanCountryCode;
             case PHONE_INTERNATIONAL -> PhoneInternational;
-            case CURRENCY_DETAILS -> CurrencyDetails;
         };
     }
 }

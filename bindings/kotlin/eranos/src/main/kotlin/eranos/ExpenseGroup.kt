@@ -181,12 +181,12 @@ public class ExpenseGroup private constructor(
     /**
      * The group currency, which every total is in.
      */
-    public suspend fun currency(): CurrencyCode = converting { answered { handle.currencyAsync(it) }.converted() }
+    public suspend fun currency(): CurrencyCode = converting { CurrencyCode.numbered(answered { handle.currencyAsync(it) }) }
 
     /**
      * The group currency, which every total is in.
      */
-    public fun currencyBlocking(): CurrencyCode = converting { handle.currency().converted() }
+    public fun currencyBlocking(): CurrencyCode = converting { CurrencyCode.numbered(handle.currency()) }
 
     /**
      * Moves the group to [currency], converting every entry with the rate [rates] gives its currency.

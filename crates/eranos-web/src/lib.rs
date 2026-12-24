@@ -6,7 +6,6 @@
 //! 0.31.0-8 reads, so the mirrors, objects, and value helpers are those of
 //! the other bindings. On wasm32 it links `uniffi-runtime-wasm`, which gives
 //! the generated code's runtime the allocator and the panic hook it calls.
-#![forbid(unsafe_code)]
 
 uniffi::setup_scaffolding!("eranos");
 
@@ -14,6 +13,8 @@ uniffi::setup_scaffolding!("eranos");
 #[cfg(target_family = "wasm")]
 extern crate uniffi_runtime_wasm as _;
 
+#[path = "../../eranos-uniffi/src/crossing.rs"]
+mod crossing;
 #[path = "../../eranos-uniffi/src/mirrors.rs"]
 mod mirrors;
 #[path = "../../eranos-uniffi/src/objects.rs"]

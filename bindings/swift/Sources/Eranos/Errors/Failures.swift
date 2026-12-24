@@ -491,10 +491,6 @@ public enum MismatchedField: Sendable, Hashable {
 
     /// The international form of a phone number, which the library writes from its E.164 form.
     case phoneInternational
-
-    /// The name, numeric code, or decimal places of a currency, which the library holds for its
-    /// code; a code in lower case names no currency the library lists either.
-    case currencyDetails
 }
 
 extension MismatchedField {
@@ -504,8 +500,6 @@ extension MismatchedField {
             self = .ibanCountryCode
         case .phoneInternational:
             self = .phoneInternational
-        case .currencyDetails:
-            self = .currencyDetails
         }
     }
 }

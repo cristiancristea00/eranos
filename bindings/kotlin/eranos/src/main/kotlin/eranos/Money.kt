@@ -18,9 +18,9 @@ public class Money(
     /** The currency. */
     public val currency: CurrencyCode,
 ) {
-    /** The amount as the generated code holds it, with the details its currency holds. */
+    /** The amount as the generated code holds it, its currency as the numeric code. */
     internal val generated: eranos.internal.Money
-        get() = eranos.internal.Money(minorUnits, currency.generated)
+        get() = eranos.internal.Money(minorUnits, currency.numericCode)
 
     /**
      * This amount plus [other].
@@ -29,7 +29,12 @@ public class Money(
      *   [MoneyFailure.Overflow] for a sum out of range.
      */
     @Throws(EranosException::class)
-    public operator fun plus(other: Money): Money = converting { moneyAdd(generated, other.generated).converted() }
+    public operator fun plus(other: Money): Money =
+        if (isCounted(other)) {
+            Money(minorUnits + other.minorUnits, currency)
+        } else {
+            converting { moneyAdd(generated, other.generated).converted() }
+        }
 
     /**
      * This amount minus [other].
@@ -38,7 +43,21 @@ public class Money(
      *   [MoneyFailure.Overflow] for a difference out of range.
      */
     @Throws(EranosException::class)
-    public operator fun minus(other: Money): Money = converting { moneySubtract(generated, other.generated).converted() }
+    public operator fun minus(other: Money): Money =
+        if (isCounted(other)) {
+            Money(minorUnits - other.minorUnits, currency)
+        } else {
+            converting { moneySubtract(generated, other.generated).converted() }
+        }
+
+    /**
+     * Whether the sum and the difference of this amount and [other] need no call.
+     *
+     * The library adds the minor units of two amounts in one currency, as the layer does, and refuses two currencies and a
+     * result out of range. Two amounts within half the range have no such result, so only larger ones and two currencies go
+     * to the library, which gives the error.
+     */
+    private fun isCounted(other: Money): Boolean = currency == other.currency && minorUnits in HALF_THE_RANGE && other.minorUnits in HALF_THE_RANGE
 
     /** Whether the amount is zero. */
     public val isZero: Boolean
@@ -95,5 +114,8 @@ public class Money(
     }
 }
 
+/** The minor units from -2⁶² to 2⁶² - 1, no two of which have a sum or a difference out of the range of a [Long]. */
+private val HALF_THE_RANGE = (Long.MIN_VALUE / 2)..(Long.MAX_VALUE / 2)
+
 /** The amount the generated code holds as [this]. */
-internal fun eranos.internal.Money.converted(): Money = Money(minorUnits, currency.converted())
+internal fun eranos.internal.Money.converted(): Money = Money(minorUnits, CurrencyCode.numbered(currency))

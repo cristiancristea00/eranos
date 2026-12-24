@@ -103,8 +103,8 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorCurrency(EranosError const *const error) {
-    return EranosCurrencyDetails_copy(EranosError_currency(error));
+[[nodiscard]] static inline EranosCurrency *eranosErrorCurrency(EranosError const *const error) {
+    return EranosCurrency_copy(EranosError_currency(error));
 }
 
 /// The category that has the name. Present for the failure ERANOS_FAILURE_EXPENSE_GROUP_DUPLICATE_CATEGORY_NAME. Writes it, if present; absent
@@ -133,8 +133,8 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorExpectedCurrency(EranosError const *const error) {
-    return EranosCurrencyDetails_copy(EranosError_expected_currency(error));
+[[nodiscard]] static inline EranosCurrency *eranosErrorExpectedCurrency(EranosError const *const error) {
+    return EranosCurrency_copy(EranosError_expected_currency(error));
 }
 
 /// How many characters the country's IBANs have. Present for the failure ERANOS_FAILURE_PAYMENT_ACCOUNT_INVALID_IBAN with the reason
@@ -186,8 +186,8 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorFoundCurrency(EranosError const *const error) {
-    return EranosCurrencyDetails_copy(EranosError_found_currency(error));
+[[nodiscard]] static inline EranosCurrency *eranosErrorFoundCurrency(EranosError const *const error) {
+    return EranosCurrency_copy(EranosError_found_currency(error));
 }
 
 /// How many characters the IBAN has. Present for the failure ERANOS_FAILURE_PAYMENT_ACCOUNT_INVALID_IBAN with the reason
@@ -206,9 +206,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorLeft(EranosError const *const error) {
-    return EranosCurrencyDetails_copy(EranosError_left(error));
-}
+[[nodiscard]] static inline EranosCurrency *eranosErrorLeft(EranosError const *const error) { return EranosCurrency_copy(EranosError_left(error)); }
 
 /// The line of the saved group where the text stops being one, from 1. Present for the kind ERANOS_ERROR_KIND_INVALID_JSON.
 ///
@@ -251,9 +249,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorRight(EranosError const *const error) {
-    return EranosCurrencyDetails_copy(EranosError_right(error));
-}
+[[nodiscard]] static inline EranosCurrency *eranosErrorRight(EranosError const *const error) { return EranosCurrency_copy(EranosError_right(error)); }
 
 /// What the percentages add up to, in basis points. Present for the failure ERANOS_FAILURE_EXPENSE_PERCENTAGES_DO_NOT_ADD_UP.
 ///

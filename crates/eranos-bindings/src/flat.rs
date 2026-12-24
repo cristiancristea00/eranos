@@ -3,9 +3,9 @@
 //! and what the failure holds, each in a field of its own.
 
 use crate::{
-    CalendarFailure, CategoryFailure, ContactFailure, CurrencyDetails, EranosError, ExpenseFailure,
+    CalendarFailure, CategoryFailure, ContactFailure, Currency, EranosError, ExpenseFailure,
     ExpenseGroupFailure, IbanReason, IdFailure, LanguageFailure, MemberFailure, MismatchedField,
-    Money, MoneyFailure, PaymentAccountFailure, SettlementFailure, TransferFailure,
+    Money, MoneyFailure, PaymentAccountFailure, SettlementFailure, Text, TransferFailure,
 };
 
 /// An [`EranosError`] as fields: its kind, the library's message, the
@@ -340,8 +340,6 @@ pub enum FailureKind {
     MismatchedRecordIbanCountryCode,
     /// [`MismatchedField::PhoneInternational`].
     MismatchedRecordPhoneInternational,
-    /// [`MismatchedField::CurrencyDetails`].
-    MismatchedRecordCurrencyDetails,
 }
 
 /// Why an IBAN was refused, without what [`IbanReason::WrongLength`] holds,
@@ -383,7 +381,7 @@ pub struct Payload {
     /// The currency: [`ExpenseGroupFailure::DuplicateExchangeRate`],
     /// [`ExpenseGroupFailure::MissingExchangeRate`],
     /// [`MoneyFailure::TooManyDecimals`].
-    pub currency: Option<CurrencyDetails>,
+    pub currency: Option<Currency>,
     /// The category that has the name, as its identifier:
     /// [`ExpenseGroupFailure::DuplicateCategoryName`].
     pub existing: Option<String>,
@@ -393,7 +391,7 @@ pub struct Payload {
     pub expected_amount: Option<Money>,
     /// The currency the entry must be in:
     /// [`ExpenseFailure::CurrencyMismatch`].
-    pub expected_currency: Option<CurrencyDetails>,
+    pub expected_currency: Option<Currency>,
     /// How many characters the country's IBANs have:
     /// [`IbanReason::WrongLength`].
     pub expected_length: Option<i64>,
@@ -401,16 +399,16 @@ pub struct Payload {
     /// [`ExpenseGroupFailure::UnknownExpense`].
     pub expense: Option<String>,
     /// The expenses that name the member: [`ExpenseGroupFailure::MemberInUse`].
-    pub expenses: Option<Vec<String>>,
+    pub expenses: Option<Vec<Text>>,
     /// The format the saved group names:
     /// [`ExpenseGroupFailure::UnsupportedFormat`].
     pub format: Option<i64>,
     /// The currency the part is in: [`ExpenseFailure::CurrencyMismatch`].
-    pub found_currency: Option<CurrencyDetails>,
+    pub found_currency: Option<Currency>,
     /// How many characters the IBAN has: [`IbanReason::WrongLength`].
     pub found_length: Option<i64>,
     /// The currency of the first amount: [`MoneyFailure::CurrencyMismatch`].
-    pub left: Option<CurrencyDetails>,
+    pub left: Option<Currency>,
     /// The line where the saved group stops being one, from 1:
     /// [`EranosError::InvalidJson`].
     pub line: Option<i64>,
@@ -423,7 +421,7 @@ pub struct Payload {
     pub reason: Option<IbanReasonKind>,
     /// The currency of the second amount:
     /// [`MoneyFailure::CurrencyMismatch`].
-    pub right: Option<CurrencyDetails>,
+    pub right: Option<Currency>,
     /// What the percentages add up to, in basis points:
     /// [`ExpenseFailure::PercentagesDoNotAddUp`].
     pub total_basis_points: Option<i64>,
@@ -431,7 +429,7 @@ pub struct Payload {
     /// [`ExpenseGroupFailure::UnknownTransfer`].
     pub transfer: Option<String>,
     /// The transfers that name the member: [`ExpenseGroupFailure::MemberInUse`].
-    pub transfers: Option<Vec<String>>,
+    pub transfers: Option<Vec<Text>>,
 }
 
 /// A module's failure as a [`FlatError`] holds it: the failure, and what it
@@ -498,8 +496,8 @@ fn expense(failure: &ExpenseFailure) -> FlatFailure {
         ExpenseFailure::CurrencyMismatch { expected, found } => FlatFailure {
             failure: FailureKind::ExpenseCurrencyMismatch,
             payload: Payload {
-                expected_currency: Some(expected.clone()),
-                found_currency: Some(found.clone()),
+                expected_currency: Some(*expected),
+                found_currency: Some(*found),
                 ..Payload::default()
             },
         },
@@ -521,8 +519,8 @@ fn expense(failure: &ExpenseFailure) -> FlatFailure {
         ExpenseFailure::AmountsDoNotAddUp { expected, actual } => FlatFailure {
             failure: FailureKind::ExpenseAmountsDoNotAddUp,
             payload: Payload {
-                actual: Some(actual.clone()),
-                expected_amount: Some(expected.clone()),
+                actual: Some(*actual),
+                expected_amount: Some(*expected),
                 ..Payload::default()
             },
         },
@@ -538,8 +536,8 @@ fn expense(failure: &ExpenseFailure) -> FlatFailure {
         ExpenseFailure::ItemsDoNotAddUp { expected, actual } => FlatFailure {
             failure: FailureKind::ExpenseItemsDoNotAddUp,
             payload: Payload {
-                actual: Some(actual.clone()),
-                expected_amount: Some(expected.clone()),
+                actual: Some(*actual),
+                expected_amount: Some(*expected),
                 ..Payload::default()
             },
         },
@@ -573,7 +571,7 @@ fn expense_group(failure: &ExpenseGroupFailure) -> FlatFailure {
         ExpenseGroupFailure::MissingExchangeRate { currency } => FlatFailure {
             failure: FailureKind::ExpenseGroupMissingExchangeRate,
             payload: Payload {
-                currency: Some(currency.clone()),
+                currency: Some(*currency),
                 ..Payload::default()
             },
         },
@@ -583,7 +581,7 @@ fn expense_group(failure: &ExpenseGroupFailure) -> FlatFailure {
         ExpenseGroupFailure::DuplicateExchangeRate { currency } => FlatFailure {
             failure: FailureKind::ExpenseGroupDuplicateExchangeRate,
             payload: Payload {
-                currency: Some(currency.clone()),
+                currency: Some(*currency),
                 ..Payload::default()
             },
         },
@@ -700,7 +698,6 @@ const fn mismatched_record(field: MismatchedField) -> FailureKind {
     match field {
         MismatchedField::IbanCountryCode => FailureKind::MismatchedRecordIbanCountryCode,
         MismatchedField::PhoneInternational => FailureKind::MismatchedRecordPhoneInternational,
-        MismatchedField::CurrencyDetails => FailureKind::MismatchedRecordCurrencyDetails,
     }
 }
 
@@ -719,15 +716,15 @@ fn money(failure: &MoneyFailure) -> FlatFailure {
             failure: FailureKind::MoneyTooManyDecimals,
             payload: Payload {
                 allowed: Some(*allowed),
-                currency: Some(currency.clone()),
+                currency: Some(*currency),
                 ..Payload::default()
             },
         },
         MoneyFailure::CurrencyMismatch { left, right } => FlatFailure {
             failure: FailureKind::MoneyCurrencyMismatch,
             payload: Payload {
-                left: Some(left.clone()),
-                right: Some(right.clone()),
+                left: Some(*left),
+                right: Some(*right),
                 ..Payload::default()
             },
         },

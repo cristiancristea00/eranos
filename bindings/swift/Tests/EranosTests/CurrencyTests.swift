@@ -1,40 +1,52 @@
-// The currency of an amount. The library gives a currency's details with every amount, as the
-// group currency, and in a failure, and takes them back with every amount: a layer that looked
-// a code up again would show another currency than the library's, and details the library does
-// not list would reach a group. The tests build values of the generated code, so every name of
-// the package is qualified.
+// The currency of an amount. An amount, the group currency, and a failure carry a currency as its
+// numeric code, which the layer looks up in the library's list: a table that gave another
+// currency for a code would show every amount in the wrong one. The tests build values of the
+// generated code, so every name of the package is qualified.
 
 @testable private import Eranos
 private import EranosGenerated
 private import Testing
 
-/// An amount that looked its currency up by its code, instead of keeping the details the
-/// library gave, would show or send another currency than the library's, or none for a code the
-/// lookup misses.
+/// An amount would come back in another currency than the one it crossed in, or a currency of the
+/// list would differ from the one its code gives.
 @Test
-private func anAmountKeepsTheDetailsOfItsCurrencyBothWays() {
-    let details: EranosGenerated.CurrencyDetails = .init(code: "XYZ", name: "Test", numericCode: 999, decimalPlaces: 4)
-    let generated: EranosGenerated.Money = .init(minorUnits: -12_345, currency: details)
-    let money: Eranos.Money = .init(generated)
+private func anAmountFindsItsCurrencyByTheNumericCode() throws {
+    for currency in Eranos.CurrencyCode.all {
+        let money: Eranos.Money = .init(minorUnits: -5, currency: currency)
 
-    #expect("XYZ" == money.currency.code)
-    #expect("Test" == money.currency.name)
-    #expect(999 == money.currency.numericCode)
-    #expect(4 == money.currency.decimalPlaces)
-    #expect("-1.2345 XYZ" == money.description)
-    #expect(generated == money.generated)
+        #expect(currency.numericCode == Int(money.generated.currency))
+        #expect(currency == Eranos.Money(money.generated).currency)
+        #expect(try currency == Eranos.CurrencyCode(code: currency.code))
+    }
+
+    let euro: Eranos.CurrencyCode = try .init(code: "EUR")
+
+    #expect("Euro" == euro.name)
+    #expect(978 == euro.numericCode)
+    #expect(2 == euro.decimalPlaces)
 }
 
-/// An amount in a currency whose details are not the library's for its code would reach the
-/// group as the library's currency, with other decimal places than the app showed; refused as an
-/// unknown currency, it would send the app to check a code the library lists.
+/// A sum the layer worked out where the library refuses it would wrap an amount around, and one it
+/// refused where the library gives it would lose an amount; the two agree on every pair of amounts
+/// at the ends of the range and around zero.
 @Test
-private func anAmountWhoseCurrencyIsNotTheLibrarysIsRefused() {
-    let details: EranosGenerated.CurrencyDetails = .init(code: "EUR", name: "Euro", numericCode: 978, decimalPlaces: 3)
-    let money: Eranos.Money = .init(minorUnits: 1_000, currency: .init(details))
+private func amountsAddAndSubtractAsTheLibraryDoesUpToTheEndsOfTheRange() throws {
+    let euro: Eranos.CurrencyCode = try .init(code: "EUR")
+    let ends: [Int64] = [.min, .min + 1, -2, -1, 0, 1, 2, .max - 1, .max]
 
-    #expect("1.000 EUR" == money.description)
-    #expect(throws: Eranos.EranosError.mismatchedRecord(.currencyDetails, detail: "the currency's details are not the library's for its code")) {
-        try money.adding(money)
+    for first in ends {
+        for second in ends {
+            let left: Eranos.Money = .init(minorUnits: first, currency: euro)
+            let right: Eranos.Money = .init(minorUnits: second, currency: euro)
+            let sum = Result { () throws(Eranos.EranosError) in
+                try converting { try EranosGenerated.moneyAdd(left: left.generated, right: right.generated) }
+            }
+            let difference = Result { () throws(Eranos.EranosError) in
+                try converting { try EranosGenerated.moneySubtract(left: left.generated, right: right.generated) }
+            }
+
+            #expect(sum.map(Eranos.Money.init) == Result { () throws(Eranos.EranosError) in try left.adding(right) })
+            #expect(difference.map(Eranos.Money.init) == Result { () throws(Eranos.EranosError) in try left.subtracting(right) })
+        }
     }
 }

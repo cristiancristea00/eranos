@@ -46,6 +46,7 @@ import {
     parseTransferId,
     transferId,
 } from '../src/index.js';
+import { calling } from '../src/converting.js';
 import * as internal from '../src/internal/eranos.js';
 import { Flat, initialised, refusedIdentifiers } from './flat.js';
 
@@ -98,18 +99,6 @@ function thrown(call: () => unknown): EranosError {
 /** Asserts that `call` throws an error equal to `refusal`: of its class, with its failure and its message. */
 function assertRefusedAs(call: () => unknown, refusal: EranosError): void {
     assert.deepEqual(thrown(call), refusal);
-}
-
-/** A currency of these details, built through the private constructor, which JavaScript, unlike TypeScript, lets a caller reach. */
-function forgedCurrency(code: string, name: string, numericCode: number, decimalPlaces: number): CurrencyCode {
-    const privateConstructor = CurrencyCode as unknown as new (
-        code: string,
-        name: string,
-        numericCode: number,
-        decimalPlaces: number,
-    ) => CurrencyCode;
-
-    return new privateConstructor(code, name, numericCode, decimalPlaces);
 }
 
 void describe('the currencies, amounts, ratios, quantities, dates, times, contact details, and identifiers', () => {
@@ -176,21 +165,59 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
     });
 
     /**
-     * An amount, a failure, or a group that looked its currency up by code, rather than keeping the details the library sent,
-     * could show other details than the library's, and one that made a new object per amount would break `===`.
+     * A sum the layer worked out where the library refuses it would leave the range of an amount, and one it refused where the
+     * library gives it would lose an amount; the two agree on every pair of amounts at the ends of the range and around zero,
+     * and on amounts in two currencies.
      */
-    void it('keeps the currency details the library sends, one object per code, without a lookup', () => {
-        // The library lists no currency of this code, so a layer that looked the code up could not show the amount.
-        const testing = internal.CurrencyDetails.create({ code: 'XTS', name: 'Code for testing', numericCode: 963, decimalPlaces: 3 });
-        const amount = Money.converted(internal.Money.create({ minorUnits: 1_234n, currency: testing }));
+    void it('adds and subtracts amounts as the library does, up to the ends of the range', () => {
+        const euro = CurrencyCode.of('EUR');
+        const ends = [-(2n ** 63n), 1n - 2n ** 63n, -2n, -1n, 0n, 1n, 2n, 2n ** 63n - 2n, 2n ** 63n - 1n];
+        const amounts = [...ends.map((minorUnits) => new Money(minorUnits, euro)), new Money(1n, CurrencyCode.of('BHD'))];
 
-        assert.equal(amount.currency.code, 'XTS');
-        assert.equal(amount.currency.name, 'Code for testing');
-        assert.equal(amount.currency.numericCode, 963);
-        assert.equal(amount.currency.decimalPlaces, 3);
-        assert.equal(amount.toString(), '1.234 XTS');
-        assert.equal(Money.converted(internal.Money.create({ minorUnits: 1n, currency: testing })).currency, amount.currency);
+        /** What `call` returns, or the error it throws. */
+        const outcome = (call: () => Money): unknown => {
+            try {
+                return call();
+            } catch (error: unknown) {
+                assert.ok(error instanceof MoneyError);
+
+                return error;
+            }
+        };
+        const answered = (call: () => internal.Money): unknown => outcome(() => Money.converted(calling(call)));
+
+        for (const left of amounts) {
+            for (const right of amounts) {
+                assert.deepEqual(
+                    outcome(() => left.plus(right)),
+                    answered(() => internal.moneyAdd(left.generated(), right.generated())),
+                );
+                assert.deepEqual(
+                    outcome(() => left.minus(right)),
+                    answered(() => internal.moneySubtract(left.generated(), right.generated())),
+                );
+            }
+        }
+    });
+
+    /**
+     * An amount, a failure, and a group carry a currency as its numeric code alone, so a table that gave another currency for
+     * a code would show each in the wrong one, and one that made a new object per amount would break `===`.
+     */
+    void it('finds the currency of a numeric code, one object per currency', () => {
+        for (const currency of CurrencyCode.all()) {
+            const generated = new Money(-5n, currency).generated();
+
+            assert.equal(generated.currency, currency.numericCode);
+            assert.equal(Money.converted(generated).currency, currency);
+            assert.equal(CurrencyCode.of(currency.code), currency);
+        }
+
+        assert.equal(CurrencyCode.of('EUR').name, 'Euro');
+        assert.equal(CurrencyCode.of('EUR').numericCode, 978);
         assertRefused(() => CurrencyCode.of('XTS'), MoneyError, { kind: 'unknownCurrency' });
+        // XTS, the code for testing, has the number 963 and no minor unit, so the library does not list it.
+        assert.throws(() => CurrencyCode.converted(963), TypeError);
 
         const euro = CurrencyCode.of('EUR');
         const lei = CurrencyCode.of('RON');
@@ -205,34 +232,6 @@ void describe('the currencies, amounts, ratios, quantities, dates, times, contac
                 euro === error.failure.left &&
                 lei === error.failure.right,
         );
-    });
-
-    /**
-     * An amount whose currency holds other details than the library's for its code, which JavaScript can build through the
-     * private constructor, would put a currency the library does not list into a group if it crossed unchecked; refused as
-     * an unknown currency, it would send the app to check a code the library lists.
-     */
-    void it("refuses an amount whose currency details are not the library's, and still prints it", () => {
-        const forged = forgedCurrency('EUR', 'Euro', 978, 3);
-        const euro = CurrencyCode.of('EUR');
-
-        assert.equal(new Money(1_234n, forged).toString(), '1.234 EUR');
-        assertMismatched(
-            () => new Money(1n, forged).plus(new Money(1n, euro)),
-            MismatchedField.CURRENCY_DETAILS,
-            "the currency's details are not the library's for its code",
-        );
-
-        const flat = new Flat();
-        const repayment = flat.group.transferSync(flat.repayment);
-
-        assert.ok(undefined !== repayment);
-        assertMismatched(
-            () => flat.group.replaceTransferSync({ ...repayment, cost: { kind: 'local', amount: new Money(1_000n, forged) } }),
-            MismatchedField.CURRENCY_DETAILS,
-        );
-        assert.deepEqual(flat.group.transferSync(flat.repayment), repayment);
-        assertMismatched(() => new Money(1n, euro).minus(new Money(1n, forgedCurrency('eur', 'Euro', 978, 2))), MismatchedField.CURRENCY_DETAILS);
     });
 
     /** A rate, a percentage, or a number of parts read or written another way than the library's would divide an expense another way. */

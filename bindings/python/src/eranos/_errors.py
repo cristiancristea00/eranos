@@ -889,13 +889,6 @@ class MismatchedField(enum.Enum):
     PhoneInternational = enum.auto()
     """The international form of a phone number, which the library writes from its E.164 form."""
 
-    CurrencyDetails = enum.auto()
-    """
-    The name, numeric code, or decimal places of a currency, which the library holds for its code.
-
-    A code in lower case names no currency the library lists either.
-    """
-
 
 @final
 class MismatchedRecordError(EranosError):
@@ -1077,7 +1070,6 @@ _LANGUAGE_FAILURES: Final[Mapping[generated.LanguageFailure, LanguageFailure]] =
 _MISMATCHED_FIELDS: Final[Mapping[generated.MismatchedField, MismatchedField]] = {
     generated.MismatchedField.IBAN_COUNTRY_CODE: MismatchedField.IbanCountryCode,
     generated.MismatchedField.PHONE_INTERNATIONAL: MismatchedField.PhoneInternational,
-    generated.MismatchedField.CURRENCY_DETAILS: MismatchedField.CurrencyDetails,
 }
 
 _ERRORS: Final[Mapping[type[object], Callable[[Any], BaseException]]] = {

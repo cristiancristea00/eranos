@@ -158,8 +158,6 @@ static constexpr EranosFailure ERANOS_FAILURE_LANGUAGE_INVALID_LANGUAGE = Eranos
 static constexpr EranosFailure ERANOS_FAILURE_MISMATCHED_RECORD_IBAN_COUNTRY_CODE = EranosFailure_MismatchedRecordIbanCountryCode;
 /// A phone number record whose international form is not the one the library writes from its E.164 form.
 static constexpr EranosFailure ERANOS_FAILURE_MISMATCHED_RECORD_PHONE_INTERNATIONAL = EranosFailure_MismatchedRecordPhoneInternational;
-/// Currency details other than the library's for their code, a code in lower case included.
-static constexpr EranosFailure ERANOS_FAILURE_MISMATCHED_RECORD_CURRENCY_DETAILS = EranosFailure_MismatchedRecordCurrencyDetails;
 
 /// The module of the library that refused a call, or the core's own case. The values of EranosErrorKind, by the names of the C layer.
 typedef enum EranosErrorKind EranosErrorKind;

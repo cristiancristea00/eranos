@@ -112,13 +112,13 @@ fn every_call_through_the_handle_does_what_the_group_handle_does() {
     ));
 
     writer.set_name("Home").unwrap();
-    assert_eq!(writer.name(), Ok("Home".to_owned()));
+    assert_eq!(writer.name(), Ok("Home".into()));
     writer.archive_member(&flat.bob).unwrap();
     assert_eq!(writer.is_archived(&flat.bob), Ok(Some(true)));
     writer.set_note(Some("Bills")).unwrap();
-    assert_eq!(writer.note(), Ok(Some("Bills".to_owned())));
+    assert_eq!(writer.note(), Ok(Some("Bills".into())));
     writer.set_language(Some("ro")).unwrap();
-    assert_eq!(writer.language(), Ok(Some("ro".to_owned())));
+    assert_eq!(writer.language(), Ok(Some("ro".into())));
     assert!(matches!(
         writer.remove_member(&flat.ana),
         Err(EranosError::ExpenseGroup {
@@ -131,8 +131,8 @@ fn every_call_through_the_handle_does_what_the_group_handle_does() {
 
     assert_eq!(handle.name(), "Home");
     assert_eq!(handle.is_archived(&flat.bob), Ok(Some(true)));
-    assert_eq!(handle.note(), Some("Bills".to_owned()));
-    assert_eq!(handle.language(), Some("ro".to_owned()));
+    assert_eq!(handle.note(), Some("Bills".into()));
+    assert_eq!(handle.language(), Some("ro".into()));
 }
 
 /// A released handle that still ran would read or change a group that other
@@ -184,14 +184,14 @@ fn every_other_call_waits_for_an_open_handle() {
         let writer = handle.write().unwrap();
         let mut reading = pin!(handle.name_async(None));
         assert!(reading.as_mut().poll(&mut context).is_pending());
-        let mut renaming = pin!(handle.set_name_async("Home".to_owned(), None));
+        let mut renaming = pin!(handle.set_name_async("Home".into(), None));
         assert!(renaming.as_mut().poll(&mut context).is_pending());
         writer.set_name("House").unwrap();
         // Released but not yet dropped, the handle holds the lock no more.
         writer.release();
         assert_eq!(
             reading.as_mut().poll(&mut context),
-            Poll::Ready(Ok("House".to_owned()))
+            Poll::Ready(Ok("House".into()))
         );
         assert_eq!(renaming.as_mut().poll(&mut context), Poll::Ready(Ok(())));
         assert_eq!(writer.name(), Err(EranosError::released()));

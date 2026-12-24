@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,8 +25,9 @@ namespace eranos {
 
 namespace detail {
 
-[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrencyDetails const &details) noexcept;
-[[nodiscard]] inline std::unique_ptr<EranosCurrencyDetails> toDetail(CurrencyCode const &value) noexcept;
+[[nodiscard]] inline std::vector<std::optional<CurrencyCode>> currenciesByNumber() noexcept;
+[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrency const &value) noexcept;
+[[nodiscard]] inline std::unique_ptr<EranosCurrency> toDetail(CurrencyCode const &value) noexcept;
 
 } // namespace detail
 
@@ -83,7 +85,7 @@ class CurrencyCode final {
     }
 
   private:
-    friend CurrencyCode detail::fromDetail(detail::EranosCurrencyDetails const &details) noexcept;
+    friend std::vector<std::optional<CurrencyCode>> detail::currenciesByNumber() noexcept;
 
     /// What the library knows of the currency.
     struct Fields final {
@@ -100,12 +102,12 @@ class CurrencyCode final {
 };
 
 inline std::expected<CurrencyCode, Error> CurrencyCode::of(std::string_view const code) noexcept {
-    return detail::expectedOf(detail::EranosCurrencyDetails::of(code)).transform([](auto const &details) noexcept {
-        return detail::fromDetail(*details);
+    return detail::expectedOf(detail::EranosCurrency::of(code)).transform([](auto const &currency) noexcept {
+        return detail::fromDetail(*currency);
     });
 }
 
-inline std::vector<CurrencyCode> CurrencyCode::all() noexcept { return detail::recordsOf<CurrencyCode>(*detail::EranosCurrencyDetailsList::all()); }
+inline std::vector<CurrencyCode> CurrencyCode::all() noexcept { return detail::recordsOf<CurrencyCode>(*detail::EranosCurrencyList::all()); }
 
 } // namespace eranos
 

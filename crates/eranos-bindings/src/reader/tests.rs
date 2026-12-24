@@ -174,9 +174,9 @@ fn a_change_waits_for_every_open_handle() {
 
     {
         let reader = handle.read().unwrap();
-        let mut renaming = pin!(handle.set_name_async("Home".to_owned(), None));
+        let mut renaming = pin!(handle.set_name_async("Home".into(), None));
         assert!(renaming.as_mut().poll(&mut context).is_pending());
-        assert_eq!(reader.name(), Ok("Flat".to_owned()));
+        assert_eq!(reader.name(), Ok("Flat".into()));
         // Released but not yet dropped, the handle holds the lock no more.
         reader.release();
         assert_eq!(renaming.as_mut().poll(&mut context), Poll::Ready(Ok(())));
@@ -195,5 +195,5 @@ fn a_change_waits_for_every_open_handle() {
             ..
         }))
     ));
-    assert_eq!(handle.name(), "Home".to_owned());
+    assert_eq!(handle.name(), "Home");
 }

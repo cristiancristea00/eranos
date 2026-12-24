@@ -13,16 +13,15 @@ private struct Conversion {
     fileprivate let generated: EranosGenerated.EranosError
 }
 
-/// The currency `code` with a name, a numeric code, and decimal places of its own, as the
-/// generated code holds it: the library lists no such currency, so a conversion that looked the
-/// code up would change them.
-private func generatedCurrency(_ code: String) -> EranosGenerated.CurrencyDetails {
-    .init(code: code, name: "Test \(code)", numericCode: 999, decimalPlaces: 4)
+/// The currency of `code`, which the library lists.
+private func currency(_ code: String) -> Eranos.CurrencyCode {
+    // A code the library does not list ends the tests, as a wrong expectation would fail them.
+    Eranos.CurrencyCode.all.first { code == $0.code }!
 }
 
-/// The currency `generatedCurrency(code)`.
-private func currency(_ code: String) -> Eranos.CurrencyCode {
-    .init(generatedCurrency(code))
+/// The numeric code as which the generated code holds `currency(code)`.
+private func generatedCurrency(_ code: String) -> Int32 {
+    .init(currency(code).numericCode)
 }
 
 /// `minorUnits` minor units of the currency "EUR", as the generated code holds them.
@@ -323,10 +322,6 @@ private let conversions: [Conversion] = [
         generated: .MismatchedRecord(field: .phoneInternational, detail: "detail")
     ),
     .init(
-        expected: .mismatchedRecord(.currencyDetails, detail: "detail"),
-        generated: .MismatchedRecord(field: .currencyDetails, detail: "detail")
-    ),
-    .init(
         expected: .invalidJSON(line: 1, column: 2, detail: "detail"),
         generated: .InvalidJson(line: 1, column: 2, detail: "detail")
     ),
@@ -340,12 +335,11 @@ private let conversions: [Conversion] = [
     )
 ]
 
-/// A conversion that reached another case or failure, dropped what the failure holds, looked a
-/// currency up again by its code, or lost the message would show an app another failure than
-/// the library's.
+/// A conversion that reached another case or failure, dropped what the failure holds, or lost the
+/// message would show an app another failure than the library's.
 @Test
 private func everyFailureOfTheGeneratedCodeConvertsToItsCase() {
-    #expect(74 == conversions.count)
+    #expect(73 == conversions.count)
 
     for conversion in conversions {
         let error: Eranos.EranosError = .init(conversion.generated)

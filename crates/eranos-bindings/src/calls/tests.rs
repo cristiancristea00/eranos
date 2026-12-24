@@ -10,7 +10,7 @@ use crate::calls;
 use crate::expense::{Expense, ExpenseSplit, Split};
 use crate::ledger::{ExpenseShares, Summary};
 use crate::member::{Category, Member};
-use crate::money::{Cost, CurrencyDetails, CurrencyRate, Money};
+use crate::money::{Cost, Currency, CurrencyRate, Money};
 use crate::settlement::{SettlementPlan, SettlementStrategy};
 use crate::transfer::Transfer;
 use crate::{
@@ -33,14 +33,14 @@ struct Flat {
 fn euros(minor_units: i64) -> Money {
     Money {
         minor_units,
-        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+        currency: Currency::from(CurrencyCode::EUR),
     }
 }
 
 fn new_member(first_name: &str) -> Member {
     Member {
-        id: identifier_generate(),
-        first_name: first_name.to_owned(),
+        id: identifier_generate().into(),
+        first_name: first_name.into(),
         last_name: None,
         email: None,
         phone: None,
@@ -50,25 +50,25 @@ fn new_member(first_name: &str) -> Member {
 
 fn new_category(name: &str) -> Category {
     Category {
-        id: identifier_generate(),
-        name: name.to_owned(),
+        id: identifier_generate().into(),
+        name: name.into(),
     }
 }
 
 /// An expense of 30.00 EUR that `payer` paid and `members` share equally.
 fn new_expense(name: &str, payer: &str, members: &[&str]) -> Expense {
     Expense {
-        id: identifier_generate(),
-        name: name.to_owned(),
+        id: identifier_generate().into(),
+        name: name.into(),
         cost: Cost::Local {
             amount: euros(3_000),
         },
         payers: Split::Equal {
-            members: vec![payer.to_owned()],
+            members: vec![payer.into()],
         },
         split: ExpenseSplit::Whole {
             split: Split::Equal {
-                members: members.iter().map(|&member| member.to_owned()).collect(),
+                members: members.iter().map(|&member| member.into()).collect(),
             },
         },
         date: CalendarDate {
@@ -85,9 +85,9 @@ fn new_expense(name: &str, payer: &str, members: &[&str]) -> Expense {
 
 fn new_transfer(sender: &str, receiver: &str, minor_units: i64) -> Transfer {
     Transfer {
-        id: identifier_generate(),
-        sender: sender.to_owned(),
-        receiver: receiver.to_owned(),
+        id: identifier_generate().into(),
+        sender: sender.into(),
+        receiver: receiver.into(),
         cost: Cost::Local {
             amount: euros(minor_units),
         },
@@ -109,7 +109,7 @@ fn flat() -> Flat {
     let bob = calls::add_member(&mut group, &new_member("Bob")).unwrap();
     let food = calls::add_category(&mut group, &new_category("Food")).unwrap();
     let dinner = Expense {
-        category: food.clone(),
+        category: food.clone().into(),
         ..new_expense("Dinner", &ana, &[&ana, &bob])
     };
     let dinner = calls::add_expense(&mut group, &dinner).unwrap();
@@ -136,8 +136,8 @@ fn every_read_converts_what_the_group_holds() {
     assert_eq!(
         categories[1],
         Category {
-            id: flat.food.clone(),
-            name: "Food".to_owned(),
+            id: flat.food.clone().into(),
+            name: "Food".into(),
         }
     );
     assert_eq!(
@@ -147,7 +147,7 @@ fn every_read_converts_what_the_group_holds() {
     assert_eq!(calls::currency(group), euros(0).currency);
     let expenses = calls::expenses(group);
     assert_eq!(expenses.len(), 1);
-    assert_eq!(expenses[0].id, flat.dinner);
+    assert_eq!(expenses[0].id, flat.dinner.as_str());
     assert_eq!(
         calls::expense(group, &flat.dinner),
         Ok(Some(expenses[0].clone()))
@@ -168,9 +168,9 @@ fn every_read_converts_what_the_group_holds() {
     assert_eq!(
         members
             .iter()
-            .map(|member| member.id.clone())
+            .map(|member| member.id.as_str())
             .collect::<Vec<_>>(),
-        [flat.ana.clone(), flat.bob.clone()]
+        [flat.ana.as_str(), flat.bob.as_str()]
     );
     assert_eq!(
         calls::member(group, &flat.ana),
@@ -248,11 +248,11 @@ fn assert_every_call_refuses_text_that_is_not_an_identifier(calls: &[CallWithTex
             failure: IdFailure::TooLong,
         },
         RefusedText {
-            text: "a\tb".to_owned(),
+            text: "a\tb".into(),
             failure: IdFailure::ControlCharacter,
         },
         RefusedText {
-            text: " ana".to_owned(),
+            text: " ana".into(),
             failure: IdFailure::SurroundingWhitespace,
         },
     ];
@@ -297,7 +297,7 @@ fn every_call_by_identifier_refuses_text_that_is_not_one() {
 /// A category named Travel with the identifier `id`.
 fn category_with_id(id: &str) -> Category {
     Category {
-        id: id.to_owned(),
+        id: id.into(),
         ..new_category("Travel")
     }
 }
@@ -307,7 +307,7 @@ fn category_with_id(id: &str) -> Category {
 fn expense_with_id(id: &str) -> Expense {
     let member = identifier_generate();
     Expense {
-        id: id.to_owned(),
+        id: id.into(),
         ..new_expense("Lunch", &member, &[&member])
     }
 }
@@ -315,7 +315,7 @@ fn expense_with_id(id: &str) -> Expense {
 /// A member named Carol with the identifier `id`.
 fn member_with_id(id: &str) -> Member {
     Member {
-        id: id.to_owned(),
+        id: id.into(),
         ..new_member("Carol")
     }
 }
@@ -324,7 +324,7 @@ fn member_with_id(id: &str) -> Member {
 /// not hold.
 fn transfer_with_id(id: &str) -> Transfer {
     Transfer {
-        id: id.to_owned(),
+        id: id.into(),
         ..new_transfer(&identifier_generate(), &identifier_generate(), 500)
     }
 }
@@ -354,14 +354,14 @@ fn categories_change_through_the_records() {
     let group = &mut flat.group;
     let travel = calls::add_category(group, &new_category("Travel")).unwrap();
     let renamed = Category {
-        id: travel.clone(),
-        name: "Trips".to_owned(),
+        id: travel.clone().into(),
+        name: "Trips".into(),
     };
     assert_eq!(
         calls::replace_category(group, &renamed),
         Ok(Category {
-            id: travel.clone(),
-            name: "Travel".to_owned(),
+            id: travel.clone().into(),
+            name: "Travel".into(),
         })
     );
     assert_eq!(calls::category(group, &travel), Ok(Some(renamed.clone())));
@@ -372,32 +372,32 @@ fn categories_change_through_the_records() {
         calls::replace_category(
             group,
             &Category {
-                id: CategoryId::new("category-9").unwrap().to_string(),
-                name: "Trips".to_owned(),
+                id: CategoryId::new("category-9").unwrap().to_string().into(),
+                name: "Trips".into(),
             },
         )
         .unwrap_err(),
         calls::replace_category(
             group,
             &Category {
-                id: travel.clone(),
-                name: " ".to_owned(),
+                id: travel.clone().into(),
+                name: " ".into(),
             },
         )
         .unwrap_err(),
         calls::replace_category(
             group,
             &Category {
-                id: travel.clone(),
-                name: "food".to_owned(),
+                id: travel.clone().into(),
+                name: "food".into(),
             },
         )
         .unwrap_err(),
         calls::replace_category(
             group,
             &Category {
-                id: CategoryId::UNCATEGORISED.to_string(),
-                name: "Other".to_owned(),
+                id: CategoryId::UNCATEGORISED.to_string().into(),
+                name: "Other".into(),
             },
         )
         .unwrap_err(),
@@ -454,14 +454,14 @@ fn expenses_change_through_the_records() {
     let group = &mut flat.group;
     let lunch = calls::add_expense(group, &new_expense("Lunch", bob, &[ana, bob])).unwrap();
     let replacement = Expense {
-        id: lunch.clone(),
+        id: lunch.clone().into(),
         ..new_expense("Late lunch", ana, &[ana, bob])
     };
     let replaced = calls::replace_expense(group, &replacement).unwrap();
     assert_eq!(
         replaced,
         Expense {
-            id: lunch.clone(),
+            id: lunch.clone().into(),
             ..new_expense("Lunch", bob, &[ana, bob])
         }
     );
@@ -474,7 +474,7 @@ fn expenses_change_through_the_records() {
         calls::replace_expense(
             group,
             &Expense {
-                id: ExpenseId::new("expense-9").unwrap().to_string(),
+                id: ExpenseId::new("expense-9").unwrap().to_string().into(),
                 ..replacement.clone()
             },
         )
@@ -482,7 +482,7 @@ fn expenses_change_through_the_records() {
         calls::replace_expense(
             group,
             &Expense {
-                name: " ".to_owned(),
+                name: " ".into(),
                 ..replacement.clone()
             },
         )
@@ -490,7 +490,7 @@ fn expenses_change_through_the_records() {
         calls::replace_expense(
             group,
             &Expense {
-                id: lunch.clone(),
+                id: lunch.clone().into(),
                 ..new_expense("Lunch", &nobody, &[ana])
             },
         )
@@ -543,14 +543,14 @@ fn members_change_through_the_records() {
     let group = &mut flat.group;
     let carol = calls::add_member(group, &new_member("Carol")).unwrap();
     let renamed = Member {
-        id: carol.clone(),
-        last_name: Some("Ionescu".to_owned()),
+        id: carol.clone().into(),
+        last_name: Some("Ionescu".into()),
         ..new_member("Carol")
     };
     assert_eq!(
         calls::replace_member(group, &renamed),
         Ok(Member {
-            id: carol.clone(),
+            id: carol.clone().into(),
             ..new_member("Carol")
         })
     );
@@ -562,7 +562,7 @@ fn members_change_through_the_records() {
 
     let nobody = MemberId::new("member-9").unwrap().to_string();
     let unknown = Member {
-        id: nobody.clone(),
+        id: nobody.clone().into(),
         ..new_member("Dan")
     };
     let refusals = [
@@ -572,7 +572,7 @@ fn members_change_through_the_records() {
         calls::replace_member(
             group,
             &Member {
-                first_name: " ".to_owned(),
+                first_name: " ".into(),
                 ..renamed.clone()
             },
         )
@@ -635,13 +635,13 @@ fn transfers_change_through_the_records() {
     let group = &mut flat.group;
     let payment = calls::add_transfer(group, &new_transfer(ana, bob, 500)).unwrap();
     let replacement = Transfer {
-        id: payment.clone(),
+        id: payment.clone().into(),
         ..new_transfer(ana, bob, 700)
     };
     assert_eq!(
         calls::replace_transfer(group, &replacement),
         Ok(Transfer {
-            id: payment.clone(),
+            id: payment.clone().into(),
             ..new_transfer(ana, bob, 500)
         })
     );
@@ -657,7 +657,7 @@ fn transfers_change_through_the_records() {
         calls::replace_transfer(
             group,
             &Transfer {
-                id: TransferId::new("transfer-9").unwrap().to_string(),
+                id: TransferId::new("transfer-9").unwrap().to_string().into(),
                 ..replacement.clone()
             },
         )
@@ -665,7 +665,7 @@ fn transfers_change_through_the_records() {
         calls::replace_transfer(
             group,
             &Transfer {
-                receiver: ana.to_owned(),
+                receiver: ana.into(),
                 ..replacement.clone()
             },
         )
@@ -673,7 +673,7 @@ fn transfers_change_through_the_records() {
         calls::replace_transfer(
             group,
             &Transfer {
-                receiver: nobody.clone(),
+                receiver: nobody.clone().into(),
                 ..replacement.clone()
             },
         )
@@ -772,19 +772,19 @@ fn the_currency_changes_at_the_given_rates() {
         cost: Cost::Converted {
             amount: Money {
                 minor_units: 5_000,
-                currency: CurrencyDetails::from_library(CurrencyCode::RON),
+                currency: Currency::from(CurrencyCode::RON),
             },
-            rate: "0.2".to_owned(),
+            rate: "0.2".into(),
         },
         payers: Split::Equal {
-            members: vec![ana.to_owned()],
+            members: vec![ana.into()],
         },
         ..new_expense("Taxi", ana, &[ana, bob])
     };
     calls::add_expense(group, &taxi).unwrap();
     let rate = |currency: &str, rate: &str| CurrencyRate {
-        currency: currency.to_owned(),
-        rate: rate.to_owned(),
+        currency: currency.into(),
+        rate: rate.into(),
     };
 
     let before = group.clone();
@@ -821,15 +821,12 @@ fn the_currency_changes_at_the_given_rates() {
     assert_eq!(*group, before);
 
     calls::change_currency(group, "RON", &[rate("EUR", "5")]).unwrap();
-    assert_eq!(
-        calls::currency(group),
-        CurrencyDetails::from_library(CurrencyCode::RON)
-    );
+    assert_eq!(calls::currency(group), Currency::from(CurrencyCode::RON));
     assert_eq!(
         calls::summary(group).total_spent,
         Money {
             minor_units: 20_000,
-            currency: CurrencyDetails::from_library(CurrencyCode::RON),
+            currency: Currency::from(CurrencyCode::RON),
         }
     );
 }

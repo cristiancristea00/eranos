@@ -2,8 +2,8 @@
 //! comes from the library through them.
 
 use eranos_bindings::{
-    Balance, CalendarDate, CurrencyDetails, EranosError, Expense, ExpenseItem, ExpenseSplit, Iban,
-    Money, PhoneNumber, TimeOfDay, TipRule,
+    Balance, CalendarDate, Currency, CurrencyDetails, EranosError, Expense, ExpenseItem,
+    ExpenseSplit, Iban, Money, PhoneNumber, Text, TimeOfDay, TipRule,
 };
 
 /// A new identifier, which any entry or group can take.
@@ -35,7 +35,7 @@ pub(crate) fn identifier_parse(text: &str) -> Result<String, EranosError> {
 /// the nil UUID, `00000000-0000-0000-0000-000000000000`.
 #[must_use]
 #[uniffi::export]
-pub(crate) fn category_id_uncategorised() -> String {
+pub(crate) fn category_id_uncategorised() -> Text {
     eranos_bindings::category_id_uncategorised()
 }
 
@@ -71,9 +71,7 @@ pub(crate) fn money_from_f64(value: f64, code: &str) -> Result<Money, EranosErro
 
 /// The amount as the library writes it: "12.50 EUR".
 ///
-/// It writes the minor units with the decimal places the record's currency
-/// details give, then the code, as the library's text form of an amount
-/// does, so it cannot fail.
+/// Every amount that crosses is one of the library's, so it cannot fail.
 #[must_use]
 #[uniffi::export]
 pub(crate) fn money_format(money: &Money) -> String {
@@ -84,11 +82,7 @@ pub(crate) fn money_format(money: &Money) -> String {
 ///
 /// # Errors
 ///
-/// `MoneyFailure::UnknownCurrency` for an amount in a currency the library
-/// does not list, `EranosError::MismatchedRecord` for one whose currency
-/// details are not the library's for its code,
-/// `MoneyFailure::CurrencyMismatch`,
-/// and `MoneyFailure::Overflow`.
+/// `MoneyFailure::CurrencyMismatch` and `MoneyFailure::Overflow`.
 #[uniffi::export]
 pub(crate) fn money_add(left: &Money, right: &Money) -> Result<Money, EranosError> {
     eranos_bindings::money_add(left, right)
@@ -138,9 +132,7 @@ pub(crate) fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> 
 ///
 /// `MoneyFailure::InvalidExchangeRate`,
 /// `MoneyFailure::UnknownCurrency` for a code the library does not list,
-/// `EranosError::MismatchedRecord` for an amount whose currency details are
-/// not the library's for its code, and
-/// `MoneyFailure::Overflow`.
+/// and `MoneyFailure::Overflow`.
 #[uniffi::export]
 pub(crate) fn exchange_rate_convert(
     rate: &str,
@@ -395,17 +387,20 @@ pub(crate) fn balance_format(balance: &Balance) -> String {
     eranos_bindings::balance_format(balance)
 }
 
-/// What ISO 4217 says of the currency `code`.
+/// The currency with the ISO 4217 code `code`, in either case, as its
+/// numeric code: 978 for the euro.
 ///
 /// # Errors
 ///
 /// `MoneyFailure::UnknownCurrency`.
 #[uniffi::export]
-pub(crate) fn currency_details(code: &str) -> Result<CurrencyDetails, EranosError> {
-    eranos_bindings::currency_details(code)
+pub(crate) fn currency_parse(code: &str) -> Result<Currency, EranosError> {
+    eranos_bindings::currency_parse(code)
 }
 
-/// Every currency with minor units, by code.
+/// What ISO 4217 says of every currency with minor units, by code: the
+/// table in which a layer finds the currency of a numeric code, as which
+/// every amount carries its currency.
 #[must_use]
 #[uniffi::export]
 pub(crate) fn currencies() -> Vec<CurrencyDetails> {
@@ -468,10 +463,8 @@ pub(crate) fn tip_rule_none() -> TipRule {
 ///
 /// # Errors
 ///
-/// The errors of the cost's and the tip's conversions, among them
-/// `EranosError::MismatchedRecord` for an amount whose currency details are
-/// not the library's for its code, and those of the library's
-/// `TipRule::amount_on`.
+/// The errors of the cost's and the tip's conversions, and those of the
+/// library's `TipRule::amount_on`.
 #[uniffi::export]
 pub(crate) fn expense_tip_amount(expense: &Expense) -> Result<Money, EranosError> {
     eranos_bindings::expense_tip_amount(expense)
@@ -529,8 +522,7 @@ pub(crate) fn expense_item_discount_amount(item: &ExpenseItem) -> Result<Money, 
 /// # Errors
 ///
 /// The errors of the item's conversion, among them
-/// `EranosError::MismatchedRecord` for an amount whose currency details are
-/// not the library's for its code, `MoneyFailure::InvalidQuantity` for a
+/// `MoneyFailure::InvalidQuantity` for a
 /// quantity that is not positive, and `MoneyFailure::InvalidPercentage` for
 /// a percentage discount below zero, and those of the library's checks of an
 /// item, among them `ExpenseFailure::NegativeDiscount`,
@@ -549,11 +541,9 @@ pub(crate) fn expense_item_line_total(item: &ExpenseItem) -> Result<Money, Erano
 ///
 /// # Errors
 ///
-/// The errors of the splits' and items' conversions, among them
-/// `EranosError::MismatchedRecord` for an amount whose currency details are
-/// not the library's for its code.
+/// The errors of the splits' and items' conversions.
 #[uniffi::export]
-pub(crate) fn expense_members(expense: &Expense) -> Result<Vec<String>, EranosError> {
+pub(crate) fn expense_members(expense: &Expense) -> Result<Vec<Text>, EranosError> {
     eranos_bindings::expense_members(expense)
 }
 
@@ -564,6 +554,6 @@ pub(crate) fn expense_members(expense: &Expense) -> Result<Vec<String>, EranosEr
 ///
 /// As for `expense_members`.
 #[uniffi::export]
-pub(crate) fn expense_split_participants(split: &ExpenseSplit) -> Result<Vec<String>, EranosError> {
+pub(crate) fn expense_split_participants(split: &ExpenseSplit) -> Result<Vec<Text>, EranosError> {
     eranos_bindings::expense_split_participants(split)
 }

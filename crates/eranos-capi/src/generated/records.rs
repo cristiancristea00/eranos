@@ -21,16 +21,14 @@ pub mod ffi {
     /// Where a member stands with the group.
     #[diplomat::opaque]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosBalance(pub(crate) eranos_bindings::Balance);
 
     impl EranosBalance {
         /// The member owes the others `amount`.
         #[must_use]
         pub fn create_owes(amount: &EranosMoney) -> Box<Self> {
-            Box::new(Self(eranos_bindings::Balance::Owes {
-                amount: amount.0.clone(),
-            }))
+            Box::new(Self(eranos_bindings::Balance::Owes { amount: amount.0 }))
         }
 
         /// The member owes nothing and is owed nothing.
@@ -43,14 +41,14 @@ pub mod ffi {
         #[must_use]
         pub fn create_gets_back(amount: &EranosMoney) -> Box<Self> {
             Box::new(Self(eranos_bindings::Balance::GetsBack {
-                amount: amount.0.clone(),
+                amount: amount.0,
             }))
         }
 
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// Which kind of `EranosBalance` it is.
@@ -109,8 +107,8 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn create(id: &DiplomatStr, name: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Category {
-                id: crate::text(id)?.to_owned(),
-                name: crate::text(name)?.to_owned(),
+                id: crate::text(id)?.into(),
+                name: crate::text(name)?.into(),
             })))
         }
 
@@ -131,7 +129,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(id)?.clone_into(&mut self.0.id);
+            self.0.id = crate::text(id)?.into();
             Ok(())
         }
 
@@ -146,7 +144,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(name)?.clone_into(&mut self.0.name);
+            self.0.name = crate::text(name)?.into();
             Ok(())
         }
     }
@@ -246,9 +244,7 @@ pub mod ffi {
         /// An amount in the group currency.
         #[must_use]
         pub fn create_local(amount: &EranosMoney) -> Box<Self> {
-            Box::new(Self(eranos_bindings::Cost::Local {
-                amount: amount.0.clone(),
-            }))
+            Box::new(Self(eranos_bindings::Cost::Local { amount: amount.0 }))
         }
 
         /// An amount in another currency than the group's, converted at `rate`.
@@ -261,8 +257,8 @@ pub mod ffi {
             rate: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Cost::Converted {
-                amount: amount.0.clone(),
-                rate: crate::text(rate)?.to_owned(),
+                amount: amount.0,
+                rate: crate::text(rate)?.into(),
             })))
         }
 
@@ -313,87 +309,6 @@ pub mod ffi {
         Converted,
     }
 
-    /// What ISO 4217 says of a currency.
-    #[diplomat::opaque]
-    #[diplomat::transparent_convert]
-    #[derive(Debug)]
-    pub struct EranosCurrencyDetails(pub(crate) eranos_bindings::CurrencyDetails);
-
-    impl EranosCurrencyDetails {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
-        #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
-        }
-
-        /// The three-letter code: "EUR".
-        pub fn code(&self, write: &mut DiplomatWrite) {
-            crate::write_text(write, &self.0.code);
-        }
-
-        /// The English name: "Euro".
-        pub fn name(&self, write: &mut DiplomatWrite) {
-            crate::write_text(write, &self.0.name);
-        }
-
-        /// The three-digit numeric code: 978 for the euro.
-        #[must_use]
-        pub const fn numeric_code(&self) -> i32 {
-            self.0.numeric_code
-        }
-
-        /// How many decimal places its minor unit has: 2 for the euro.
-        #[must_use]
-        pub const fn decimal_places(&self) -> u8 {
-            self.0.decimal_places
-        }
-
-        /// The currency of the ISO 4217 code `code`.
-        ///
-        /// # Errors
-        ///
-        /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
-        /// kind `InvalidText` for text that is not UTF-8.
-        pub fn of(code: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::currency_details(crate::text(code)?)
-                .map(|details| Box::new(Self(details)))
-                .map_err(crate::failed)
-        }
-    }
-
-    /// A list of `EranosCurrencyDetails` records.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosCurrencyDetailsList(pub(crate) Vec<eranos_bindings::CurrencyDetails>);
-
-    impl EranosCurrencyDetailsList {
-        /// How many records the list holds.
-        #[must_use]
-        pub const fn len(&self) -> usize {
-            self.0.len()
-        }
-
-        /// Whether the list holds no record.
-        #[must_use]
-        pub const fn is_empty(&self) -> bool {
-            self.0.is_empty()
-        }
-
-        /// The record at `index`, absent past the end.
-        #[must_use]
-        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCurrencyDetails> {
-            self.0
-                .get(index)
-                .map(EranosCurrencyDetails::transparent_convert)
-        }
-
-        /// Every currency of the ISO 4217 list that the library knows, by code.
-        #[must_use]
-        pub fn all() -> Box<Self> {
-            Box::new(Self(eranos_bindings::currencies()))
-        }
-    }
-
     /// The rate of a currency into another: one of the rates a currency change takes.
     #[diplomat::opaque_mut]
     #[diplomat::transparent_convert]
@@ -412,8 +327,8 @@ pub mod ffi {
             rate: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::CurrencyRate {
-                currency: crate::text(currency)?.to_owned(),
-                rate: crate::text(rate)?.to_owned(),
+                currency: crate::text(currency)?.into(),
+                rate: crate::text(rate)?.into(),
             })))
         }
 
@@ -434,7 +349,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(currency)?.clone_into(&mut self.0.currency);
+            self.0.currency = crate::text(currency)?.into();
             Ok(())
         }
 
@@ -449,7 +364,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_rate(&mut self, rate: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(rate)?.clone_into(&mut self.0.rate);
+            self.0.rate = crate::text(rate)?.into();
             Ok(())
         }
     }
@@ -495,7 +410,7 @@ pub mod ffi {
     /// A discount off a line of an itemised bill.
     #[diplomat::opaque_mut]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosDiscount(pub(crate) eranos_bindings::Discount);
 
     impl EranosDiscount {
@@ -504,7 +419,7 @@ pub mod ffi {
         #[must_use]
         pub fn create(value: &EranosDiscountValue, scope: EranosDiscountScope) -> Box<Self> {
             Box::new(Self(eranos_bindings::Discount {
-                value: value.0.clone(),
+                value: value.0,
                 scope: scope.into(),
             }))
         }
@@ -512,7 +427,7 @@ pub mod ffi {
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// How the discount is expressed.
@@ -551,7 +466,7 @@ pub mod ffi {
     /// How a discount is expressed.
     #[diplomat::opaque]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosDiscountValue(pub(crate) eranos_bindings::DiscountValue);
 
     impl EranosDiscountValue {
@@ -567,14 +482,14 @@ pub mod ffi {
         #[must_use]
         pub fn create_fixed(amount: &EranosMoney) -> Box<Self> {
             Box::new(Self(eranos_bindings::DiscountValue::Fixed {
-                amount: amount.0.clone(),
+                amount: amount.0,
             }))
         }
 
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// Which kind of `EranosDiscountValue` it is.
@@ -642,8 +557,8 @@ pub mod ffi {
             date: EranosCalendarDate,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Expense {
-                id: crate::text(id)?.to_owned(),
-                name: crate::text(name)?.to_owned(),
+                id: crate::text(id)?.into(),
+                name: crate::text(name)?.into(),
                 cost: cost.0.clone(),
                 payers: payers.0.clone(),
                 split: split.0.clone(),
@@ -672,7 +587,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(id)?.clone_into(&mut self.0.id);
+            self.0.id = crate::text(id)?.into();
             Ok(())
         }
 
@@ -687,7 +602,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(name)?.clone_into(&mut self.0.name);
+            self.0.name = crate::text(name)?.into();
             Ok(())
         }
 
@@ -777,7 +692,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_category(&mut self, category: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(category)?.clone_into(&mut self.0.category);
+            self.0.category = crate::text(category)?.into();
             Ok(())
         }
 
@@ -792,7 +707,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?.to_owned());
+            self.0.note = Some(crate::text(note)?.into());
             Ok(())
         }
 
@@ -857,8 +772,8 @@ pub mod ffi {
             split: &EranosSplit,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::ExpenseItem {
-                name: crate::text(name)?.to_owned(),
-                unit_price: unit_price.0.clone(),
+                name: crate::text(name)?.into(),
+                unit_price: unit_price.0,
                 split: split.0.clone(),
                 quantity: 10000,
                 discount: None,
@@ -882,7 +797,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(name)?.clone_into(&mut self.0.name);
+            self.0.name = crate::text(name)?.into();
             Ok(())
         }
 
@@ -929,12 +844,12 @@ pub mod ffi {
         }
 
         /// Sets the discount off the line or off each unit.
-        pub fn set_discount(&mut self, discount: &EranosDiscount) {
-            self.0.discount = Some(discount.0.clone());
+        pub const fn set_discount(&mut self, discount: &EranosDiscount) {
+            self.0.discount = Some(discount.0);
         }
 
         /// Clears the discount off the line or off each unit.
-        pub fn clear_discount(&mut self) {
+        pub const fn clear_discount(&mut self) {
             self.0.discount = None;
         }
 
@@ -1206,8 +1121,8 @@ pub mod ffi {
             first_name: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Member {
-                id: crate::text(id)?.to_owned(),
-                first_name: crate::text(first_name)?.to_owned(),
+                id: crate::text(id)?.into(),
+                first_name: crate::text(first_name)?.into(),
                 last_name: None,
                 email: None,
                 phone: None,
@@ -1232,7 +1147,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(id)?.clone_into(&mut self.0.id);
+            self.0.id = crate::text(id)?.into();
             Ok(())
         }
 
@@ -1247,7 +1162,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_first_name(&mut self, first_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(first_name)?.clone_into(&mut self.0.first_name);
+            self.0.first_name = crate::text(first_name)?.into();
             Ok(())
         }
 
@@ -1262,7 +1177,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_last_name(&mut self, last_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.last_name = Some(crate::text(last_name)?.to_owned());
+            self.0.last_name = Some(crate::text(last_name)?.into());
             Ok(())
         }
 
@@ -1283,7 +1198,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_email(&mut self, email: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.email = Some(crate::text(email)?.to_owned());
+            self.0.email = Some(crate::text(email)?.into());
             Ok(())
         }
 
@@ -1352,8 +1267,8 @@ pub mod ffi {
             amount: &EranosMoney,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberAmount {
-                member: crate::text(member)?.to_owned(),
-                amount: amount.0.clone(),
+                member: crate::text(member)?.into(),
+                amount: amount.0,
             })))
         }
 
@@ -1374,7 +1289,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(member)?.clone_into(&mut self.0.member);
+            self.0.member = crate::text(member)?.into();
             Ok(())
         }
 
@@ -1542,7 +1457,7 @@ pub mod ffi {
             hundredths: i32,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberParts {
-                member: crate::text(member)?.to_owned(),
+                member: crate::text(member)?.into(),
                 hundredths,
             })))
         }
@@ -1564,7 +1479,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(member)?.clone_into(&mut self.0.member);
+            self.0.member = crate::text(member)?.into();
             Ok(())
         }
 
@@ -1643,7 +1558,7 @@ pub mod ffi {
             basis_points: i32,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberPercentage {
-                member: crate::text(member)?.to_owned(),
+                member: crate::text(member)?.into(),
                 basis_points,
             })))
         }
@@ -1665,7 +1580,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(member)?.clone_into(&mut self.0.member);
+            self.0.member = crate::text(member)?.into();
             Ok(())
         }
 
@@ -1901,9 +1816,9 @@ pub mod ffi {
             currency: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::NewExpenseGroup {
-                id: crate::text(id)?.to_owned(),
-                name: crate::text(name)?.to_owned(),
-                currency: crate::text(currency)?.to_owned(),
+                id: crate::text(id)?.into(),
+                name: crate::text(name)?.into(),
+                currency: crate::text(currency)?.into(),
                 note: None,
                 language: None,
             })))
@@ -1920,7 +1835,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(id)?.clone_into(&mut self.0.id);
+            self.0.id = crate::text(id)?.into();
             Ok(())
         }
 
@@ -1935,7 +1850,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(name)?.clone_into(&mut self.0.name);
+            self.0.name = crate::text(name)?.into();
             Ok(())
         }
 
@@ -1950,7 +1865,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(currency)?.clone_into(&mut self.0.currency);
+            self.0.currency = crate::text(currency)?.into();
             Ok(())
         }
 
@@ -1965,7 +1880,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?.to_owned());
+            self.0.note = Some(crate::text(note)?.into());
             Ok(())
         }
 
@@ -1986,7 +1901,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_language(&mut self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.language = Some(crate::text(language)?.to_owned());
+            self.0.language = Some(crate::text(language)?.into());
             Ok(())
         }
 
@@ -2044,7 +1959,7 @@ pub mod ffi {
             details: &EranosPaymentAccountDetails,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::PaymentAccount {
-                name: crate::text(name)?.to_owned(),
+                name: crate::text(name)?.into(),
                 details: details.0.clone(),
             })))
         }
@@ -2066,7 +1981,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(name)?.clone_into(&mut self.0.name);
+            self.0.name = crate::text(name)?.into();
             Ok(())
         }
 
@@ -2117,7 +2032,7 @@ pub mod ffi {
         pub fn create_username(username: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(
                 eranos_bindings::PaymentAccountDetails::Username {
-                    username: crate::text(username)?.to_owned(),
+                    username: crate::text(username)?.into(),
                 },
             )))
         }
@@ -2562,7 +2477,7 @@ pub mod ffi {
     /// A tip on top of an expense, covered by its payers.
     #[diplomat::opaque_mut]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosTipRule(pub(crate) eranos_bindings::TipRule);
 
     impl EranosTipRule {
@@ -2571,7 +2486,7 @@ pub mod ffi {
         #[must_use]
         pub fn create(value: &EranosTipValue, distribution: EranosTipDistribution) -> Box<Self> {
             Box::new(Self(eranos_bindings::TipRule {
-                value: value.0.clone(),
+                value: value.0,
                 distribution: distribution.into(),
             }))
         }
@@ -2579,7 +2494,7 @@ pub mod ffi {
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// How the tip is expressed.
@@ -2615,7 +2530,7 @@ pub mod ffi {
     /// How a tip is expressed.
     #[diplomat::opaque]
     #[diplomat::transparent_convert]
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct EranosTipValue(pub(crate) eranos_bindings::TipValue);
 
     impl EranosTipValue {
@@ -2628,15 +2543,13 @@ pub mod ffi {
         /// A fixed amount in the expense's currency.
         #[must_use]
         pub fn create_fixed(amount: &EranosMoney) -> Box<Self> {
-            Box::new(Self(eranos_bindings::TipValue::Fixed {
-                amount: amount.0.clone(),
-            }))
+            Box::new(Self(eranos_bindings::TipValue::Fixed { amount: amount.0 }))
         }
 
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+            Some(Box::new(Self(object?.0)))
         }
 
         /// Which kind of `EranosTipValue` it is.
@@ -2699,9 +2612,9 @@ pub mod ffi {
             date: EranosCalendarDate,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Transfer {
-                id: crate::text(id)?.to_owned(),
-                sender: crate::text(sender)?.to_owned(),
-                receiver: crate::text(receiver)?.to_owned(),
+                id: crate::text(id)?.into(),
+                sender: crate::text(sender)?.into(),
+                receiver: crate::text(receiver)?.into(),
                 cost: cost.0.clone(),
                 date: date.into(),
                 time: None,
@@ -2726,7 +2639,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(id)?.clone_into(&mut self.0.id);
+            self.0.id = crate::text(id)?.into();
             Ok(())
         }
 
@@ -2741,7 +2654,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_sender(&mut self, sender: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(sender)?.clone_into(&mut self.0.sender);
+            self.0.sender = crate::text(sender)?.into();
             Ok(())
         }
 
@@ -2756,7 +2669,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_receiver(&mut self, receiver: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            crate::text(receiver)?.clone_into(&mut self.0.receiver);
+            self.0.receiver = crate::text(receiver)?.into();
             Ok(())
         }
 
@@ -2809,7 +2722,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?.to_owned());
+            self.0.note = Some(crate::text(note)?.into());
             Ok(())
         }
 

@@ -89,13 +89,13 @@ void cellAdd(Cell *const cell, char const *const text) {
 
 Line textLine(EranosText const *const text) { return lineFrom(eranosTextData(text)); }
 
-Line currencyLine(EranosCurrencyDetails *const currency) {
+Line currencyLine(EranosCurrency *const currency) {
     EranosText *const text = eranosTextCreate();
-    eranosCurrencyDetailsCode(currency, text);
+    eranosCurrencyCode(currency, text);
 
     Line const line = textLine(text);
     eranosTextDestroy(text);
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
 
     return line;
 }
@@ -162,22 +162,22 @@ Id addMember(EranosExpenseGroup *const group, char const *const firstName) {
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the amount's text, then its currency's code, as an amount is written.
 EranosMoney *amountOf(char const *const text, char const *const currency) {
-    EranosCurrencyDetails *details = nullptr;
-    must(eranosCurrencyDetailsOf(currency, &details));
+    EranosCurrency *listed = nullptr;
+    must(eranosCurrencyOf(currency, &listed));
 
     EranosMoney *money = nullptr;
-    must(eranosMoneyParse(text, details, &money));
-    eranosCurrencyDetailsDestroy(details);
+    must(eranosMoneyParse(text, listed, &money));
+    eranosCurrencyDestroy(listed);
 
     return money;
 }
 
 EranosMoney *minorUnitsOf(int64_t const minorUnits, char const *const currency) {
-    EranosCurrencyDetails *details = nullptr;
-    must(eranosCurrencyDetailsOf(currency, &details));
+    EranosCurrency *listed = nullptr;
+    must(eranosCurrencyOf(currency, &listed));
 
-    EranosMoney *const money = eranosMoneyCreate(minorUnits, details);
-    eranosCurrencyDetailsDestroy(details);
+    EranosMoney *const money = eranosMoneyCreate(minorUnits, listed);
+    eranosCurrencyDestroy(listed);
 
     return money;
 }

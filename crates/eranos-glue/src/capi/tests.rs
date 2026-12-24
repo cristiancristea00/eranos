@@ -16,7 +16,7 @@ pub(crate) const RECORDS: &str = "
 #[mirrored]
 pub struct Money {
     /// The currency.
-    pub currency: String,
+    pub currency: Text,
     /// The minor units.
     pub minor_units: i64,
 }
@@ -48,7 +48,7 @@ pub enum TipDistribution {
 #[mirrored]
 pub struct ExpenseItem {
     /// What was bought.
-    pub name: String,
+    pub name: Text,
     /// How many units, in ten-thousandths.
     pub quantity: i64,
     /// Whom to call.
@@ -61,18 +61,18 @@ pub struct ExpenseItem {
 #[mirrored]
 pub struct PhoneNumber {
     /// The E.164 form.
-    pub e164: String,
+    pub e164: Text,
     /// The international form.
-    pub international: String,
+    pub international: Text,
 }
 
 /// An IBAN.
 #[mirrored]
 pub struct Iban {
     /// The IBAN.
-    pub iban: String,
+    pub iban: Text,
     /// The country code.
-    pub country_code: String,
+    pub country_code: Text,
 }
 
 /// Where to pay.
@@ -81,19 +81,20 @@ pub enum Account {
     /// A bank account.
     Iban {
         /// The IBAN.
-        iban: String,
+        iban: Text,
         /// The country code.
-        country_code: String,
+        country_code: Text,
     },
     /// A username.
     Username {
         /// The username.
-        username: String,
+        username: Text,
     },
 }
 
 /// A tip.
 #[mirrored]
+#[derive(Debug, Clone, Copy)]
 pub struct TipRule {
     /// How it is shared.
     pub distribution: TipDistribution,
@@ -112,7 +113,7 @@ pub enum Split {
     /// The same for everyone.
     Equal {
         /// The members.
-        members: Vec<String>,
+        members: Vec<Text>,
     },
     /// Items.
     Itemised {
@@ -135,7 +136,7 @@ pub enum Cost {
         /// The decimal places.
         places: i32,
         /// The rate.
-        rate: String,
+        rate: Text,
     },
     /// In the group currency.
     Local {
@@ -148,7 +149,7 @@ pub enum Cost {
         /// The decimal places.
         places: i32,
         /// The rate.
-        rate: String,
+        rate: Text,
     },
 }
 
@@ -160,7 +161,7 @@ pub enum Balance {
         /// What the member gets back.
         amount: Money,
         /// A note.
-        note: String,
+        note: Text,
         /// Since when.
         since: CalendarDate,
     },
@@ -180,7 +181,7 @@ pub enum Balance {
         /// What the member waits for.
         amount: Money,
         /// A note.
-        note: String,
+        note: Text,
     },
 }
 
@@ -188,7 +189,7 @@ pub enum Balance {
 #[mirrored]
 pub struct Expense {
     /// The identifier.
-    pub id: Option<String>,
+    pub id: Option<Text>,
     /// What it cost.
     pub cost: Cost,
     /// How many.
@@ -198,37 +199,30 @@ pub struct Expense {
     /// How it is shared.
     pub distribution: TipDistribution,
     /// The name.
-    pub name: String,
+    pub name: Text,
     /// The tip.
     pub tip: TipRule,
     /// The fallback.
     pub fallback: Option<TipDistribution>,
+    /// The tip on top of it.
+    pub extra: Option<TipRule>,
     /// The items.
     pub items: Vec<ExpenseItem>,
     /// The limit.
     pub limit: Option<i64>,
     /// The members.
-    pub members: Vec<String>,
+    pub members: Vec<Text>,
     /// The split.
     pub split: Option<Split>,
     /// The time.
     pub time: Option<TimeOfDay>,
 }
 
-/// A currency.
-#[mirrored]
-pub struct CurrencyDetails {
-    /// The code.
-    pub code: String,
-    /// The decimal places.
-    pub places: u8,
-}
-
 /// What a new group starts with.
 #[mirrored]
 pub struct NewExpenseGroup {
     /// The name.
-    pub name: String,
+    pub name: Text,
 }
 
 /// The totals.
@@ -236,6 +230,8 @@ pub struct NewExpenseGroup {
 pub struct Summary {
     /// Where every member stands.
     pub balances: Vec<Balance>,
+    /// The currency.
+    pub currency: Currency,
     /// What the group spent.
     pub total: Money,
 }
@@ -374,7 +370,7 @@ fn the_bridge_is_two_modules_that_import_what_they_name() {
         imports(at(&files, "generated/records.rs")),
         expected(quote! {
             use crate::error::ffi::EranosError;
-            use crate::values::ffi::{EranosCalendarDate, EranosMoney, EranosTextList, EranosTimeOfDay};
+            use crate::values::ffi::{EranosCalendarDate, EranosCurrency, EranosMoney, EranosTextList, EranosTimeOfDay};
             use diplomat_runtime::{DiplomatStr, DiplomatWrite};
         })
     );
@@ -458,10 +454,10 @@ fn sources_the_rules_refuse_give_no_bridge() {
     let refused = CALLS.replace("-> bool {}", "-> i32 {}");
     assert_ne!(refused, CALLS);
     assert!(bridge(&[RECORDS.to_owned(), refused]).is_err());
-    let unsupported = RECORDS.replace("pub code: String,", "pub code: f64,");
+    let unsupported = RECORDS.replace("pub iban: Text,", "pub iban: f64,");
     assert!(bridge(&[unsupported, CALLS.to_owned()]).is_err());
     let optional = RECORDS.replace(
-        "        note: String,\n        /// Since",
+        "        note: Text,\n        /// Since",
         "        note: Option<String>,\n        /// Since",
     );
     assert_ne!(optional, RECORDS);

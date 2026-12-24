@@ -49,6 +49,7 @@ fn every_type_crosses_by_its_kind() {
     let core = core();
     let crossing = |text: &str| Crossing::of(&written(text), &core);
     assert_eq!(crossing("String").unwrap(), Crossing::Text);
+    assert_eq!(crossing("Text").unwrap(), Crossing::Text);
     assert_eq!(
         crossing("i32").unwrap(),
         Crossing::Integer(format_ident!("i32"))
@@ -58,8 +59,8 @@ fn every_type_crosses_by_its_kind() {
         Crossing::Integer(format_ident!("i64"))
     );
     assert_eq!(
-        crossing("u8").unwrap(),
-        Crossing::Integer(format_ident!("u8"))
+        crossing("Currency").unwrap(),
+        Crossing::Object(format_ident!("Currency"))
     );
     assert_eq!(
         crossing("CalendarDate").unwrap(),
@@ -78,12 +79,14 @@ fn every_type_crosses_by_its_kind() {
         Crossing::Object(format_ident!("Cost"))
     );
     assert_eq!(crossing("Vec<String>").unwrap(), Crossing::TextList);
+    assert_eq!(crossing("Vec<Text>").unwrap(), Crossing::TextList);
     assert_eq!(
         crossing("Vec<ExpenseItem>").unwrap(),
         Crossing::List(format_ident!("ExpenseItem"))
     );
     for refused in [
         "f64",
+        "u8",
         "u32",
         "(i32, i32)",
         "Box<String>",
@@ -129,9 +132,11 @@ fn an_option_is_optional_but_a_list_never_is() {
 
 /// A record, a list, and the list of text cross in an opaque object named
 /// after them, taken by reference; text crosses as bytes; an integer as
-/// itself; and a plain struct or a C-like enum by value, converted.
+/// itself; and a plain struct or a C-like enum by value, converted. A type
+/// that is `Copy`, whose `clone` Clippy refuses, is copied without it.
 #[test]
 fn every_crossing_has_its_parameter_and_its_owned_value() {
+    let core = core();
     let name = format_ident!("value");
     let cases = [
         Case {
@@ -155,13 +160,23 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
             parameter: quote!(value: &EranosExpense),
         },
         Case {
+            crossing: Crossing::Object(format_ident!("Money")),
+            owned: quote!(value.0),
+            parameter: quote!(value: &EranosMoney),
+        },
+        Case {
+            crossing: Crossing::Object(format_ident!("TipRule")),
+            owned: quote!(value.0),
+            parameter: quote!(value: &EranosTipRule),
+        },
+        Case {
             crossing: Crossing::Plain(format_ident!("CalendarDate")),
             owned: quote!(value.into()),
             parameter: quote!(value: EranosCalendarDate),
         },
         Case {
             crossing: Crossing::Text,
-            owned: quote!(crate::text(value)?.to_owned()),
+            owned: quote!(crate::text(value)?.into()),
             parameter: quote!(value: &DiplomatStr),
         },
         Case {
@@ -182,7 +197,7 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
             "{crossing:?}"
         );
         assert_eq!(
-            crossing.owned(&name).to_string(),
+            crossing.owned(&name, &core).to_string(),
             owned.to_string(),
             "{crossing:?}"
         );
@@ -274,12 +289,11 @@ fn a_call_takes_records_by_reference_and_values_by_value() {
     }
 }
 
-/// The plan holds what the calls, the group's constructor, and the list of
-/// currencies reach, through every field, and the records the library
-/// parses: a record a call takes is taken, though an earlier call answers
-/// it, and so is what it holds, but for a parsed record, which C only reads;
-/// a record reached only from answers is not; the hand-written amount has no
-/// object.
+/// The plan holds what the calls and the group's constructor reach, through
+/// every field, and the records the library parses: a record a call takes is
+/// taken, though an earlier call answers it, and so is what it holds, but for
+/// a parsed record, which C only reads; a record reached only from answers is
+/// not; the hand-written currency and amount have no object.
 #[test]
 fn the_plan_holds_what_the_calls_reach() {
     let plan = Plan::of(&core()).unwrap();
@@ -297,10 +311,6 @@ fn the_plan_holds_what_the_calls_reach() {
             lists: names(&[
                 Reached {
                     name: "Balance",
-                    taken: false,
-                },
-                Reached {
-                    name: "CurrencyDetails",
                     taken: false,
                 },
                 Reached {
@@ -328,10 +338,6 @@ fn the_plan_holds_what_the_calls_reach() {
                 Reached {
                     name: "Cost",
                     taken: true,
-                },
-                Reached {
-                    name: "CurrencyDetails",
-                    taken: false,
                 },
                 Reached {
                     name: "Expense",
@@ -370,8 +376,8 @@ fn the_plan_holds_what_the_calls_reach() {
     );
 }
 
-/// A getter lends what a field or a list holds, the hand-written amount and
-/// list of text too, and not what a call alone answers, which would leave
+/// A getter lends what a field or a list holds, the hand-written currency,
+/// amount, and list of text too, and not what a call alone answers, which would leave
 /// that type with a conversion and a copy that nothing calls.
 #[test]
 fn the_plan_lends_what_a_field_or_a_list_holds() {
@@ -383,7 +389,7 @@ fn the_plan_lends_what_a_field_or_a_list_holds() {
             "EranosBalance",
             "EranosBalanceList",
             "EranosCost",
-            "EranosCurrencyDetails",
+            "EranosCurrency",
             "EranosExpense",
             "EranosExpenseItem",
             "EranosExpenseItemList",
@@ -399,16 +405,14 @@ fn the_plan_lends_what_a_field_or_a_list_holds() {
     assert!(!plan.lends(&format_ident!("EranosSummary")));
 }
 
-/// A core without the records the constructor, the templates, and the
-/// parsing helpers name gives no plan, and neither does a field the bridge
+/// A core without the records the constructor and the parsing helpers name gives no plan, and neither does a field the bridge
 /// cannot carry.
 #[test]
-fn a_core_without_the_templates_records_gives_no_plan() {
+fn a_core_without_the_named_records_gives_no_plan() {
     for records in [
         RECORDS.replace("pub struct NewExpenseGroup", "pub struct OldGroup"),
-        RECORDS.replace("pub struct CurrencyDetails", "pub struct Currencies"),
         RECORDS.replace("pub struct Iban", "pub struct BankAccount"),
-        RECORDS.replace("pub code: String,", "pub code: f64,"),
+        RECORDS.replace("pub iban: Text,", "pub iban: f64,"),
     ] {
         assert_ne!(records, RECORDS);
         let core = Core::parse(&[records, CALLS.to_owned()]).unwrap();
@@ -430,13 +434,6 @@ fn a_field_the_bridge_cannot_carry_is_refused_wherever_it_is_reached() {
         pub struct NewExpenseGroup {
             /// The name.
             pub name: String,
-        }
-
-        /// A currency.
-        #[mirrored]
-        pub struct CurrencyDetails {
-            /// The code.
-            pub code: String,
         }
 
         /// An IBAN.

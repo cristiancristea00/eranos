@@ -136,6 +136,9 @@ fn a_taken_record_has_every_accessor_in_field_order() {
             "fallback",
             "set_fallback",
             "clear_fallback",
+            "extra",
+            "set_extra",
+            "clear_extra",
             "items",
             "set_items",
             "limit",
@@ -192,9 +195,10 @@ fn a_taken_records_constructor_takes_its_required_fields() {
                     count,
                     date: date.into(),
                     distribution: distribution.into(),
-                    name: crate::text(name)?.to_owned(),
+                    name: crate::text(name)?.into(),
                     tip: eranos_bindings::tip_rule_none(),
                     fallback: None,
+                    extra: None,
                     items: Vec::new(),
                     limit: None,
                     members: Vec::new(),
@@ -221,7 +225,7 @@ fn a_taken_record_writes_and_checks_its_text() {
             },
             quote! {
                 pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-                    self.0.id = Some(crate::text(id)?.to_owned());
+                    self.0.id = Some(crate::text(id)?.into());
                     Ok(())
                 }
             },
@@ -237,7 +241,7 @@ fn a_taken_record_writes_and_checks_its_text() {
             },
             quote! {
                 pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-                    crate::text(name)?.clone_into(&mut self.0.name);
+                    self.0.name = crate::text(name)?.into();
                     Ok(())
                 }
             },
@@ -329,7 +333,8 @@ fn a_taken_record_copies_and_converts_its_values() {
 }
 
 /// A taken record lends a record or a list it holds, and copies one it is
-/// given into its own allocation where it has one.
+/// given into its own allocation where it has one; one that is `Copy` holds
+/// nothing to free, so it is set and cleared in constant functions.
 #[test]
 fn a_taken_record_lends_its_records_and_lists_and_copies_what_it_is_given() {
     let named = named();
@@ -380,6 +385,16 @@ fn a_taken_record_lends_its_records_and_lists_and_copies_what_it_is_given() {
                     self.0.split = None;
                 }
             },
+            quote! {
+                pub const fn set_extra(&mut self, extra: &EranosTipRule) {
+                    self.0.extra = Some(extra.0);
+                }
+            },
+            quote! {
+                pub const fn clear_extra(&mut self) {
+                    self.0.extra = None;
+                }
+            },
         ],
     );
 }
@@ -420,7 +435,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
             pub fn create(distribution: EranosTipDistribution, value: &EranosMoney) -> Box<Self> {
                 Box::new(Self(eranos_bindings::TipRule {
                     distribution: distribution.into(),
-                    value: value.0.clone()
+                    value: value.0
                 }))
             }
         })
@@ -483,6 +498,7 @@ fn an_answered_record_has_no_constructor_or_setter() {
         names(&methods(summary)),
         [
             "balances",
+            "currency",
             "total",
             "member",
             "category_total",
@@ -525,8 +541,8 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
                     since: EranosCalendarDate
                 ) -> Result<Box<Self>, Box<EranosError>> {
                     Ok(Box::new(Self(eranos_bindings::Balance::GetsBack {
-                        amount: amount.0.clone(),
-                        note: crate::text(note)?.to_owned(),
+                        amount: amount.0,
+                        note: crate::text(note)?.into(),
                         since: since.into()
                     })))
                 }
@@ -537,7 +553,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
                     Box::new(Self(eranos_bindings::Balance::Owes {
                         count,
                         distribution: distribution.into(),
-                        amount: amount.0.clone()
+                        amount: amount.0
                     }))
                 }
             },
@@ -752,7 +768,7 @@ fn an_enum_without_data_is_a_c_like_enum() {
 }
 
 /// A list a call takes is mutable, with `create` and `push`; one that only
-/// comes back is not; and the list of currencies lists every one.
+/// comes back is not.
 #[test]
 fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
     let named = named();
@@ -765,14 +781,6 @@ fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
     let expenses = &named["EranosExpenseList"];
     assert!(expenses.to_string().contains("# [diplomat :: opaque]"));
     assert_eq!(names(&methods(expenses)), ["len", "is_empty", "get"]);
-    assert_eq!(
-        names(&methods(&named["EranosCurrencyDetailsList"])),
-        ["len", "is_empty", "get", "all"]
-    );
-    assert_eq!(
-        names(&methods(&named["EranosCurrencyDetails"])),
-        ["copy", "code", "places", "of"]
-    );
 }
 
 /// A type that a getter lends converts from a reference to the core's value
@@ -808,6 +816,29 @@ fn a_lent_type_converts_and_copies_and_an_answered_one_does_not() {
                 }
             },
         ],
+    );
+}
+
+/// The object of a value that is `Copy` is `Copy` too, and copies the value
+/// without a `clone`; Clippy refuses either of the other two in the bridge.
+#[test]
+fn a_copied_value_has_an_object_that_is_copied() {
+    let named = named();
+    let derives = |name: &str| {
+        named[name]
+            .to_string()
+            .contains("# [derive (Debug , Clone , Copy)]")
+    };
+    assert!(derives("EranosTipRule"));
+    assert!(!derives("EranosExpense"));
+    assert_written(
+        &methods(&named["EranosTipRule"]),
+        &[quote! {
+            #[must_use]
+            pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+                Some(Box::new(Self(object?.0)))
+            }
+        }],
     );
 }
 

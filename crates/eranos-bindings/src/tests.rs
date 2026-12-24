@@ -38,6 +38,7 @@ fn every_public_type_is_send_and_sync() {
         // Values.
         assert_send_and_sync::<CalendarDate>();
         assert_send_and_sync::<Cost>();
+        assert_send_and_sync::<Currency>();
         assert_send_and_sync::<CurrencyDetails>();
         assert_send_and_sync::<CurrencyRate>();
         assert_send_and_sync::<Iban>();

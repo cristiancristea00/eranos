@@ -5,7 +5,7 @@
 use eranos::{CalendarDate, CurrencyCode, ExpenseGroup, Member, Money, Transfer};
 
 use super::*;
-use crate::CurrencyDetails;
+use crate::Currency;
 
 /// A strategy would reach the library, or come back from it, as another.
 #[test]
@@ -54,11 +54,11 @@ fn a_settlement_keeps_every_payment() {
         SettlementPlan::from_library(settlement),
         SettlementPlan {
             payments: vec![Payment {
-                sender: ana.to_string(),
-                receiver: bob.to_string(),
+                sender: ana.to_string().into(),
+                receiver: bob.to_string().into(),
                 amount: crate::Money {
                     minor_units: 2_000,
-                    currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                    currency: Currency::from(CurrencyCode::EUR),
                 },
             }],
             strategy: SettlementStrategy::Greedy,

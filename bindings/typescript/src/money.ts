@@ -92,7 +92,7 @@ export class Money {
      * @internal
      */
     generated(): internal.Money {
-        return internal.Money.create({ minorUnits: this.minorUnits, currency: this.currency.generated() });
+        return internal.Money.create({ minorUnits: this.minorUnits, currency: this.currency.numericCode });
     }
 
     /**
@@ -104,6 +104,12 @@ export class Money {
      *   out of range
      */
     plus(other: Money): Money {
+        // The library adds the minor units of two amounts in one currency, as this does, and the constructor refuses a sum out
+        // of range as the library does, so only two currencies need a call, which gives the error.
+        if (this.currency === other.currency) {
+            return new Money(this.minorUnits + other.minorUnits, this.currency);
+        }
+
         return Money.converted(calling(() => internal.moneyAdd(this.generated(), other.generated())));
     }
 
@@ -116,6 +122,11 @@ export class Money {
      *   difference out of range
      */
     minus(other: Money): Money {
+        // As in `plus`, only two currencies need a call.
+        if (this.currency === other.currency) {
+            return new Money(this.minorUnits - other.minorUnits, this.currency);
+        }
+
         return Money.converted(calling(() => internal.moneySubtract(this.generated(), other.generated())));
     }
 

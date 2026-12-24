@@ -239,7 +239,7 @@ internal fun GeneratedExpenseFailure.converted(): ExpenseFailure =
     when (this) {
         GeneratedExpenseFailure.EmptyName -> ExpenseFailure.EmptyName
         GeneratedExpenseFailure.NonPositiveAmount -> ExpenseFailure.NonPositiveAmount
-        is GeneratedExpenseFailure.CurrencyMismatch -> ExpenseFailure.CurrencyMismatch(expected.converted(), found.converted())
+        is GeneratedExpenseFailure.CurrencyMismatch -> ExpenseFailure.CurrencyMismatch(CurrencyCode.numbered(expected), CurrencyCode.numbered(found))
         GeneratedExpenseFailure.EmptySplit -> ExpenseFailure.EmptySplit
         is GeneratedExpenseFailure.DuplicateMember -> ExpenseFailure.DuplicateMember(MemberId(member))
         is GeneratedExpenseFailure.NonPositiveShare -> ExpenseFailure.NonPositiveShare(MemberId(member))
@@ -496,9 +496,9 @@ internal fun GeneratedExpenseGroupFailure.converted(): ExpenseGroupFailure =
     when (this) {
         is GeneratedExpenseGroupFailure.UnsupportedFormat -> ExpenseGroupFailure.UnsupportedFormat(format)
         GeneratedExpenseGroupFailure.EmptyName -> ExpenseGroupFailure.EmptyName
-        is GeneratedExpenseGroupFailure.MissingExchangeRate -> ExpenseGroupFailure.MissingExchangeRate(currency.converted())
+        is GeneratedExpenseGroupFailure.MissingExchangeRate -> ExpenseGroupFailure.MissingExchangeRate(CurrencyCode.numbered(currency))
         GeneratedExpenseGroupFailure.UnexpectedExchangeRate -> ExpenseGroupFailure.UnexpectedExchangeRate
-        is GeneratedExpenseGroupFailure.DuplicateExchangeRate -> ExpenseGroupFailure.DuplicateExchangeRate(currency.converted())
+        is GeneratedExpenseGroupFailure.DuplicateExchangeRate -> ExpenseGroupFailure.DuplicateExchangeRate(CurrencyCode.numbered(currency))
         is GeneratedExpenseGroupFailure.DuplicateMember -> ExpenseGroupFailure.DuplicateMember(MemberId(member))
         is GeneratedExpenseGroupFailure.UnknownMember -> ExpenseGroupFailure.UnknownMember(MemberId(member))
         is GeneratedExpenseGroupFailure.ArchivedMember -> ExpenseGroupFailure.ArchivedMember(MemberId(member))
@@ -632,8 +632,8 @@ public sealed interface MoneyFailure {
 internal fun GeneratedMoneyFailure.converted(): MoneyFailure =
     when (this) {
         GeneratedMoneyFailure.InvalidAmount -> MoneyFailure.InvalidAmount
-        is GeneratedMoneyFailure.TooManyDecimals -> MoneyFailure.TooManyDecimals(currency.converted(), allowed)
-        is GeneratedMoneyFailure.CurrencyMismatch -> MoneyFailure.CurrencyMismatch(left.converted(), right.converted())
+        is GeneratedMoneyFailure.TooManyDecimals -> MoneyFailure.TooManyDecimals(CurrencyCode.numbered(currency), allowed)
+        is GeneratedMoneyFailure.CurrencyMismatch -> MoneyFailure.CurrencyMismatch(CurrencyCode.numbered(left), CurrencyCode.numbered(right))
         GeneratedMoneyFailure.UnknownCurrency -> MoneyFailure.UnknownCurrency
         GeneratedMoneyFailure.InvalidExchangeRate -> MoneyFailure.InvalidExchangeRate
         GeneratedMoneyFailure.InvalidParts -> MoneyFailure.InvalidParts
@@ -748,12 +748,6 @@ public enum class MismatchedField {
 
     /** The international form of a phone number, which the library writes from its E.164 form. */
     PhoneInternational,
-
-    /**
-     * The name, numeric code, or decimal places of a currency, which the library holds for its code; a code in lower case
-     * names no currency the library lists either.
-     */
-    CurrencyDetails,
 }
 
 /** The field the generated code reports as [this]. */
@@ -761,5 +755,4 @@ internal fun GeneratedMismatchedField.converted(): MismatchedField =
     when (this) {
         GeneratedMismatchedField.IBAN_COUNTRY_CODE -> MismatchedField.IbanCountryCode
         GeneratedMismatchedField.PHONE_INTERNATIONAL -> MismatchedField.PhoneInternational
-        GeneratedMismatchedField.CURRENCY_DETAILS -> MismatchedField.CurrencyDetails
     }

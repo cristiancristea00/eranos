@@ -21,10 +21,10 @@ struct Refusal {
 
 fn iban_account() -> PaymentAccount {
     PaymentAccount {
-        name: "Main account".to_owned(),
+        name: "Main account".into(),
         details: PaymentAccountDetails::Iban {
-            iban: "RO49AAAA1B31007593840000".to_owned(),
-            country_code: "RO".to_owned(),
+            iban: "RO49AAAA1B31007593840000".into(),
+            country_code: "RO".into(),
         },
     }
 }
@@ -32,25 +32,25 @@ fn iban_account() -> PaymentAccount {
 /// Ana's phone number, as the library writes it.
 fn ana_phone() -> PhoneNumber {
     PhoneNumber {
-        e164: "+40712345678".to_owned(),
-        international: "+40 712 345 678".to_owned(),
+        e164: "+40712345678".into(),
+        international: "+40 712 345 678".into(),
     }
 }
 
 /// Ana with every detail, as the group holds them.
 fn ana() -> Member {
     Member {
-        id: identifier_generate(),
-        first_name: "Ana".to_owned(),
-        last_name: Some("Popescu".to_owned()),
-        email: Some("ana@example.com".to_owned()),
+        id: identifier_generate().into(),
+        first_name: "Ana".into(),
+        last_name: Some("Popescu".into()),
+        email: Some("ana@example.com".into()),
         phone: Some(ana_phone()),
         accounts: vec![
             iban_account(),
             PaymentAccount {
-                name: "Payment app".to_owned(),
+                name: "Payment app".into(),
                 details: PaymentAccountDetails::Username {
-                    username: "ana.pays".to_owned(),
+                    username: "ana.pays".into(),
                 },
             },
         ],
@@ -60,8 +60,8 @@ fn ana() -> Member {
 /// Bob with a first name only.
 fn bob() -> Member {
     Member {
-        id: identifier_generate(),
-        first_name: "Bob".to_owned(),
+        id: identifier_generate().into(),
+        first_name: "Bob".into(),
         last_name: None,
         email: None,
         phone: None,
@@ -72,7 +72,7 @@ fn bob() -> Member {
 fn with_account(details: PaymentAccountDetails, name: &str) -> Member {
     Member {
         accounts: vec![PaymentAccount {
-            name: name.to_owned(),
+            name: name.into(),
             details,
         }],
         ..ana()
@@ -85,8 +85,8 @@ fn refused_accounts() -> [Refusal; 4] {
         Refusal {
             record: with_account(
                 PaymentAccountDetails::Iban {
-                    iban: "RO49AAAA1B31007593840001".to_owned(),
-                    country_code: "RO".to_owned(),
+                    iban: "RO49AAAA1B31007593840001".into(),
+                    country_code: "RO".into(),
                 },
                 "Main account",
             ),
@@ -105,8 +105,8 @@ fn refused_accounts() -> [Refusal; 4] {
         Refusal {
             record: with_account(
                 PaymentAccountDetails::Iban {
-                    iban: "RO49AAAA1B31007593840000".to_owned(),
-                    country_code: "DE".to_owned(),
+                    iban: "RO49AAAA1B31007593840000".into(),
+                    country_code: "DE".into(),
                 },
                 "Main account",
             ),
@@ -123,7 +123,7 @@ fn refused_accounts() -> [Refusal; 4] {
         Refusal {
             record: with_account(
                 PaymentAccountDetails::Username {
-                    username: " ".to_owned(),
+                    username: " ".into(),
                 },
                 "Payment app",
             ),
@@ -157,7 +157,7 @@ fn refused_contacts() -> [Refusal; 4] {
     [
         Refusal {
             record: Member {
-                email: Some("ana at example.com".to_owned()),
+                email: Some("ana at example.com".into()),
                 ..ana()
             },
             is_expected: |error| {
@@ -173,8 +173,8 @@ fn refused_contacts() -> [Refusal; 4] {
         Refusal {
             record: Member {
                 phone: Some(PhoneNumber {
-                    e164: "0712345678".to_owned(),
-                    international: "0712345678".to_owned(),
+                    e164: "0712345678".into(),
+                    international: "0712345678".into(),
                 }),
                 ..ana()
             },
@@ -191,7 +191,7 @@ fn refused_contacts() -> [Refusal; 4] {
         Refusal {
             record: Member {
                 phone: Some(PhoneNumber {
-                    international: "+40712345678".to_owned(),
+                    international: "+40712345678".into(),
                     ..ana_phone()
                 }),
                 ..ana()
@@ -208,7 +208,7 @@ fn refused_contacts() -> [Refusal; 4] {
         },
         Refusal {
             record: Member {
-                first_name: " ".to_owned(),
+                first_name: " ".into(),
                 ..ana()
             },
             is_expected: |error| {
@@ -236,16 +236,16 @@ fn a_member_to_add_converts_both_ways() {
     // The values are parsed as the library parses them; the derived text is
     // what it writes for them.
     let entered = Member {
-        email: Some(" ana@example.com ".to_owned()),
+        email: Some(" ana@example.com ".into()),
         phone: Some(PhoneNumber {
-            e164: "+40 712 345 678".to_owned(),
+            e164: "+40 712 345 678".into(),
             ..ana_phone()
         }),
         accounts: vec![PaymentAccount {
-            name: " Main account ".to_owned(),
+            name: " Main account ".into(),
             details: PaymentAccountDetails::Iban {
-                iban: "ro49 aaaa 1b31 0075 9384 0000".to_owned(),
-                country_code: "RO".to_owned(),
+                iban: "ro49 aaaa 1b31 0075 9384 0000".into(),
+                country_code: "RO".into(),
             },
         }],
         ..ana()
@@ -278,16 +278,16 @@ fn a_member_refuses_every_detail_that_does_not_convert() {
 fn a_member_to_add_keeps_the_identifier_they_carry() {
     let id = MemberId::new("!a").unwrap();
     let named = Member {
-        id: id.to_string(),
+        id: id.to_string().into(),
         ..ana()
     };
     let member = named.to_new().unwrap();
     assert_eq!(member.id(), id);
     assert_eq!(Member::from_library(&member), named);
     let generated = ana();
-    assert_eq!(generated.to_new().unwrap().id().as_str(), generated.id);
+    assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
     let padded = Member {
-        id: " x".to_owned(),
+        id: " x".into(),
         ..ana()
     };
     assert!(matches!(
@@ -309,7 +309,7 @@ fn a_replacement_keeps_the_identifier_and_takes_every_detail() {
         assert_eq!(
             Member::from_library(&replacement),
             Member {
-                id: stored.id().to_string(),
+                id: stored.id().to_string().into(),
                 ..record
             }
         );
@@ -322,7 +322,7 @@ fn a_replacement_keeps_the_identifier_and_takes_every_detail() {
 #[test]
 fn an_absent_or_blank_last_name_reads_back_absent() {
     let stored = ana().to_new().unwrap();
-    for last_name in [None, Some(" ".to_owned())] {
+    for last_name in [None, Some(" ".into())] {
         let record = Member { last_name, ..ana() };
         let added = Member::from_library(&record.to_new().unwrap());
         assert_eq!(added.last_name, None);
@@ -330,7 +330,7 @@ fn an_absent_or_blank_last_name_reads_back_absent() {
         assert_eq!(replaced.last_name, None);
     }
     let padded = Member {
-        last_name: Some(" Popescu ".to_owned()),
+        last_name: Some(" Popescu ".into()),
         ..bob()
     };
     let added = Member::from_library(&padded.to_new().unwrap());
@@ -343,15 +343,15 @@ fn an_absent_or_blank_last_name_reads_back_absent() {
 #[test]
 fn a_category_converts_and_keeps_its_identifier_when_renamed() {
     let food = Category {
-        id: identifier_generate(),
-        name: "Food".to_owned(),
+        id: identifier_generate().into(),
+        name: "Food".into(),
     };
     let stored = food.to_new().unwrap();
     let id = stored.id().to_string();
     assert_eq!(Category::from_library(&stored), food);
     let renamed = Category {
-        id: id.clone(),
-        name: "Groceries".to_owned(),
+        id: id.clone().into(),
+        name: "Groceries".into(),
     };
     assert_eq!(
         renamed
@@ -367,7 +367,7 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
         Ok(renamed.clone())
     );
     let padded = Category {
-        id: " x".to_owned(),
+        id: " x".into(),
         ..renamed
     };
     assert!(matches!(
@@ -378,11 +378,11 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
         })
     ));
     let blank = Category {
-        id: identifier_generate(),
-        name: " ".to_owned(),
+        id: identifier_generate().into(),
+        name: " ".into(),
     };
     let blank_rename = Category {
-        id,
+        id: id.into(),
         ..blank.clone()
     };
     for error in [

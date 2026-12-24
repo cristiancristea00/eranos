@@ -14,6 +14,9 @@ import java.util.Objects;
  * @param currency the currency
  */
 public record Money(long minorUnits, CurrencyCode currency) {
+    /** 2⁶²: no two numbers from its negation to below it add up to one out of the range. */
+    private static final long HALF_THE_RANGE = 1L << 62;
+
     /**
      * The amount of {@code minorUnits} minor units of {@code currency}.
      *
@@ -111,7 +114,24 @@ public record Money(long minorUnits, CurrencyCode currency) {
      * @return the generated amount
      */
     eranos.internal.Money generated() {
-        return new eranos.internal.Money(minorUnits, currency.generated());
+        return new eranos.internal.Money(minorUnits, currency.numericCode());
+    }
+
+    /**
+     * Whether the sum and the difference of this amount and {@code other} need no call.
+     *
+     * <p>The library adds the minor units of two amounts in one currency, as the layer does, and
+     * refuses two currencies and a result out of range. Two amounts within half the range have no
+     * such result, so only larger ones and two currencies go to the library, which gives the error.
+     */
+    private boolean isCounted(final Money other) {
+        return currency.equals(other.currency)
+                && isWithinHalfTheRange(minorUnits)
+                && isWithinHalfTheRange(other.minorUnits);
+    }
+
+    private static boolean isWithinHalfTheRange(final long minorUnits) {
+        return HALF_THE_RANGE > minorUnits && -HALF_THE_RANGE <= minorUnits;
     }
 
     /**
@@ -123,6 +143,10 @@ public record Money(long minorUnits, CurrencyCode currency) {
      *     currencies, and {@link MoneyFailure.Overflow} for a sum out of range
      */
     public Money plus(final Money other) throws EranosException {
+        if (isCounted(other)) {
+            return new Money(minorUnits + other.minorUnits, currency);
+        }
+
         return Converting.call(() -> converted(Eranos.moneyAdd(generated(), other.generated())));
     }
 
@@ -135,6 +159,10 @@ public record Money(long minorUnits, CurrencyCode currency) {
      *     currencies, and {@link MoneyFailure.Overflow} for a difference out of range
      */
     public Money minus(final Money other) throws EranosException {
+        if (isCounted(other)) {
+            return new Money(minorUnits - other.minorUnits, currency);
+        }
+
         return Converting.call(
                 () -> converted(Eranos.moneySubtract(generated(), other.generated())));
     }

@@ -28,6 +28,7 @@ mod mirrors;
 mod money;
 mod reader;
 mod settlement;
+mod text;
 mod transfer;
 mod values;
 mod writer;
@@ -54,13 +55,14 @@ pub use ledger::{
     Summary,
 };
 pub use member::{Category, Iban, Member, PaymentAccount, PaymentAccountDetails, PhoneNumber};
-pub use money::{Cost, CurrencyDetails, CurrencyRate, Money};
+pub use money::{Cost, Currency, CurrencyDetails, CurrencyRate, Money};
 pub use reader::ExpenseGroupReader;
 pub use settlement::{Payment, SettlementPlan, SettlementStrategy};
+pub use text::Text;
 pub use transfer::Transfer;
 pub use values::{
     balance_format, calendar_date_check, calendar_date_format, calendar_date_parse,
-    category_id_uncategorised, currencies, currency_details, email_parse, exchange_rate_convert,
+    category_id_uncategorised, currencies, currency_parse, email_parse, exchange_rate_convert,
     exchange_rate_from_f64, exchange_rate_parse, expense_item_discount_amount,
     expense_item_line_total, expense_item_line_total_before_discount, expense_members,
     expense_split_participants, expense_tip_amount, expense_total, iban_parse, identifier_generate,

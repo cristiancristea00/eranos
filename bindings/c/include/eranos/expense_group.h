@@ -8,7 +8,7 @@
 #include "EranosCancellation.h"
 #include "EranosCategoryListOutcome.h"
 #include "EranosCategoryOutcome.h"
-#include "EranosCurrencyDetailsOutcome.h"
+#include "EranosCurrencyOutcome.h"
 #include "EranosCurrencyRate.h"
 #include "EranosCurrencyRateList.h"
 #include "EranosExpenseGroup.h"
@@ -101,22 +101,22 @@ static inline void eranosDetailRunFoundCategoryCallback(void const *const data, 
     callback->run(callback->context, error, category);
 }
 
-/// What an asynchronous call reports to when it ends: the error, or nullptr when the call succeeded, and the currency details, or nullptr when the
+/// What an asynchronous call reports to when it ends: the error, or nullptr when the call succeeded, and the currency, or nullptr when the
 /// call failed. The callback destroys each object it receives.
-typedef struct EranosCurrencyDetailsCallback {
+typedef struct EranosCurrencyCallback {
     /// What the caller passes back to itself.
     void *context;
     /// Called once with @p context and the outcome.
-    void (*run)(void *context, EranosError *error, EranosCurrencyDetails *currency);
-} EranosCurrencyDetailsCallback;
+    void (*run)(void *context, EranosError *error, EranosCurrency *currency);
+} EranosCurrencyCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunCurrencyDetailsCallback(void const *const data, EranosCurrencyDetailsOutcome *const outcome) {
-    EranosCurrencyDetailsCallback const *const callback = data;
-    EranosError *const error = EranosCurrencyDetailsOutcome_error(outcome);
-    EranosCurrencyDetails *const currency = EranosCurrencyDetailsOutcome_take(outcome);
+static inline void eranosDetailRunCurrencyCallback(void const *const data, EranosCurrencyOutcome *const outcome) {
+    EranosCurrencyCallback const *const callback = data;
+    EranosError *const error = EranosCurrencyOutcome_error(outcome);
+    EranosCurrency *const currency = EranosCurrencyOutcome_take(outcome);
 
-    EranosCurrencyDetailsOutcome_destroy(outcome);
+    EranosCurrencyOutcome_destroy(outcome);
     callback->run(callback->context, error, currency);
 }
 
@@ -897,8 +897,8 @@ static inline void eranosExpenseGroupRemoveCategoryAsync(EranosExpenseGroup *con
 /// The group currency, with what ISO 4217 says of it.
 ///
 /// @param group The group
-/// @return The currency details, which the caller destroys
-[[nodiscard]] static inline EranosCurrencyDetails *eranosExpenseGroupCurrency(EranosExpenseGroup const *const group) {
+/// @return The currency, which the caller destroys
+[[nodiscard]] static inline EranosCurrency *eranosExpenseGroupCurrency(EranosExpenseGroup const *const group) {
     return EranosExpenseGroup_currency(group);
 }
 
@@ -908,10 +908,10 @@ static inline void eranosExpenseGroupRemoveCategoryAsync(EranosExpenseGroup *con
 /// @param cancellation A cancellation for the call, or nullptr for none
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupCurrencyAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
-                                                   EranosCurrencyDetailsCallback const *const callback) {
+                                                   EranosCurrencyCallback const *const callback) {
     Callback_EranosExpenseGroup_currency_async_callback const wrapped = {
         .data = callback,
-        .run_callback = eranosDetailRunCurrencyDetailsCallback,
+        .run_callback = eranosDetailRunCurrencyCallback,
         .destructor = nullptr,
     };
     EranosExpenseGroup_currency_async(group, cancellation, wrapped);

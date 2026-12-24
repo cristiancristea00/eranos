@@ -1062,7 +1062,6 @@ public final class eranos/MemberSummary {
 }
 
 public final class eranos/MismatchedField : java/lang/Enum {
-	public static final field CurrencyDetails Leranos/MismatchedField;
 	public static final field IbanCountryCode Leranos/MismatchedField;
 	public static final field PhoneInternational Leranos/MismatchedField;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;

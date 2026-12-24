@@ -16,7 +16,7 @@ use crate::reader::ExpenseGroupReader;
 use crate::settlement::{SettlementPlan, SettlementStrategy};
 use crate::values::parsed_language;
 use crate::writer::ExpenseGroupWriter;
-use crate::{EranosError, identifier};
+use crate::{EranosError, Text, identifier};
 
 /// What a new group starts with.
 #[eranos_glue_macros::mirrored]
@@ -24,16 +24,16 @@ use crate::{EranosError, identifier};
 pub struct NewExpenseGroup {
     /// The identifier, which the app gives: its own, or one
     /// [`identifier_generate`](crate::identifier_generate) returns.
-    pub id: String,
+    pub id: Text,
     /// The group's name.
-    pub name: String,
+    pub name: Text,
     /// The ISO 4217 code of the group currency, which every total is in.
-    pub currency: String,
+    pub currency: Text,
     /// A note on it.
-    pub note: Option<String>,
+    pub note: Option<Text>,
     /// The language the apps show the group in, as a BCP 47 tag; blank
     /// text is none.
-    pub language: Option<String>,
+    pub language: Option<Text>,
 }
 
 /// A group, shared between the tasks and threads of a binding.

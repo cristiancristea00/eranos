@@ -14,13 +14,13 @@
 /// An amount: a whole number of minor units of a currency, cents for the euro.
 typedef struct EranosMoney EranosMoney;
 
-/// @p minorUnits minor units of @p currency, whose details come from the library: from eranosCurrencyDetailsOf(), the list of every currency, or
+/// @p minorUnits minor units of @p currency, which comes from the library: from eranosCurrencyOf(), the list of every currency, or
 /// another amount, so the amount needs no lookup and no check of its own.
 ///
 /// @param minorUnits The amount in minor units: cents for the euro, none for the yen
-/// @param currency The currency, with what ISO 4217 says of it, which the amount copies
+/// @param currency The currency, which the amount copies
 /// @return The money, which the caller destroys
-[[nodiscard]] static inline EranosMoney *eranosMoneyCreate(int64_t const minorUnits, EranosCurrencyDetails const *const currency) {
+[[nodiscard]] static inline EranosMoney *eranosMoneyCreate(int64_t const minorUnits, EranosCurrency const *const currency) {
     return EranosMoney_create(minorUnits, currency);
 }
 
@@ -32,9 +32,9 @@ typedef struct EranosMoney EranosMoney;
 
 /// Zero in @p currency.
 ///
-/// @param currency The currency's details
+/// @param currency The currency
 /// @return The amount, which the caller destroys
-[[nodiscard]] static inline EranosMoney *eranosMoneyZero(EranosCurrencyDetails const *const currency) { return eranosMoneyCreate(0, currency); }
+[[nodiscard]] static inline EranosMoney *eranosMoneyZero(EranosCurrency const *const currency) { return eranosMoneyCreate(0, currency); }
 
 /// Whether @p money is zero.
 ///
@@ -57,44 +57,42 @@ typedef struct EranosMoney EranosMoney;
 /// The currency, with what ISO 4217 says of it.
 ///
 /// @param money The money
-/// @return A copy of the currency details, which the caller destroys
-[[nodiscard]] static inline EranosCurrencyDetails *eranosMoneyCurrency(EranosMoney const *const money) {
-    return EranosCurrencyDetails_copy(EranosMoney_currency(money));
+/// @return A copy of the currency, which the caller destroys
+[[nodiscard]] static inline EranosCurrency *eranosMoneyCurrency(EranosMoney const *const money) {
+    return EranosCurrency_copy(EranosMoney_currency(money));
 }
 
-/// The amount written @p text in @p currency, whose details come from the library, as for eranosMoneyCreate(): "12.50", "12.5", or "-3".
+/// The amount written @p text in @p currency, which comes from the library, as for eranosMoneyCreate(): "12.50", "12.5", or "-3".
 ///
 /// @param text The text, as UTF-8 ended by a NUL; nullptr reads as empty text
-/// @param currency The currency, with what ISO 4217 says of it, which the amount copies
+/// @param currency The currency, which the amount copies
 /// @param money Receives the money on success, which the caller destroys, and nullptr on failure
 /// @return nullptr on success, or the error, which the caller destroys with eranosErrorDestroy: one of the kind ERANOS_ERROR_KIND_MONEY for text that
 ///   is not an amount of the currency, and of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
-[[nodiscard]] static inline EranosError *eranosMoneyParse(char const *const text, EranosCurrencyDetails const *const currency,
-                                                          EranosMoney **const money) {
+[[nodiscard]] static inline EranosError *eranosMoneyParse(char const *const text, EranosCurrency const *const currency, EranosMoney **const money) {
     EranosMoney_parse_result const result = EranosMoney_parse(eranosDetailView(text), currency);
     *money = result.is_ok ? result.ok : nullptr;
 
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
-/// The amount of the double @p value in @p currency, whose details come from the library, as for eranosMoneyCreate(): 1.005 in EUR is 1.01 EUR. The
+/// The amount of the double @p value in @p currency, which comes from the library, as for eranosMoneyCreate(): 1.005 in EUR is 1.01 EUR. The
 /// library writes the double in its shortest decimal form, rounds it half away from zero to the currency's decimal places, and parses it, so every
 /// binding gets the same amount from the same double.
 ///
 /// @param value The amount, as a double
-/// @param currency The currency, with what ISO 4217 says of it, which the amount copies
+/// @param currency The currency, which the amount copies
 /// @param money Receives the money on success, which the caller destroys, and nullptr on failure
 /// @return nullptr on success, or the error, which the caller destroys with eranosErrorDestroy: one of the kind ERANOS_ERROR_KIND_MONEY for a value
 ///   that is NaN or infinite, or an amount out of range
-[[nodiscard]] static inline EranosError *eranosMoneyFromDouble(double const value, EranosCurrencyDetails const *const currency,
-                                                               EranosMoney **const money) {
+[[nodiscard]] static inline EranosError *eranosMoneyFromDouble(double const value, EranosCurrency const *const currency, EranosMoney **const money) {
     EranosMoney_from_double_result const result = EranosMoney_from_double(value, currency);
     *money = result.is_ok ? result.ok : nullptr;
 
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
-/// Writes the amount as the library does, with the decimal places of its currency's details: "12.50 EUR".
+/// Writes the amount as the library does, with the decimal places of its currency: "12.50 EUR".
 ///
 /// @param money The money
 /// @param text Receives the text, replacing what it held

@@ -10,13 +10,13 @@ import * as internal from './internal/eranos.js';
 /**
  * A currency with minor units, as ISO 4217 lists it: the only currencies an amount can be in.
  *
- * A currency holds what the library says of it, so an amount in one formats without a lookup: look one up by its code with
- * {@link CurrencyCode.of}, or pick one from {@link CurrencyCode.all}. The layer keeps one object per code, which every lookup,
- * amount, failure, and group returns, so currencies compare with `===`.
+ * Look one up by its code with {@link CurrencyCode.of}, or pick one from {@link CurrencyCode.all}. The layer reads the library's
+ * list once and keeps one object per currency, which every lookup, amount, failure, and group returns, so currencies compare
+ * with `===`.
  */
 export class CurrencyCode {
-    /** The currency of each code the layer has met, built from the library's details on the code's first use. */
-    private static readonly interned = new Map<string, CurrencyCode>();
+    /** Every currency under its numeric code, as which it crosses, by code; read from the library on the first use. */
+    private static listed: ReadonlyMap<number, CurrencyCode> | undefined;
 
     private constructor(
         /** The three-letter code: "EUR". */
@@ -35,7 +35,7 @@ export class CurrencyCode {
      * @returns The currencies
      */
     static all(): readonly CurrencyCode[] {
-        return internal.currencies().map((details) => CurrencyCode.converted(details));
+        return [...CurrencyCode.byNumericCode().values()];
     }
 
     /**
@@ -46,40 +46,33 @@ export class CurrencyCode {
      * @throws {@link MoneyError} with the failure `unknownCurrency` for a code that names no currency with minor units
      */
     static of(code: string): CurrencyCode {
-        return CurrencyCode.converted(calling(() => internal.currencyDetails(code)));
+        return CurrencyCode.converted(calling(() => internal.currencyParse(code)));
     }
 
     /**
-     * The currency the generated code holds as `details`, details the library gave: the one the layer holds for its code, or,
-     * on the code's first use, one built from them and kept for the code.
+     * The currency that crosses as `numericCode`, the numeric code of one of the library's currencies.
      *
      * @internal
      */
-    static converted(details: internal.CurrencyDetails): CurrencyCode {
-        const kept = CurrencyCode.interned.get(details.code);
+    static converted(numericCode: number): CurrencyCode {
+        const currency = CurrencyCode.byNumericCode().get(numericCode);
 
-        if (undefined !== kept) {
-            return kept;
+        if (undefined === currency) {
+            throw new TypeError(`no currency has the numeric code ${String(numericCode)}`);
         }
-
-        const currency = new CurrencyCode(details.code, details.name, details.numericCode, details.decimalPlaces);
-        CurrencyCode.interned.set(details.code, currency);
 
         return currency;
     }
 
-    /**
-     * The currency as the generated code holds it.
-     *
-     * @internal
-     */
-    generated(): internal.CurrencyDetails {
-        return internal.CurrencyDetails.create({
-            code: this.code,
-            name: this.name,
-            numericCode: this.numericCode,
-            decimalPlaces: this.decimalPlaces,
-        });
+    /** Every currency under its numeric code, read from the library once, since the module loads after this one does. */
+    private static byNumericCode(): ReadonlyMap<number, CurrencyCode> {
+        CurrencyCode.listed ??= new Map(
+            internal
+                .currencies()
+                .map(({ code, name, numericCode, decimalPlaces }) => [numericCode, new CurrencyCode(code, name, numericCode, decimalPlaces)]),
+        );
+
+        return CurrencyCode.listed;
     }
 
     /**

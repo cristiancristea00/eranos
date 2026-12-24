@@ -3,11 +3,12 @@
 use eranos::ledger as library;
 use eranos_ledger::FromBalance;
 
+use crate::Text;
 use crate::money::Money;
 
 /// Where a member stands with the group.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Balance {
     /// The member owes the others `amount`.
     Owes {
@@ -46,7 +47,7 @@ impl FromBalance for Balance {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberSummary {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// What the member paid for expenses.
     pub paid: Money,
     /// The member's share of the expenses: what they consumed.
@@ -66,7 +67,7 @@ impl MemberSummary {
     /// The record of `summary`.
     fn from_library(summary: library::MemberSummary) -> Self {
         Self {
-            member: summary.member().to_string(),
+            member: summary.member().as_str().into(),
             paid: Money::from_library(summary.paid()),
             share: Money::from_library(summary.share()),
             sent: Money::from_library(summary.sent()),
@@ -82,7 +83,7 @@ impl MemberSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CategoryTotal {
     /// The category, as its identifier.
-    pub category: String,
+    pub category: Text,
     /// The total.
     pub total: Money,
 }
@@ -91,7 +92,7 @@ impl CategoryTotal {
     /// The record of `total`.
     fn from_library(total: library::CategoryTotal) -> Self {
         Self {
-            category: total.category().to_string(),
+            category: total.category().as_str().into(),
             total: Money::from_library(total.total()),
         }
     }
@@ -102,7 +103,7 @@ impl CategoryTotal {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberCategoryTotals {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// The member's total in every category they have a share in.
     pub totals: Vec<CategoryTotal>,
 }
@@ -135,7 +136,7 @@ impl Summary {
             member_category_totals: summary
                 .members()
                 .map(|member| MemberCategoryTotals {
-                    member: member.member().to_string(),
+                    member: member.member().as_str().into(),
                     totals: summary
                         .member_category_totals(member.member())
                         .map(CategoryTotal::from_library)
@@ -154,7 +155,7 @@ impl Summary {
             .find(|totals| totals.member == member)
             .cloned()
             .unwrap_or_else(|| MemberSummary {
-                member: member.to_owned(),
+                member: member.into(),
                 paid: self.zero(),
                 share: self.zero(),
                 sent: self.zero(),
@@ -171,7 +172,7 @@ impl Summary {
         self.category_totals
             .iter()
             .find(|total| total.category == category)
-            .map_or_else(|| self.zero(), |total| total.total.clone())
+            .map_or_else(|| self.zero(), |total| total.total)
     }
 
     /// The share of the member with the identifier `member` of the spending
@@ -184,14 +185,14 @@ impl Summary {
             .filter(|totals| totals.member == member)
             .flat_map(|totals| &totals.totals)
             .find(|total| total.category == category)
-            .map_or_else(|| self.zero(), |total| total.total.clone())
+            .map_or_else(|| self.zero(), |total| total.total)
     }
 
     /// Zero in the group currency.
-    fn zero(&self) -> Money {
+    const fn zero(&self) -> Money {
         Money {
             minor_units: 0,
-            currency: self.total_spent.currency.clone(),
+            currency: self.total_spent.currency,
         }
     }
 }
@@ -201,7 +202,7 @@ impl Summary {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberShare {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// What the member paid, tip included.
     pub paid: Money,
     /// The member's share, tip included.
@@ -228,7 +229,7 @@ impl ExpenseShares {
                 .members()
                 .iter()
                 .map(|share| MemberShare {
-                    member: share.member().to_string(),
+                    member: share.member().as_str().into(),
                     paid: Money::from_library(share.paid()),
                     share: Money::from_library(share.share()),
                 })

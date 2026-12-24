@@ -14,6 +14,9 @@ publish.workspace = true
 [lib]
 # A shared library for the JVM and Android, whose metadata the plugin's
 # generator reads, and a static one for the Apple targets.
+# No Rust library beside them: cargo optimises across crates at link time, as
+# the release profile asks, only where every crate type of the target can take
+# it, and `lib` or `rlib` cannot.
 crate-type = ["cdylib", "staticlib"]
 
 [features]

@@ -187,8 +187,6 @@ enum class Failure : std::uint8_t {
     MISMATCHED_RECORD_IBAN_COUNTRY_CODE,
     /// A phone number record whose international form is not the one the library writes from its E.164 form.
     MISMATCHED_RECORD_PHONE_INTERNATIONAL,
-    /// Currency details other than the library's for their code, a code in lower case included.
-    MISMATCHED_RECORD_CURRENCY_DETAILS,
 };
 
 /// Why an IBAN was refused.

@@ -32,7 +32,6 @@ fn the_core_is_its_marked_items_and_its_one_trait_of_calls() {
             "Cost",
             "Balance",
             "Expense",
-            "CurrencyDetails",
             "NewExpenseGroup",
             "Summary",
         ]

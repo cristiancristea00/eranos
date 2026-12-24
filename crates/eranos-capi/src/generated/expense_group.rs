@@ -12,12 +12,12 @@
 pub mod ffi {
     use crate::error::ffi::EranosError;
     use crate::generated::records::ffi::{
-        EranosCategory, EranosCategoryList, EranosCurrencyDetails, EranosCurrencyRateList,
-        EranosExpense, EranosExpenseList, EranosExpenseShares, EranosMember, EranosMemberList,
+        EranosCategory, EranosCategoryList, EranosCurrencyRateList, EranosExpense,
+        EranosExpenseList, EranosExpenseShares, EranosMember, EranosMemberList,
         EranosNewExpenseGroup, EranosSettlementPlan, EranosSettlementStrategy, EranosSummary,
         EranosTransfer, EranosTransferList,
     };
-    use crate::values::ffi::EranosMoney;
+    use crate::values::ffi::{EranosCurrency, EranosMoney};
     use diplomat_runtime::{DiplomatOption, DiplomatStr, DiplomatWrite};
     use std::sync::{Arc, OnceLock, mpsc};
 
@@ -117,15 +117,15 @@ pub mod ffi {
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosCurrencyDetails`, or finds none,
-    /// which its callback receives and destroys.
+    /// The outcome of an asynchronous call that returns an `EranosCurrency`, or finds none, which
+    /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosCurrencyDetailsOutcome(
-        pub(crate) Result<Option<eranos_bindings::CurrencyDetails>, crate::Failure>,
+    pub struct EranosCurrencyOutcome(
+        pub(crate) Result<Option<eranos_bindings::Currency>, crate::Failure>,
     );
 
-    impl EranosCurrencyDetailsOutcome {
+    impl EranosCurrencyOutcome {
         /// Whether the call succeeded.
         #[must_use]
         pub const fn is_ok(&self) -> bool {
@@ -141,14 +141,14 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// Takes the `EranosCurrencyDetails` the call returned, if it succeeded, found one, and it
-        /// was not taken before.
-        pub fn take(&mut self) -> Option<Box<EranosCurrencyDetails>> {
+        /// Takes the `EranosCurrency` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosCurrency>> {
             self.0
                 .as_mut()
                 .ok()
                 .and_then(Option::take)
-                .map(|value| Box::new(EranosCurrencyDetails(value)))
+                .map(|value| Box::new(EranosCurrency(value)))
         }
     }
 
@@ -455,10 +455,10 @@ pub mod ffi {
             );
         }
 
-        /// The group currency, with what ISO 4217 says of it.
+        /// The group currency.
         #[must_use]
-        pub fn currency(&self) -> Box<EranosCurrencyDetails> {
-            Box::new(EranosCurrencyDetails(self.handle.currency()))
+        pub fn currency(&self) -> Box<EranosCurrency> {
+            Box::new(EranosCurrency(self.handle.currency()))
         }
 
         /// The asynchronous form of `currency`: it runs on the group's worker thread, in the order
@@ -469,7 +469,7 @@ pub mod ffi {
         pub fn currency_async(
             &self,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosCurrencyDetailsOutcome>) + 'static,
+            callback: impl Fn(Box<EranosCurrencyOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -482,7 +482,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                |outcome| EranosCurrencyDetailsOutcome(outcome.map(Some)),
+                |outcome| EranosCurrencyOutcome(outcome.map(Some)),
             );
         }
 
@@ -655,9 +655,6 @@ pub mod ffi {
 
         /// Adds `expense` under its identifier, and returns the identifier. Writes it into `write`.
         ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
-        ///
         /// # Errors
         ///
         /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
@@ -700,9 +697,6 @@ pub mod ffi {
         }
 
         /// Replaces the expense that `expense` names by its identifier, and returns it as it was.
-        ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -1394,9 +1388,6 @@ pub mod ffi {
         /// Adds `transfer` under its identifier, and returns the identifier. Writes it into
         /// `write`.
         ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
-        ///
         /// # Errors
         ///
         /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
@@ -1442,9 +1433,6 @@ pub mod ffi {
         }
 
         /// Replaces the transfer that `transfer` names by its identifier, and returns it as it was.
-        ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -1911,15 +1899,15 @@ pub mod ffi {
                 .map_err(crate::failed)
         }
 
-        /// The group currency, with what ISO 4217 says of it.
+        /// The group currency.
         ///
         /// # Errors
         ///
         /// [`EranosError`] of the kind `Released` after `release`.
-        pub fn currency(&self) -> Result<Box<EranosCurrencyDetails>, Box<EranosError>> {
+        pub fn currency(&self) -> Result<Box<EranosCurrency>, Box<EranosError>> {
             self.0
                 .currency()
-                .map(|value| Box::new(EranosCurrencyDetails(value)))
+                .map(|value| Box::new(EranosCurrency(value)))
                 .map_err(crate::failed)
         }
 
@@ -2268,15 +2256,15 @@ pub mod ffi {
                 .map_err(crate::failed)
         }
 
-        /// The group currency, with what ISO 4217 says of it.
+        /// The group currency.
         ///
         /// # Errors
         ///
         /// [`EranosError`] of the kind `Released` after `release`.
-        pub fn currency(&self) -> Result<Box<EranosCurrencyDetails>, Box<EranosError>> {
+        pub fn currency(&self) -> Result<Box<EranosCurrency>, Box<EranosError>> {
             self.0
                 .currency()
-                .map(|value| Box::new(EranosCurrencyDetails(value)))
+                .map(|value| Box::new(EranosCurrency(value)))
                 .map_err(crate::failed)
         }
 
@@ -2344,9 +2332,6 @@ pub mod ffi {
 
         /// Adds `expense` under its identifier, and returns the identifier. Writes it into `write`.
         ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
-        ///
         /// # Errors
         ///
         /// The library's refusal. [`EranosError`] of the kind `Released` after `release`.
@@ -2361,9 +2346,6 @@ pub mod ffi {
         }
 
         /// Replaces the expense that `expense` names by its identifier, and returns it as it was.
-        ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -2613,9 +2595,6 @@ pub mod ffi {
         /// Adds `transfer` under its identifier, and returns the identifier. Writes it into
         /// `write`.
         ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
-        ///
         /// # Errors
         ///
         /// The library's refusal. [`EranosError`] of the kind `Released` after `release`.
@@ -2630,9 +2609,6 @@ pub mod ffi {
         }
 
         /// Replaces the transfer that `transfer` names by its identifier, and returns it as it was.
-        ///
-        /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///

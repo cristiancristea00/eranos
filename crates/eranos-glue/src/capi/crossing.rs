@@ -15,25 +15,24 @@ use syn::Type;
 use crate::calls::{Kind, argument, named};
 use crate::capi::items::Core;
 
-/// The integers the core's records hold, which cross as themselves: the
-/// signed ones of every count and amount, and the `u8` of a currency's
-/// decimal places.
-const INTEGERS: [&str; 3] = ["i32", "i64", "u8"];
+/// The integers the core's records hold, which cross as themselves.
+const INTEGERS: [&str; 2] = ["i32", "i64"];
+
+/// The types of the core's text: an answer's, and a record's, which holds a
+/// short text in place.
+const TEXTS: [&str; 2] = ["String", "Text"];
 
 /// The core's plain structs, which cross by value as the C glue's
 /// hand-written structs of the same fields.
 const PLAIN: [&str; 2] = ["CalendarDate", "TimeOfDay"];
 
-/// The core's records whose opaque objects the C glue writes by hand, with
-/// methods of their own.
-const WRITTEN: [&str; 1] = ["Money"];
+/// The core's types whose opaque objects the C glue writes by hand, with
+/// methods of their own: a currency, which is no record, and an amount in
+/// one. Both are `Copy`.
+const WRITTEN: [&str; 2] = ["Currency", "Money"];
 
 /// The records the group's constructor takes, which no call does.
 const CONSTRUCTED: [&str; 1] = ["NewExpenseGroup"];
-
-/// The records whose lists the templates answer with: the list of every
-/// currency.
-const LISTED: [&str; 1] = ["CurrencyDetails"];
 
 /// A record of a value and the text the library derives from it, which C
 /// never writes: the core's helper parses the value's text and fills the
@@ -99,7 +98,7 @@ pub(crate) fn parsed(name: &str) -> Option<&'static Parsed> {
 pub(crate) enum Crossing {
     /// An enum without data, as a C-like enum converted with `into`.
     Choice(Ident),
-    /// An integer, as itself: an `i32`, an `i64`, or a `u8`.
+    /// An integer, as itself: an `i32` or an `i64`.
     Integer(Ident),
     /// A list of records, as an opaque list of copies.
     List(Ident),
@@ -118,7 +117,7 @@ impl Crossing {
     ///
     /// # Errors
     ///
-    /// For a type that is not text, an `i32`, an `i64`, or a `u8`, a
+    /// For a type that is not text, an `i32`, an `i64`, a currency, a
     /// mirrored record or enum, or a list of text or of records.
     pub(crate) fn of(written: &Type, core: &Core) -> syn::Result<Self> {
         if let Some(element) = argument(written, "Vec") {
@@ -137,12 +136,14 @@ impl Crossing {
         };
         let name = path.path.get_ident().ok_or_else(|| unsupported(written))?;
         let text = name.to_string();
-        if "String" == text {
+        if TEXTS.contains(&text.as_str()) {
             Ok(Self::Text)
         } else if INTEGERS.contains(&text.as_str()) {
             Ok(Self::Integer(name.clone()))
         } else if PLAIN.contains(&text.as_str()) {
             Ok(Self::Plain(name.clone()))
+        } else if WRITTEN.contains(&text.as_str()) {
+            Ok(Self::Object(name.clone()))
         } else {
             let item = core.item(&text).ok_or_else(|| unsupported(written))?;
             if item.is_plain_enum() {
@@ -183,15 +184,23 @@ impl Crossing {
     }
 
     /// The core's value of the bridge's parameter `name`, owned: text
-    /// checked, a value converted, and a record or a list copied.
-    pub(crate) fn owned(&self, name: &Ident) -> TokenStream {
+    /// checked, a value converted, and a record or a list of `core`'s
+    /// copied.
+    pub(crate) fn owned(&self, name: &Ident, core: &Core) -> TokenStream {
         match self {
             Self::Choice(_) | Self::Plain(_) => quote!(#name.into()),
             Self::Integer(_) => quote!(#name),
+            Self::Object(record) if copied(record, core) => quote!(#name.0),
             Self::List(_) | Self::Object(_) | Self::TextList => quote!(#name.0.clone()),
-            Self::Text => quote!(crate::text(#name)?.to_owned()),
+            Self::Text => quote!(crate::text(#name)?.into()),
         }
     }
+}
+
+/// Whether the core's record or enum `name` is `Copy`.
+pub(crate) fn copied(name: &Ident, core: &Core) -> bool {
+    let text = name.to_string();
+    WRITTEN.contains(&text.as_str()) || core.item(&text).is_some_and(|item| item.copied)
 }
 
 /// A value of a field: how it crosses, and whether it may be absent.
@@ -366,9 +375,8 @@ pub(crate) struct Plan {
 
 impl Plan {
     /// Every record, list, and enum that `core`'s calls reach through what
-    /// they take and answer, and through the group's constructor and the
-    /// templates, and every record the library parses, but for the
-    /// hand-written ones.
+    /// they take and answer, and through the group's constructor, and every
+    /// record the library parses, but for the hand-written ones.
     ///
     /// # Errors
     ///
@@ -386,9 +394,6 @@ impl Plan {
         }
         for name in CONSTRUCTED {
             plan.reach(&Crossing::Object(format_ident!("{name}")), true, core)?;
-        }
-        for element in LISTED {
-            plan.reach(&Crossing::List(format_ident!("{element}")), false, core)?;
         }
         for parsed in &PARSED {
             let record = format_ident!("{}", parsed.record);
@@ -428,8 +433,7 @@ impl Plan {
                     return Ok(());
                 }
                 // `Crossing::of` made an object only of an item the core
-                // holds, and the constructor and the templates name items
-                // of the core.
+                // holds, and the constructor names one.
                 let Some(item) = core.item(&text) else {
                     return Err(syn::Error::new_spanned(name, "the core holds no such item"));
                 };
@@ -480,7 +484,7 @@ fn flag(written: &Type) -> bool {
 fn unsupported(written: &Type) -> syn::Error {
     syn::Error::new_spanned(
         written,
-        "the C bridge carries text, an `i32`, an `i64`, or a `u8`, a mirrored record or enum, and a list of text or of records",
+        "the C bridge carries text, an `i32`, an `i64`, a currency, a mirrored record or enum, and a list of text or of records",
     )
 }
 

@@ -5,9 +5,8 @@
 use std::sync::Arc;
 
 use eranos_bindings::{
-    Category, CurrencyDetails, CurrencyRate, EranosError, Expense, ExpenseGroupHandle,
-    ExpenseShares, Member, Money, NewExpenseGroup, SettlementPlan, SettlementStrategy, Summary,
-    Transfer,
+    Category, Currency, CurrencyRate, EranosError, Expense, ExpenseGroupHandle, ExpenseShares,
+    Member, Money, NewExpenseGroup, SettlementPlan, SettlementStrategy, Summary, Transfer,
 };
 
 /// A group, shared between the tasks and threads of a binding.

@@ -85,9 +85,9 @@ void cellAdd(Cell *cell, char const *text);
 
 /// The ISO 4217 code of @p currency; destroys @p currency.
 ///
-/// @param currency The currency's details
+/// @param currency The currency
 /// @return The code
-[[nodiscard]] Line currencyLine(EranosCurrencyDetails *currency);
+[[nodiscard]] Line currencyLine(EranosCurrency *currency);
 
 /// The text of @p money, as the library writes it; destroys @p money.
 ///

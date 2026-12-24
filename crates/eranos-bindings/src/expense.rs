@@ -11,14 +11,14 @@ use eranos_money::FromCost;
 
 use crate::calendar::{CalendarDate, TimeOfDay};
 use crate::money::{Cost, Money, parts, percentage, quantity, ten_thousandths};
-use crate::{EranosError, identifier};
+use crate::{EranosError, Text, identifier};
 
 /// An exact amount one member pays.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberAmount {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// The amount.
     pub amount: Money,
 }
@@ -28,7 +28,7 @@ pub struct MemberAmount {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberParts {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// The parts, in hundredths: 50 for half a part.
     pub hundredths: i32,
 }
@@ -38,7 +38,7 @@ pub struct MemberParts {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MemberPercentage {
     /// The member, as their identifier.
-    pub member: String,
+    pub member: Text,
     /// The percentage, in basis points: 2 500 for 25 %.
     pub basis_points: i32,
 }
@@ -50,7 +50,7 @@ pub enum Split {
     /// Every member pays the same.
     Equal {
         /// The members, as identifiers.
-        members: Vec<String>,
+        members: Vec<Text>,
     },
     /// Every member pays in proportion to their parts.
     Parts {
@@ -76,9 +76,6 @@ impl Split {
     /// # Errors
     ///
     /// An [`EranosError::Id`] for a member that is not an identifier,
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for an amount in a currency the library does not list, as for
-    /// [`Money::to_library`],
     /// [`MoneyFailure::InvalidParts`](crate::MoneyFailure::InvalidParts) for
     /// parts that are not positive, and
     /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
@@ -119,7 +116,7 @@ impl Split {
                     .map(|share| {
                         Ok(library::MemberAmount::new(
                             identifier(&share.member)?,
-                            share.amount.to_library()?,
+                            share.amount.to_library(),
                         ))
                     })
                     .collect::<Result<Vec<_>, EranosError>>()?,
@@ -128,15 +125,21 @@ impl Split {
     }
 
     /// The members of `split`, in the order it lists them.
-    pub(crate) fn members_of(split: &library::Split) -> Vec<String> {
-        split.members().map(|member| member.to_string()).collect()
+    pub(crate) fn members_of(split: &library::Split) -> Vec<Text> {
+        split
+            .members()
+            .map(|member| member.as_str().into())
+            .collect()
     }
 }
 
 impl FromSplit for Split {
     fn equal(members: &[MemberId]) -> Self {
         Self::Equal {
-            members: members.iter().map(ToString::to_string).collect(),
+            members: members
+                .iter()
+                .map(|member| member.as_str().into())
+                .collect(),
         }
     }
 
@@ -145,7 +148,7 @@ impl FromSplit for Split {
             shares: shares
                 .iter()
                 .map(|share| MemberParts {
-                    member: share.member().to_string(),
+                    member: share.member().as_str().into(),
                     hundredths: count(share.parts().hundredths()),
                 })
                 .collect(),
@@ -157,7 +160,7 @@ impl FromSplit for Split {
             shares: shares
                 .iter()
                 .map(|share| MemberPercentage {
-                    member: share.member().to_string(),
+                    member: share.member().as_str().into(),
                     basis_points: count(share.percentage().basis_points()),
                 })
                 .collect(),
@@ -169,7 +172,7 @@ impl FromSplit for Split {
             shares: shares
                 .iter()
                 .map(|share| MemberAmount {
-                    member: share.member().to_string(),
+                    member: share.member().as_str().into(),
                     amount: Money::from_library(share.amount()),
                 })
                 .collect(),
@@ -182,7 +185,7 @@ impl FromSplit for Split {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ExpenseItem {
     /// What was bought.
-    pub name: String,
+    pub name: Text,
     /// The price of one unit, in the expense's currency.
     pub unit_price: Money,
     /// How the line total divides.
@@ -198,7 +201,7 @@ impl ExpenseItem {
     /// The record of `item`.
     pub(crate) fn from_library(item: &library::ExpenseItem) -> Self {
         Self {
-            name: item.name().to_owned(),
+            name: item.name().into(),
             unit_price: Money::from_library(item.unit_price()),
             split: Split::from_split(item.split()),
             quantity: ten_thousandths(item.quantity()),
@@ -210,8 +213,7 @@ impl ExpenseItem {
     ///
     /// # Errors
     ///
-    /// The errors of [`Money::to_library`], [`Split::to_library`], and
-    /// [`Discount::to_library`],
+    /// The errors of [`Split::to_library`] and [`Discount::to_library`],
     /// [`MoneyFailure::InvalidQuantity`](crate::MoneyFailure::InvalidQuantity)
     /// for a quantity that is not positive, and those of the library's
     /// checks of an item:
@@ -230,14 +232,10 @@ impl ExpenseItem {
     pub(crate) fn to_library(&self) -> Result<library::ExpenseItem, EranosError> {
         let builder = library::ExpenseItem::builder(
             self.name.clone(),
-            self.unit_price.to_library()?,
+            self.unit_price.to_library(),
             self.split.to_library()?,
         );
-        let discount = self
-            .discount
-            .as_ref()
-            .map(Discount::to_library)
-            .transpose()?;
+        let discount = self.discount.map(Discount::to_library).transpose()?;
         Ok(builder
             .quantity(quantity(self.quantity)?)
             .discount(discount)
@@ -247,7 +245,7 @@ impl ExpenseItem {
 
 /// How a discount is expressed.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DiscountValue {
     /// A percentage of what the discount reduces, at most 100 %.
     Percentage {
@@ -308,7 +306,7 @@ impl FromDiscountScope for DiscountScope {
 
 /// A discount off a line of an itemised bill.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Discount {
     /// How the discount is expressed.
     pub value: DiscountValue,
@@ -329,17 +327,14 @@ impl Discount {
     ///
     /// # Errors
     ///
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for a fixed discount in a currency the library does not list, as for
-    /// [`Money::to_library`], and
     /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
     /// for a negative percentage.
-    pub(crate) fn to_library(&self) -> Result<library::Discount, EranosError> {
-        let discount = match &self.value {
+    pub(crate) fn to_library(self) -> Result<library::Discount, EranosError> {
+        let discount = match self.value {
             DiscountValue::Percentage { basis_points } => {
-                library::Discount::percentage(percentage(*basis_points)?)
+                library::Discount::percentage(percentage(basis_points)?)
             }
-            DiscountValue::Fixed { amount } => library::Discount::fixed(amount.to_library()?),
+            DiscountValue::Fixed { amount } => library::Discount::fixed(amount.to_library()),
         };
         Ok(discount.scoped(self.scope.to_library()))
     }
@@ -377,7 +372,7 @@ impl FromExpenseSplit for ExpenseSplit {
 
 /// How a tip is expressed.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TipValue {
     /// A percentage of the expense's amount.
     Percentage {
@@ -437,7 +432,7 @@ impl FromTipDistribution for TipDistribution {
 
 /// A tip on top of an expense, covered by its payers.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TipRule {
     /// How the tip is expressed.
     pub value: TipValue,
@@ -458,17 +453,14 @@ impl TipRule {
     ///
     /// # Errors
     ///
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for a fixed tip in a currency the library does not list, as for
-    /// [`Money::to_library`], and
     /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
     /// for a negative percentage.
-    pub(crate) fn to_library(&self) -> Result<library::TipRule, EranosError> {
-        let tip = match &self.value {
+    pub(crate) fn to_library(self) -> Result<library::TipRule, EranosError> {
+        let tip = match self.value {
             TipValue::Percentage { basis_points } => {
-                library::TipRule::percentage(percentage(*basis_points)?)
+                library::TipRule::percentage(percentage(basis_points)?)
             }
-            TipValue::Fixed { amount } => library::TipRule::fixed(amount.to_library()?),
+            TipValue::Fixed { amount } => library::TipRule::fixed(amount.to_library()),
         };
         Ok(tip.distributed(self.distribution.to_library()))
     }
@@ -480,9 +472,9 @@ impl TipRule {
 pub struct Expense {
     /// The identifier, which the app gives: its own, or one
     /// [`identifier_generate`](crate::identifier_generate) returns.
-    pub id: String,
+    pub id: Text,
     /// What was bought.
-    pub name: String,
+    pub name: Text,
     /// What it cost.
     pub cost: Cost,
     /// Who paid the total, amount plus tip, and how much each.
@@ -499,25 +491,25 @@ pub struct Expense {
     /// The category, as its identifier: the built-in one's,
     /// [`category_id_uncategorised`](crate::category_id_uncategorised), until
     /// it is given another.
-    pub category: String,
+    pub category: Text,
     /// A note on it.
-    pub note: Option<String>,
+    pub note: Option<Text>,
 }
 
 impl Expense {
     /// The record of `expense`.
     pub(crate) fn from_library(expense: &library::Expense) -> Self {
         Self {
-            id: expense.id().to_string(),
-            name: expense.name().to_owned(),
+            id: expense.id().as_str().into(),
+            name: expense.name().into(),
             cost: Cost::from_cost(expense.cost()),
             payers: Split::from_split(expense.payers()),
             split: ExpenseSplit::from_expense_split(expense.split()),
             date: CalendarDate::from_library(expense.date()),
             tip: TipRule::from_library(expense.tip()),
             time: expense.time().map(TimeOfDay::from_library),
-            category: expense.category().to_string(),
-            note: expense.note().map(str::to_owned),
+            category: expense.category().as_str().into(),
+            note: expense.note().map(Text::from),
         }
     }
 

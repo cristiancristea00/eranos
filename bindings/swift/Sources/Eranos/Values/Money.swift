@@ -17,7 +17,7 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     }
 
     internal var generated: EranosGenerated.Money {
-        .init(minorUnits: self.minorUnits, currency: self.currency.generated)
+        .init(minorUnits: self.minorUnits, currency: self.currency.generated.numericCode)
     }
 
     /// The amount of `minorUnits` minor units of `currency`.
@@ -82,6 +82,14 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     ///   ``MoneyFailure/currencyMismatch(left:right:)`` for amounts in two currencies, and
     ///   ``MoneyFailure/overflow`` for a sum out of range.
     public func adding(_ other: Self) throws(EranosError) -> Self {
+        let (minorUnits, isOutOfRange) = self.minorUnits.addingReportingOverflow(other.minorUnits)
+
+        // The library adds the minor units of two amounts in one currency, as this does, and
+        // refuses every other sum, so only a refusal needs a call, which gives the error.
+        if !isOutOfRange, self.currency == other.currency {
+            return .init(minorUnits: minorUnits, currency: self.currency)
+        }
+
         let sum = try converting { try EranosGenerated.moneyAdd(left: self.generated, right: other.generated) }
 
         return .init(sum)
@@ -91,6 +99,13 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     ///
     /// - Throws: As ``adding(_:)`` does.
     public func subtracting(_ other: Self) throws(EranosError) -> Self {
+        let (minorUnits, isOutOfRange) = self.minorUnits.subtractingReportingOverflow(other.minorUnits)
+
+        // As in `adding(_:)`, only a refusal needs a call.
+        if !isOutOfRange, self.currency == other.currency {
+            return .init(minorUnits: minorUnits, currency: self.currency)
+        }
+
         let difference = try converting { try EranosGenerated.moneySubtract(left: self.generated, right: other.generated) }
 
         return .init(difference)

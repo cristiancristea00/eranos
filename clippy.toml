@@ -12,14 +12,14 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 
 # `result_large_err` reports a function whose error is this many bytes or
-# more. The binding core's `EranosError` is the enum that UniFFI and
-# Diplomat copy field for field, and UniFFI 0.31, which the web glue
-# builds on, lowers no `Box`, so no case can box what it holds. An amount
-# carries its currency's details, two texts among them, and the failures
-# that hold two amounts make the error 160 bytes on a 64-bit target, which
-# every function of the core and the UniFFI glue returns. The threshold is
-# one byte above it, so an error that grows reports again.
-large-error-threshold = 161
+# more. The largest error a function returns is the library's
+# `ExpenseGroupError`, 112 bytes on a 64-bit target, whose identifiers are
+# held in place, so that no failure allocates. The binding core's
+# `EranosError`, which every function of the core and the UniFFI glue
+# returns, is 96 bytes: UniFFI 0.31, which the web glue builds on, lowers no
+# `Box`, so no case can box what it holds. The threshold is one byte above
+# the first, so an error that grows past it reports again.
+large-error-threshold = 113
 
 # `multiple_crate_versions` reads `cargo metadata`, which also lists crates
 # that are never built, and it fires in every target, so it cannot be an

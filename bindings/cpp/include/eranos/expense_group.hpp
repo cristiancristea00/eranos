@@ -794,7 +794,7 @@ inline CurrencyCode ExpenseGroup::currency() const noexcept { return detail::fro
 
 inline std::future<std::expected<CurrencyCode, Error>> ExpenseGroup::currencyAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<CurrencyCode>([&](auto callback) noexcept { handle->currency_async(detail::handleOf(cancellation), std::move(callback)); },
-                                        [](detail::EranosCurrencyDetailsOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
+                                        [](detail::EranosCurrencyOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<void, Error> ExpenseGroup::changeCurrency(CurrencyCode const &currency, std::span<CurrencyRate const> const rates) noexcept {

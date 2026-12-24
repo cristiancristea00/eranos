@@ -10,8 +10,8 @@ import java.util.Objects;
  * A currency with minor units, as ISO 4217 lists it: the only currencies an amount can be in.
  *
  * <p>A currency comes from the library: look one up by its code with {@link #of}, or pick one from
- * {@link #all}. An amount, the group currency, and a failure carry the details the library sends
- * with them, so a currency is never looked up by its code to show an amount.
+ * {@link #all}. The package reads the library's list once and holds one object per currency, which
+ * every amount in it shares.
  */
 public final class CurrencyCode {
     private final String code;
@@ -33,7 +33,24 @@ public final class CurrencyCode {
 
         /** Every currency with minor units, by code. */
         static final List<CurrencyCode> ALL =
-                Eranos.currencies().stream().map(CurrencyCode::converted).toList();
+                Eranos.currencies().stream().map(CurrencyCode::described).toList();
+
+        /**
+         * The currency of each numeric code, at the code's index, so that an amount finds its
+         * currency without a hash.
+         */
+        static final CurrencyCode[] BY_NUMERIC_CODE = byNumericCode();
+
+        private static CurrencyCode[] byNumericCode() {
+            final int last = ALL.stream().mapToInt(CurrencyCode::numericCode).max().orElseThrow();
+            final CurrencyCode[] table = new CurrencyCode[last + 1];
+
+            for (final CurrencyCode currency : ALL) {
+                table[currency.numericCode] = currency;
+            }
+
+            return table;
+        }
     }
 
     /**
@@ -54,12 +71,21 @@ public final class CurrencyCode {
      *     no currency with minor units
      */
     public static CurrencyCode of(final String code) throws EranosException {
-        return Converting.call(() -> converted(Eranos.currencyDetails(code)));
+        return Converting.call(() -> converted(Eranos.currencyParse(code)));
     }
 
     /**
-     * The currency the library describes as {@code details}, with the details as they are: its code
-     * is not looked up.
+     * The currency that crosses as {@code numericCode}.
+     *
+     * @param numericCode the numeric code of one of the library's currencies
+     * @return the currency
+     */
+    static CurrencyCode converted(final int numericCode) {
+        return Objects.requireNonNull(Listed.BY_NUMERIC_CODE[numericCode]);
+    }
+
+    /**
+     * The currency the library describes as {@code details}.
      *
      * <p>The decimal places cross as a {@code byte}, which holds the library's unsigned 8-bit
      * number, so they are read unsigned.
@@ -67,21 +93,12 @@ public final class CurrencyCode {
      * @param details the description
      * @return the currency
      */
-    static CurrencyCode converted(final CurrencyDetails details) {
+    private static CurrencyCode described(final CurrencyDetails details) {
         return new CurrencyCode(
                 details.code(),
                 details.name(),
                 details.numericCode(),
                 Byte.toUnsignedInt(details.decimalPlaces()));
-    }
-
-    /**
-     * The currency as the generated code holds it.
-     *
-     * @return the generated details
-     */
-    CurrencyDetails generated() {
-        return new CurrencyDetails(code, name, numericCode, (byte) decimalPlaces);
     }
 
     /**
@@ -122,16 +139,12 @@ public final class CurrencyCode {
 
     @Override
     public boolean equals(final Object other) {
-        return other instanceof final CurrencyCode currency
-                && code.equals(currency.code)
-                && name.equals(currency.name)
-                && numericCode == currency.numericCode
-                && decimalPlaces == currency.decimalPlaces;
+        return other instanceof final CurrencyCode currency && numericCode == currency.numericCode;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(code, name, numericCode, decimalPlaces);
+        return numericCode;
     }
 
     /**

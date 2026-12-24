@@ -4,8 +4,8 @@
 //! cargo-llvm-cov's instrumentation, whose shared libraries the Swift tests
 //! (where the machine builds for Apple platforms), the Kotlin, Java, C, C++,
 //! and Python tests load, each writing the coverage of the glue it runs. The
-//! glue has no Rust tests: it forwards every call to the binding core, which
-//! the Rust tests measure. eranos-web compiles the glue's sources again, for
+//! foreign tests alone measure the glue: it forwards every call to the
+//! binding core, which the Rust tests measure. eranos-web compiles the glue's sources again, for
 //! WebAssembly, which stable Rust cannot measure, so the report leaves it
 //! out.
 
@@ -16,8 +16,8 @@ use crate::gates::{self, Metadata};
 use crate::process::{Runner, Step, Variable};
 use crate::{capi, java, kotlin, python, swift};
 
-/// The crates the Rust runs leave out: the glue and the generators, which
-/// have no Rust tests, and the glue's proc macros, which run inside the
+/// The crates the Rust runs leave out: the glue, which the foreign tests
+/// measure, the generators, and the glue's proc macros, which run inside the
 /// compiler, only when a crate that invokes them compiles, so a cached
 /// build would leave them unrun; eranos-glue's tests measure what they
 /// call.

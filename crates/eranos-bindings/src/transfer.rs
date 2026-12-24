@@ -5,7 +5,7 @@ use eranos_money::FromCost;
 
 use crate::calendar::{CalendarDate, TimeOfDay};
 use crate::money::Cost;
-use crate::{EranosError, identifier};
+use crate::{EranosError, Text, identifier};
 
 /// Money one member paid another, such as a repayment.
 #[eranos_glue_macros::mirrored]
@@ -13,11 +13,11 @@ use crate::{EranosError, identifier};
 pub struct Transfer {
     /// The identifier, which the app gives: its own, or one
     /// [`identifier_generate`](crate::identifier_generate) returns.
-    pub id: String,
+    pub id: Text,
     /// The member who paid, as their identifier.
-    pub sender: String,
+    pub sender: Text,
     /// The member who was paid, as their identifier.
-    pub receiver: String,
+    pub receiver: Text,
     /// What was paid.
     pub cost: Cost,
     /// The day it was paid.
@@ -25,20 +25,20 @@ pub struct Transfer {
     /// The time of day it was paid.
     pub time: Option<TimeOfDay>,
     /// A note on the transfer.
-    pub note: Option<String>,
+    pub note: Option<Text>,
 }
 
 impl Transfer {
     /// The record of `transfer`.
     pub(crate) fn from_library(transfer: &library::Transfer) -> Self {
         Self {
-            id: transfer.id().to_string(),
-            sender: transfer.sender().to_string(),
-            receiver: transfer.receiver().to_string(),
+            id: transfer.id().as_str().into(),
+            sender: transfer.sender().as_str().into(),
+            receiver: transfer.receiver().as_str().into(),
             cost: Cost::from_cost(transfer.cost()),
             date: CalendarDate::from_library(transfer.date()),
             time: transfer.time().map(TimeOfDay::from_library),
-            note: transfer.note().map(str::to_owned),
+            note: transfer.note().map(Text::from),
         }
     }
 

@@ -18,7 +18,7 @@ use crate::expense::Expense;
 use crate::expense_group::{self, ExpenseGroupHandle};
 use crate::ledger::{ExpenseShares, Summary};
 use crate::member::{Category, Member};
-use crate::money::{CurrencyChange, CurrencyDetails, CurrencyRate, Money};
+use crate::money::{Currency, CurrencyChange, CurrencyRate, Money};
 use crate::reader::ExpenseGroupReader;
 use crate::settlement::{SettlementPlan, SettlementStrategy};
 use crate::transfer::Transfer;
@@ -79,9 +79,9 @@ trait ExpenseGroupCalls {
 
     // --- Currency ------------------------------------------------------------
 
-    /// The group currency, with what ISO 4217 says of it.
-    fn currency(group: &ExpenseGroup) -> CurrencyDetails {
-        CurrencyDetails::from_library(group.currency())
+    /// The group currency.
+    fn currency(group: &ExpenseGroup) -> Currency {
+        group.currency().into()
     }
 
     /// Moves the group to `currency`, with a rate into it for every other
@@ -123,18 +123,12 @@ trait ExpenseGroupCalls {
     }
 
     /// Adds `expense` under its identifier, and returns the identifier.
-    ///
-    /// An amount in a currency whose details are not the library's for its
-    /// code is refused with [`EranosError::MismatchedRecord`].
     fn add_expense(group: &mut ExpenseGroup, expense: &Expense) -> Result<String, EranosError> {
         Ok(group.add_expense(expense.to_new()?)?.to_string())
     }
 
     /// Replaces the expense that `expense` names by its identifier, and returns
     /// it as it was.
-    ///
-    /// An amount in a currency whose details are not the library's for its
-    /// code is refused with [`EranosError::MismatchedRecord`].
     fn replace_expense(
         group: &mut ExpenseGroup,
         expense: &Expense,
@@ -279,18 +273,12 @@ trait ExpenseGroupCalls {
     }
 
     /// Adds `transfer` under its identifier, and returns the identifier.
-    ///
-    /// An amount in a currency whose details are not the library's for its
-    /// code is refused with [`EranosError::MismatchedRecord`].
     fn add_transfer(group: &mut ExpenseGroup, transfer: &Transfer) -> Result<String, EranosError> {
         Ok(group.add_transfer(transfer.to_new()?)?.to_string())
     }
 
     /// Replaces the transfer that `transfer` names by its identifier, and
     /// returns it as it was.
-    ///
-    /// An amount in a currency whose details are not the library's for its
-    /// code is refused with [`EranosError::MismatchedRecord`].
     fn replace_transfer(
         group: &mut ExpenseGroup,
         transfer: &Transfer,

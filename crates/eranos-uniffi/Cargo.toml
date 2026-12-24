@@ -17,7 +17,10 @@ publish.workspace = true
 # A static library for the Apple frameworks, a shared one for Android, the
 # JVM, and the generators of eranos-uniffi-bindgen, which read the library's
 # metadata from it.
-crate-type = ["lib", "cdylib", "staticlib"]
+# No Rust library beside them: cargo optimises across crates at link time, as
+# the release profile asks, only where every crate type of the target can take
+# it, and `lib` or `rlib` cannot.
+crate-type = ["cdylib", "staticlib"]
 
 [features]
 # Identifiers count up from one, so the ports print the Rust examples'

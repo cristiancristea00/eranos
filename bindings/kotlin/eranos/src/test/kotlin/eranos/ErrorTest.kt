@@ -12,13 +12,13 @@ import kotlin.coroutines.cancellation.CancellationException
 /** The conversions of every failure the generated code can report. */
 class ErrorTest {
     /**
-     * A conversion that reached another module or failure, dropped what the failure holds, looked a currency up by its code
-     * rather than keeping the details the library gave, or lost the message would show an app another failure than the
-     * library's; a failure that hashed or printed with a field left out would merge two failures an app tells apart.
+     * A conversion that reached another module or failure, dropped what the failure holds, or lost the message would show an
+     * app another failure than the library's; a failure that hashed or printed with a field left out would merge two
+     * failures an app tells apart.
      */
     @Test
     fun everyFailureOfTheGeneratedCodeConvertsToItsModuleAndFailure() {
-        assertEquals(71, conversions.size)
+        assertEquals(70, conversions.size)
 
         for (conversion in conversions) {
             val converted = assertInstanceOf(EranosException::class.java, conversion.generated.converted())
@@ -92,14 +92,8 @@ private fun EranosException.failure(): Any =
         is EranosException.InvalidJson -> Position(line, column)
     }
 
-/**
- * A currency of [code] with details the library gives no currency, which a conversion that looked the code up would replace
- * with the library's.
- */
-private fun unlisted(code: String): CurrencyCode = CurrencyCode(code, "Unlisted", 0, 7)
-
-/** [minorUnits] in the unlisted currency of the code "EUR". */
-private fun euros(minorUnits: Long): Money = Money(minorUnits, unlisted("EUR"))
+/** [minorUnits] minor units of the euro. */
+private fun euros(minorUnits: Long): Money = Money(minorUnits, CurrencyCode.of("EUR"))
 
 /** Every failure the generated code can report, with every reason of a refused IBAN, beside the failure it becomes. */
 private val conversions: List<Conversion> =
@@ -155,14 +149,16 @@ private val conversions: List<Conversion> =
             generated = eranos.internal.EranosException.Money(eranos.internal.MoneyFailure.InvalidAmount, "detail"),
         ),
         Conversion(
-            failure = MoneyFailure.TooManyDecimals(unlisted("RON"), 29),
-            generated = eranos.internal.EranosException.Money(eranos.internal.MoneyFailure.TooManyDecimals(unlisted("RON").generated, 29), "detail"),
+            failure = MoneyFailure.TooManyDecimals(CurrencyCode.of("RON"), 29),
+            generated =
+                eranos.internal.EranosException
+                    .Money(eranos.internal.MoneyFailure.TooManyDecimals(CurrencyCode.of("RON").numericCode, 29), "detail"),
         ),
         Conversion(
-            failure = MoneyFailure.CurrencyMismatch(unlisted("RON"), unlisted("USD")),
+            failure = MoneyFailure.CurrencyMismatch(CurrencyCode.of("RON"), CurrencyCode.of("USD")),
             generated =
                 eranos.internal.EranosException.Money(
-                    eranos.internal.MoneyFailure.CurrencyMismatch(unlisted("RON").generated, unlisted("USD").generated),
+                    eranos.internal.MoneyFailure.CurrencyMismatch(CurrencyCode.of("RON").numericCode, CurrencyCode.of("USD").numericCode),
                     "detail",
                 ),
         ),
@@ -207,10 +203,10 @@ private val conversions: List<Conversion> =
             generated = eranos.internal.EranosException.Expense(eranos.internal.ExpenseFailure.NonPositiveAmount, "detail"),
         ),
         Conversion(
-            failure = ExpenseFailure.CurrencyMismatch(unlisted("USD"), unlisted("GBP")),
+            failure = ExpenseFailure.CurrencyMismatch(CurrencyCode.of("USD"), CurrencyCode.of("GBP")),
             generated =
                 eranos.internal.EranosException.Expense(
-                    eranos.internal.ExpenseFailure.CurrencyMismatch(unlisted("USD").generated, unlisted("GBP").generated),
+                    eranos.internal.ExpenseFailure.CurrencyMismatch(CurrencyCode.of("USD").numericCode, CurrencyCode.of("GBP").numericCode),
                     "detail",
                 ),
         ),
@@ -295,10 +291,10 @@ private val conversions: List<Conversion> =
             generated = eranos.internal.EranosException.ExpenseGroup(eranos.internal.ExpenseGroupFailure.EmptyName, "detail"),
         ),
         Conversion(
-            failure = ExpenseGroupFailure.MissingExchangeRate(unlisted("RON")),
+            failure = ExpenseGroupFailure.MissingExchangeRate(CurrencyCode.of("RON")),
             generated =
                 eranos.internal.EranosException.ExpenseGroup(
-                    eranos.internal.ExpenseGroupFailure.MissingExchangeRate(unlisted("RON").generated),
+                    eranos.internal.ExpenseGroupFailure.MissingExchangeRate(CurrencyCode.of("RON").numericCode),
                     "detail",
                 ),
         ),
@@ -307,10 +303,10 @@ private val conversions: List<Conversion> =
             generated = eranos.internal.EranosException.ExpenseGroup(eranos.internal.ExpenseGroupFailure.UnexpectedExchangeRate, "detail"),
         ),
         Conversion(
-            failure = ExpenseGroupFailure.DuplicateExchangeRate(unlisted("GBP")),
+            failure = ExpenseGroupFailure.DuplicateExchangeRate(CurrencyCode.of("GBP")),
             generated =
                 eranos.internal.EranosException.ExpenseGroup(
-                    eranos.internal.ExpenseGroupFailure.DuplicateExchangeRate(unlisted("GBP").generated),
+                    eranos.internal.ExpenseGroupFailure.DuplicateExchangeRate(CurrencyCode.of("GBP").numericCode),
                     "detail",
                 ),
         ),
@@ -389,10 +385,6 @@ private val conversions: List<Conversion> =
         Conversion(
             failure = MismatchedField.PhoneInternational,
             generated = eranos.internal.EranosException.MismatchedRecord(eranos.internal.MismatchedField.PHONE_INTERNATIONAL, "detail"),
-        ),
-        Conversion(
-            failure = MismatchedField.CurrencyDetails,
-            generated = eranos.internal.EranosException.MismatchedRecord(eranos.internal.MismatchedField.CURRENCY_DETAILS, "detail"),
         ),
         Conversion(
             failure = PaymentAccountFailure.InvalidIban(IbanReason.InvalidCharacter),

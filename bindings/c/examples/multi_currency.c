@@ -81,10 +81,10 @@ static void addBalanceRow(Table *const table, BalanceRow const *const row) {
         return moneyLine(amount);
     }
 
-    EranosCurrencyDetails *const currency = eranosExpenseGroupCurrency(group);
+    EranosCurrency *const currency = eranosExpenseGroupCurrency(group);
     EranosMoney *const zero = eranosMoneyCreate(0, currency);
 
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
 
     return moneyLine(zero);
 }

@@ -18,7 +18,7 @@ use super::*;
 use crate::calendar::CalendarDate;
 use crate::expense::{Expense, ExpenseSplit, Split};
 use crate::member::{Category, Member};
-use crate::money::{Cost, CurrencyDetails, Money};
+use crate::money::{Cost, Currency, Money};
 use crate::transfer::Transfer;
 use crate::{
     ExpenseGroupFailure, IdFailure, LanguageFailure, MoneyFailure, SettlementFailure,
@@ -57,31 +57,31 @@ struct Flat {
 fn euros(minor_units: i64) -> Money {
     Money {
         minor_units,
-        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+        currency: Currency::from(CurrencyCode::EUR),
     }
 }
 
 fn rate(currency: &str, rate: &str) -> CurrencyRate {
     CurrencyRate {
-        currency: currency.to_owned(),
-        rate: rate.to_owned(),
+        currency: currency.into(),
+        rate: rate.into(),
     }
 }
 
 fn new_group() -> NewExpenseGroup {
     NewExpenseGroup {
-        id: identifier_generate(),
-        name: "Flat".to_owned(),
-        currency: "EUR".to_owned(),
-        note: Some("Rent".to_owned()),
-        language: Some("pt-pt".to_owned()),
+        id: identifier_generate().into(),
+        name: "Flat".into(),
+        currency: "EUR".into(),
+        note: Some("Rent".into()),
+        language: Some("pt-pt".into()),
     }
 }
 
 fn new_member(first_name: &str) -> Member {
     Member {
-        id: identifier_generate(),
-        first_name: first_name.to_owned(),
+        id: identifier_generate().into(),
+        first_name: first_name.into(),
         last_name: None,
         email: None,
         phone: None,
@@ -91,25 +91,25 @@ fn new_member(first_name: &str) -> Member {
 
 fn new_category(name: &str) -> Category {
     Category {
-        id: identifier_generate(),
-        name: name.to_owned(),
+        id: identifier_generate().into(),
+        name: name.into(),
     }
 }
 
 /// An expense of 30.00 EUR that `payer` paid and `members` share equally.
 fn new_expense(name: &str, payer: &str, members: &[&str]) -> Expense {
     Expense {
-        id: identifier_generate(),
-        name: name.to_owned(),
+        id: identifier_generate().into(),
+        name: name.into(),
         cost: Cost::Local {
             amount: euros(3_000),
         },
         payers: Split::Equal {
-            members: vec![payer.to_owned()],
+            members: vec![payer.into()],
         },
         split: ExpenseSplit::Whole {
             split: Split::Equal {
-                members: members.iter().map(|&member| member.to_owned()).collect(),
+                members: members.iter().map(|&member| member.into()).collect(),
             },
         },
         date: CalendarDate {
@@ -126,9 +126,9 @@ fn new_expense(name: &str, payer: &str, members: &[&str]) -> Expense {
 
 fn new_transfer(sender: &str, receiver: &str, minor_units: i64) -> Transfer {
     Transfer {
-        id: identifier_generate(),
-        sender: sender.to_owned(),
-        receiver: receiver.to_owned(),
+        id: identifier_generate().into(),
+        sender: sender.into(),
+        receiver: receiver.into(),
         cost: Cost::Local {
             amount: euros(minor_units),
         },
@@ -148,7 +148,7 @@ fn flat() -> Flat {
     let bob = handle.add_member(&new_member("Bob")).unwrap();
     let food = handle.add_category(&new_category("Food")).unwrap();
     let dinner = Expense {
-        category: food.clone(),
+        category: food.clone().into(),
         ..new_expense("Dinner", &ana, &[&ana, &bob])
     };
     let dinner = handle.add_expense(&dinner).unwrap();
@@ -226,21 +226,18 @@ const fn assert_send_and_static<Call: Future + Send + 'static>(_call: &Call) {}
 #[test]
 fn a_new_group_takes_what_it_starts_with() {
     let named = ExpenseGroupHandle::new(&NewExpenseGroup {
-        id: "flat-12".to_owned(),
+        id: "flat-12".into(),
         ..new_group()
     })
     .unwrap();
-    assert_eq!(named.id(), "flat-12".to_owned());
+    assert_eq!(named.id(), "flat-12");
     let generated = new_group();
     let handle = ExpenseGroupHandle::new(&generated).unwrap();
-    assert_eq!(handle.id(), generated.id);
-    assert_eq!(
-        handle.currency(),
-        CurrencyDetails::from_library(CurrencyCode::EUR)
-    );
-    assert_eq!(handle.name(), "Flat".to_owned());
-    assert_eq!(handle.note(), Some("Rent".to_owned()));
-    assert_eq!(handle.language(), Some("pt-PT".to_owned()));
+    assert_eq!(handle.id(), &*generated.id);
+    assert_eq!(handle.currency(), Currency::from(CurrencyCode::EUR));
+    assert_eq!(handle.name(), "Flat");
+    assert_eq!(handle.note(), Some("Rent".into()));
+    assert_eq!(handle.language(), Some("pt-PT".into()));
     let plain = ExpenseGroupHandle::new(&NewExpenseGroup {
         note: None,
         language: None,
@@ -250,8 +247,8 @@ fn a_new_group_takes_what_it_starts_with() {
     assert_eq!(plain.note(), None);
     assert_eq!(plain.language(), None);
     let blank = ExpenseGroupHandle::new(&NewExpenseGroup {
-        note: Some(" ".to_owned()),
-        language: Some(" ".to_owned()),
+        note: Some(" ".into()),
+        language: Some(" ".into()),
         ..new_group()
     })
     .unwrap();
@@ -260,19 +257,19 @@ fn a_new_group_takes_what_it_starts_with() {
 
     let refusals = [
         NewExpenseGroup {
-            id: "flat\n12".to_owned(),
+            id: "flat\n12".into(),
             ..new_group()
         },
         NewExpenseGroup {
-            currency: "XYZ".to_owned(),
+            currency: "XYZ".into(),
             ..new_group()
         },
         NewExpenseGroup {
-            name: " ".to_owned(),
+            name: " ".into(),
             ..new_group()
         },
         NewExpenseGroup {
-            language: Some("not a tag".to_owned()),
+            language: Some("not a tag".into()),
             ..new_group()
         },
     ]
@@ -380,20 +377,20 @@ fn categories_change_alike_in_both_forms() {
     let travel = handle.add_category(&new_category("Travel")).unwrap();
     let rent = block_on(handle.add_category_async(new_category("Rent"), None)).unwrap();
     let trips = Category {
-        id: travel.clone(),
-        name: "Trips".to_owned(),
+        id: travel.clone().into(),
+        name: "Trips".into(),
     };
     let home = Category {
-        id: rent.clone(),
-        name: "Home".to_owned(),
+        id: rent.clone().into(),
+        name: "Home".into(),
     };
     assert_eq!(
         handle.replace_category(&trips).map(|old| old.name),
-        Ok("Travel".to_owned())
+        Ok("Travel".into())
     );
     assert_eq!(
         block_on(handle.replace_category_async(home.clone(), None)).map(|old| old.name),
-        Ok("Rent".to_owned())
+        Ok("Rent".into())
     );
     assert_eq!(handle.remove_category(&travel), Ok(trips));
     assert_eq!(block_on(handle.remove_category_async(rent, None)), Ok(home));
@@ -408,13 +405,13 @@ fn members_change_alike_in_both_forms() {
     let carol = handle.add_member(&new_member("Carol")).unwrap();
     let dan = block_on(handle.add_member_async(new_member("Dan"), None)).unwrap();
     let carol_popa = Member {
-        id: carol.clone(),
-        last_name: Some("Popa".to_owned()),
+        id: carol.clone().into(),
+        last_name: Some("Popa".into()),
         ..new_member("Carol")
     };
     let dan_popa = Member {
-        id: dan.clone(),
-        last_name: Some("Popa".to_owned()),
+        id: dan.clone().into(),
+        last_name: Some("Popa".into()),
         ..new_member("Dan")
     };
     handle.replace_member(&carol_popa).unwrap();
@@ -465,20 +462,20 @@ fn expenses_change_alike_in_both_forms() {
     let supper =
         block_on(handle.add_expense_async(new_expense("Supper", bob, &[ana, bob]), None)).unwrap();
     let late_lunch = Expense {
-        id: lunch.clone(),
+        id: lunch.clone().into(),
         ..new_expense("Late lunch", ana, &[ana])
     };
     let late_supper = Expense {
-        id: supper.clone(),
+        id: supper.clone().into(),
         ..new_expense("Late supper", bob, &[bob])
     };
     assert_eq!(
         handle.replace_expense(&late_lunch).map(|old| old.name),
-        Ok("Lunch".to_owned())
+        Ok("Lunch".into())
     );
     assert_eq!(
         block_on(handle.replace_expense_async(late_supper.clone(), None)).map(|old| old.name),
-        Ok("Supper".to_owned())
+        Ok("Supper".into())
     );
     assert_eq!(handle.remove_expense(&lunch), Ok(late_lunch));
     assert_eq!(
@@ -496,24 +493,24 @@ fn transfers_change_alike_in_both_forms() {
     let first = handle.add_transfer(&new_transfer(ana, bob, 100)).unwrap();
     let second = block_on(handle.add_transfer_async(new_transfer(bob, ana, 200), None)).unwrap();
     let larger_first = Transfer {
-        id: first.clone(),
+        id: first.clone().into(),
         ..new_transfer(ana, bob, 300)
     };
     let larger_second = Transfer {
-        id: second.clone(),
+        id: second.clone().into(),
         ..new_transfer(bob, ana, 400)
     };
     assert_eq!(
         handle.replace_transfer(&larger_first),
         Ok(Transfer {
-            id: first.clone(),
+            id: first.clone().into(),
             ..new_transfer(ana, bob, 100)
         })
     );
     assert_eq!(
         block_on(handle.replace_transfer_async(larger_second.clone(), None)),
         Ok(Transfer {
-            id: second.clone(),
+            id: second.clone().into(),
             ..new_transfer(bob, ana, 200)
         })
     );
@@ -532,28 +529,28 @@ fn transfers_change_alike_in_both_forms() {
 fn the_name_description_and_language_change_alike_in_both_forms() {
     let handle = flat().handle;
     handle.set_name("Home").unwrap();
-    assert_eq!(handle.name(), "Home".to_owned());
-    block_on(handle.set_name_async("House".to_owned(), None)).unwrap();
-    assert_eq!(handle.name(), "House".to_owned());
+    assert_eq!(handle.name(), "Home");
+    block_on(handle.set_name_async("House".into(), None)).unwrap();
+    assert_eq!(handle.name(), "House");
 
     handle.set_note(Some("Bills"));
-    assert_eq!(handle.note(), Some("Bills".to_owned()));
+    assert_eq!(handle.note(), Some("Bills".into()));
     block_on(handle.set_note_async(None, None)).unwrap();
     assert_eq!(handle.note(), None);
-    block_on(handle.set_note_async(Some("Rent".to_owned()), None)).unwrap();
-    assert_eq!(handle.note(), Some("Rent".to_owned()));
+    block_on(handle.set_note_async(Some("Rent".into()), None)).unwrap();
+    assert_eq!(handle.note(), Some("Rent".into()));
     handle.set_note(Some(" "));
     assert_eq!(handle.note(), None);
 
     handle.set_language(Some("ro")).unwrap();
-    assert_eq!(handle.language(), Some("ro".to_owned()));
+    assert_eq!(handle.language(), Some("ro".into()));
     block_on(handle.set_language_async(None, None)).unwrap();
     assert_eq!(handle.language(), None);
     handle.set_language(Some("ro")).unwrap();
     handle.set_language(Some(" ")).unwrap();
     assert_eq!(handle.language(), None);
-    block_on(handle.set_language_async(Some("ro".to_owned()), None)).unwrap();
-    block_on(handle.set_language_async(Some(" ".to_owned()), None)).unwrap();
+    block_on(handle.set_language_async(Some("ro".into()), None)).unwrap();
+    block_on(handle.set_language_async(Some(" ".into()), None)).unwrap();
     assert_eq!(handle.language(), None);
 }
 
@@ -563,20 +560,14 @@ fn the_name_description_and_language_change_alike_in_both_forms() {
 fn the_currency_changes_alike_in_both_forms() {
     let handle = flat().handle;
     handle.change_currency("RON", &[rate("EUR", "5")]).unwrap();
-    assert_eq!(
-        handle.currency(),
-        CurrencyDetails::from_library(CurrencyCode::RON)
-    );
-    block_on(handle.change_currency_async("EUR".to_owned(), Vec::new(), None)).unwrap();
-    assert_eq!(
-        handle.currency(),
-        CurrencyDetails::from_library(CurrencyCode::EUR)
-    );
+    assert_eq!(handle.currency(), Currency::from(CurrencyCode::RON));
+    block_on(handle.change_currency_async("EUR".into(), Vec::new(), None)).unwrap();
+    assert_eq!(handle.currency(), Currency::from(CurrencyCode::EUR));
     assert_eq!(handle.summary().total_spent, euros(3_000));
 
     let refusals = [
-        block_on(handle.change_currency_async("XYZ".to_owned(), Vec::new(), None)).unwrap_err(),
-        block_on(handle.change_currency_async("USD".to_owned(), Vec::new(), None)).unwrap_err(),
+        block_on(handle.change_currency_async("XYZ".into(), Vec::new(), None)).unwrap_err(),
+        block_on(handle.change_currency_async("USD".into(), Vec::new(), None)).unwrap_err(),
     ];
     assert!(
         matches!(
@@ -594,10 +585,7 @@ fn the_currency_changes_alike_in_both_forms() {
         ),
         "{refusals:?}"
     );
-    assert_eq!(
-        handle.currency(),
-        CurrencyDetails::from_library(CurrencyCode::EUR)
-    );
+    assert_eq!(handle.currency(), Currency::from(CurrencyCode::EUR));
 }
 
 /// A settlement the solver cannot hold would be reported another way in
@@ -636,7 +624,7 @@ fn a_saved_group_of_another_format_names_it_wherever_the_key_stands() {
     ] {
         for refusal in [
             ExpenseGroupHandle::load(json).unwrap_err(),
-            block_on(ExpenseGroupHandle::load_async(json.to_owned(), None)).unwrap_err(),
+            block_on(ExpenseGroupHandle::load_async(json.into(), None)).unwrap_err(),
         ] {
             assert!(
                 matches!(
@@ -717,7 +705,7 @@ fn a_saved_group_loads_alike_in_both_forms() {
     );
     let refusals = [
         ExpenseGroupHandle::load("{").unwrap_err(),
-        block_on(ExpenseGroupHandle::load_async("{".to_owned(), None)).unwrap_err(),
+        block_on(ExpenseGroupHandle::load_async("{".into(), None)).unwrap_err(),
         ExpenseGroupHandle::load(&tampered).unwrap_err(),
         block_on(ExpenseGroupHandle::load_async(tampered, None)).unwrap_err(),
     ];
@@ -748,7 +736,7 @@ fn every_clone_of_a_handle_shares_one_group() {
     let handle = flat().handle;
     let other = handle.clone();
     other.set_name("Home").unwrap();
-    assert_eq!(handle.name(), "Home".to_owned());
+    assert_eq!(handle.name(), "Home");
 }
 
 /// On wasm a synchronous call tries the lock instead of waiting for it. A
@@ -783,8 +771,7 @@ fn trying_the_lock_is_busy_while_an_async_call_holds_it() {
     assert!(hub.try_write_lock().is_ok());
 
     let busy = busy();
-    let mut changing =
-        pin!(busy.change_currency_async("RON".to_owned(), vec![rate("EUR", "5")], None));
+    let mut changing = pin!(busy.change_currency_async("RON".into(), vec![rate("EUR", "5")], None));
     assert!(changing.as_mut().poll(&mut context).is_pending());
     // The change holds the exclusive lock at its yield.
     assert!(matches!(
@@ -802,10 +789,7 @@ fn trying_the_lock_is_busy_while_an_async_call_holds_it() {
         })
     ));
     assert_eq!(changing.as_mut().poll(&mut context), Poll::Ready(Ok(())));
-    assert_eq!(
-        busy.currency(),
-        CurrencyDetails::from_library(CurrencyCode::RON)
-    );
+    assert_eq!(busy.currency(), Currency::from(CurrencyCode::RON));
 }
 
 /// A synchronous call where a thread can sleep would fail, or read the
@@ -815,18 +799,14 @@ fn a_synchronous_call_waits_for_a_change_in_progress() {
     let waker = Waker::from(Arc::new(Task::default()));
     let mut context = Context::from_waker(&waker);
     let busy = busy();
-    let mut changing =
-        pin!(busy.change_currency_async("RON".to_owned(), vec![rate("EUR", "5")], None));
+    let mut changing = pin!(busy.change_currency_async("RON".into(), vec![rate("EUR", "5")], None));
     assert!(changing.as_mut().poll(&mut context).is_pending());
 
     let (sender, receiver) = mpsc::channel();
     let reading = thread::spawn(move || sender.send(busy.currency()));
     assert!(receiver.recv_timeout(Duration::from_millis(50)).is_err());
     assert_eq!(changing.as_mut().poll(&mut context), Poll::Ready(Ok(())));
-    assert_eq!(
-        receiver.recv(),
-        Ok(CurrencyDetails::from_library(CurrencyCode::RON))
-    );
+    assert_eq!(receiver.recv(), Ok(Currency::from(CurrencyCode::RON)));
     reading.join().unwrap().unwrap();
 }
 
@@ -844,7 +824,7 @@ fn a_change_cancelled_while_it_waits_changes_nothing() {
     let mut adding =
         pin!(handle.add_member_async(new_member("Carol"), Some(Arc::clone(&cancellation))));
     let mut changing = pin!(handle.change_currency_async(
-        "RON".to_owned(),
+        "RON".into(),
         vec![rate("EUR", "5")],
         Some(Arc::clone(&cancellation))
     ));
@@ -864,10 +844,7 @@ fn a_change_cancelled_while_it_waits_changes_nothing() {
     drop(reader);
     assert!(handle.try_write_lock().is_ok());
     assert_eq!(handle.members().len(), 2);
-    assert_eq!(
-        handle.currency(),
-        CurrencyDetails::from_library(CurrencyCode::EUR)
-    );
+    assert_eq!(handle.currency(), Currency::from(CurrencyCode::EUR));
 }
 
 /// A call or a handle cancelled while a change holds the lock would still
@@ -925,7 +902,7 @@ fn a_currency_change_cancelled_at_its_yield_changes_nothing() {
     let before = busy.save();
     let cancellation = Arc::new(Cancellation::new());
     let mut changing = pin!(busy.change_currency_async(
-        "RON".to_owned(),
+        "RON".into(),
         vec![rate("EUR", "5")],
         Some(Arc::clone(&cancellation))
     ));

@@ -12,7 +12,7 @@ use eranos::error::{
 use eranos::{CategoryId, CurrencyCode, ExpenseId, MemberId, TransferId};
 
 use super::*;
-use crate::CurrencyDetails;
+use crate::Currency;
 
 /// A failure of the library, converted, beside the case it must become.
 struct Conversion {
@@ -103,8 +103,8 @@ fn conversions() -> Vec<Conversion> {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
                     failure: MoneyFailure::CurrencyMismatch {
-                        left: CurrencyDetails::from_library(CurrencyCode::USD),
-                        right: CurrencyDetails::from_library(CurrencyCode::GBP),
+                        left: Currency::from(CurrencyCode::USD),
+                        right: Currency::from(CurrencyCode::GBP),
                     },
                     detail: message,
                 },
@@ -197,7 +197,7 @@ fn conversions() -> Vec<Conversion> {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
                     failure: MoneyFailure::TooManyDecimals {
-                        currency: CurrencyDetails::from_library(CurrencyCode::USD),
+                        currency: Currency::from(CurrencyCode::USD),
                         allowed: 3,
                     },
                     detail: message,
@@ -306,11 +306,11 @@ fn conversions() -> Vec<Conversion> {
                     failure: ExpenseFailure::AmountsDoNotAddUp {
                         expected: Money {
                             minor_units: 7,
-                            currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                            currency: Currency::from(CurrencyCode::EUR),
                         },
                         actual: Money {
                             minor_units: 6,
-                            currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                            currency: Currency::from(CurrencyCode::EUR),
                         },
                     },
                     detail: message,
@@ -327,8 +327,8 @@ fn conversions() -> Vec<Conversion> {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
                     failure: ExpenseFailure::CurrencyMismatch {
-                        expected: CurrencyDetails::from_library(CurrencyCode::GBP),
-                        found: CurrencyDetails::from_library(CurrencyCode::RON),
+                        expected: Currency::from(CurrencyCode::GBP),
+                        found: Currency::from(CurrencyCode::RON),
                     },
                     detail: message,
                 },
@@ -416,11 +416,11 @@ fn conversions() -> Vec<Conversion> {
                     failure: ExpenseFailure::ItemsDoNotAddUp {
                         expected: Money {
                             minor_units: 12,
-                            currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                            currency: Currency::from(CurrencyCode::EUR),
                         },
                         actual: Money {
                             minor_units: 11,
-                            currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                            currency: Currency::from(CurrencyCode::EUR),
                         },
                     },
                     detail: message,
@@ -629,7 +629,7 @@ fn conversions() -> Vec<Conversion> {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
                     failure: ExpenseGroupFailure::DuplicateExchangeRate {
-                        currency: CurrencyDetails::from_library(CurrencyCode::USD),
+                        currency: Currency::from(CurrencyCode::USD),
                     },
                     detail: message,
                 },
@@ -698,8 +698,8 @@ fn conversions() -> Vec<Conversion> {
                 expected: EranosError::ExpenseGroup {
                     failure: ExpenseGroupFailure::MemberInUse {
                         member: MemberId::new("member-24").unwrap().to_string(),
-                        expenses: vec![ExpenseId::new("expense-23").unwrap().to_string()],
-                        transfers: vec![TransferId::new("transfer-25").unwrap().to_string()],
+                        expenses: vec![ExpenseId::new("expense-23").unwrap().to_string().into()],
+                        transfers: vec![TransferId::new("transfer-25").unwrap().to_string().into()],
                     },
                     detail: message,
                 },
@@ -714,7 +714,7 @@ fn conversions() -> Vec<Conversion> {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
                     failure: ExpenseGroupFailure::MissingExchangeRate {
-                        currency: CurrencyDetails::from_library(CurrencyCode::GBP),
+                        currency: Currency::from(CurrencyCode::GBP),
                     },
                     detail: message,
                 },
@@ -842,10 +842,6 @@ fn the_bindings_own_cases_carry_their_messages() {
         (
             MismatchedField::PhoneInternational,
             "the phone number's international form is not the one the library writes for it",
-        ),
-        (
-            MismatchedField::CurrencyDetails,
-            "the currency's details are not the library's for its code",
         ),
     ];
     for (field, message) in fields {

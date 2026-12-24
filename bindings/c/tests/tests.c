@@ -81,20 +81,20 @@ static void checkSucceeded(Check *const check, EranosError *const error, char co
     return nullptr != error && eranosErrorKind(error) == kind && eranosErrorFailure(error, &failure) && failure == expected;
 }
 
-/// The details of the currency of the ISO 4217 code @p code, which the library lists.
-[[nodiscard]] static EranosCurrencyDetails *currencyOf(char const *const code) {
-    EranosCurrencyDetails *currency = nullptr;
-    eranosErrorDestroy(eranosCurrencyDetailsOf(code, &currency));
+/// The currency of the ISO 4217 code @p code, which the library lists.
+[[nodiscard]] static EranosCurrency *currencyOf(char const *const code) {
+    EranosCurrency *currency = nullptr;
+    eranosErrorDestroy(eranosCurrencyOf(code, &currency));
 
     return currency;
 }
 
 /// The amount of @p minorUnits minor units of the currency of the ISO 4217 code @p code, which the library lists.
 [[nodiscard]] static EranosMoney *amountOf(int64_t const minorUnits, char const *const code) {
-    EranosCurrencyDetails *const currency = currencyOf(code);
+    EranosCurrency *const currency = currencyOf(code);
     EranosMoney *const money = eranosMoneyCreate(minorUnits, currency);
 
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
 
     return money;
 }
@@ -103,17 +103,17 @@ static void checkSucceeded(Check *const check, EranosError *const error, char co
 [[nodiscard]] static EranosMoney *euros(int64_t const cents) { return amountOf(cents, "EUR"); }
 
 /// Whether @p currency is the currency of the ISO 4217 code @p code; destroys it.
-[[nodiscard]] static bool isCurrency(EranosCurrencyDetails *const currency, char const *const code) {
+[[nodiscard]] static bool isCurrency(EranosCurrency *const currency, char const *const code) {
     if (nullptr == currency) {
         return false;
     }
 
     EranosText *const text = eranosTextCreate();
-    eranosCurrencyDetailsCode(currency, text);
+    eranosCurrencyCode(currency, text);
 
     bool const same = isText(text, code);
     eranosTextDestroy(text);
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
 
     return same;
 }
@@ -411,8 +411,8 @@ static void receiveCategory(void *const context, EranosError *const error, Erano
     finish(waiter);
 }
 
-/// Receives a currency's details.
-static void receiveCurrency(void *const context, EranosError *const error, EranosCurrencyDetails *const currency) {
+/// Receives a currency.
+static void receiveCurrency(void *const context, EranosError *const error, EranosCurrency *const currency) {
     Waiter *const waiter = context;
     waiter->error = error;
     waiter->object = currency;
@@ -534,59 +534,57 @@ static void aTextHoldsWhatTheLastCallWrote(Check *const check) {
     eranosMoneyFormat(price, text);
     checkThat(check, isText(text, "12.50 EUR") && eranosTextLength(text) == strlen("12.50 EUR"), "the amount as the library writes it");
 
-    EranosCurrencyDetails *const currency = eranosMoneyCurrency(price);
-    eranosCurrencyDetailsCode(currency, text);
+    EranosCurrency *const currency = eranosMoneyCurrency(price);
+    eranosCurrencyCode(currency, text);
     checkThat(check, isText(text, "EUR"), "a second call replaces the first's text");
 
-    eranosCurrencyDetailsDestroy(currency);
+    eranosCurrencyDestroy(currency);
     eranosMoneyDestroy(price);
     eranosTextDestroy(text);
 }
 
-/// A currency whose details came out wrong would format every amount in it wrongly, and a list that missed one would hide it.
+/// A currency with another name or number of decimal places would format every amount in it wrongly, and a list that missed one would hide it.
 static void aCurrencyHoldsWhatTheLibraryKnowsOfIt(Check *const check) {
     EranosText *const text = eranosTextCreate();
-    EranosCurrencyDetails *euro = nullptr;
-    checkSucceeded(check, eranosCurrencyDetailsOf("EUR", &euro), "the euro is listed");
+    EranosCurrency *euro = nullptr;
+    checkSucceeded(check, eranosCurrencyOf("EUR", &euro), "the euro is listed");
 
-    eranosCurrencyDetailsCode(euro, text);
+    eranosCurrencyCode(euro, text);
     checkThat(check, isText(text, "EUR"), "its code");
 
-    eranosCurrencyDetailsName(euro, text);
+    eranosCurrencyName(euro, text);
     checkThat(check, isText(text, "Euro"), "its name");
-    checkThat(check, 2 == eranosCurrencyDetailsDecimalPlaces(euro) && 978 == eranosCurrencyDetailsNumericCode(euro), "its decimal places and number");
-    eranosCurrencyDetailsDestroy(euro);
+    checkThat(check, 2 == eranosCurrencyDecimalPlaces(euro) && 978 == eranosCurrencyNumericCode(euro), "its decimal places and number");
+    eranosCurrencyDestroy(euro);
 
-    EranosCurrencyDetails *unknown = nullptr;
+    EranosCurrency *unknown = nullptr;
     checkThat(check,
-              isFailure(eranosCurrencyDetailsOf("XYZ", &unknown), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_UNKNOWN_CURRENCY) &&
-                  nullptr == unknown,
-              "an unknown code is refused, and gives no details");
+              isFailure(eranosCurrencyOf("XYZ", &unknown), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_UNKNOWN_CURRENCY) && nullptr == unknown,
+              "an unknown code is refused, and gives no currency");
 
-    EranosCurrencyDetailsList *const all = eranosCurrencyDetailsListAll();
-    checkThat(check, !eranosCurrencyDetailsListIsEmpty(all) && 100U < eranosCurrencyDetailsListLength(all), "the library lists every currency");
+    EranosCurrencyList *const all = eranosCurrencyListAll();
+    checkThat(check, !eranosCurrencyListIsEmpty(all) && 100U < eranosCurrencyListLength(all), "the library lists every currency");
 
-    EranosCurrencyDetails *const first = eranosCurrencyDetailsListGet(all, 0U);
-    checkThat(check, nullptr != first && nullptr == eranosCurrencyDetailsListGet(all, eranosCurrencyDetailsListLength(all)),
-              "a list ends at its length");
+    EranosCurrency *const first = eranosCurrencyListGet(all, 0U);
+    checkThat(check, nullptr != first && nullptr == eranosCurrencyListGet(all, eranosCurrencyListLength(all)), "a list ends at its length");
 
-    eranosCurrencyDetailsDestroy(first);
-    eranosCurrencyDetailsListDestroy(all);
+    eranosCurrencyDestroy(first);
+    eranosCurrencyListDestroy(all);
     eranosTextDestroy(text);
 }
 
 /// Bytes that are not UTF-8, passed on, would reach the library as text it cannot hold; a null pointer would crash it.
 static void textThatIsNotUtf8IsRefusedAndNullReadsAsEmpty(Check *const check) {
-    EranosCurrencyDetails *details = nullptr;
-    checkThat(check, isKind(eranosCurrencyDetailsOf("\xff", &details), ERANOS_ERROR_KIND_INVALID_TEXT), "the bytes are refused as text");
-    checkThat(check, isFailure(eranosCurrencyDetailsOf(nullptr, &details), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_UNKNOWN_CURRENCY),
+    EranosCurrency *currency = nullptr;
+    checkThat(check, isKind(eranosCurrencyOf("\xff", &currency), ERANOS_ERROR_KIND_INVALID_TEXT), "the bytes are refused as text");
+    checkThat(check, isFailure(eranosCurrencyOf(nullptr, &currency), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_UNKNOWN_CURRENCY),
               "a null pointer reads as the empty code, which is no currency");
 }
 
 /// An amount that parsed, formatted, or added otherwise than the library does would show one number and store another.
 static void anAmountParsesFormatsAndAdds(Check *const check) {
-    EranosCurrencyDetails *euro = nullptr;
-    checkSucceeded(check, eranosCurrencyDetailsOf("EUR", &euro), "the euro is listed");
+    EranosCurrency *euro = nullptr;
+    checkSucceeded(check, eranosCurrencyOf("EUR", &euro), "the euro is listed");
 
     EranosMoney *price = nullptr;
     checkSucceeded(check, eranosMoneyParse("12.5", euro, &price), "12.5 is an amount of euros");
@@ -636,19 +634,18 @@ static void anAmountParsesFormatsAndAdds(Check *const check) {
     eranosMoneyDestroy(lei);
     eranosMoneyDestroy(quarter);
     eranosMoneyDestroy(price);
-    eranosCurrencyDetailsDestroy(euro);
+    eranosCurrencyDestroy(euro);
 }
 
-/// An amount or a failure that lost its currency's details would leave an app to look the currency up again before it shows a
+/// An amount or a failure that lost its currency would leave an app to look the currency up again before it shows a
 /// name or the decimal places of a field.
-static void anAmountAndAFailureCarryTheirCurrencysDetails(Check *const check) {
+static void anAmountAndAFailureCarryTheirCurrency(Check *const check) {
     EranosText *const text = eranosTextCreate();
     EranosMoney *const dinars = amountOf(1'234, "BHD");
-    EranosCurrencyDetails *const dinar = eranosMoneyCurrency(dinars);
+    EranosCurrency *const dinar = eranosMoneyCurrency(dinars);
 
-    eranosCurrencyDetailsName(dinar, text);
-    checkThat(check,
-              isText(text, "Bahraini Dinar") && 3 == eranosCurrencyDetailsDecimalPlaces(dinar) && 48 == eranosCurrencyDetailsNumericCode(dinar),
+    eranosCurrencyName(dinar, text);
+    checkThat(check, isText(text, "Bahraini Dinar") && 3 == eranosCurrencyDecimalPlaces(dinar) && 48 == eranosCurrencyNumericCode(dinar),
               "an amount holds its currency's name, decimal places, and number");
 
     EranosMoney *const copy = eranosMoneyCreate(5, dinar);
@@ -656,17 +653,17 @@ static void anAmountAndAFailureCarryTheirCurrencysDetails(Check *const check) {
 
     EranosMoney *none = nullptr;
     EranosError *const precise = eranosMoneyParse("1.2345", dinar, &none);
-    EranosCurrencyDetails *const refused = eranosErrorCurrency(precise);
+    EranosCurrency *const refused = eranosErrorCurrency(precise);
 
     checkThat(check, holdsFailure(precise, ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_TOO_MANY_DECIMALS) && nullptr != refused,
               "a failure holds the currency");
 
-    eranosCurrencyDetailsName(refused, text);
-    checkThat(check, isText(text, "Bahraini Dinar") && 3 == eranosCurrencyDetailsDecimalPlaces(refused), "with its name and decimal places");
+    eranosCurrencyName(refused, text);
+    checkThat(check, isText(text, "Bahraini Dinar") && 3 == eranosCurrencyDecimalPlaces(refused), "with its name and decimal places");
 
-    eranosCurrencyDetailsDestroy(refused);
+    eranosCurrencyDestroy(refused);
     eranosErrorDestroy(precise);
-    eranosCurrencyDetailsDestroy(dinar);
+    eranosCurrencyDestroy(dinar);
     eranosMoneyDestroy(dinars);
     eranosTextDestroy(text);
 }
@@ -685,7 +682,7 @@ static void anAmountFormatsWithItsCurrencysDecimalPlaces(Check *const check) {
 
 /// An app that holds amounts as doubles would get other cents from the C layer than the library rounds to, or an amount back from NaN.
 static void amountsConvertFromDoublesAsTheLibraryConvertsThem(Check *const check) {
-    EranosCurrencyDetails *const euro = currencyOf("EUR");
+    EranosCurrency *const euro = currencyOf("EUR");
     EranosMoney *money = nullptr;
     checkSucceeded(check, eranosMoneyFromDouble(1.005, euro, &money), "1.005 is an amount of euros");
     checkThat(check, isAmount(money, 101, "EUR"), "1.005 EUR is 1.01 EUR, though the double nearest 1.005 lies below it");
@@ -700,7 +697,7 @@ static void amountsConvertFromDoublesAsTheLibraryConvertsThem(Check *const check
 
     eranosErrorDestroy(notFinite);
     eranosTextDestroy(text);
-    eranosCurrencyDetailsDestroy(euro);
+    eranosCurrencyDestroy(euro);
 }
 
 /// A rate, a percentage, or a number of parts read otherwise than the library reads it would divide or convert otherwise
@@ -1851,7 +1848,7 @@ static void aMemberAndTheirAccountsReadBackAsTheyWereGiven(Check *const check) {
     checkThat(check,
               holdsFailure(checksum, ERANOS_ERROR_KIND_PAYMENT_ACCOUNT, ERANOS_FAILURE_PAYMENT_ACCOUNT_INVALID_IBAN) &&
                   eranosErrorReason(checksum, &reason) && ERANOS_IBAN_REASON_INVALID_CHECKSUM == reason && nullptr == none,
-              "an account's IBAN is parsed, and one whose check digits do not match gives no details");
+              "an account's IBAN is parsed, and one whose check digits do not match gives no currency");
     eranosErrorDestroy(checksum);
     checkThat(check,
               isKind(eranosPaymentAccountDetailsCreateIban("\xff", &none), ERANOS_ERROR_KIND_INVALID_TEXT) &&
@@ -2042,8 +2039,8 @@ static void everyBalanceFormatsAsTheLibraryWritesIt(Check *const check) {
 static void destroyingNullDoesNothing(Check *const check) {
     eranosCategoryDestroy(nullptr);
     eranosCategoryListDestroy(nullptr);
-    eranosCurrencyDetailsDestroy(nullptr);
-    eranosCurrencyDetailsListDestroy(nullptr);
+    eranosCurrencyDestroy(nullptr);
+    eranosCurrencyListDestroy(nullptr);
     eranosErrorDestroy(nullptr);
     eranosCostDestroy(nullptr);
     eranosExpenseDestroy(nullptr);
@@ -3369,7 +3366,7 @@ static void everyAsynchronousCallReportsWhatItsSynchronousFormReturns(Check *con
     checkThat(check, isText(waiter.text, "Flat"), "the name");
     eranosTextDestroy(waiter.text);
 
-    EranosCurrencyDetailsCallback const currencyCallback = {waiting(&waiter), receiveCurrency};
+    EranosCurrencyCallback const currencyCallback = {waiting(&waiter), receiveCurrency};
     eranosExpenseGroupCurrencyAsync(flat.group, nullptr, &currencyCallback);
     await(&waiter);
     checkThat(check, nullptr == waiter.error && isCurrency(waiter.object, "EUR"), "the currency");
@@ -3704,7 +3701,7 @@ static void aReaderReadsTheGroupUntilItIsReleased(Check *const check) {
     checkThat(check, isText(text, "Flat"), "the group's");
     checkSucceeded(check, eranosExpenseGroupReaderId(reader, text), "the identifier");
 
-    EranosCurrencyDetails *currency = nullptr;
+    EranosCurrency *currency = nullptr;
     checkSucceeded(check, eranosExpenseGroupReaderCurrency(reader, &currency), "the currency");
     checkThat(check, isCurrency(currency, "EUR"), "the euro");
     checkSucceeded(check, eranosExpenseGroupReaderNote(reader, text), "the note");
@@ -3810,7 +3807,7 @@ static void everyReadOfAReleasedReaderFails(Check *const check) {
     checkThat(check, isKind(eranosExpenseGroupReaderCategory(reader, food, &category), ERANOS_ERROR_KIND_RELEASED) && nullptr == category,
               "a category");
 
-    EranosCurrencyDetails *currency = nullptr;
+    EranosCurrency *currency = nullptr;
     checkThat(check, isKind(eranosExpenseGroupReaderCurrency(reader, &currency), ERANOS_ERROR_KIND_RELEASED) && nullptr == currency, "the currency");
 
     EranosExpenseList *expenses = nullptr;
@@ -3882,7 +3879,7 @@ static void aWriterReadsAndChangesTheGroupUntilItIsReleased(Check *const check) 
     checkThat(check, isText(text, "Flat"), "the group's");
     checkSucceeded(check, eranosExpenseGroupWriterId(writer, text), "the identifier");
 
-    EranosCurrencyDetails *currency = nullptr;
+    EranosCurrency *currency = nullptr;
     checkSucceeded(check, eranosExpenseGroupWriterCurrency(writer, &currency), "the currency");
     checkThat(check, isCurrency(currency, "EUR"), "the euro");
     checkSucceeded(check, eranosExpenseGroupWriterNote(writer, text), "the note");
@@ -3993,7 +3990,7 @@ static void aWriterReadsAndChangesTheGroupUntilItIsReleased(Check *const check) 
     eranosCurrencyRateListPush(rates, rate);
     checkSucceeded(check, eranosExpenseGroupWriterChangeCurrency(writer, "RON", rates), "a change of currency");
 
-    EranosCurrencyDetails *lei = nullptr;
+    EranosCurrency *lei = nullptr;
     checkSucceeded(check, eranosExpenseGroupWriterCurrency(writer, &lei), "the currency after it");
     checkThat(check, isCurrency(lei, "RON"), "is the new one");
     checkThat(check,
@@ -4067,7 +4064,7 @@ static void everyCallOfAReleasedWriterFails(Check *const check) {
     checkThat(check, isKind(eranosExpenseGroupWriterCategory(writer, food, &category), ERANOS_ERROR_KIND_RELEASED) && nullptr == category,
               "a category");
 
-    EranosCurrencyDetails *currency = nullptr;
+    EranosCurrency *currency = nullptr;
     checkThat(check, isKind(eranosExpenseGroupWriterCurrency(writer, &currency), ERANOS_ERROR_KIND_RELEASED) && nullptr == currency, "the currency");
 
     EranosExpenseList *expenses = nullptr;
@@ -4300,7 +4297,7 @@ int main(void) {
         {.body = aCurrencyHoldsWhatTheLibraryKnowsOfIt, .name = "aCurrencyHoldsWhatTheLibraryKnowsOfIt"},
         {.body = textThatIsNotUtf8IsRefusedAndNullReadsAsEmpty, .name = "textThatIsNotUtf8IsRefusedAndNullReadsAsEmpty"},
         {.body = anAmountParsesFormatsAndAdds, .name = "anAmountParsesFormatsAndAdds"},
-        {.body = anAmountAndAFailureCarryTheirCurrencysDetails, .name = "anAmountAndAFailureCarryTheirCurrencysDetails"},
+        {.body = anAmountAndAFailureCarryTheirCurrency, .name = "anAmountAndAFailureCarryTheirCurrency"},
         {.body = anAmountFormatsWithItsCurrencysDecimalPlaces, .name = "anAmountFormatsWithItsCurrencysDecimalPlaces"},
         {.body = amountsConvertFromDoublesAsTheLibraryConvertsThem, .name = "amountsConvertFromDoublesAsTheLibraryConvertsThem"},
         {.body = ratesPercentagesAndPartsParseFormatAndCheckAsTheLibraryDoes, .name = "ratesPercentagesAndPartsParseFormatAndCheckAsTheLibraryDoes"},

@@ -2,13 +2,13 @@ package eranos
 
 import eranos.internal.CurrencyDetails
 import eranos.internal.currencies
-import eranos.internal.currencyDetails
+import eranos.internal.currencyParse
 
 /**
  * A currency with minor units, as ISO 4217 lists it: the only currencies an amount can be in.
  *
- * A currency comes from the library's list and holds the details the library gives of it, which an amount in it crosses
- * with: look one up by its code with [of], or pick one from [all].
+ * A currency comes from the library's list, which the package reads once: look one up by its code with [of], or pick one
+ * from [all]. The package holds one object per currency, which every amount in it shares.
  */
 public class CurrencyCode internal constructor(
     /** The three-letter code: "EUR". */
@@ -20,25 +20,11 @@ public class CurrencyCode internal constructor(
     /** How many decimal places its minor unit has: 2 for the euro, 0 for the yen. */
     public val decimalPlaces: Int,
 ) {
-    /**
-     * The currency as the generated code holds it.
-     *
-     * [decimalPlaces] holds the value of a `UByte`, the one the library gives for every currency an app can reach, so it
-     * converts back unchanged.
-     */
-    internal val generated: CurrencyDetails
-        get() = CurrencyDetails(code, name, numericCode, decimalPlaces.toUByte())
-
-    /** Whether [other] is of the same class, with the same [code], [name], [numericCode], and [decimalPlaces]. */
-    override fun equals(other: Any?): Boolean =
-        other is CurrencyCode &&
-            code == other.code &&
-            name == other.name &&
-            numericCode == other.numericCode &&
-            decimalPlaces == other.decimalPlaces
+    /** Whether [other] is a currency with the same [numericCode], which no two currencies share. */
+    override fun equals(other: Any?): Boolean = other is CurrencyCode && numericCode == other.numericCode
 
     /** A hash of what [equals] compares. */
-    override fun hashCode(): Int = hashOf(code, name, numericCode, decimalPlaces)
+    override fun hashCode(): Int = numericCode
 
     /** The code: "EUR". */
     override fun toString(): String = code
@@ -48,6 +34,11 @@ public class CurrencyCode internal constructor(
         /** Every currency with minor units, by code. */
         public val all: List<CurrencyCode> by lazy { currencies().map { it.converted() } }
 
+        /** The currency of each numeric code, at the code's index, so that an amount finds its currency without a hash. */
+        private val byNumericCode: Array<CurrencyCode?> by lazy {
+            arrayOfNulls<CurrencyCode>(all.maxOf { it.numericCode } + 1).also { table -> all.forEach { table[it.numericCode] = it } }
+        }
+
         /**
          * The currency with the ISO 4217 code [code].
          *
@@ -55,9 +46,12 @@ public class CurrencyCode internal constructor(
          *   units.
          */
         @Throws(EranosException::class)
-        public fun of(code: String): CurrencyCode = converting { currencyDetails(code).converted() }
+        public fun of(code: String): CurrencyCode = converting { numbered(currencyParse(code)) }
+
+        /** The currency that crosses as [numericCode], the number of one of the library's. */
+        internal fun numbered(numericCode: Int): CurrencyCode = checkNotNull(byNumericCode[numericCode])
     }
 }
 
 /** The currency the library describes as [this]. */
-internal fun CurrencyDetails.converted(): CurrencyCode = CurrencyCode(code, name, numericCode, decimalPlaces.toInt())
+private fun CurrencyDetails.converted(): CurrencyCode = CurrencyCode(code, name, numericCode, decimalPlaces.toInt())

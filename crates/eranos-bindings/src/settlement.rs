@@ -3,6 +3,7 @@
 use eranos::settlement as library;
 use eranos_settlement::FromSettlementStrategy;
 
+use crate::Text;
 use crate::money::Money;
 
 /// How balances turn into payments.
@@ -57,9 +58,9 @@ impl FromSettlementStrategy for SettlementStrategy {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Payment {
     /// The member who pays, as their identifier.
-    pub sender: String,
+    pub sender: Text,
     /// The member who is paid, as their identifier.
-    pub receiver: String,
+    pub receiver: Text,
     /// The amount, in the group currency.
     pub amount: Money,
 }
@@ -83,8 +84,8 @@ impl SettlementPlan {
                 .payments()
                 .iter()
                 .map(|payment| Payment {
-                    sender: payment.sender().to_string(),
-                    receiver: payment.receiver().to_string(),
+                    sender: payment.sender().as_str().into(),
+                    receiver: payment.receiver().as_str().into(),
                     amount: Money::from_library(payment.amount()),
                 })
                 .collect(),

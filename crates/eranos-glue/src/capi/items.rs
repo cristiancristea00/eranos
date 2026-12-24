@@ -5,7 +5,8 @@
 //! C glue holds none of them.
 
 use proc_macro2::Ident;
-use syn::{Attribute, Fields, Item, ItemTrait, Type};
+use syn::punctuated::Punctuated;
+use syn::{Attribute, Fields, Item, ItemTrait, Path, Token, Type};
 
 use crate::calls::Calls;
 use crate::docs::{Docs, foreign};
@@ -40,6 +41,9 @@ pub(crate) enum Shape {
 
 /// A mirrored item of the core.
 pub(crate) struct Mirrored {
+    /// Whether it derives `Copy`, so that the bridge copies it without a
+    /// `clone`, which Clippy refuses for such a type.
+    pub(crate) copied: bool,
     /// Its documentation, one line.
     pub(crate) doc: String,
     /// Its name.
@@ -128,11 +132,30 @@ fn marked(attributes: &[Attribute], name: &str) -> bool {
     })
 }
 
+/// Whether `attributes` derive `Copy`.
+///
+/// # Errors
+///
+/// For a `derive` that does not list paths.
+fn derives_copy(attributes: &[Attribute]) -> syn::Result<bool> {
+    for attribute in attributes {
+        if attribute.path().is_ident("derive") {
+            let derived =
+                attribute.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)?;
+            if derived.iter().any(|path| path.is_ident("Copy")) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// The mirror of `item`, when it is marked `#[mirrored]`.
 ///
 /// # Errors
 ///
-/// For documentation that is not text, and a field without a name.
+/// For documentation that is not text, a field without a name, and a
+/// `derive` that does not list paths.
 fn mirrored(item: &Item) -> syn::Result<Option<Mirrored>> {
     let (attributes, name, shape) = if let Item::Struct(record) = item
         && marked(&record.attrs, "mirrored")
@@ -161,6 +184,7 @@ fn mirrored(item: &Item) -> syn::Result<Option<Mirrored>> {
         return Ok(None);
     };
     Ok(Some(Mirrored {
+        copied: derives_copy(attributes)?,
         doc: line(attributes)?,
         name: name.clone(),
         shape,

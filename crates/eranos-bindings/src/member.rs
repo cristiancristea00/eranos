@@ -5,17 +5,17 @@ use eranos::category as categories;
 use eranos::member as library;
 use eranos_payment_account::FromPaymentAccountDetails;
 
-use crate::{EranosError, MismatchedField, identifier};
+use crate::{EranosError, MismatchedField, Text, identifier};
 
 /// A phone number, in the two forms the library writes it in.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PhoneNumber {
     /// The number in E.164 form: "+40712345678".
-    pub e164: String,
+    pub e164: Text,
     /// The number in international form, grouped as its country groups it:
     /// "+40 712 345 678".
-    pub international: String,
+    pub international: Text,
 }
 
 impl PhoneNumber {
@@ -23,8 +23,8 @@ impl PhoneNumber {
     /// writes for it.
     pub(crate) fn from_library(phone: &library::PhoneNumber) -> Self {
         Self {
-            e164: phone.e164().to_owned(),
-            international: phone.international(),
+            e164: phone.e164().into(),
+            international: phone.international().into(),
         }
     }
 
@@ -40,7 +40,7 @@ impl PhoneNumber {
     /// no number as the library writes it.
     pub(crate) fn to_library(&self) -> Result<library::PhoneNumber, EranosError> {
         let phone = library::PhoneNumber::parse(&self.e164)?;
-        if phone.international() == self.international {
+        if self.international == phone.international().as_str() {
             Ok(phone)
         } else {
             Err(EranosError::mismatched_record(
@@ -55,17 +55,17 @@ impl PhoneNumber {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Iban {
     /// The IBAN, without spaces, in capitals: "RO49AAAA1B31007593840000".
-    pub iban: String,
+    pub iban: Text,
     /// The two-letter code of the IBAN's country: "RO".
-    pub country_code: String,
+    pub country_code: Text,
 }
 
 impl Iban {
     /// The record of `iban`, with its country code.
     pub(crate) fn from_library(iban: &library::Iban) -> Self {
         Self {
-            iban: iban.as_str().to_owned(),
-            country_code: iban.country_code().to_owned(),
+            iban: iban.as_str().into(),
+            country_code: iban.country_code().into(),
         }
     }
 }
@@ -77,14 +77,14 @@ pub enum PaymentAccountDetails {
     /// A bank account.
     Iban {
         /// The IBAN, without spaces, in capitals: "RO49AAAA1B31007593840000".
-        iban: String,
+        iban: Text,
         /// The two-letter code of the IBAN's country: "RO".
-        country_code: String,
+        country_code: Text,
     },
     /// A username in a payment app.
     Username {
         /// The username, without surrounding whitespace.
-        username: String,
+        username: Text,
     },
 }
 
@@ -104,7 +104,7 @@ impl PaymentAccountDetails {
         Ok(match self {
             Self::Iban { iban, country_code } => {
                 let iban = library::Iban::parse(iban)?;
-                if iban.country_code() != country_code {
+                if country_code != iban.country_code() {
                     return Err(EranosError::mismatched_record(
                         MismatchedField::IbanCountryCode,
                     ));
@@ -129,7 +129,7 @@ impl FromPaymentAccountDetails for PaymentAccountDetails {
 
     fn username(username: &library::Username) -> Self {
         Self::Username {
-            username: username.as_str().to_owned(),
+            username: username.as_str().into(),
         }
     }
 }
@@ -140,7 +140,7 @@ impl FromPaymentAccountDetails for PaymentAccountDetails {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PaymentAccount {
     /// The label: "Main account".
-    pub name: String,
+    pub name: Text,
     /// The IBAN or the username.
     pub details: PaymentAccountDetails,
 }
@@ -149,7 +149,7 @@ impl PaymentAccount {
     /// The record of `account`.
     fn from_library(account: &library::PaymentAccount) -> Self {
         Self {
-            name: account.name().to_owned(),
+            name: account.name().into(),
             details: PaymentAccountDetails::from_payment_account_details(account.details()),
         }
     }
@@ -175,13 +175,13 @@ impl PaymentAccount {
 pub struct Member {
     /// The identifier, which the app gives: its own, or one
     /// [`identifier_generate`](crate::identifier_generate) returns.
-    pub id: String,
+    pub id: Text,
     /// The first name.
-    pub first_name: String,
+    pub first_name: Text,
     /// The last name.
-    pub last_name: Option<String>,
+    pub last_name: Option<Text>,
     /// The email address, without surrounding whitespace.
-    pub email: Option<String>,
+    pub email: Option<Text>,
     /// The phone number, in E.164 form and in international form.
     pub phone: Option<PhoneNumber>,
     /// Where the member can be paid, in the order they were given.
@@ -192,10 +192,10 @@ impl Member {
     /// The record of `member`.
     pub(crate) fn from_library(member: &library::Member) -> Self {
         Self {
-            id: member.id().to_string(),
-            first_name: member.first_name().to_owned(),
-            last_name: member.last_name().map(str::to_owned),
-            email: member.email().map(|email| email.as_str().to_owned()),
+            id: member.id().as_str().into(),
+            first_name: member.first_name().into(),
+            last_name: member.last_name().map(Text::from),
+            email: member.email().map(|email| email.as_str().into()),
             phone: member.phone().map(PhoneNumber::from_library),
             accounts: member
                 .accounts()
@@ -270,17 +270,17 @@ impl Member {
 pub struct Category {
     /// The identifier, which the app gives: its own, or one
     /// [`identifier_generate`](crate::identifier_generate) returns.
-    pub id: String,
+    pub id: Text,
     /// The name, which no other category of the group shares.
-    pub name: String,
+    pub name: Text,
 }
 
 impl Category {
     /// The record of `category`.
     pub(crate) fn from_library(category: &categories::Category) -> Self {
         Self {
-            id: category.id().to_string(),
-            name: category.name().to_owned(),
+            id: category.id().as_str().into(),
+            name: category.name().into(),
         }
     }
 

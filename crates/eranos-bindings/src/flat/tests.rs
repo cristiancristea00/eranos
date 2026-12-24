@@ -234,11 +234,11 @@ fn flattenings() -> Vec<Flattening> {
                 failure: ExpenseFailure::AmountsDoNotAddUp {
                     expected: Money {
                         minor_units: 1000,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     },
                     actual: Money {
                         minor_units: 900,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     },
                 },
                 detail: DETAIL.to_owned(),
@@ -250,11 +250,11 @@ fn flattenings() -> Vec<Flattening> {
                 payload: Payload {
                     actual: Some(Money {
                         minor_units: 900,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     }),
                     expected_amount: Some(Money {
                         minor_units: 1000,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     }),
                     ..Payload::default()
                 },
@@ -263,8 +263,8 @@ fn flattenings() -> Vec<Flattening> {
         Flattening {
             error: EranosError::Expense {
                 failure: ExpenseFailure::CurrencyMismatch {
-                    expected: CurrencyDetails::from_library(CurrencyCode::EUR),
-                    found: CurrencyDetails::from_library(CurrencyCode::RON),
+                    expected: Currency::from(CurrencyCode::EUR),
+                    found: Currency::from(CurrencyCode::RON),
                 },
                 detail: DETAIL.to_owned(),
             },
@@ -273,8 +273,8 @@ fn flattenings() -> Vec<Flattening> {
                 failure: Some(FailureKind::ExpenseCurrencyMismatch),
                 message: DETAIL.to_owned(),
                 payload: Payload {
-                    expected_currency: Some(CurrencyDetails::from_library(CurrencyCode::EUR)),
-                    found_currency: Some(CurrencyDetails::from_library(CurrencyCode::RON)),
+                    expected_currency: Some(Currency::from(CurrencyCode::EUR)),
+                    found_currency: Some(Currency::from(CurrencyCode::RON)),
                     ..Payload::default()
                 },
             },
@@ -361,11 +361,11 @@ fn flattenings() -> Vec<Flattening> {
                 failure: ExpenseFailure::ItemsDoNotAddUp {
                     expected: Money {
                         minor_units: 1000,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     },
                     actual: Money {
                         minor_units: 900,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     },
                 },
                 detail: DETAIL.to_owned(),
@@ -377,11 +377,11 @@ fn flattenings() -> Vec<Flattening> {
                 payload: Payload {
                     actual: Some(Money {
                         minor_units: 900,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     }),
                     expected_amount: Some(Money {
                         minor_units: 1000,
-                        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                        currency: Currency::from(CurrencyCode::EUR),
                     }),
                     ..Payload::default()
                 },
@@ -559,7 +559,7 @@ fn flattenings() -> Vec<Flattening> {
         Flattening {
             error: EranosError::ExpenseGroup {
                 failure: ExpenseGroupFailure::DuplicateExchangeRate {
-                    currency: CurrencyDetails::from_library(CurrencyCode::RON),
+                    currency: Currency::from(CurrencyCode::RON),
                 },
                 detail: DETAIL.to_owned(),
             },
@@ -568,7 +568,7 @@ fn flattenings() -> Vec<Flattening> {
                 failure: Some(FailureKind::ExpenseGroupDuplicateExchangeRate),
                 message: DETAIL.to_owned(),
                 payload: Payload {
-                    currency: Some(CurrencyDetails::from_library(CurrencyCode::RON)),
+                    currency: Some(Currency::from(CurrencyCode::RON)),
                     ..Payload::default()
                 },
             },
@@ -640,8 +640,8 @@ fn flattenings() -> Vec<Flattening> {
             error: EranosError::ExpenseGroup {
                 failure: ExpenseGroupFailure::MemberInUse {
                     member: MEMBER.to_owned(),
-                    expenses: vec![EXPENSE.to_owned()],
-                    transfers: vec![TRANSFER.to_owned()],
+                    expenses: vec![EXPENSE.into()],
+                    transfers: vec![TRANSFER.into()],
                 },
                 detail: DETAIL.to_owned(),
             },
@@ -650,9 +650,9 @@ fn flattenings() -> Vec<Flattening> {
                 failure: Some(FailureKind::ExpenseGroupMemberInUse),
                 message: DETAIL.to_owned(),
                 payload: Payload {
-                    expenses: Some(vec![EXPENSE.to_owned()]),
+                    expenses: Some(vec![EXPENSE.into()]),
                     member: Some(MEMBER.to_owned()),
-                    transfers: Some(vec![TRANSFER.to_owned()]),
+                    transfers: Some(vec![TRANSFER.into()]),
                     ..Payload::default()
                 },
             },
@@ -660,7 +660,7 @@ fn flattenings() -> Vec<Flattening> {
         Flattening {
             error: EranosError::ExpenseGroup {
                 failure: ExpenseGroupFailure::MissingExchangeRate {
-                    currency: CurrencyDetails::from_library(CurrencyCode::RON),
+                    currency: Currency::from(CurrencyCode::RON),
                 },
                 detail: DETAIL.to_owned(),
             },
@@ -669,7 +669,7 @@ fn flattenings() -> Vec<Flattening> {
                 failure: Some(FailureKind::ExpenseGroupMissingExchangeRate),
                 message: DETAIL.to_owned(),
                 payload: Payload {
-                    currency: Some(CurrencyDetails::from_library(CurrencyCode::RON)),
+                    currency: Some(Currency::from(CurrencyCode::RON)),
                     ..Payload::default()
                 },
             },
@@ -856,8 +856,8 @@ fn flattenings() -> Vec<Flattening> {
         Flattening {
             error: EranosError::Money {
                 failure: MoneyFailure::CurrencyMismatch {
-                    left: CurrencyDetails::from_library(CurrencyCode::EUR),
-                    right: CurrencyDetails::from_library(CurrencyCode::RON),
+                    left: Currency::from(CurrencyCode::EUR),
+                    right: Currency::from(CurrencyCode::RON),
                 },
                 detail: DETAIL.to_owned(),
             },
@@ -866,8 +866,8 @@ fn flattenings() -> Vec<Flattening> {
                 failure: Some(FailureKind::MoneyCurrencyMismatch),
                 message: DETAIL.to_owned(),
                 payload: Payload {
-                    left: Some(CurrencyDetails::from_library(CurrencyCode::EUR)),
-                    right: Some(CurrencyDetails::from_library(CurrencyCode::RON)),
+                    left: Some(Currency::from(CurrencyCode::EUR)),
+                    right: Some(Currency::from(CurrencyCode::RON)),
                     ..Payload::default()
                 },
             },
@@ -959,7 +959,7 @@ fn flattenings() -> Vec<Flattening> {
         Flattening {
             error: EranosError::Money {
                 failure: MoneyFailure::TooManyDecimals {
-                    currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                    currency: Currency::from(CurrencyCode::EUR),
                     allowed: 2,
                 },
                 detail: DETAIL.to_owned(),
@@ -970,7 +970,7 @@ fn flattenings() -> Vec<Flattening> {
                 message: DETAIL.to_owned(),
                 payload: Payload {
                     allowed: Some(2),
-                    currency: Some(CurrencyDetails::from_library(CurrencyCode::EUR)),
+                    currency: Some(Currency::from(CurrencyCode::EUR)),
                     ..Payload::default()
                 },
             },
@@ -1051,18 +1051,6 @@ fn flattenings() -> Vec<Flattening> {
             },
         },
         Flattening {
-            error: EranosError::MismatchedRecord {
-                field: MismatchedField::CurrencyDetails,
-                detail: DETAIL.to_owned(),
-            },
-            flat: FlatError {
-                kind: ErrorKind::MismatchedRecord,
-                failure: Some(FailureKind::MismatchedRecordCurrencyDetails),
-                message: DETAIL.to_owned(),
-                payload: Payload::default(),
-            },
-        },
-        Flattening {
             error: EranosError::Cancelled {
                 detail: DETAIL.to_owned(),
             },
@@ -1112,7 +1100,7 @@ fn flattenings() -> Vec<Flattening> {
 #[test]
 fn every_error_flattens_to_its_kind_its_failure_and_what_it_holds() {
     let flattenings = flattenings();
-    assert_eq!(flattenings.len(), 73);
+    assert_eq!(flattenings.len(), 72);
     for Flattening { error, flat } in &flattenings {
         assert_eq!(&FlatError::from(error), flat);
     }
@@ -1129,7 +1117,7 @@ fn every_error_flattens_to_its_kind_its_failure_and_what_it_holds() {
         .filter_map(|flattening| flattening.flat.payload.reason)
         .collect();
     assert_eq!(kinds.len(), 16);
-    assert_eq!(failures.len(), 65);
+    assert_eq!(failures.len(), 64);
     assert_eq!(reasons.len(), 6);
 }
 

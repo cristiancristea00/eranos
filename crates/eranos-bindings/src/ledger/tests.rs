@@ -5,7 +5,7 @@
 use eranos::{CalendarDate, CurrencyCode, Expense, ExpenseGroup, Member, Split, Transfer};
 
 use super::*;
-use crate::CurrencyDetails;
+use crate::Currency;
 
 fn euros(minor_units: i64) -> eranos::Money {
     eranos::Money::from_minor_units(minor_units, CurrencyCode::EUR)
@@ -14,7 +14,7 @@ fn euros(minor_units: i64) -> eranos::Money {
 fn record(minor_units: i64) -> Money {
     Money {
         minor_units,
-        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+        currency: Currency::from(CurrencyCode::EUR),
     }
 }
 
@@ -46,7 +46,7 @@ fn every_balance_converts_to_its_side() {
 #[test]
 fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
     let totals = |member: &str| MemberSummary {
-        member: member.to_owned(),
+        member: member.into(),
         paid: record(9_000),
         share: record(4_500),
         sent: record(0),
@@ -57,7 +57,7 @@ fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
         },
     };
     let rent = |category: &str| CategoryTotal {
-        category: category.to_owned(),
+        category: category.into(),
         total: record(4_500),
     };
     let summary = Summary {
@@ -65,7 +65,7 @@ fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
         members: vec![totals("ana")],
         category_totals: vec![rent("home")],
         member_category_totals: vec![MemberCategoryTotals {
-            member: "ana".to_owned(),
+            member: "ana".into(),
             totals: vec![rent("home")],
         }],
     };
@@ -73,7 +73,7 @@ fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
     assert_eq!(
         summary.member("bob"),
         MemberSummary {
-            member: "bob".to_owned(),
+            member: "bob".into(),
             paid: record(0),
             share: record(0),
             sent: record(0),
@@ -121,7 +121,7 @@ fn the_summary_and_the_shares_keep_every_number() {
     assert_eq!(
         summary.category_totals,
         [CategoryTotal {
-            category: uncategorised.clone(),
+            category: uncategorised.clone().into(),
             total: record(9_000),
         }]
     );
@@ -129,7 +129,7 @@ fn the_summary_and_the_shares_keep_every_number() {
         summary.members,
         [
             MemberSummary {
-                member: ana.to_string(),
+                member: ana.to_string().into(),
                 paid: record(9_000),
                 share: record(4_500),
                 sent: record(0),
@@ -140,7 +140,7 @@ fn the_summary_and_the_shares_keep_every_number() {
                 },
             },
             MemberSummary {
-                member: bob.to_string(),
+                member: bob.to_string().into(),
                 paid: record(0),
                 share: record(4_500),
                 sent: record(1_000),
@@ -155,9 +155,9 @@ fn the_summary_and_the_shares_keep_every_number() {
     assert_eq!(
         summary.member_category_totals,
         [ana, bob].map(|member| MemberCategoryTotals {
-            member: member.to_string(),
+            member: member.to_string().into(),
             totals: vec![CategoryTotal {
-                category: uncategorised.clone(),
+                category: uncategorised.clone().into(),
                 total: record(4_500),
             }],
         })
@@ -169,12 +169,12 @@ fn the_summary_and_the_shares_keep_every_number() {
         ExpenseShares {
             members: vec![
                 MemberShare {
-                    member: ana.to_string(),
+                    member: ana.to_string().into(),
                     paid: record(9_000),
                     share: record(4_500),
                 },
                 MemberShare {
-                    member: bob.to_string(),
+                    member: bob.to_string().into(),
                     paid: record(0),
                     share: record(4_500),
                 },

@@ -24,7 +24,7 @@ use std::collections::BTreeSet;
 use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 
-use crate::capi::crossing::{Crossing, Parsed, Plan, Value, parsed};
+use crate::capi::crossing::{Crossing, Parsed, Plan, Value, copied, parsed};
 use crate::capi::items::{Core, Field, Mirrored, Shape, Variant};
 use crate::capi::{
     INVALID_TEXT, Lending, Named, capitalised, doc, doc_with_errors, eranos, inside, lending, list,
@@ -120,7 +120,7 @@ pub(crate) fn items(core: &Core, plan: &Plan) -> syn::Result<Vec<Named>> {
         }
     }
     for (element, &taken) in &plan.lists {
-        items.push(list_of(&format_ident!("{element}"), taken, plan));
+        items.push(list_of(&format_ident!("{element}"), taken, core, plan));
     }
     Ok(items)
 }
@@ -149,24 +149,28 @@ fn record(
         .map(|(field, value)| Typed { field, value })
         .collect::<Vec<_>>();
     let (opaque, create) = if taken {
-        (quote!(#[diplomat::opaque_mut]), Some(create(item, &fields)))
+        (
+            quote!(#[diplomat::opaque_mut]),
+            Some(create(item, &fields, core)),
+        )
     } else {
         (quote!(#[diplomat::opaque]), None)
     };
     let parse = parsed(&name.to_string()).map(parse);
     let accessors = fields
         .iter()
-        .map(|typed| accessors(typed.field, typed.value, taken));
+        .map(|typed| accessors(typed.field, typed.value, taken, core));
     let summary = doc(&[&item.doc]);
     let extras = extras(&object);
-    let Lending { attribute, copy } = lending(plan.lends(&object));
+    let Lending { attribute, copy } = lending(plan.lends(&object), item.copied);
+    let derive = derive(item);
     Ok(Named {
         name: object.to_string(),
         tokens: quote! {
             #summary
             #opaque
             #attribute
-            #[derive(Debug)]
+            #derive
             pub struct #object(pub(crate) eranos_bindings::#name);
 
             impl #object {
@@ -178,6 +182,15 @@ fn record(
             }
         },
     })
+}
+
+/// The derives of the object of `item`: `Copy` too when the core's value is.
+fn derive(item: &Mirrored) -> TokenStream {
+    if item.copied {
+        quote!(#[derive(Debug, Clone, Copy)])
+    } else {
+        quote!(#[derive(Debug)])
+    }
 }
 
 /// The `parse` of the record the library parses, `parsed`: the record of
@@ -197,7 +210,7 @@ fn parse(parsed: &Parsed) -> TokenStream {
 
 /// The constructor of the record `item` of `fields`, which takes every
 /// required field in order and starts every other one at its default.
-fn create(item: &Mirrored, fields: &[Typed<'_>]) -> TokenStream {
+fn create(item: &Mirrored, fields: &[Typed<'_>], core: &Core) -> TokenStream {
     let name = &item.name;
     let required = fields
         .iter()
@@ -209,7 +222,7 @@ fn create(item: &Mirrored, fields: &[Typed<'_>]) -> TokenStream {
     let initialisers = fields.iter().map(|typed| {
         let field_name = &typed.field.name;
         default(item, typed.field, typed.value).map_or_else(
-            || initialiser(field_name, &typed.value.crossing),
+            || initialiser(field_name, &typed.value.crossing, core),
             |default| quote!(#field_name: #default),
         )
     });
@@ -247,11 +260,11 @@ fn default(item: &Mirrored, field: &Field, value: &Value) -> Option<TokenStream>
 
 /// The field `name` of a struct literal, from the parameter of the same
 /// name: shorthand for an integer, which needs no conversion.
-fn initialiser(name: &Ident, crossing: &Crossing) -> TokenStream {
+fn initialiser(name: &Ident, crossing: &Crossing, core: &Core) -> TokenStream {
     if let Crossing::Integer(_) = crossing {
         quote!(#name)
     } else {
-        let owned = crossing.owned(name);
+        let owned = crossing.owned(name, core);
         quote!(#name: #owned)
     }
 }
@@ -288,13 +301,13 @@ fn constructor(
 
 /// The getter of `field` of a record, and when a call takes the record,
 /// `taken`, its setter, and for an optional field its `clear_` method.
-fn accessors(field: &Field, value: &Value, taken: bool) -> TokenStream {
+fn accessors(field: &Field, value: &Value, taken: bool, core: &Core) -> TokenStream {
     let getter = getter(field, value);
     if !taken {
         return getter;
     }
-    let setter = setter(field, value);
-    let clear = value.optional.then(|| clear(field, value));
+    let setter = setter(field, value, core);
+    let clear = value.optional.then(|| clear(field, value, core));
     quote!(#getter #setter #clear)
 }
 
@@ -382,10 +395,10 @@ fn getter(field: &Field, value: &Value) -> TokenStream {
 
 /// The setter of `field` of a record: text fails when it is not UTF-8, a
 /// record the library parses is set from the value's text, which fails also
-/// when the library refuses it, an integer is set in a constant function,
-/// and required text, any other record, or a list is copied into the field's
-/// own allocation where it has one.
-fn setter(field: &Field, value: &Value) -> TokenStream {
+/// when the library refuses it, an integer or an optional record that is
+/// `Copy` is set in a constant function, and any other required record or a
+/// list is copied into the field's own allocation where it has one.
+fn setter(field: &Field, value: &Value, core: &Core) -> TokenStream {
     let name = &field.name;
     let setter = format_ident!("set_{name}");
     let summary = format!("Sets {}", inside(&field.doc));
@@ -395,7 +408,12 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
         None
     };
     let (parameter, owned) = parsed.map_or_else(
-        || (value.crossing.parameter(name), value.crossing.owned(name)),
+        || {
+            (
+                value.crossing.parameter(name),
+                value.crossing.owned(name, core),
+            )
+        },
         |parsed| {
             let helper = format_ident!("{}", parsed.helper);
             (
@@ -420,17 +438,12 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
         };
     }
     match (&value.crossing, value.optional) {
-        (Crossing::Text, optional) => {
+        (Crossing::Text, _) => {
             let documentation = doc_with_errors(&summary, INVALID_TEXT);
-            let assignment = if optional {
-                quote!(self.0.#name = #assigned)
-            } else {
-                quote!(crate::text(#name)?.clone_into(&mut self.0.#name))
-            };
             quote! {
                 #documentation
                 pub fn #setter(&mut self, #parameter) -> Result<(), Box<EranosError>> {
-                    #assignment;
+                    self.0.#name = #assigned;
                     Ok(())
                 }
             }
@@ -462,9 +475,12 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
             _,
         ) => {
             let documentation = doc(&[&summary]);
+            let constant =
+                matches!(&value.crossing, Crossing::Object(record) if copied(record, core))
+                    .then(|| quote!(const));
             quote! {
                 #documentation
-                pub fn #setter(&mut self, #parameter) {
+                pub #constant fn #setter(&mut self, #parameter) {
                     self.0.#name = #assigned;
                 }
             }
@@ -474,14 +490,15 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
 
 /// The `clear_` method of the optional `field` of a record, constant when
 /// the value it drops holds nothing to free.
-fn clear(field: &Field, value: &Value) -> TokenStream {
+fn clear(field: &Field, value: &Value, core: &Core) -> TokenStream {
     let name = &field.name;
     let clear = format_ident!("clear_{name}");
     let documentation = doc(&[&format!("Clears {}", inside(&field.doc))]);
-    let constant = matches!(
-        value.crossing,
-        Crossing::Choice(_) | Crossing::Integer(_) | Crossing::Plain(_)
-    )
+    let constant = match &value.crossing {
+        Crossing::Choice(_) | Crossing::Integer(_) | Crossing::Plain(_) => true,
+        Crossing::Object(record) => copied(record, core),
+        Crossing::List(_) | Crossing::Text | Crossing::TextList => false,
+    }
     .then(|| quote!(const));
     quote! {
         #documentation
@@ -559,7 +576,7 @@ fn data_enum(
         .zip(&crossings)
         .map(|(variant, crossings)| {
             parsed(&variant.name.to_string()).map_or_else(
-                || Ok(create_variant(item, variant, crossings)),
+                || Ok(create_variant(item, variant, crossings, core)),
                 |parsed| create_parsed_variant(item, variant, parsed, core),
             )
         })
@@ -576,7 +593,8 @@ fn data_enum(
         .collect::<Vec<_>>();
     let summary = doc(&[&item.doc]);
     let extras = extras(&object);
-    let Lending { attribute, copy } = lending(plan.lends(&object));
+    let Lending { attribute, copy } = lending(plan.lends(&object), item.copied);
+    let derive = derive(item);
     Ok(vec![
         Named {
             name: kind.to_string(),
@@ -594,7 +612,7 @@ fn data_enum(
                 #summary
                 #[diplomat::opaque]
                 #attribute
-                #[derive(Debug)]
+                #derive
                 pub struct #object(pub(crate) eranos_bindings::#name);
 
                 impl #object {
@@ -619,7 +637,12 @@ fn data_enum(
 
 /// The constructor of `variant` of the enum with data `item`, which takes
 /// the variant's fields in order, of `crossings`.
-fn create_variant(item: &Mirrored, variant: &Variant, crossings: &[Crossing]) -> TokenStream {
+fn create_variant(
+    item: &Mirrored,
+    variant: &Variant,
+    crossings: &[Crossing],
+    core: &Core,
+) -> TokenStream {
     let (name, variant_name) = (&item.name, &variant.name);
     let parameters = variant
         .fields
@@ -633,7 +656,7 @@ fn create_variant(item: &Mirrored, variant: &Variant, crossings: &[Crossing]) ->
             .fields
             .iter()
             .zip(crossings)
-            .map(|(field, crossing)| initialiser(&field.name, crossing));
+            .map(|(field, crossing)| initialiser(&field.name, crossing, core));
         quote!(eranos_bindings::#name::#variant_name { #(#initialisers),* })
     };
     constructor(
@@ -970,9 +993,14 @@ fn listed(items: &[String]) -> String {
 
 /// The opaque list of copies of the core's record `element`: mutable, with
 /// `create` and `push`, when a call takes one, `taken`.
-fn list_of(element: &Ident, taken: bool, plan: &Plan) -> Named {
+fn list_of(element: &Ident, taken: bool, core: &Core, plan: &Plan) -> Named {
     let (object, list) = (eranos(element), list(element));
     let summary = doc(&[&format!("A list of `{object}` records.")]);
+    let pushed = if copied(element, core) {
+        quote!(element.0)
+    } else {
+        quote!(element.0.clone())
+    };
     let (opaque, create) = if taken {
         (
             quote!(#[diplomat::opaque_mut]),
@@ -985,7 +1013,7 @@ fn list_of(element: &Ident, taken: bool, plan: &Plan) -> Named {
 
                 #[doc = "Adds a copy of `element` at the end."]
                 pub fn push(&mut self, element: &#object) {
-                    self.0.push(element.0.clone());
+                    self.0.push(#pushed);
                 }
             },
         )
@@ -993,7 +1021,7 @@ fn list_of(element: &Ident, taken: bool, plan: &Plan) -> Named {
         (quote!(#[diplomat::opaque]), TokenStream::new())
     };
     let extras = extras(&list);
-    let Lending { attribute, copy } = lending(plan.lends(&list));
+    let Lending { attribute, copy } = lending(plan.lends(&list), false);
     Named {
         name: list.to_string(),
         tokens: quote! {
@@ -1034,8 +1062,8 @@ fn list_of(element: &Ident, taken: bool, plan: &Plan) -> Named {
 /// The methods of the bridge's type `object` that are not a field's, which
 /// call the core's helpers: an expense's tip and total and the members it
 /// names, an item's line total before its discount, its discount's amount,
-/// and its line total, the members a split names, a balance's text, the
-/// currencies, and the no-tip rule.
+/// and its line total, the members a split names, a balance's text, and the
+/// no-tip rule.
 fn extras(object: &Ident) -> TokenStream {
     match object.to_string().as_str() {
         "EranosBalance" => quote! {
@@ -1043,26 +1071,6 @@ fn extras(object: &Ident) -> TokenStream {
             /// "settled".
             pub fn format(&self, write: &mut DiplomatWrite) {
                 crate::write_text(write, &eranos_bindings::balance_format(&self.0));
-            }
-        },
-        "EranosCurrencyDetails" => quote! {
-            /// The currency of the ISO 4217 code `code`.
-            ///
-            /// # Errors
-            ///
-            /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
-            /// kind `InvalidText` for text that is not UTF-8.
-            pub fn of(code: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-                eranos_bindings::currency_details(crate::text(code)?)
-                    .map(|details| Box::new(Self(details)))
-                    .map_err(crate::failed)
-            }
-        },
-        "EranosCurrencyDetailsList" => quote! {
-            /// Every currency of the ISO 4217 list that the library knows, by code.
-            #[must_use]
-            pub fn all() -> Box<Self> {
-                Box::new(Self(eranos_bindings::currencies()))
             }
         },
         "EranosExpense" => quote! {

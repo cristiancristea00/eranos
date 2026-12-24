@@ -172,7 +172,7 @@ class Flat final {
 
 // --- Values -----------------------------------------------------------------------------------------------------------
 
-/// A currency whose details came out wrong would format every amount in it wrongly.
+/// A currency with another name or number of decimal places would format every amount in it wrongly.
 void aCurrencyHoldsWhatTheLibraryKnowsOfIt(Check &check) noexcept {
     auto const euro{CurrencyCode::of("EUR").value()};
     auto const yen{CurrencyCode::of("JPY").value()};
@@ -219,9 +219,9 @@ void anAmountParsesAndFormatsAsTheLibraryWritesIt(Check &check) noexcept {
                "the error holds the decimal places and the currency");
 }
 
-/// An amount or a failure that lost its currency's details would leave an app to look the currency up again before it shows a name or the
+/// An amount or a failure that lost its currency would leave an app to look the currency up again before it shows a name or the
 /// decimal places of a field.
-void anAmountAndAFailureCarryTheirCurrencysDetails(Check &check) noexcept {
+void anAmountAndAFailureCarryTheirCurrency(Check &check) noexcept {
     auto const dinar{CurrencyCode::of("BHD").value()};
     auto const dinars{Money::parse("1.234", dinar).value()};
 
@@ -1545,7 +1545,7 @@ constexpr std::array TESTS{
     Test{.name = "aCodeTheLibraryDoesNotListIsRefused", .body = aCodeTheLibraryDoesNotListIsRefused},
     Test{.name = "textThatIsNotUtf8IsRefusedBeforeTheLibrarySeesIt", .body = textThatIsNotUtf8IsRefusedBeforeTheLibrarySeesIt},
     Test{.name = "anAmountParsesAndFormatsAsTheLibraryWritesIt", .body = anAmountParsesAndFormatsAsTheLibraryWritesIt},
-    Test{.name = "anAmountAndAFailureCarryTheirCurrencysDetails", .body = anAmountAndAFailureCarryTheirCurrencysDetails},
+    Test{.name = "anAmountAndAFailureCarryTheirCurrency", .body = anAmountAndAFailureCarryTheirCurrency},
     Test{.name = "anAmountFormatsWithItsCurrencysDecimalPlaces", .body = anAmountFormatsWithItsCurrencysDecimalPlaces},
     Test{.name = "amountsInOneCurrencyAddAndSubtract", .body = amountsInOneCurrencyAddAndSubtract},
     Test{

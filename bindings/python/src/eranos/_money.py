@@ -7,7 +7,7 @@ from typing import Final, final, override
 # first finds the other partly run.
 from eranos import _errors
 from eranos._crossing import assign, fitting
-from eranos._currency_code import CurrencyCode, currency_of, generated_currency
+from eranos._currency_code import CurrencyCode, currency_of
 from eranos._internal import eranos as generated
 
 __all__: Final[tuple[str, ...]] = (
@@ -114,6 +114,11 @@ class Money:
             The sum.
 
         """
+        # The library adds the minor units of two amounts in one currency, as this does, and the class refuses a sum out of range as
+        # the library does, so only two currencies need a call, which gives the error.
+        if self.currency == other.currency:
+            return Money(minor_units=self.minor_units + other.minor_units, currency=self.currency)
+
         with _errors.library_errors():
             return money_of(generated.money_add(left=generated_money(self), right=generated_money(other)))
 
@@ -131,6 +136,10 @@ class Money:
             The difference.
 
         """
+        # As in plus, only two currencies need a call.
+        if self.currency == other.currency:
+            return Money(minor_units=self.minor_units - other.minor_units, currency=self.currency)
+
         with _errors.library_errors():
             return money_of(generated.money_subtract(left=generated_money(self), right=generated_money(other)))
 
@@ -245,4 +254,4 @@ def generated_money(money: Money) -> generated.Money:
         The generated amount.
 
     """
-    return generated.Money(minor_units=money.minor_units, currency=generated_currency(money.currency))
+    return generated.Money(minor_units=money.minor_units, currency=money.currency.numeric_code)

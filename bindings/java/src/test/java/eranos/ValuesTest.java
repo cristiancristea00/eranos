@@ -8,14 +8,18 @@ import static eranos.Flat.assertValue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import eranos.internal.Eranos;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
 
 /**
  * The currencies, amounts, ratios, quantities, dates, times, contact details, and identifiers, and
@@ -81,33 +85,85 @@ final class ValuesTest {
         assertThrows(EranosException.Money.class, () -> Money.parse("twelve", euro));
     }
 
+    /** Why an amount was refused, and the library's message. */
+    private record Refusal(MoneyFailure failure, String message) {}
+
+    /** What {@code compute} gives, or the refusal it throws. */
+    private static Object outcome(final Callable<Money> compute) throws Exception {
+        try {
+            return compute.call();
+        } catch (final EranosException.Money exception) {
+            return new Refusal(exception.failure(), exception.getMessage());
+        }
+    }
+
     /**
-     * An amount whose currency was looked up by its code would show an app the decimal places, the
-     * name, or the numeric code of the library's currency of that code instead of those the library
-     * sent with it, and decimal places read as a signed byte would turn negative from 128.
+     * A sum the layer worked out where the library refuses it would wrap an amount around, and one
+     * it refused where the library gives it would lose an amount; the two agree on every pair of
+     * amounts at the ends of the range, around half of it, and around zero.
      */
     @Test
-    void anAmountCarriesTheDetailsOfItsCurrencyAsTheLibrarySendsThem() {
-        final eranos.internal.CurrencyDetails sent =
-                new eranos.internal.CurrencyDetails("EUR", "Sent euro", 999, (byte) 3);
-        final Money amount = Money.converted(new eranos.internal.Money(-1_234, sent));
+    void amountsAddAndSubtractAsTheLibraryDoesUpToTheEndsOfTheRange() throws Exception {
+        final CurrencyCode euro = CurrencyCode.of("EUR");
+        final long[] ends = {
+            Long.MIN_VALUE,
+            Long.MIN_VALUE + 1,
+            Long.MIN_VALUE / 2 - 1,
+            Long.MIN_VALUE / 2,
+            -1,
+            0,
+            1,
+            Long.MAX_VALUE / 2,
+            Long.MAX_VALUE / 2 + 1,
+            Long.MAX_VALUE - 1,
+            Long.MAX_VALUE
+        };
 
-        assertEquals(-1_234, amount.minorUnits());
+        for (final long first : ends) {
+            for (final long second : ends) {
+                final Money left = new Money(first, euro);
+                final Money right = new Money(second, euro);
 
-        final CurrencyCode currency = amount.currency();
-        assertEquals("EUR", currency.code());
-        assertEquals("Sent euro", currency.name());
-        assertEquals(999, currency.numericCode());
-        assertEquals(3, currency.decimalPlaces());
-        assertEquals("-1.234 EUR", amount.toString());
-        assertEquals(new eranos.internal.Money(-1_234, sent), amount.generated());
+                assertEquals(
+                        outcome(
+                                () ->
+                                        Converting.call(
+                                                () ->
+                                                        Money.converted(
+                                                                Eranos.moneyAdd(
+                                                                        left.generated(),
+                                                                        right.generated())))),
+                        outcome(() -> left.plus(right)));
+                assertEquals(
+                        outcome(
+                                () ->
+                                        Converting.call(
+                                                () ->
+                                                        Money.converted(
+                                                                Eranos.moneySubtract(
+                                                                        left.generated(),
+                                                                        right.generated())))),
+                        outcome(() -> left.minus(right)));
+            }
+        }
+    }
 
-        final eranos.internal.CurrencyDetails manyPlaces =
-                new eranos.internal.CurrencyDetails("XYZ", "Unlisted", 999, (byte) 200);
-        final CurrencyCode unlisted = CurrencyCode.converted(manyPlaces);
+    /**
+     * An amount crosses with its currency's numeric code alone, so a table that gave another
+     * currency for a code would show every amount in the wrong one.
+     */
+    @Test
+    void anAmountFindsItsCurrencyByTheNumericCode() throws EranosException {
+        for (final CurrencyCode currency : CurrencyCode.all()) {
+            final eranos.internal.Money generated = new Money(-5, currency).generated();
 
-        assertEquals(200, unlisted.decimalPlaces());
-        assertEquals(manyPlaces, unlisted.generated());
+            assertEquals(currency.numericCode(), generated.currency());
+            assertSame(currency, Money.converted(generated).currency());
+            assertSame(currency, CurrencyCode.of(currency.code()));
+        }
+
+        assertEquals("Euro", CurrencyCode.of("EUR").name());
+        assertEquals(978, CurrencyCode.of("EUR").numericCode());
     }
 
     /**
@@ -119,42 +175,6 @@ final class ValuesTest {
         final Money yen = new Money(1_234, CurrencyCode.of("JPY"));
         assertEquals(0, yen.currency().decimalPlaces());
         assertEquals("1234 JPY", yen.toString());
-    }
-
-    /**
-     * An amount whose currency's details are not the library's for its code would reach the library
-     * as the library's currency of that code, and the group would hold another amount than the app
-     * showed. The layer's public types build no such currency: only the details the library sends
-     * do.
-     */
-    @Test
-    void anAmountWhoseCurrencyIsNotTheLibrarysIsRefused() throws EranosException {
-        final Flat flat = new Flat();
-        final CurrencyCode altered =
-                CurrencyCode.converted(
-                        new eranos.internal.CurrencyDetails("EUR", "Euro", 978, (byte) 3));
-
-        assertNotEquals(flat.euro, altered);
-
-        final Money amount = new Money(1_000, altered);
-        final EranosException.MismatchedRecord added =
-                assertThrows(
-                        EranosException.MismatchedRecord.class, () -> amount.plus(flat.euros(1)));
-
-        assertEquals(MismatchedField.CurrencyDetails, added.field());
-
-        final EranosException.MismatchedRecord transferred =
-                assertThrows(
-                        EranosException.MismatchedRecord.class,
-                        () ->
-                                flat.group.addTransfer(
-                                        Transfer.builder(
-                                                        flat.bob,
-                                                        flat.ana,
-                                                        new Cost.Local(amount),
-                                                        flat.day)
-                                                .build()));
-        assertEquals(MismatchedField.CurrencyDetails, transferred.field());
     }
 
     /**

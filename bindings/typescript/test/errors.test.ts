@@ -122,7 +122,7 @@ const conversions: readonly Conversion[] = [
     },
     {
         generated: new internal.EranosError.Money({
-            failure: new internal.MoneyFailure.TooManyDecimals({ currency: internal.currencyDetails('RON'), allowed: 29n }),
+            failure: new internal.MoneyFailure.TooManyDecimals({ currency: internal.currencyParse('RON'), allowed: 29n }),
             detail: 'detail',
         }),
         type: MoneyError,
@@ -130,7 +130,7 @@ const conversions: readonly Conversion[] = [
     },
     {
         generated: new internal.EranosError.Money({
-            failure: new internal.MoneyFailure.CurrencyMismatch({ left: internal.currencyDetails('RON'), right: internal.currencyDetails('USD') }),
+            failure: new internal.MoneyFailure.CurrencyMismatch({ left: internal.currencyParse('RON'), right: internal.currencyParse('USD') }),
             detail: 'detail',
         }),
         type: MoneyError,
@@ -189,8 +189,8 @@ const conversions: readonly Conversion[] = [
     {
         generated: new internal.EranosError.Expense({
             failure: new internal.ExpenseFailure.CurrencyMismatch({
-                expected: internal.currencyDetails('USD'),
-                found: internal.currencyDetails('GBP'),
+                expected: internal.currencyParse('USD'),
+                found: internal.currencyParse('GBP'),
             }),
             detail: 'detail',
         }),
@@ -313,7 +313,7 @@ const conversions: readonly Conversion[] = [
     },
     {
         generated: new internal.EranosError.ExpenseGroup({
-            failure: new internal.ExpenseGroupFailure.MissingExchangeRate({ currency: internal.currencyDetails('RON') }),
+            failure: new internal.ExpenseGroupFailure.MissingExchangeRate({ currency: internal.currencyParse('RON') }),
             detail: 'detail',
         }),
         type: ExpenseGroupError,
@@ -326,7 +326,7 @@ const conversions: readonly Conversion[] = [
     },
     {
         generated: new internal.EranosError.ExpenseGroup({
-            failure: new internal.ExpenseGroupFailure.DuplicateExchangeRate({ currency: internal.currencyDetails('GBP') }),
+            failure: new internal.ExpenseGroupFailure.DuplicateExchangeRate({ currency: internal.currencyParse('GBP') }),
             detail: 'detail',
         }),
         type: ExpenseGroupError,
@@ -532,7 +532,6 @@ void describe('the conversions of every failure the generated code can report', 
         const fields = [
             { generated: internal.MismatchedField.IbanCountryCode, field: MismatchedField.IBAN_COUNTRY_CODE },
             { generated: internal.MismatchedField.PhoneInternational, field: MismatchedField.PHONE_INTERNATIONAL },
-            { generated: internal.MismatchedField.CurrencyDetails, field: MismatchedField.CURRENCY_DETAILS },
         ];
 
         for (const { generated, field } of fields) {

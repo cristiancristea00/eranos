@@ -9,8 +9,8 @@
 //! each language's code: `uniffi-bindgen` for Swift, Kotlin, and Python,
 //! and `uniffi-bindgen-java` for Java.
 //!
-//! eranos-kmp and eranos-web compile `mirrors.rs`, `objects.rs`, and
-//! `values.rs` from here against `uniffi` 0.32 and 0.31, so these keep to what
+//! eranos-kmp and eranos-web compile `crossing.rs`, `mirrors.rs`,
+//! `objects.rs`, and `values.rs` from here against `uniffi` 0.32 and 0.31, so these keep to what
 //! 0.31 accepts:
 //! records, enums with data, one error,
 //! objects with synchronous and asynchronous methods, and no methods on
@@ -20,10 +20,10 @@
 //! documentation of the objects and functions reaches the generated code of
 //! those languages, where a Rust link would read as raw markdown, so it
 //! names types in plain code spans.
-#![forbid(unsafe_code)]
 
 uniffi::setup_scaffolding!("eranos");
 
+mod crossing;
 mod mirrors;
 mod objects;
 mod values;

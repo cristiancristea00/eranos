@@ -22,7 +22,7 @@ use eranos_payment_account::{FromIbanError, FromPaymentAccountError};
 use eranos_settlement::FromSettlementError;
 use eranos_transfer::FromTransferError;
 
-use crate::{CurrencyDetails, Money};
+use crate::{Currency, Money, Text};
 
 /// Why a call failed.
 ///
@@ -199,9 +199,6 @@ impl EranosError {
             MismatchedField::PhoneInternational => {
                 "the phone number's international form is not the one the library writes for it"
             }
-            MismatchedField::CurrencyDetails => {
-                "the currency's details are not the library's for its code"
-            }
         };
         Self::MismatchedRecord {
             field,
@@ -300,9 +297,9 @@ pub enum ExpenseFailure {
     /// [`ExpenseError::CurrencyMismatch`].
     CurrencyMismatch {
         /// The currency the entry must be in.
-        expected: CurrencyDetails,
+        expected: Currency,
         /// The currency the part is in.
-        found: CurrencyDetails,
+        found: Currency,
     },
     /// [`ExpenseError::EmptySplit`].
     EmptySplit,
@@ -366,14 +363,14 @@ pub enum ExpenseGroupFailure {
     /// [`ExpenseGroupError::MissingExchangeRate`].
     MissingExchangeRate {
         /// The currency.
-        currency: CurrencyDetails,
+        currency: Currency,
     },
     /// [`ExpenseGroupError::UnexpectedExchangeRate`].
     UnexpectedExchangeRate,
     /// [`ExpenseGroupError::DuplicateExchangeRate`].
     DuplicateExchangeRate {
         /// The currency.
-        currency: CurrencyDetails,
+        currency: Currency,
     },
     /// [`ExpenseGroupError::DuplicateMember`].
     DuplicateMember {
@@ -395,9 +392,9 @@ pub enum ExpenseGroupFailure {
         /// The member, as their identifier.
         member: String,
         /// The expenses that reference the member, as identifiers.
-        expenses: Vec<String>,
+        expenses: Vec<Text>,
         /// The transfers that reference the member, as identifiers.
-        transfers: Vec<String>,
+        transfers: Vec<Text>,
     },
     /// [`ExpenseGroupError::DuplicateCategory`].
     DuplicateCategory {
@@ -478,23 +475,23 @@ pub enum MemberFailure {
 /// What a [`MoneyError`] reports: a case per variant, with
 /// what the variant holds.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MoneyFailure {
     /// [`MoneyError::InvalidAmount`].
     InvalidAmount,
     /// [`MoneyError::TooManyDecimals`].
     TooManyDecimals {
         /// The currency.
-        currency: CurrencyDetails,
+        currency: Currency,
         /// How many decimal places the currency allows.
         allowed: i64,
     },
     /// [`MoneyError::CurrencyMismatch`].
     CurrencyMismatch {
         /// The currency of the first amount.
-        left: CurrencyDetails,
+        left: Currency,
         /// The currency of the second amount.
-        right: CurrencyDetails,
+        right: Currency,
     },
     /// [`MoneyError::UnknownCurrency`].
     UnknownCurrency,
@@ -547,10 +544,6 @@ pub enum MismatchedField {
     /// The international form of a phone number, which the library writes
     /// from its E.164 form.
     PhoneInternational,
-    /// The name, numeric code, or decimal places of a currency, which the
-    /// library holds for its code; a code in lower case names no currency
-    /// the library lists either.
-    CurrencyDetails,
 }
 
 /// Why an IBAN was refused: the [`IbanError`] inside
@@ -675,7 +668,7 @@ impl FromMoneyError for EranosError {
     fn too_many_decimals(currency: CurrencyCode, allowed: u8, message: String) -> Self {
         Self::Money {
             failure: MoneyFailure::TooManyDecimals {
-                currency: CurrencyDetails::from_library(currency),
+                currency: Currency::from(currency),
                 allowed: i64::from(allowed),
             },
             detail: message,
@@ -685,8 +678,8 @@ impl FromMoneyError for EranosError {
     fn currency_mismatch(left: CurrencyCode, right: CurrencyCode, message: String) -> Self {
         Self::Money {
             failure: MoneyFailure::CurrencyMismatch {
-                left: CurrencyDetails::from_library(left),
-                right: CurrencyDetails::from_library(right),
+                left: Currency::from(left),
+                right: Currency::from(right),
             },
             detail: message,
         }
@@ -849,8 +842,8 @@ impl FromExpenseError for EranosError {
     fn currency_mismatch(expected: CurrencyCode, found: CurrencyCode, message: String) -> Self {
         Self::Expense {
             failure: ExpenseFailure::CurrencyMismatch {
-                expected: CurrencyDetails::from_library(expected),
-                found: CurrencyDetails::from_library(found),
+                expected: Currency::from(expected),
+                found: Currency::from(found),
             },
             detail: message,
         }
@@ -1048,7 +1041,7 @@ impl FromExpenseGroupError for EranosError {
     fn missing_exchange_rate(currency: CurrencyCode, message: String) -> Self {
         Self::ExpenseGroup {
             failure: ExpenseGroupFailure::MissingExchangeRate {
-                currency: CurrencyDetails::from_library(currency),
+                currency: Currency::from(currency),
             },
             detail: message,
         }
@@ -1064,7 +1057,7 @@ impl FromExpenseGroupError for EranosError {
     fn duplicate_exchange_rate(currency: CurrencyCode, message: String) -> Self {
         Self::ExpenseGroup {
             failure: ExpenseGroupFailure::DuplicateExchangeRate {
-                currency: CurrencyDetails::from_library(currency),
+                currency: Currency::from(currency),
             },
             detail: message,
         }
@@ -1211,8 +1204,11 @@ fn count(number: impl TryInto<i64>) -> i64 {
 }
 
 /// Identifiers, as the bindings carry them.
-fn identifiers(identifiers: &[impl ToString]) -> Vec<String> {
-    identifiers.iter().map(ToString::to_string).collect()
+fn identifiers(identifiers: &[impl ToString]) -> Vec<Text> {
+    identifiers
+        .iter()
+        .map(|identifier| identifier.to_string().into())
+        .collect()
 }
 
 #[cfg(test)]

@@ -5,40 +5,30 @@ use eranos::error::MoneyError;
 use eranos::money as library;
 use eranos_money::FromCost;
 
-use crate::{EranosError, MismatchedField};
+use crate::{EranosError, Text};
 
 /// An amount: a whole number of minor units of a currency.
 #[eranos_glue_macros::mirrored]
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Money {
     /// The amount in minor units: cents for the euro, none for the yen.
     pub minor_units: i64,
-    /// The currency, with what ISO 4217 says of it.
-    pub currency: CurrencyDetails,
+    /// The currency.
+    pub currency: Currency,
 }
 
 impl Money {
     /// The record of `money`.
-    pub(crate) fn from_library(money: library::Money) -> Self {
+    pub(crate) const fn from_library(money: library::Money) -> Self {
         Self {
             minor_units: money.minor_units(),
-            currency: CurrencyDetails::from_library(money.currency()),
+            currency: Currency(money.currency()),
         }
     }
 
     /// The library's amount.
-    ///
-    /// # Errors
-    ///
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for a code that names no currency with minor units, and
-    /// [`EranosError::MismatchedRecord`] for details other than the
-    /// library's for the code.
-    pub(crate) fn to_library(&self) -> Result<library::Money, EranosError> {
-        Ok(library::Money::from_minor_units(
-            self.minor_units,
-            self.currency.to_library()?,
-        ))
+    pub(crate) const fn to_library(self) -> library::Money {
+        library::Money::from_minor_units(self.minor_units, self.currency.0)
     }
 }
 
@@ -57,7 +47,7 @@ pub enum Cost {
         /// The amount, in its own currency.
         amount: Money,
         /// The rate into the group currency, as a decimal: "4.97".
-        rate: String,
+        rate: Text,
     },
 }
 
@@ -66,15 +56,12 @@ impl Cost {
     ///
     /// # Errors
     ///
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for an amount in a currency the library does not list, as for
-    /// [`Money::to_library`], and
     /// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate)
     /// for a rate that is not a positive decimal.
     pub(crate) fn to_library(&self) -> Result<library::Cost, EranosError> {
         match self {
-            Self::Local { amount } => Ok(library::Cost::from(amount.to_library()?)),
-            Self::Converted { amount, rate } => Ok(amount.to_library()?.at(exchange_rate(rate)?)),
+            Self::Local { amount } => Ok(library::Cost::from(amount.to_library())),
+            Self::Converted { amount, rate } => Ok(amount.to_library().at(exchange_rate(rate)?)),
         }
     }
 }
@@ -89,7 +76,7 @@ impl FromCost for Cost {
     fn converted(amount: library::Money, rate: library::ExchangeRate) -> Self {
         Self::Converted {
             amount: Money::from_library(amount),
-            rate: rate.to_string(),
+            rate: rate.to_string().into(),
         }
     }
 }
@@ -100,9 +87,9 @@ impl FromCost for Cost {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CurrencyRate {
     /// The ISO 4217 code of the currency the rate converts from.
-    pub currency: String,
+    pub currency: Text,
     /// The rate, as a decimal: "4.97".
-    pub rate: String,
+    pub rate: Text,
 }
 
 impl CurrencyRate {
@@ -121,58 +108,114 @@ impl CurrencyRate {
     }
 }
 
+/// A currency the library lists: a value that holds no text and is always
+/// one of the list's, so an amount in it needs neither a check nor a lookup
+/// to be formatted or handed to the library.
+///
+/// A binding carries it as its ISO 4217 numeric code, and reads what the
+/// standard says of the code from [`currencies`](crate::currencies) once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Currency(library::CurrencyCode);
+
+impl Currency {
+    /// The currency with the ISO 4217 numeric code `number`: 978 for the
+    /// euro.
+    ///
+    /// # Errors
+    ///
+    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
+    /// for a number that names no currency with minor units.
+    pub fn from_numeric_code(number: i32) -> Result<Self, EranosError> {
+        usize::try_from(number)
+            .ok()
+            .and_then(|number| *BY_NUMERIC_CODE.get(number)?)
+            .map(Self)
+            .ok_or_else(|| MoneyError::UnknownCurrency.into())
+    }
+
+    /// Every currency the library lists, by code.
+    pub fn all() -> impl Iterator<Item = Self> {
+        library::CurrencyCode::all().iter().copied().map(Self)
+    }
+
+    /// The three-letter code: "EUR".
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        self.0.code()
+    }
+
+    /// The English name: "Euro".
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        self.0.name()
+    }
+
+    /// The three-digit numeric code: 978 for the euro.
+    #[must_use]
+    pub fn numeric_code(self) -> i32 {
+        i32::from(self.0.numeric_code())
+    }
+
+    /// How many decimal places its minor unit has: 2 for the euro.
+    #[must_use]
+    pub const fn decimal_places(self) -> u8 {
+        self.0.decimal_places()
+    }
+}
+
+impl From<library::CurrencyCode> for Currency {
+    fn from(currency: library::CurrencyCode) -> Self {
+        Self(currency)
+    }
+}
+
+/// How many numbers a numeric code of three digits can be.
+const NUMERIC_CODES: usize = 1_000;
+
+/// The currency of every numeric code that has one, at the code's index, so
+/// that an amount that crosses finds its currency with one read.
+static BY_NUMERIC_CODE: [Option<library::CurrencyCode>; NUMERIC_CODES] = by_numeric_code();
+
+/// The table of [`BY_NUMERIC_CODE`], built when the crate is compiled.
+#[expect(
+    clippy::as_conversions,
+    clippy::indexing_slicing,
+    reason = "a constant function can neither call `From` nor `get_mut`, and an index out of bounds fails the build"
+)]
+const fn by_numeric_code() -> [Option<library::CurrencyCode>; NUMERIC_CODES] {
+    let currencies = library::CurrencyCode::all();
+    let mut table = [None; NUMERIC_CODES];
+    let mut index = 0;
+    while index < currencies.len() {
+        let currency = currencies[index];
+        table[currency.numeric_code() as usize] = Some(currency);
+        index += 1;
+    }
+    table
+}
+
 /// What ISO 4217 says of a currency.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CurrencyDetails {
     /// The three-letter code: "EUR".
-    pub code: String,
+    pub code: Text,
     /// The English name: "Euro".
-    pub name: String,
-    /// The three-digit numeric code: 978 for the euro.
+    pub name: Text,
+    /// The three-digit numeric code, as which the currency crosses in an
+    /// amount: 978 for the euro.
     pub numeric_code: i32,
     /// How many decimal places its minor unit has: 2 for the euro.
     pub decimal_places: u8,
 }
 
-impl CurrencyDetails {
-    /// The details of `currency`.
-    pub(crate) fn from_library(currency: library::CurrencyCode) -> Self {
+impl From<Currency> for CurrencyDetails {
+    fn from(currency: Currency) -> Self {
         Self {
-            code: currency.code().to_owned(),
-            name: currency.name().to_owned(),
-            numeric_code: i32::from(currency.numeric_code()),
+            code: currency.code().into(),
+            name: currency.name().into(),
+            numeric_code: currency.numeric_code(),
             decimal_places: currency.decimal_places(),
-        }
-    }
-
-    /// The library's currency of these details.
-    ///
-    /// # Errors
-    ///
-    /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-    /// for a code that names no currency with minor units, and
-    /// [`EranosError::MismatchedRecord`] for details other than the
-    /// library's for the code, a code in lower case included: such details
-    /// name no currency the library lists.
-    pub(crate) fn to_library(&self) -> Result<library::CurrencyCode, EranosError> {
-        let Self {
-            code,
-            name,
-            numeric_code,
-            decimal_places,
-        } = self;
-        let currency = library::CurrencyCode::from_code(code)?;
-        if currency.code() == code
-            && currency.name() == name
-            && i32::from(currency.numeric_code()) == *numeric_code
-            && currency.decimal_places() == *decimal_places
-        {
-            Ok(currency)
-        } else {
-            Err(EranosError::mismatched_record(
-                MismatchedField::CurrencyDetails,
-            ))
         }
     }
 }

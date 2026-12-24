@@ -29,10 +29,11 @@ use crate::capi::crossing::Plan;
 use crate::capi::items::Core;
 
 /// The C glue's hand-written types that the bridge names: the plain structs
-/// of a date and a time of day, amounts, and lists of text, with methods of
-/// their own, in its module `values`.
-const VALUES: [&str; 4] = [
+/// of a date and a time of day, currencies, amounts, and lists of text, with
+/// methods of their own, in its module `values`.
+const VALUES: [&str; 5] = [
     "EranosCalendarDate",
+    "EranosCurrency",
     "EranosMoney",
     "EranosTextList",
     "EranosTimeOfDay",
@@ -276,18 +277,24 @@ struct Lending {
 }
 
 /// What the bridge writes for an opaque type that a getter lends, if
-/// `lent`, and nothing for any other.
-fn lending(lent: bool) -> Lending {
+/// `lent`, and nothing for any other; `copied` when the core's value is
+/// `Copy`.
+fn lending(lent: bool, copied: bool) -> Lending {
     if !lent {
         return Lending::default();
     }
+    let copy = if copied {
+        quote!(object?.0)
+    } else {
+        quote!(object?.0.clone())
+    };
     Lending {
         attribute: quote!(#[diplomat::transparent_convert]),
         copy: quote! {
             #[doc = "A copy of `object`, which lives apart from what lends it, and none of none."]
             #[must_use]
             pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-                Some(Box::new(Self(object?.0.clone())))
+                Some(Box::new(Self(#copy)))
             }
         },
     }

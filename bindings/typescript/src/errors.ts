@@ -258,11 +258,6 @@ export enum MismatchedField {
     IBAN_COUNTRY_CODE = 'IBAN_COUNTRY_CODE',
     /** The international form of a phone number, which the library writes from its E.164 form. */
     PHONE_INTERNATIONAL = 'PHONE_INTERNATIONAL',
-    /**
-     * The name, numeric code, or decimal places of a currency, which the library holds for its code; a code in lower case
-     * names no currency the library lists either.
-     */
-    CURRENCY_DETAILS = 'CURRENCY_DETAILS',
 }
 
 /**
@@ -977,8 +972,6 @@ function convertedMismatchedField(field: internal.MismatchedField): MismatchedFi
             return MismatchedField.IBAN_COUNTRY_CODE;
         case internal.MismatchedField.PhoneInternational:
             return MismatchedField.PHONE_INTERNATIONAL;
-        case internal.MismatchedField.CurrencyDetails:
-            return MismatchedField.CURRENCY_DETAILS;
     }
 }
 

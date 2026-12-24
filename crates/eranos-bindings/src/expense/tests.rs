@@ -8,8 +8,8 @@ use eranos::{CategoryId, CurrencyCode, ExpenseId};
 
 use super::*;
 use crate::{
-    CalendarFailure, CurrencyDetails, ExpenseFailure, IdFailure, MoneyFailure,
-    category_id_uncategorised, identifier_generate, tip_rule_none,
+    CalendarFailure, Currency, ExpenseFailure, IdFailure, MoneyFailure, category_id_uncategorised,
+    identifier_generate, tip_rule_none,
 };
 
 /// A record the library refuses, beside a check of how it refuses it.
@@ -29,44 +29,38 @@ fn bob() -> MemberId {
 fn euros(minor_units: i64) -> Money {
     Money {
         minor_units,
-        currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+        currency: Currency::from(CurrencyCode::EUR),
     }
 }
 
 fn lei(minor_units: i64) -> Money {
     Money {
         minor_units,
-        currency: CurrencyDetails::from_library(CurrencyCode::RON),
+        currency: Currency::from(CurrencyCode::RON),
     }
 }
 
-/// The details of a currency the library does not list.
-fn unlisted() -> CurrencyDetails {
-    CurrencyDetails {
-        code: "XYZ".to_owned(),
-        name: "Unlisted".to_owned(),
-        numeric_code: 999,
-        decimal_places: 2,
-    }
-}
-
-fn unknown_money() -> Money {
-    Money {
-        minor_units: 3_000,
-        currency: unlisted(),
+/// A cost at a rate that is not positive.
+fn unreadable_cost() -> Cost {
+    Cost::Converted {
+        amount: euros(3_000),
+        rate: "0".into(),
     }
 }
 
 fn equal(members: &[MemberId]) -> Split {
     Split::Equal {
-        members: members.iter().map(ToString::to_string).collect(),
+        members: members
+            .iter()
+            .map(|member| member.as_str().into())
+            .collect(),
     }
 }
 
 /// A split naming a member by text that is not an identifier.
 fn unreadable_split() -> Split {
     Split::Equal {
-        members: vec![" nobody".to_owned()],
+        members: vec![" nobody".into()],
     }
 }
 
@@ -100,11 +94,11 @@ fn invalid_percentage(error: &EranosError) -> bool {
     )
 }
 
-fn unknown_currency(error: &EranosError) -> bool {
+fn invalid_exchange_rate(error: &EranosError) -> bool {
     matches!(
         error,
         EranosError::Money {
-            failure: MoneyFailure::UnknownCurrency,
+            failure: MoneyFailure::InvalidExchangeRate,
             ..
         }
     )
@@ -183,11 +177,11 @@ fn splits() -> [Split; 4] {
         Split::Amounts {
             shares: vec![
                 MemberAmount {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     amount: euros(1_000),
                 },
                 MemberAmount {
-                    member: bob().to_string(),
+                    member: bob().to_string().into(),
                     amount: euros(2_000),
                 },
             ],
@@ -196,11 +190,11 @@ fn splits() -> [Split; 4] {
         Split::Parts {
             shares: vec![
                 MemberParts {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     hundredths: 100,
                 },
                 MemberParts {
-                    member: bob().to_string(),
+                    member: bob().to_string().into(),
                     hundredths: 50,
                 },
             ],
@@ -208,11 +202,11 @@ fn splits() -> [Split; 4] {
         Split::Percentages {
             shares: vec![
                 MemberPercentage {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     basis_points: 6_000,
                 },
                 MemberPercentage {
-                    member: bob().to_string(),
+                    member: bob().to_string().into(),
                     basis_points: 4_000,
                 },
             ],
@@ -223,7 +217,7 @@ fn splits() -> [Split; 4] {
 /// The one line of the taxi's bill: two fares.
 fn fare() -> ExpenseItem {
     ExpenseItem {
-        name: "Fare".to_owned(),
+        name: "Fare".into(),
         unit_price: lei(2_500),
         split: equal(&[ana(), bob()]),
         quantity: 20_000,
@@ -243,14 +237,14 @@ fn discounted_fare(value: DiscountValue, scope: DiscountScope) -> ExpenseItem {
 /// field set, the tip and the category to other values than their defaults.
 fn dinner() -> Expense {
     Expense {
-        id: identifier_generate(),
-        name: "Dinner".to_owned(),
+        id: identifier_generate().into(),
+        name: "Dinner".into(),
         cost: Cost::Local {
             amount: euros(3_000),
         },
         payers: Split::Amounts {
             shares: vec![MemberAmount {
-                member: ana().to_string(),
+                member: ana().to_string().into(),
                 amount: euros(3_300),
             }],
         },
@@ -272,8 +266,8 @@ fn dinner() -> Expense {
             hour: 20,
             minute: 15,
         }),
-        category: CategoryId::new("category-3").unwrap().to_string(),
-        note: Some("A birthday".to_owned()),
+        category: CategoryId::new("category-3").unwrap().to_string().into(),
+        note: Some("A birthday".into()),
     }
 }
 
@@ -281,11 +275,11 @@ fn dinner() -> Expense {
 /// tip, and the built-in category.
 fn taxi() -> Expense {
     Expense {
-        id: identifier_generate(),
-        name: "Taxi".to_owned(),
+        id: identifier_generate().into(),
+        name: "Taxi".into(),
         cost: Cost::Converted {
             amount: lei(5_000),
-            rate: "0.2".to_owned(),
+            rate: "0.2".into(),
         },
         payers: equal(&[bob()]),
         split: ExpenseSplit::Itemised {
@@ -308,12 +302,10 @@ fn refused_expenses() -> Vec<Refusal<Expense>> {
     vec![
         Refusal {
             record: Expense {
-                cost: Cost::Local {
-                    amount: unknown_money(),
-                },
+                cost: unreadable_cost(),
                 ..dinner()
             },
-            is_expected: unknown_currency,
+            is_expected: invalid_exchange_rate,
         },
         Refusal {
             record: Expense {
@@ -356,7 +348,7 @@ fn refused_expenses() -> Vec<Refusal<Expense>> {
         },
         Refusal {
             record: Expense {
-                category: " nobody".to_owned(),
+                category: " nobody".into(),
                 ..dinner()
             },
             is_expected: surrounding_whitespace,
@@ -383,7 +375,7 @@ fn refused_expenses() -> Vec<Refusal<Expense>> {
         },
         Refusal {
             record: Expense {
-                name: " ".to_owned(),
+                name: " ".into(),
                 ..dinner()
             },
             is_expected: empty_name,
@@ -399,14 +391,14 @@ fn every_split_converts_both_ways() {
         let converted = split.to_library().unwrap();
         assert_eq!(
             Split::members_of(&converted),
-            [ana(), bob()].map(|member| member.to_string())
+            [ana(), bob()].map(|member| Text::from(member.as_str()))
         );
         assert_eq!(Split::from_split(&converted), split);
     }
     let listed = equal(&[bob(), ana()]).to_library().unwrap();
     assert_eq!(
         Split::members_of(&listed),
-        [bob(), ana()].map(|member| member.to_string())
+        [bob(), ana()].map(|member| Text::from(member.as_str()))
     );
 }
 
@@ -418,16 +410,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Amounts {
                 shares: vec![MemberAmount {
-                    member: ana().to_string(),
-                    amount: unknown_money(),
-                }],
-            },
-            is_expected: unknown_currency,
-        },
-        Refusal {
-            record: Split::Amounts {
-                shares: vec![MemberAmount {
-                    member: " nobody".to_owned(),
+                    member: " nobody".into(),
                     amount: euros(1),
                 }],
             },
@@ -440,7 +423,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Parts {
                 shares: vec![MemberParts {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     hundredths: -1,
                 }],
             },
@@ -449,7 +432,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Parts {
                 shares: vec![MemberParts {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     hundredths: 0,
                 }],
             },
@@ -458,7 +441,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Parts {
                 shares: vec![MemberParts {
-                    member: " nobody".to_owned(),
+                    member: " nobody".into(),
                     hundredths: 100,
                 }],
             },
@@ -467,7 +450,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Percentages {
                 shares: vec![MemberPercentage {
-                    member: ana().to_string(),
+                    member: ana().to_string().into(),
                     basis_points: -1,
                 }],
             },
@@ -476,7 +459,7 @@ fn a_split_refuses_what_does_not_convert() {
         Refusal {
             record: Split::Percentages {
                 shares: vec![MemberPercentage {
-                    member: " nobody".to_owned(),
+                    member: " nobody".into(),
                     basis_points: 100,
                 }],
             },
@@ -537,7 +520,7 @@ fn an_item_converts_both_ways_and_refuses_bad_lines() {
         },
         Refusal {
             record: ExpenseItem {
-                name: " ".to_owned(),
+                name: " ".into(),
                 ..fare()
             },
             is_expected: empty_item_name,
@@ -548,13 +531,6 @@ fn an_item_converts_both_ways_and_refuses_bad_lines() {
                 ..fare()
             },
             is_expected: surrounding_whitespace,
-        },
-        Refusal {
-            record: ExpenseItem {
-                unit_price: unknown_money(),
-                ..fare()
-            },
-            is_expected: unknown_currency,
         },
     ];
     for refusal in refusals {
@@ -619,15 +595,6 @@ fn an_item_keeps_its_discount_and_refuses_one_its_line_cannot_take() {
             ),
             is_expected: discount_above_hundred_percent,
         },
-        Refusal {
-            record: discounted_fare(
-                DiscountValue::Fixed {
-                    amount: unknown_money(),
-                },
-                DiscountScope::Line,
-            ),
-            is_expected: unknown_currency,
-        },
     ];
     for refusal in refusals {
         let error = refusal.record.to_library().unwrap_err();
@@ -662,13 +629,6 @@ fn discounts_convert_both_ways_and_refuse_what_does_not_convert() {
         scope: DiscountScope::Line,
     };
     assert!(invalid_percentage(&negative.to_library().unwrap_err()));
-    let unknown = Discount {
-        value: DiscountValue::Fixed {
-            amount: unknown_money(),
-        },
-        scope: DiscountScope::Unit,
-    };
-    assert!(unknown_currency(&unknown.to_library().unwrap_err()));
 }
 
 /// A tip converted back and forth would change its value or how it is
@@ -695,13 +655,6 @@ fn tips_convert_both_ways_and_refuse_what_does_not_convert() {
         distribution: TipDistribution::Equal,
     };
     assert!(invalid_percentage(&negative.to_library().unwrap_err()));
-    let unknown = TipRule {
-        value: TipValue::Fixed {
-            amount: unknown_money(),
-        },
-        distribution: TipDistribution::Equal,
-    };
-    assert!(unknown_currency(&unknown.to_library().unwrap_err()));
 }
 
 /// An expense added through the bindings would reach the library with a
@@ -776,7 +729,7 @@ fn a_zero_tip_reads_back_as_set() {
 #[test]
 fn an_absent_or_blank_description_reads_back_absent() {
     let stored = dinner().to_new().unwrap();
-    for note in [None, Some(" ".to_owned())] {
+    for note in [None, Some(" ".into())] {
         let record = Expense { note, ..dinner() };
         let added = Expense::from_library(&record.to_new().unwrap());
         assert_eq!(added.note, None);
@@ -784,7 +737,7 @@ fn an_absent_or_blank_description_reads_back_absent() {
         assert_eq!(replaced.note, None);
     }
     let padded = Expense {
-        note: Some(" A birthday\n".to_owned()),
+        note: Some(" A birthday\n".into()),
         ..taxi()
     };
     let added = Expense::from_library(&padded.to_new().unwrap());
@@ -797,16 +750,16 @@ fn an_absent_or_blank_description_reads_back_absent() {
 fn an_expense_to_add_keeps_the_identifier_it_carries() {
     let id = ExpenseId::new("Ωmega").unwrap();
     let named = Expense {
-        id: id.to_string(),
+        id: id.to_string().into(),
         ..dinner()
     };
     let expense = named.to_new().unwrap();
     assert_eq!(expense.id(), id);
     assert_eq!(Expense::from_library(&expense), named);
     let generated = dinner();
-    assert_eq!(generated.to_new().unwrap().id().as_str(), generated.id);
+    assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
     let padded = Expense {
-        id: " x".to_owned(),
+        id: " x".into(),
         ..dinner()
     };
     assert!(matches!(
@@ -828,7 +781,7 @@ fn a_replacement_keeps_the_identifier_and_takes_every_field() {
         assert_eq!(
             Expense::from_library(&replacement),
             Expense {
-                id: stored.id().to_string(),
+                id: stored.id().to_string().into(),
                 ..record
             }
         );

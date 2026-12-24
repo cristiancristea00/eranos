@@ -6,7 +6,7 @@
 use eranos::{CurrencyCode, MemberId};
 
 use super::*;
-use crate::money::{CurrencyDetails, Money};
+use crate::money::{Currency, Money};
 use crate::{CalendarFailure, IdFailure, MoneyFailure, TransferFailure, identifier_generate};
 
 /// A record the library refuses, beside a check of how it refuses it.
@@ -23,16 +23,6 @@ fn bob() -> String {
     MemberId::new("member-2").unwrap().to_string()
 }
 
-/// The details of a currency the library does not list.
-fn unlisted() -> CurrencyDetails {
-    CurrencyDetails {
-        code: "XYZ".to_owned(),
-        name: "Unlisted".to_owned(),
-        numeric_code: 999,
-        decimal_places: 2,
-    }
-}
-
 fn date() -> CalendarDate {
     CalendarDate {
         year: 2026,
@@ -44,32 +34,32 @@ fn date() -> CalendarDate {
 /// Bob paying Ana back in lei, with a note and a time.
 fn repayment() -> Transfer {
     Transfer {
-        id: identifier_generate(),
-        sender: bob(),
-        receiver: ana(),
+        id: identifier_generate().into(),
+        sender: bob().into(),
+        receiver: ana().into(),
         cost: Cost::Converted {
             amount: Money {
                 minor_units: 10_000,
-                currency: CurrencyDetails::from_library(CurrencyCode::RON),
+                currency: Currency::from(CurrencyCode::RON),
             },
-            rate: "0.2".to_owned(),
+            rate: "0.2".into(),
         },
         date: date(),
         time: Some(TimeOfDay { hour: 9, minute: 5 }),
-        note: Some("Cash".to_owned()),
+        note: Some("Cash".into()),
     }
 }
 
 /// Ana paying Bob in euros, with no optional field.
 fn payment() -> Transfer {
     Transfer {
-        id: identifier_generate(),
-        sender: ana(),
-        receiver: bob(),
+        id: identifier_generate().into(),
+        sender: ana().into(),
+        receiver: bob().into(),
         cost: Cost::Local {
             amount: Money {
                 minor_units: 1_500,
-                currency: CurrencyDetails::from_library(CurrencyCode::EUR),
+                currency: Currency::from(CurrencyCode::EUR),
             },
         },
         date: date(),
@@ -93,11 +83,12 @@ fn refused_transfers() -> [Refusal; 6] {
     [
         Refusal {
             record: Transfer {
-                cost: Cost::Local {
+                cost: Cost::Converted {
                     amount: Money {
                         minor_units: 1,
-                        currency: unlisted(),
+                        currency: Currency::from(CurrencyCode::RON),
                     },
+                    rate: "0".into(),
                 },
                 ..payment()
             },
@@ -105,7 +96,7 @@ fn refused_transfers() -> [Refusal; 6] {
                 matches!(
                     error,
                     EranosError::Money {
-                        failure: MoneyFailure::UnknownCurrency,
+                        failure: MoneyFailure::InvalidExchangeRate,
                         ..
                     }
                 )
@@ -128,14 +119,14 @@ fn refused_transfers() -> [Refusal; 6] {
         },
         Refusal {
             record: Transfer {
-                sender: " nobody".to_owned(),
+                sender: " nobody".into(),
                 ..payment()
             },
             is_expected: surrounding_whitespace,
         },
         Refusal {
             record: Transfer {
-                receiver: " nobody".to_owned(),
+                receiver: " nobody".into(),
                 ..payment()
             },
             is_expected: surrounding_whitespace,
@@ -160,7 +151,7 @@ fn refused_transfers() -> [Refusal; 6] {
         },
         Refusal {
             record: Transfer {
-                receiver: bob(),
+                receiver: bob().into(),
                 ..repayment()
             },
             is_expected: |error| {
@@ -212,7 +203,7 @@ fn a_replacement_keeps_the_identifier_and_takes_every_field() {
         assert_eq!(
             Transfer::from_library(&replacement),
             Transfer {
-                id: id.clone(),
+                id: id.clone().into(),
                 ..record
             }
         );
@@ -225,7 +216,7 @@ fn a_replacement_keeps_the_identifier_and_takes_every_field() {
 #[test]
 fn an_absent_or_blank_note_reads_back_absent() {
     let stored = repayment().to_new().unwrap();
-    for note in [None, Some(" ".to_owned())] {
+    for note in [None, Some(" ".into())] {
         let record = Transfer {
             note,
             ..repayment()
@@ -236,7 +227,7 @@ fn an_absent_or_blank_note_reads_back_absent() {
         assert_eq!(replaced.note, None);
     }
     let padded = Transfer {
-        note: Some(" Cash\n".to_owned()),
+        note: Some(" Cash\n".into()),
         ..payment()
     };
     let added = Transfer::from_library(&padded.to_new().unwrap());
@@ -248,16 +239,16 @@ fn an_absent_or_blank_note_reads_back_absent() {
 #[test]
 fn a_transfer_to_add_keeps_the_identifier_it_carries() {
     let named = Transfer {
-        id: "zz".to_owned(),
+        id: "zz".into(),
         ..payment()
     };
     let transfer = named.to_new().unwrap();
     assert_eq!(transfer.id().as_str(), "zz");
     assert_eq!(Transfer::from_library(&transfer), named);
     let generated = payment();
-    assert_eq!(generated.to_new().unwrap().id().as_str(), generated.id);
+    assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
     let padded = Transfer {
-        id: " x".to_owned(),
+        id: " x".into(),
         ..payment()
     };
     assert!(matches!(
