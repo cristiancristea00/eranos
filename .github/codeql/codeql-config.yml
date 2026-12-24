@@ -6,7 +6,8 @@ name: eranos
 queries:
   - uses: security-extended
 
-# Code that no app runs: the tests, the examples, and the benchmarks.
+# Code that no app runs: the tests, the examples, and the benchmarks; and
+# `target`, which holds copies of code that is read in its place.
 paths-ignore:
   - "**/benches/**"
   - "**/examples/**"
@@ -15,3 +16,4 @@ paths-ignore:
   - "**/tests/**"
   - bindings/swift/Tests/**
   - bindings/typescript/test/**
+  - target/**

@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, java-kotlin, javascript-typescript, python, rust]
+        language: [actions, rust]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -67,26 +67,11 @@ jobs:
         id: analyse
         with:
           category: /language:${{ matrix.language }}
-      # The analysis succeeds even where it could not load the workspace, and
-      # then finds nothing, so its own count of the files is checked.
-      - name: Check that every Rust file was read whole
+      - name: Check that the Rust was read with its types
         if: matrix.language == 'rust'
         env:
           RESULTS: ${{ steps.analyse.outputs.sarif-output }}
-        run: |
-          count() {
-            jq --exit-status --arg id "rust/summary/number-of-$1" \
-              '[.runs[].properties.metricResults[]? | select(.ruleId == $id or .rule.id == $id).value] | first' "$RESULTS"/*.sarif
-          }
-
-          whole=$(count successfully-extracted-files)
-          partly=$(count files-extracted-with-errors)
-          echo "$whole files read whole, $partly in part" | tee -a "$GITHUB_STEP_SUMMARY"
-
-          if ((0 == whole || 0 < partly)); then
-            echo "::error::CodeQL read $partly Rust files without their types and macros"
-            exit 1
-          fi
+        run: .github/scripts/check-analysis.sh rust "$RESULTS"
 
   c-cpp:
     name: Analyse (c-cpp)
@@ -136,6 +121,88 @@ jobs:
       - uses: github/codeql-action/analyze@v4.39.7
         with:
           category: /language:c-cpp
+
+  generated:
+    name: Analyse (${{ matrix.language }})
+    # The layers that call code generated from the Rust, which is not committed:
+    # without it, CodeQL follows no call or value through it.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # CodeQL reads generated Java only as javac compiles it.
+          - {language: java-kotlin, package: java, build-mode: manual}
+          - {language: javascript-typescript, package: web, build-mode: none}
+          - {language: python, package: python, build-mode: none}
+    # Those of package.yml, whose cache this job reads: rust-cache's key holds
+    # every variable of cargo's and Rust's.
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The cache of the package's own job, which writes it.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: package-${{ matrix.package }}
+          save-if: false
+      - uses: ./.github/actions/install-binding-tools
+        if: matrix.package == 'web'
+        with:
+          tools: uniffi-bindgen-react-native wasm-bindgen-cli
+
+      # As `cargo xtask` generates and places each.
+      - name: Generate the Java
+        if: matrix.package == 'java'
+        run: |
+          cargo build --locked --package eranos-uniffi
+          cargo run --locked --quiet --package eranos-uniffi-bindgen --bin uniffi-bindgen-java -- \
+            generate --out-dir target/uniffi/java --no-format target/debug/liberanos_uniffi.so
+          mkdir -p bindings/java/src/generated/java/eranos
+          cp -R target/uniffi/java/eranos/internal bindings/java/src/generated/java/eranos
+      - name: Generate the Python
+        if: matrix.package == 'python'
+        run: |
+          cargo build --locked --package eranos-uniffi
+          cargo run --locked --quiet --package eranos-uniffi-bindgen --bin uniffi-bindgen -- \
+            generate --library target/debug/liberanos_uniffi.so --language python --out-dir target/uniffi/python --no-format
+          cp target/uniffi/python/eranos.py bindings/python/src/eranos/_internal
+      - name: Generate the TypeScript
+        if: matrix.package == 'web'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --package eranos-web --target wasm32-unknown-unknown --lib
+          cd bindings/typescript
+          uniffi-bindgen-react-native build wasm2 --config ubrn.config.yaml --no-wasm-build
+
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: ./.github/codeql/codeql-config.yml
+      # The layer and the generated classes, without the tests and the examples.
+      - name: Compile the Java
+        if: matrix.package == 'java'
+        working-directory: bindings/java
+        run: sh gradlew --no-daemon --warning-mode=fail classes
+      - uses: github/codeql-action/analyze@v4.39.7
+        id: analyse
+        with:
+          category: /language:${{ matrix.language }}
+      - name: Check that the Java was read with its types
+        if: matrix.package == 'java'
+        env:
+          RESULTS: ${{ steps.analyse.outputs.sarif-output }}
+        run: .github/scripts/check-analysis.sh java "$RESULTS"
 
   swift:
     name: Analyse (swift)
