@@ -242,7 +242,7 @@ IBANs, so it is breaking.
    depends on the group.
 3. With `serde`, add `#[serde(skip_serializing_if = …)]` for an optional field
    and `#[serde(default)]` in the `*Record` struct, and pin the shape in
-   `tests/persistence.rs`.
+   `tests/persistence/shape.rs`.
 4. Carry it through the bindings: the core record's conversions both ways, and
    in each layer the type, its conversions both ways, and, where the layer
    writes them out, its copy, equality, hash, text, and builder. TypeScript's
@@ -335,7 +335,8 @@ When code in one crate needs something another holds:
    `…_async` in Python, and `…Async` in C and C++. A call that takes optional
    text has a `clear_` twin in C.
 4. Test the conversion in `calls/tests.rs`, both forms in the core's
-   `expense_group/tests.rs`, and the call in each layer's tests.
+   `expense_group/tests/changes.rs`, or `reads.rs` for a read, and the call in
+   each layer's tests.
 
 ## 4. Examples and benchmarks
 

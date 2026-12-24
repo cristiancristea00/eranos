@@ -226,7 +226,8 @@ and each `unsafe impl FfiConverter` that the three UniFFI crates share.
 - **British English with the Oxford comma**, in prose and in every identifier
   we own, with -ise: organise, serialise, licence, artefact. Names of other
   code keep theirs: `Serialize`, `actions/upload-artifact`.
-- **Tests are claims.** Unit tests live in `<module>/tests.rs`; every test
+- **Tests are claims.** Unit tests live in `<module>/tests.rs`, and those of
+  several subjects in `<module>/tests/<subject>.rs` below it; every test
   module has a `//!` doc and every test a `///` doc that says what breaks in
   production; names read as claims,
   `an_archived_member_keeps_history_but_joins_no_new_expense`, and start with

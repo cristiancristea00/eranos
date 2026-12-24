@@ -47,12 +47,14 @@ C++ ports run with `LeakSanitizer`, which macOS runs only when asked.
 ## 3. Helpers and fixtures
 
 Helpers are plain functions at the top of the test file (`member(1)`,
-`eur("12.00")`, `day()`). A test names members, categories, and entries by
-identifiers it builds from text with `new`, such as `member-001`, whose byte
-order is the order the test means. The tie rotation hashes the text of an
-expense's identifier, so a test that pins which member receives a leftover
-cent gives the expense one through `Expense::builder_with_id`. An integration
-test builds its entries once and clones them wherever two groups must be equal.
+`eur("12.00")`, `day()`); those that several subjects of a module share stay in
+its `tests.rs`, or in the `main.rs` of an integration test. A test names
+members, categories, and entries by identifiers it builds from text with `new`,
+such as `member-001`, whose byte order is the order the test means. The tie
+rotation hashes the text of an expense's identifier, so a test that pins which
+member receives a leftover cent gives the expense one through
+`Expense::builder_with_id`. An integration test builds its entries once and
+clones them wherever two groups must be equal.
 
 A test polls a future by hand: with `Waker::noop()` when only the pending
 polls count, and with a counting waker when a wake-up must happen. It pins
