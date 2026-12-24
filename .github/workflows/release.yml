@@ -1,0 +1,89 @@
+# The release packages of every language. A tag `vX.Y.Z` puts them on a draft
+# release, which a person publishes; a dispatch only builds them, to try them.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  select:
+    name: Check the version
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.select.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # A test of xtask holds the other packages' versions to the workspace's.
+      - name: Compare the tag with the workspace's version
+        if: github.ref_type == 'tag'
+        run: |
+          rustup toolchain install
+          version=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq --raw-output '.packages[] | select(.name == "eranos").version')
+
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::the tag $GITHUB_REF_NAME is on version $version"
+            exit 1
+          fi
+      - name: Select every package
+        id: select
+        run: echo "jobs=$(.github/scripts/select-packages.sh all)" >>"$GITHUB_OUTPUT"
+
+  packages:
+    name: Packages
+    needs: select
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.select.outputs.jobs) }}
+    uses: ./.github/workflows/package.yml
+    with:
+      command: package
+      language: ${{ matrix.language }}
+      runner: ${{ matrix.runner }}
+
+  draft:
+    name: Draft the release
+    needs: packages
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      # The draft release and its files.
+      contents: write
+      # The attestations, which say which commit and workflow built each file:
+      # `gh attestation verify <file> --repo <repository>` checks one.
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Write the checksums
+        working-directory: packages
+        run: sha256sum -- *.tar.gz | tee SHA256SUMS
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: packages/SHA256SUMS
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" packages/*
+          --repo "$GITHUB_REPOSITORY" --draft --verify-tag
+          --title "eranos $GITHUB_REF_NAME" --generate-notes

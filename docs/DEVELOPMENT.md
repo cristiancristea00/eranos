@@ -382,6 +382,7 @@ requests from forks. Each can be dispatched by hand.
 | `workflows.yml` | actionlint, shellcheck, zizmor, and the check of `actions.lock`, when `.github` changes | |
 | `codeql.yml` | CodeQL on every language but Kotlin, whose release 2.5 it does not read yet; only on main and on every pull request | weekly |
 | `beta.yml` | clippy and the tests on the next Rust release, weekly and not on a push | |
+| `release.yml` | the release packages of every language, on a draft release, for a tag `vX.Y.Z` and not on a push | |
 
 `.github/scripts/select-packages.sh` picks the packages of a push. On a branch
 it compares with main, so a later push still checks what an earlier one
@@ -391,6 +392,7 @@ changed. `package.yml` checks or builds one package on one runner, for
 ```sh
 gh workflow run bindings.yml --ref main -f language=web # one package's gates
 gh workflow run coverage.yml --ref main                 # with the binding glue
+gh workflow run release.yml --ref main                  # the packages, without a release
 ```
 
 No branch is protected, so a failing run blocks nothing.
