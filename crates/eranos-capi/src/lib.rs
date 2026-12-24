@@ -131,11 +131,11 @@ fn worker() -> mpsc::Sender<Job> {
 
 /// Runs `job`, and ends the process if it panics: the library does not
 /// panic, so a panic is a defect of the bindings, and a thread that ended
-/// on one would leave every later job unrun and its callbacks waiting.
-fn guarded(job: impl FnOnce()) {
-    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
-        std::process::abort();
-    }
+/// on one would leave every later job unrun and its callbacks waiting. Rust
+/// aborts the process itself when a panic would leave an `extern "C"`
+/// function, so no code here catches one, which no test could reach.
+extern "C" fn guarded(job: impl FnOnce()) {
+    job();
 }
 
 /// Runs `future` on the worker thread of `jobs`, starting it on the first
@@ -192,3 +192,6 @@ impl EranosCancellation {
         Arc::clone(&self.0)
     }
 }
+
+#[cfg(test)]
+mod tests;

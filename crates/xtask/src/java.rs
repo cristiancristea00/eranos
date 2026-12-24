@@ -18,6 +18,10 @@ const PROJECT: &str = "bindings/java";
 /// only Kotlin.
 const BUILD_SCRIPTS: [&str; 1] = ["*.kts"];
 
+/// The report of the tests' coverage, from the workspace root, which holds the
+/// branches they take.
+const BRANCHES: &str = "bindings/java/build/reports/jacoco/test/jacocoTestReport.xml";
+
 /// The environment variable the Java gates need: the JDK that Gradle runs
 /// on.
 pub(crate) const VARIABLES: [&str; 1] = ["JAVA_HOME"];
@@ -100,10 +104,11 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
         Action::run(
             Phase::Test,
             gradle(
-                &["test", "jacocoTestCoverageVerification"],
+                &["test", "jacocoTestCoverageVerification", "jacocoTestReport"],
                 "the Java tests and their coverage",
             ),
         ),
+        jvm::branch_report("Java", BRANCHES),
         Action::run(
             Phase::Documentation,
             gradle(&["javadoc"], "the Java documentation"),

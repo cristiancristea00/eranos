@@ -44,6 +44,9 @@ pub(crate) enum Work {
     /// Runs a step and hands its standard output to the continuation, whose
     /// actions run next.
     Read { step: Step, then: Continuation },
+    /// Prints a text that a read's continuation gives, such as a coverage that
+    /// nothing holds to a level.
+    Report(String),
     /// Runs a step.
     Run(Step),
     /// Writes a file, replacing what it held.
@@ -86,6 +89,14 @@ impl Action {
                 step,
                 then: Box::new(then),
             },
+        }
+    }
+
+    /// The action that prints `text` in `phase`.
+    pub(crate) const fn report(phase: Phase, text: String) -> Self {
+        Self {
+            phase,
+            work: Work::Report(text),
         }
     }
 
@@ -146,6 +157,7 @@ pub(crate) fn execute(
                     queue.push_front(next);
                 }
             }
+            Work::Report(text) => runner.report(&text),
             Work::Run(step) => runner.run(&step)?,
             Work::Write { contents, path } => runner.write(&path, &contents)?,
         }
@@ -162,7 +174,7 @@ pub(crate) fn steps(actions: &[Action]) -> Vec<Step> {
         .iter()
         .filter_map(|action| match &action.work {
             Work::Read { step, .. } | Work::Run(step) => Some(step.clone()),
-            Work::Clear(_) | Work::Create(_) | Work::Write { .. } => None,
+            Work::Clear(_) | Work::Create(_) | Work::Report(_) | Work::Write { .. } => None,
         })
         .collect()
 }

@@ -226,6 +226,9 @@ pub(crate) trait Runner {
     /// tool that is missing is an answer, not a failure.
     fn probe(&mut self, step: &Step) -> Option<String>;
 
+    /// Prints `text`, which a step's output gave.
+    fn report(&mut self, text: &str);
+
     /// Removes `directory` and everything in it; a missing directory is
     /// already clear.
     ///
@@ -315,6 +318,10 @@ impl Runner for System {
             .status
             .success()
             .then(|| String::from_utf8_lossy_owned(output.stdout))
+    }
+
+    fn report(&mut self, text: &str) {
+        println!("\n==> {text}");
     }
 
     fn clear(&mut self, directory: &Path) -> Result<(), Failure> {

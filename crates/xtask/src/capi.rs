@@ -5,9 +5,7 @@
 //! coverage of the layer, format, lint, and documentation; and the ports of
 //! the examples, built the same way on a library whose identifiers count up.
 
-use std::collections::{BTreeMap, HashMap};
 use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::Failure;
@@ -15,6 +13,7 @@ use crate::gates::Metadata;
 use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{Runner, Step, Variable, WORKSPACE};
+use crate::records::Records;
 
 /// The environment variable that names the LLVM installation whose tools the
 /// gates run: its clang builds the tests with the sanitizers and with
@@ -189,7 +188,7 @@ pub(crate) fn actions(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
         actions.push(Action::read(
             Phase::Test,
             coverage(package, &llvm),
-            move |report| check_coverage(package, &report).map(|()| Vec::new()),
+            move |report| check_coverage(package, &report),
         ));
 
         actions.extend(checks(package, &llvm));
@@ -470,157 +469,43 @@ pub(crate) fn coverage(package: Package, llvm: &str) -> Step {
     .in_directory(package.directory)
 }
 
-/// A line of one of the layer's headers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Place<'report> {
-    file: &'report str,
-    line: u32,
-}
-
-impl fmt::Display for Place<'_> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}:{}", self.file, self.line)
-    }
-}
-
-/// A function of the layer: its name, without the source file that
-/// llvm-cov writes before a copy's, and whether the tests ran any copy.
-#[derive(Debug, Clone, Copy)]
-struct Function<'report> {
-    name: &'report str,
-    ran: bool,
-}
-
-/// What the tests ran of the layer: each function by the line it starts on,
-/// which its copies share, so that two functions that start on one line count
-/// as one, and whether each line of code ran in any copy. The instantiations
-/// of a C++ template are copies of it too.
-#[derive(Debug, Default)]
-struct Records<'report> {
-    functions: BTreeMap<Place<'report>, Function<'report>>,
-    lines: BTreeMap<Place<'report>, bool>,
-}
-
-impl<'report> Records<'report> {
-    /// Reads `report`, llvm-cov's line records in lcov's format: for each
-    /// file `SF:<path>`; `FN:<line>,<name>`, then `FNDA:<runs>,<name>`, for
-    /// each copy of a function; `DA:<line>,<runs>` for each line of code;
-    /// totals and branches, which the check leaves out; and `end_of_record`.
-    ///
-    /// # Errors
-    ///
-    /// [`Failure::CoverageRecords`] with the first record of another form,
-    /// and when the records stop within a file or hold no line or no
-    /// function, since a report of nothing would pass for a whole one.
-    fn parse(report: &'report str) -> Result<Self, Failure> {
-        let mut records = Self::default();
-        let mut current = None;
-        let mut starts = HashMap::new();
-
-        for record in report.lines() {
-            let unreadable = || Failure::CoverageRecords(format!("`{record}`"));
-
-            if "end_of_record" == record {
-                current.take().ok_or_else(unreadable)?;
-                starts.clear();
-                continue;
-            }
-
-            let (kind, value) = record.split_once(':').ok_or_else(unreadable)?;
-
-            if "SF" == kind {
-                if current.replace(value).is_some() {
-                    return Err(unreadable());
-                }
-
-                continue;
-            }
-
-            let file = current.ok_or_else(unreadable)?;
-            let fields = || value.split_once(',').ok_or_else(unreadable);
-
-            match kind {
-                "FN" => {
-                    let (line, name) = fields()?;
-                    let line = line.parse().map_err(|_| unreadable())?;
-                    let place = Place { file, line };
-                    let function = Function {
-                        name: name.rsplit(':').next().unwrap_or(name),
-                        ran: false,
-                    };
-
-                    starts.insert(name, place);
-                    records.functions.entry(place).or_insert(function);
-                }
-                "FNDA" => {
-                    let (runs, name) = fields()?;
-                    let runs: u64 = runs.parse().map_err(|_| unreadable())?;
-                    let function = starts
-                        .get(name)
-                        .and_then(|place| records.functions.get_mut(place))
-                        .ok_or_else(unreadable)?;
-
-                    function.ran |= 0 < runs;
-                }
-                "DA" => {
-                    let (line, runs) = fields()?;
-                    let line = line.parse().map_err(|_| unreadable())?;
-                    let runs: u64 = runs.parse().map_err(|_| unreadable())?;
-
-                    *records.lines.entry(Place { file, line }).or_default() |= 0 < runs;
-                }
-                "FNF" | "FNH" | "BRDA" | "BRF" | "BRH" | "LF" | "LH" => {}
-                _ => return Err(unreadable()),
-            }
-        }
-
-        if let Some(file) = current {
-            return Err(Failure::CoverageRecords(format!("{file} has no end")));
-        }
-
-        if records.functions.is_empty() || records.lines.is_empty() {
-            return Err(Failure::CoverageRecords(
-                "they hold no function or no line".to_owned(),
-            ));
-        }
-
-        Ok(records)
-    }
-}
-
-/// Succeeds when `report`, what [`coverage`] printed, shows every line and
-/// every function of `package`'s layer run by its tests, in any of the
-/// copies that the tests' files hold.
+/// Reads `report`, what [`coverage`] printed, and gives the C layer's
+/// branches to print, which nothing holds to the whole layer. The C++ layer's
+/// are left out: clang counts branches of comparisons that the compiler
+/// writes and of a `switch` that names every case, which no test can take.
 ///
 /// # Errors
 ///
-/// [`Failure::Coverage`] with what ran of each and every function and line
-/// that no test ran, and [`Failure::CoverageRecords`] when `report` is not
-/// llvm-cov's line records.
-fn check_coverage(package: Package, report: &str) -> Result<(), Failure> {
-    let Records { functions, lines } = Records::parse(report)?;
-    let unrun_functions: Vec<String> = functions
-        .iter()
-        .filter(|(_, function)| !function.ran)
-        .map(|(place, function)| format!("\n  the function {} at {place}", function.name))
-        .collect();
-    let unrun_lines: Vec<String> = lines
-        .iter()
-        .filter(|&(_, &ran)| !ran)
-        .map(|(place, _)| format!("\n  the line {place}"))
-        .collect();
-    let whole = unrun_functions.is_empty() && unrun_lines.is_empty();
+/// [`Failure::Coverage`] with what ran of the lines and of the functions, and
+/// each that no copy of `package`'s layer ran, and
+/// [`Failure::CoverageRecords`] when `report` is not llvm-cov's line records.
+fn check_coverage(package: Package, report: &str) -> Result<Vec<Action>, Failure> {
+    let records = Records::parse(report)?;
+    let functions = records.functions_by_line();
+    let lines = records.lines();
 
-    whole.ok_or_else(|| Failure::Coverage {
-        functions: format!(
-            "{} of {}",
-            functions.len() - unrun_functions.len(),
-            functions.len()
+    if functions.ran < functions.all || lines.ran < lines.all {
+        return Err(Failure::Coverage {
+            functions: functions.to_string(),
+            lines: lines.to_string(),
+            package: package.name,
+            unrun: format!("{}{}", functions.unrun, lines.unrun),
+        });
+    }
+
+    if CPP_PACKAGE == package {
+        return Ok(Vec::new());
+    }
+
+    let branches = records.branches();
+
+    Ok(vec![Action::report(
+        Phase::Test,
+        format!(
+            "the {} tests take {branches} branches{}",
+            package.name, branches.unrun
         ),
-        lines: format!("{} of {}", lines.len() - unrun_lines.len(), lines.len()),
-        package: package.name,
-        unrun: [unrun_functions, unrun_lines].concat().concat(),
-    })
+    )])
 }
 
 /// The files of `package` that clang-format checks and applies to: the

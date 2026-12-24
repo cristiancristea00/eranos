@@ -96,6 +96,8 @@ fn divided() -> impl Strategy<Value = Divided> {
     let any_weights = prop_oneof![
         vec(prop_oneof![Just(0), Just(u64::MAX), any::<u64>()], 1..9),
         vec(0_u64..50, 1..9),
+        // More than the claims on the stack hold.
+        vec(0_u64..50, FEW_PARTS + 1..2 * FEW_PARTS),
         (any::<u64>(), 1_usize..9).prop_map(|(weight, len)| [weight].repeat(len)),
     ];
     let total = prop_oneof![Just(i64::MIN), Just(i64::MAX), any::<i64>(), -500_i64..500];
@@ -208,6 +210,21 @@ fn the_leftover_follows_the_fraction_not_the_weight() {
     for rotation in 0..4 {
         assert_eq!(divide(3, &[5, 2], rotation), vec![2, 1]);
     }
+}
+
+/// The claims of a long split are kept elsewhere than those of a short one; a
+/// group on a coach would be split by another rule if the two disagreed.
+#[test]
+fn a_split_of_more_parts_than_the_stack_holds_follows_the_same_rule() {
+    // 100 split 1:2:…:17, which add up to 153. The parts rounded down add up
+    // to 91, and the 9 units left go to the 9 largest remainders.
+    let weights: Vec<u64> = (1..=17).collect();
+    assert!(FEW_PARTS < weights.len());
+
+    assert_eq!(
+        divide(100, &weights, 0),
+        [1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 8, 9, 10, 10, 11]
+    );
 }
 
 /// A zero-weight part must stay zero, or a member outside a split would pay

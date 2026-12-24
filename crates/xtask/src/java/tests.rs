@@ -61,7 +61,8 @@ fn the_package_is_formatted_tested_documented_and_packed_in_order() {
         [
             format!("{gradle} formatCheck"),
             "cd bindings/java && ktlint --relative *.kts".to_owned(),
-            format!("{gradle} test jacocoTestCoverageVerification"),
+            format!("{gradle} test jacocoTestCoverageVerification jacocoTestReport"),
+            "cat bindings/java/build/reports/jacoco/test/jacocoTestReport.xml".to_owned(),
             format!("{gradle} javadoc"),
             format!("{gradle} jar"),
         ]

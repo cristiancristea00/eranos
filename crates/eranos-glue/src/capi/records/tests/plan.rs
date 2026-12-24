@@ -49,7 +49,8 @@ fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
 
 /// A type that a getter lends converts from a reference to the core's value
 /// and has `copy`, which the C layer calls to give its callers an object of
-/// their own, absent for an absent one; a type that only a call answers has
+/// their own: absent for an absent one where a getter may lend none, and
+/// always an object where none does. A type that only a call answers has
 /// neither, and a list lends its records.
 #[test]
 fn a_lent_type_converts_and_copies_and_an_answered_one_does_not() {
@@ -82,6 +83,15 @@ fn a_lent_type_converts_and_copies_and_an_answered_one_does_not() {
                 }
             },
         ],
+    );
+    assert_written(
+        &methods(&named["EranosCost"]),
+        &[quote! {
+            #[must_use]
+            pub fn copy(object: &Self) -> Box<Self> {
+                Box::new(Self(object.0.clone()))
+            }
+        }],
     );
 }
 

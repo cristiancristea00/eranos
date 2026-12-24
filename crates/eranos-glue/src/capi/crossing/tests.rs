@@ -385,18 +385,31 @@ fn the_plan_holds_what_the_calls_reach() {
 
 /// A getter lends what a field or a list holds, the hand-written currency,
 /// amount, and list of text too, and not what a call alone answers, which
-/// would leave that type with a conversion and a copy that nothing calls.
+/// would leave that type with a conversion and a copy that nothing calls. One
+/// that a list, an optional field, or a variant's own field may lend none of
+/// is known as such, whatever else lends it: its `copy` would otherwise take
+/// the null pointer C passes for none as a reference.
 #[test]
 fn the_plan_lends_what_a_field_or_a_list_holds() {
     let plan = Plan::of(&core()).unwrap();
+    let lent = |expected: Lent| {
+        plan.lent
+            .iter()
+            .filter(|&(_, &lent)| expected == lent)
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>()
+    };
+
+    // Each is a required field of a record.
     assert_eq!(
-        plan.lent.iter().map(String::as_str).collect::<Vec<_>>(),
+        lent(Lent::Present),
+        ["EranosBalanceList", "EranosCost", "EranosCurrency"]
+    );
+    assert_eq!(
+        lent(Lent::MaybeAbsent),
         [
             "EranosAccount",
             "EranosBalance",
-            "EranosBalanceList",
-            "EranosCost",
-            "EranosCurrency",
             "EranosExpense",
             "EranosExpenseItem",
             "EranosExpenseItemList",
@@ -408,8 +421,35 @@ fn the_plan_lends_what_a_field_or_a_list_holds() {
             "EranosTipRule",
         ]
     );
-    assert!(plan.lends(&format_ident!("EranosMoney")));
-    assert!(!plan.lends(&format_ident!("EranosSummary")));
+
+    assert_eq!(
+        plan.lends(&format_ident!("EranosMoney")),
+        Some(Lent::MaybeAbsent)
+    );
+    assert_eq!(plan.lends(&format_ident!("EranosSummary")), None);
+}
+
+/// The plan reaches the getters in the order of the calls, so one that always
+/// lends a type may come after one that may lend none of it, and must not take
+/// that back: the type's `copy` would take a null pointer as a reference.
+#[test]
+fn a_type_that_one_getter_may_lend_none_of_stays_so_in_any_order() {
+    for order in [
+        [Lent::MaybeAbsent, Lent::Present],
+        [Lent::Present, Lent::MaybeAbsent],
+    ] {
+        let mut plan = Plan::default();
+
+        for lent in order {
+            plan.lend(&Crossing::Object(format_ident!("Cost")), lent);
+        }
+
+        assert_eq!(
+            plan.lends(&format_ident!("EranosCost")),
+            Some(Lent::MaybeAbsent),
+            "{order:?}"
+        );
+    }
 }
 
 /// A core without the records the constructor and the parsing helpers name

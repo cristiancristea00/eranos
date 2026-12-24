@@ -4,10 +4,12 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::Failure;
 use crate::gates::Metadata;
 use crate::language::Language;
 use crate::plan::{Action, Phase};
 use crate::process::{self, Profile, Step, WORKSPACE};
+use crate::records::Records;
 
 /// The Swift package, from the workspace root.
 pub(crate) const PACKAGE: &str = "bindings/swift";
@@ -354,8 +356,8 @@ fn swift(arguments: &[&str], name: &str) -> Step {
     Step::new(arguments, name, "swift").with_variable(STRICT, "1")
 }
 
-/// The step that builds the package and its tests, printing every compiler
-/// call for the analyser.
+/// The step that builds the package and its tests, with their coverage, as
+/// the tests run them, printing every compiler call for the analyser.
 #[must_use]
 pub(crate) fn build() -> Step {
     swift(
@@ -364,6 +366,7 @@ pub(crate) fn build() -> Step {
             "--package-path",
             PACKAGE,
             "--build-tests",
+            "--enable-code-coverage",
             "--verbose",
         ],
         "the Swift package's build",
@@ -390,8 +393,90 @@ fn build_log(metadata: &Metadata) -> PathBuf {
     ))
 }
 
-/// The steps that test the package, lint it, analyse it, and build its
-/// documentation, each with warnings as errors.
+/// What `SwiftPM` calls its report of the package's coverage, in the directory
+/// that holds the built programs; the profile that llvm-cov reads is beside
+/// it.
+const REPORT: &str = "/codecov/Eranos.json";
+
+/// The action that prints how many lines and functions of the hand-written
+/// layer the tests run, and each that they do not, which nothing holds to the
+/// whole layer. `SwiftPM` builds into another directory with each of its build
+/// systems, and says which.
+fn coverage() -> Action {
+    let directory = swift(
+        &["test", "--package-path", PACKAGE, "--show-codecov-path"],
+        "where the Swift tests' coverage is",
+    );
+
+    Action::read(Phase::Test, directory, |report| {
+        let programs = report.trim_end().trim_end_matches(REPORT).to_owned();
+
+        Ok(vec![Action::read(
+            Phase::Test,
+            test_program(&programs),
+            move |program| {
+                Ok(vec![Action::read(
+                    Phase::Test,
+                    line_records(program.trim_end(), &programs),
+                    |records| reported(&records),
+                )])
+            },
+        )])
+    })
+}
+
+/// The step that prints the path of the tests' program, in a bundle in
+/// `programs` that each of `SwiftPM`'s build systems names in its own way.
+#[must_use]
+pub(crate) fn test_program(programs: &str) -> Step {
+    Step::new(
+        &[programs, "-path", "*.xctest/Contents/MacOS/*", "-type", "f"],
+        "the Swift tests' program",
+        "find",
+    )
+}
+
+/// The step that prints, as llvm-cov's line records, what the tests' `program`
+/// ran of the hand-written layer, from the profile in `programs`, with the
+/// llvm-cov of the Xcode that built it, which reads the coverage of its own
+/// compiler.
+#[must_use]
+pub(crate) fn line_records(program: &str, programs: &str) -> Step {
+    Step::new(
+        &[
+            "llvm-cov",
+            "export",
+            "-format=lcov",
+            program,
+            &format!("-instr-profile={programs}/codecov/default.profdata"),
+            &format!("{PACKAGE}/Sources/Eranos"),
+        ],
+        "the Swift tests' coverage",
+        "xcrun",
+    )
+}
+
+/// The action that prints what `records`, llvm-cov's line records, say ran.
+///
+/// # Errors
+///
+/// [`Failure::CoverageRecords`] when `records` have another form.
+fn reported(records: &str) -> Result<Vec<Action>, Failure> {
+    let records = Records::parse(records)?;
+    let functions = records.functions();
+    let lines = records.lines();
+
+    Ok(vec![Action::report(
+        Phase::Test,
+        format!(
+            "the Swift tests run {lines} lines and {functions} functions{}{}",
+            functions.unrun, lines.unrun
+        ),
+    )])
+}
+
+/// The steps that test the package, print what the tests run of it, lint it,
+/// analyse it, and build its documentation, each with warnings as errors.
 #[must_use]
 pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     let log = build_log(metadata).to_string_lossy().into_owned();
@@ -399,8 +484,12 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     vec![
         Action::run(
             Phase::Test,
-            swift(&["test", "--package-path", PACKAGE], "the Swift tests"),
+            swift(
+                &["test", "--package-path", PACKAGE, "--enable-code-coverage"],
+                "the Swift tests",
+            ),
         ),
+        coverage(),
         Action::run(
             Phase::Lint,
             Step::new(&["lint", "--strict"], "SwiftLint", "swiftlint").in_directory(PACKAGE),

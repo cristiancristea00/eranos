@@ -441,6 +441,114 @@ void everyAsynchronousCallReportsWhatItsSynchronousFormReturns(Check *const chec
     flatDestroy(flat);
 }
 
+/// An asynchronous change that takes one text and reports no value, and the claim about it.
+typedef struct TextChange {
+    /// The change.
+    void (*call)(EranosExpenseGroup *group, char const *text, EranosCancellation const *cancellation, EranosUnitCallback const *callback);
+    /// The claim.
+    char const *claim;
+} TextChange;
+
+/// An asynchronous call that dropped bytes that are not UTF-8 would leave an app waiting for a callback that never comes, and one that passed
+/// them on would give the group text it cannot hold; each call that takes text reports its refusal to the callback, with no object and no
+/// answer, and leaves the group as it was.
+void everyAsynchronousCallRefusesTextThatIsNotUtf8(Check *const check) {
+    Flat const flat = flatOf();
+    EranosText *const before = eranosTextCreate();
+    EranosText *const after = eranosTextCreate();
+    Waiter waiter;
+    eranosExpenseGroupSave(flat.group, before);
+
+    EranosExpenseGroupCallback const loadCallback = {waiting(&waiter), receiveGroup};
+    eranosExpenseGroupLoadAsync("\xff", nullptr, &loadCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a saved group");
+
+    EranosFoundCategoryCallback const categoryCallback = {waiting(&waiter), receiveCategory};
+    eranosExpenseGroupCategoryAsync(flat.group, "\xff", nullptr, &categoryCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a category");
+
+    EranosCategoryCallback const removeCategoryCallback = {waiting(&waiter), receiveCategory};
+    eranosExpenseGroupRemoveCategoryAsync(flat.group, "\xff", nullptr, &removeCategoryCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a category's removal");
+
+    EranosFoundExpenseCallback const expenseCallback = {waiting(&waiter), receiveExpense};
+    eranosExpenseGroupExpenseAsync(flat.group, "\xff", nullptr, &expenseCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "an expense");
+
+    EranosFoundExpenseSharesCallback const sharesCallback = {waiting(&waiter), receiveExpenseShares};
+    eranosExpenseGroupExpenseSharesAsync(flat.group, "\xff", nullptr, &sharesCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "an expense's shares");
+
+    EranosExpenseCallback const removeExpenseCallback = {waiting(&waiter), receiveExpense};
+    eranosExpenseGroupRemoveExpenseAsync(flat.group, "\xff", nullptr, &removeExpenseCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "an expense's removal");
+
+    EranosFoundMemberCallback const memberCallback = {waiting(&waiter), receiveMember};
+    eranosExpenseGroupMemberAsync(flat.group, "\xff", nullptr, &memberCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a member");
+
+    EranosFoundFlagCallback const archivedCallback = {waiting(&waiter), receiveFlag};
+    eranosExpenseGroupIsArchivedAsync(flat.group, "\xff", nullptr, &archivedCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && !waiter.answered, "whether a member is archived");
+
+    EranosMemberCallback const removeMemberCallback = {waiting(&waiter), receiveMember};
+    eranosExpenseGroupRemoveMemberAsync(flat.group, "\xff", nullptr, &removeMemberCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a member's removal");
+
+    EranosFoundTransferCallback const transferCallback = {waiting(&waiter), receiveTransfer};
+    eranosExpenseGroupTransferAsync(flat.group, "\xff", nullptr, &transferCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a transfer");
+
+    EranosFoundMoneyCallback const amountCallback = {waiting(&waiter), receiveMoney};
+    eranosExpenseGroupTransferAmountAsync(flat.group, "\xff", nullptr, &amountCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a transfer's amount");
+
+    EranosTransferCallback const removeTransferCallback = {waiting(&waiter), receiveTransfer};
+    eranosExpenseGroupRemoveTransferAsync(flat.group, "\xff", nullptr, &removeTransferCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == waiter.object, "a transfer's removal");
+
+    EranosCurrencyRateList *const rates = eranosCurrencyRateListCreate();
+    EranosUnitCallback const currencyCallback = {waiting(&waiter), receiveUnit};
+    eranosExpenseGroupChangeCurrencyAsync(flat.group, "\xff", rates, nullptr, &currencyCallback);
+    await(&waiter);
+    checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT), "a change of currency");
+    eranosCurrencyRateListDestroy(rates);
+
+    TextChange const changes[] = {
+        {.call = eranosExpenseGroupSetNameAsync, .claim = "a name"},
+        {.call = eranosExpenseGroupSetNoteAsync, .claim = "a note"},
+        {.call = eranosExpenseGroupSetLanguageAsync, .claim = "a language"},
+        {.call = eranosExpenseGroupArchiveMemberAsync, .claim = "a member's archiving"},
+        {.call = eranosExpenseGroupUnarchiveMemberAsync, .claim = "a member's unarchiving"},
+    };
+
+    for (size_t index = 0U; sizeof changes / sizeof changes[0] > index; ++index) {
+        EranosUnitCallback const changeCallback = {waiting(&waiter), receiveUnit};
+        changes[index].call(flat.group, "\xff", nullptr, &changeCallback);
+        await(&waiter);
+        checkThat(check, isKind(waiter.error, ERANOS_ERROR_KIND_INVALID_TEXT), changes[index].claim);
+    }
+
+    eranosExpenseGroupSave(flat.group, after);
+    checkThat(check, isText(after, eranosTextData(before)), "the group is as it was");
+
+    eranosTextDestroy(after);
+    eranosTextDestroy(before);
+    flatDestroy(flat);
+}
+
 /// A read handle that let a change in, or read after its release, would show a report two states of one group.
 void aReaderReadsTheGroupUntilItIsReleased(Check *const check) {
     Flat const flat = flatOf();
@@ -611,6 +719,46 @@ void everyReadOfAReleasedReaderFails(Check *const check) {
 
     EranosMoney *amount = nullptr;
     checkThat(check, isKind(eranosExpenseGroupReaderTransferAmount(reader, repayment, &amount), ERANOS_ERROR_KIND_RELEASED) && nullptr == amount,
+              "a transfer's amount");
+
+    eranosExpenseGroupReaderDestroy(reader);
+    flatDestroy(flat);
+}
+
+/// Bytes that are not UTF-8, passed on by a read handle, would look up text no entry can have, and an app would take the entry for deleted;
+/// each lookup refuses them, and gives no object and no answer.
+void everyLookupOfAReaderRefusesTextThatIsNotUtf8(Check *const check) {
+    Flat const flat = flatOf();
+    EranosExpenseGroupReader *const reader = eranosExpenseGroupRead(flat.group);
+
+    EranosCategory *category = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderCategory(reader, "\xff", &category), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == category,
+              "a category");
+
+    EranosExpense *expense = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderExpense(reader, "\xff", &expense), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == expense,
+              "an expense");
+
+    EranosExpenseShares *shares = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderExpenseShares(reader, "\xff", &shares), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == shares,
+              "an expense's shares");
+
+    EranosMember *member = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderMember(reader, "\xff", &member), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == member,
+              "a member");
+
+    bool found = true;
+    bool archived = true;
+    checkThat(check,
+              isKind(eranosExpenseGroupReaderIsArchived(reader, "\xff", &found, &archived), ERANOS_ERROR_KIND_INVALID_TEXT) && !found && archived,
+              "whether a member is archived, which gives no answer");
+
+    EranosTransfer *transfer = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderTransfer(reader, "\xff", &transfer), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == transfer,
+              "a transfer");
+
+    EranosMoney *amount = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupReaderTransferAmount(reader, "\xff", &amount), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == amount,
               "a transfer's amount");
 
     eranosExpenseGroupReaderDestroy(reader);
@@ -937,6 +1085,72 @@ void everyCallOfAReleasedWriterFails(Check *const check) {
     eranosTransferDestroy(kept);
     eranosTextDestroy(text);
     eranosExpenseGroupWriterDestroy(writer);
+    flatDestroy(flat);
+}
+
+/// Bytes that are not UTF-8, passed on by a write handle, would reach the group as text it cannot hold; each call that takes text refuses
+/// them, gives no object and no answer, and leaves the group as it was and the handle in use.
+void everyCallOfAWriterRefusesTextThatIsNotUtf8(Check *const check) {
+    Flat const flat = flatOf();
+    EranosText *const before = eranosTextCreate();
+    EranosText *const after = eranosTextCreate();
+    EranosExpenseGroupWriter *const writer = eranosExpenseGroupWrite(flat.group);
+    checkSucceeded(check, eranosExpenseGroupWriterSave(writer, before), "the group before the calls");
+
+    EranosCategory *category = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterCategory(writer, "\xff", &category), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == category,
+              "a category");
+    checkThat(check, isKind(eranosExpenseGroupWriterRemoveCategory(writer, "\xff", &category), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == category,
+              "a category's removal");
+
+    EranosExpense *expense = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterExpense(writer, "\xff", &expense), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == expense,
+              "an expense");
+    checkThat(check, isKind(eranosExpenseGroupWriterRemoveExpense(writer, "\xff", &expense), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == expense,
+              "an expense's removal");
+
+    EranosExpenseShares *shares = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterExpenseShares(writer, "\xff", &shares), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == shares,
+              "an expense's shares");
+
+    EranosMember *member = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterMember(writer, "\xff", &member), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == member,
+              "a member");
+    checkThat(check, isKind(eranosExpenseGroupWriterRemoveMember(writer, "\xff", &member), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == member,
+              "a member's removal");
+
+    bool found = true;
+    bool archived = true;
+    checkThat(check,
+              isKind(eranosExpenseGroupWriterIsArchived(writer, "\xff", &found, &archived), ERANOS_ERROR_KIND_INVALID_TEXT) && !found && archived,
+              "whether a member is archived, which gives no answer");
+
+    EranosTransfer *transfer = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterTransfer(writer, "\xff", &transfer), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == transfer,
+              "a transfer");
+    checkThat(check, isKind(eranosExpenseGroupWriterRemoveTransfer(writer, "\xff", &transfer), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == transfer,
+              "a transfer's removal");
+
+    EranosMoney *amount = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupWriterTransferAmount(writer, "\xff", &amount), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == amount,
+              "a transfer's amount");
+
+    EranosCurrencyRateList *const rates = eranosCurrencyRateListCreate();
+    checkThat(check, isKind(eranosExpenseGroupWriterChangeCurrency(writer, "\xff", rates), ERANOS_ERROR_KIND_INVALID_TEXT), "a change of currency");
+    eranosCurrencyRateListDestroy(rates);
+
+    checkThat(check, isKind(eranosExpenseGroupWriterSetName(writer, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a name");
+    checkThat(check, isKind(eranosExpenseGroupWriterSetNote(writer, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a note");
+    checkThat(check, isKind(eranosExpenseGroupWriterSetLanguage(writer, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a language");
+    checkThat(check, isKind(eranosExpenseGroupWriterArchiveMember(writer, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a member's archiving");
+    checkThat(check, isKind(eranosExpenseGroupWriterUnarchiveMember(writer, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a member's unarchiving");
+
+    checkSucceeded(check, eranosExpenseGroupWriterSave(writer, after), "the group after the calls");
+    checkThat(check, isText(after, eranosTextData(before)), "is as it was");
+
+    eranosExpenseGroupWriterDestroy(writer);
+    eranosTextDestroy(after);
+    eranosTextDestroy(before);
     flatDestroy(flat);
 }
 

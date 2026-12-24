@@ -68,13 +68,20 @@ final class Flat {
 
     /**
      * Checks that {@code value} equals {@code same}, with the same hash and text, and differs from
-     * {@code other}: a class that wrote its equality out with a field left out would merge two
-     * values an app holds apart.
+     * each of {@code others}, from {@code null}, and from an object of another type. Each of {@code
+     * others} differs from {@code value} in one field alone, and every field has one: a class that
+     * wrote its equality out with a field left out would merge two values an app holds apart.
      */
-    static <Value> void assertValue(final Value value, final Value same, final Value other) {
+    @SafeVarargs
+    static <Value> void assertValue(final Value value, final Value same, final Value... others) {
         assertEquals(value, same);
         assertEquals(value.hashCode(), same.hashCode());
         assertEquals(value.toString(), same.toString());
-        assertNotEquals(value, other);
+        assertNotEquals(value, null);
+        assertNotEquals(value, new Object());
+
+        for (final Value other : others) {
+            assertNotEquals(value, other);
+        }
     }
 }

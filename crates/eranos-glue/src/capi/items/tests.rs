@@ -3,8 +3,6 @@
 //! read without its mark, a field without its name, or a second trait of
 //! calls would write a bridge of other types than the core's.
 
-use quote::ToTokens as _;
-
 use super::*;
 use crate::capi::tests::{CALLS, RECORDS, sources};
 
@@ -186,6 +184,69 @@ fn a_core_the_rules_refuse_is_refused() {
         ]),
         ""
     );
+}
+
+/// A field that some value of its item lacks has a getter that may answer
+/// none; one taken for always held would lend C a null pointer as an object.
+#[test]
+fn a_field_is_always_held_when_every_variant_has_it_with_its_type() {
+    let core = Core::parse(&sources()).unwrap();
+    let held = |item: &str, field: &str| {
+        let item = core.item(item).unwrap();
+
+        item.fields()
+            .into_iter()
+            .filter(|found| found.name == field)
+            .map(|found| item.always_holds(found))
+            .collect::<Vec<_>>()
+    };
+
+    // A record's, and one that both variants have.
+    assert_eq!(held("Expense", "cost"), [true]);
+    assert_eq!(held("Cost", "items"), [true, true]);
+    // One that a variant without fields lacks, and one that two variants
+    // have with two types.
+    assert_eq!(held("Balance", "amount"), [false, false, false]);
+    assert_eq!(held("Split", "shares"), [false, false]);
+}
+
+/// The bridge copies a value without a `clone` only where the core's type is
+/// `Copy`; one that derives other traits, or none, taken for one would not
+/// compile, and the other way round Clippy refuses the `clone`.
+#[test]
+fn an_item_is_copied_only_when_it_derives_copy() {
+    let core = Core::parse(&[
+        "
+        /// A part.
+        #[eranos_glue_macros::mirrored]
+        #[derive(Debug, Clone, Copy)]
+        pub struct Part {
+            /// The hundredths.
+            pub hundredths: i32,
+        }
+
+        /// A share.
+        #[eranos_glue_macros::mirrored]
+        #[derive(Debug, Clone)]
+        pub struct Share {
+            /// The member.
+            pub member: String,
+        }
+
+        /// A plain share.
+        #[eranos_glue_macros::mirrored]
+        pub struct PlainShare {
+            /// The member.
+            pub member: String,
+        }
+        "
+        .to_owned(),
+        CALLS.to_owned(),
+    ])
+    .unwrap();
+
+    let copied: Vec<bool> = core.items.iter().map(|item| item.copied).collect();
+    assert_eq!(copied, [true, false, false]);
 }
 
 /// A derive that names no traits would leave unknown whether the core's type

@@ -8,7 +8,7 @@ use std::assert_matches;
 use super::*;
 use crate::Failure;
 use crate::plan;
-use crate::tests::{FileOperation, METADATA, Recorder};
+use crate::tests::{FileOperation, METADATA, Recorder, swift_checks};
 
 /// Runs the package's gates with `runner`, as the gates run them.
 fn run(runner: &mut Recorder, metadata: &Metadata) -> Result<(), Failure> {
@@ -74,7 +74,7 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
     expected.extend(package(&metadata()));
     expected.push(build());
     expected.push(build_examples());
-    expected.extend(plan::steps(&checks(&metadata())));
+    expected.extend(swift_checks(&metadata()));
 
     assert_eq!(recorder.steps, expected);
     assert_eq!(
@@ -99,18 +99,44 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
         "ERANOS_STRICT='1' swift build --package-path bindings/swift/examples --verbose"
     );
 
-    let lines: Vec<String> = plan::steps(&checks(&metadata()))
+    let lines: Vec<String> = swift_checks(&metadata())
         .iter()
         .map(Step::command_line)
         .collect();
     assert_eq!(
         lines,
         [
-            "ERANOS_STRICT='1' swift test --package-path bindings/swift",
+            "ERANOS_STRICT='1' swift test --package-path bindings/swift --enable-code-coverage",
+            "ERANOS_STRICT='1' swift test --package-path bindings/swift --show-codecov-path",
+            "find /programs -path *.xctest/Contents/MacOS/* -type f",
+            "xcrun llvm-cov export -format=lcov /programs/EranosTests.xctest/Contents/MacOS/EranosTests -instr-profile=/programs/codecov/default.profdata bindings/swift/Sources/Eranos",
             "cd bindings/swift && swiftlint lint --strict",
             "cd bindings/swift && swiftlint analyze --strict --compiler-log-path /eranos/target/apple/swift-build.log",
             "ERANOS_STRICT='1' swift package --package-path bindings/swift generate-documentation --target Eranos --warnings-as-errors",
         ]
+    );
+}
+
+/// A line or a function that no test runs would go unseen: the gates name
+/// each, a closure on a line that ran included, and go on, since nothing
+/// holds the layer to a level; only records they cannot read stop them.
+#[test]
+fn what_the_tests_leave_unrun_is_named_and_stops_nothing() {
+    let mut recorder = Recorder::new();
+    recorder.coverage = "SF:/Money.swift\nFN:1,getter\nFN:1,closure\nFNDA:1,getter\nFNDA:0,closure\nDA:1,1\nDA:2,0\nend_of_record\n".to_owned();
+    run(&mut recorder, &metadata()).unwrap();
+
+    assert_eq!(
+        recorder.reported,
+        [
+            "the Swift tests run 1 of 2 lines and 1 of 2 functions\n  a function at /Money.swift:1\n  the line /Money.swift:2"
+        ]
+    );
+
+    recorder.coverage = "{}".to_owned();
+    assert_matches!(
+        run(&mut recorder, &metadata()),
+        Err(Failure::CoverageRecords(_))
     );
 }
 

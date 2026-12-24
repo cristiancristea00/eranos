@@ -462,6 +462,8 @@ void aTransferReadsBackEveryFieldItWasGiven(Check *const check) {
     EranosTransfer *none = nullptr;
     checkThat(check, isKind(eranosTransferCreate("\xff", "ana", cost, DAY, &none), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == none,
               "who paid is text");
+    checkThat(check, isKind(eranosTransferCreate("ana", "\xff", cost, DAY, &none), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == none,
+              "and so is who received it");
     checkThat(check, isKind(eranosTransferCreateWithId("\xff", "ana", "bob", cost, DAY, &none), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == none,
               "an identifier is text");
 

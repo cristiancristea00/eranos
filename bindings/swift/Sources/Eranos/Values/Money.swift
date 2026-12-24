@@ -90,9 +90,7 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
             return .init(minorUnits: minorUnits, currency: self.currency)
         }
 
-        let sum = try converting { try EranosGenerated.moneyAdd(left: self.generated, right: other.generated) }
-
-        return .init(sum)
+        return .init(try converting { try EranosGenerated.moneyAdd(left: self.generated, right: other.generated) })
     }
 
     /// This amount minus `other`.
@@ -106,8 +104,6 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
             return .init(minorUnits: minorUnits, currency: self.currency)
         }
 
-        let difference = try converting { try EranosGenerated.moneySubtract(left: self.generated, right: other.generated) }
-
-        return .init(difference)
+        return .init(try converting { try EranosGenerated.moneySubtract(left: self.generated, right: other.generated) })
     }
 }

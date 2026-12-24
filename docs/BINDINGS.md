@@ -226,7 +226,8 @@ collide. The ports of the examples run on it
     list of expenses without copying one. What it lends lives inside the object
     it was read from, so it is never passed to that object's setters. A type a
     getter lends has `copy`, with which the C layer gives its callers objects of
-    their own.
+    their own; it takes an absent object, as a null pointer, only where a getter
+    can lend one.
   - A phone number and an IBAN are read-only and made by their `parse`, so C
     never pairs a value with text the library did not derive from it.
   - Text crosses as bytes, which the bridge checks are UTF-8, reporting

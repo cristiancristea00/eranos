@@ -30,6 +30,116 @@ class ErrorTest {
     }
 
     /**
+     * A failure that equalled one about another member, amount, or currency would have an app that tells them apart, such as
+     * one that marks the member a split names twice, act on the wrong one.
+     */
+    @Test
+    fun aFailureDiffersFromOneThatHoldsSomethingElse() {
+        val euro = CurrencyCode.of("EUR")
+        val lei = CurrencyCode.of("RON")
+
+        assertValue(
+            PaymentAccountFailure.InvalidIban(IbanReason.InvalidChecksum),
+            PaymentAccountFailure.InvalidIban(IbanReason.InvalidChecksum),
+            PaymentAccountFailure.InvalidIban(IbanReason.InvalidFormat),
+        )
+        assertValue(IbanReason.WrongLength(24, 22), IbanReason.WrongLength(24, 22), IbanReason.WrongLength(23, 22), IbanReason.WrongLength(24, 23))
+        assertValue(
+            MoneyFailure.TooManyDecimals(euro, 2),
+            MoneyFailure.TooManyDecimals(euro, 2),
+            MoneyFailure.TooManyDecimals(lei, 2),
+            MoneyFailure.TooManyDecimals(euro, 3),
+        )
+        assertValue(
+            MoneyFailure.CurrencyMismatch(euro, lei),
+            MoneyFailure.CurrencyMismatch(euro, lei),
+            MoneyFailure.CurrencyMismatch(lei, lei),
+            MoneyFailure.CurrencyMismatch(euro, euro),
+        )
+        assertValue(SettlementFailure.OutOfMemory(31), SettlementFailure.OutOfMemory(31), SettlementFailure.OutOfMemory(32))
+    }
+
+    /** An expense's failure that equalled one about another member, amount, or currency would point an app's user at the wrong field. */
+    @Test
+    fun anExpenseFailureDiffersFromOneThatHoldsSomethingElse() {
+        val euro = CurrencyCode.of("EUR")
+        val lei = CurrencyCode.of("RON")
+        val ana = MemberId("ana")
+        val bob = MemberId("bob")
+
+        assertValue(
+            ExpenseFailure.CurrencyMismatch(euro, lei),
+            ExpenseFailure.CurrencyMismatch(euro, lei),
+            ExpenseFailure.CurrencyMismatch(lei, lei),
+            ExpenseFailure.CurrencyMismatch(euro, euro),
+        )
+        assertValue(ExpenseFailure.DuplicateMember(ana), ExpenseFailure.DuplicateMember(ana), ExpenseFailure.DuplicateMember(bob))
+        assertValue(ExpenseFailure.NonPositiveShare(ana), ExpenseFailure.NonPositiveShare(ana), ExpenseFailure.NonPositiveShare(bob))
+        assertValue(
+            ExpenseFailure.AmountsDoNotAddUp(euros(3), euros(2)),
+            ExpenseFailure.AmountsDoNotAddUp(euros(3), euros(2)),
+            ExpenseFailure.AmountsDoNotAddUp(euros(4), euros(2)),
+            ExpenseFailure.AmountsDoNotAddUp(euros(3), euros(1)),
+        )
+        assertValue(ExpenseFailure.PercentagesDoNotAddUp(10), ExpenseFailure.PercentagesDoNotAddUp(10), ExpenseFailure.PercentagesDoNotAddUp(11))
+        assertValue(
+            ExpenseFailure.ItemsDoNotAddUp(euros(3), euros(2)),
+            ExpenseFailure.ItemsDoNotAddUp(euros(3), euros(2)),
+            ExpenseFailure.ItemsDoNotAddUp(euros(4), euros(2)),
+            ExpenseFailure.ItemsDoNotAddUp(euros(3), euros(1)),
+        )
+    }
+
+    /**
+     * A group's failure that equalled one about another entry would have an app archive, rename, or refresh an entry the group
+     * did not refuse.
+     */
+    @Test
+    fun aGroupFailureDiffersFromOneAboutAnotherEntry() {
+        val euro = CurrencyCode.of("EUR")
+        val lei = CurrencyCode.of("RON")
+        val ana = MemberId("ana")
+        val dinner = listOf(ExpenseId("dinner"))
+        val repayment = listOf(TransferId("repayment"))
+
+        assertValue(
+            ExpenseGroupFailure.MemberInUse(ana, dinner, repayment),
+            ExpenseGroupFailure.MemberInUse(ana, dinner, repayment),
+            ExpenseGroupFailure.MemberInUse(MemberId("bob"), dinner, repayment),
+            ExpenseGroupFailure.MemberInUse(ana, emptyList(), repayment),
+            ExpenseGroupFailure.MemberInUse(ana, dinner, emptyList()),
+        )
+        assertValue(ExpenseGroupFailure.UnsupportedFormat(2), ExpenseGroupFailure.UnsupportedFormat(2), ExpenseGroupFailure.UnsupportedFormat(3))
+
+        assertDiffersByWhatItHolds(ExpenseGroupFailure::MissingExchangeRate, euro, lei)
+        assertDiffersByWhatItHolds(ExpenseGroupFailure::DuplicateExchangeRate, euro, lei)
+
+        for (failure in listOf(
+            ExpenseGroupFailure::DuplicateMember,
+            ExpenseGroupFailure::UnknownMember,
+            ExpenseGroupFailure::ArchivedMember,
+        )) {
+            assertDiffersByWhatItHolds(failure, ana, MemberId("bob"))
+        }
+
+        for (failure in listOf(
+            ExpenseGroupFailure::DuplicateCategory,
+            ExpenseGroupFailure::DuplicateCategoryName,
+            ExpenseGroupFailure::UnknownCategory,
+        )) {
+            assertDiffersByWhatItHolds(failure, CategoryId("food"), CategoryId("travel"))
+        }
+
+        for (failure in listOf(ExpenseGroupFailure::DuplicateExpense, ExpenseGroupFailure::UnknownExpense)) {
+            assertDiffersByWhatItHolds(failure, ExpenseId("dinner"), ExpenseId("lunch"))
+        }
+
+        for (failure in listOf(ExpenseGroupFailure::DuplicateTransfer, ExpenseGroupFailure::UnknownTransfer)) {
+            assertDiffersByWhatItHolds(failure, TransferId("repayment"), TransferId("cash"))
+        }
+    }
+
+    /**
      * A saved group that failed to load without its line and column would leave an app nothing to point the user at; a
      * call the program should not make, reported as a failure of the library, would be caught as one instead of failing
      * the program; and a cancelled call reported as anything but a cancellation would fail the coroutine's parent.
@@ -71,6 +181,15 @@ private fun assertStandard(
     val converted = generated.converted()
     assertEquals(standard, converted::class.java)
     assertEquals("detail", converted.message)
+}
+
+/** Checks that the [failure] of [held] is a value, and differs from the one of [other]. */
+private fun <Held> assertDiffersByWhatItHolds(
+    failure: (Held) -> ExpenseGroupFailure,
+    held: Held,
+    other: Held,
+) {
+    assertValue(failure(held), failure(held), failure(other))
 }
 
 /** The failure or the field [this] holds, or its position for a saved group that is not JSON of the saved form. */

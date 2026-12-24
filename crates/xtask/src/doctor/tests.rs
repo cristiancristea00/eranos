@@ -178,7 +178,9 @@ fn every_program_the_gates_run_is_one_the_doctor_checks() {
         .collect();
 
     // The system's, Xcode's beside xcodebuild, and Node's own npm.
-    let brought = ["cp", "lipo", "ln", "mkdir", "npm", "sh"];
+    let brought = [
+        "cat", "cp", "find", "lipo", "ln", "mkdir", "npm", "sh", "xcrun",
+    ];
     let workspace = format!("{WORKSPACE}/");
 
     for step in &recorder.steps {

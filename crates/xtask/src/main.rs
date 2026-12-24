@@ -32,6 +32,7 @@ mod plan;
 mod ports;
 mod process;
 mod python;
+mod records;
 mod swift;
 mod web;
 
@@ -96,9 +97,9 @@ enum Failure {
         package: &'static str,
         unrun: String,
     },
-    /// llvm-cov printed line records of another form than the gates read, or
-    /// none.
-    #[error("llvm-cov printed line records the gates cannot read: {0}")]
+    /// A tool wrote its coverage records in another form than the gates read,
+    /// or wrote none.
+    #[error("the gates cannot read the tests' coverage records: {0}")]
     CoverageRecords(String),
     /// A directory a gate writes into could not be created.
     #[error("{directory} could not be created: {source}")]

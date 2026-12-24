@@ -45,10 +45,10 @@ pub mod ffi {
             }))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0)))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0))
         }
 
         /// Which kind of `EranosBalance` it is.
@@ -208,10 +208,10 @@ pub mod ffi {
     pub struct EranosCategoryTotalList(pub(crate) Vec<eranos_bindings::CategoryTotal>);
 
     impl EranosCategoryTotalList {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -264,10 +264,10 @@ pub mod ffi {
             })))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// Which kind of `EranosCost` it is.
@@ -490,10 +490,10 @@ pub mod ffi {
             }))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0)))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0))
         }
 
         /// Which kind of `EranosDiscountValue` it is.
@@ -1023,10 +1023,10 @@ pub mod ffi {
             }))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// Which kind of `EranosExpenseSplit` it is.
@@ -1399,10 +1399,10 @@ pub mod ffi {
     );
 
     impl EranosMemberCategoryTotalsList {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -1699,10 +1699,10 @@ pub mod ffi {
     pub struct EranosMemberShareList(pub(crate) Vec<eranos_bindings::MemberShare>);
 
     impl EranosMemberShareList {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -1788,10 +1788,10 @@ pub mod ffi {
     pub struct EranosMemberSummaryList(pub(crate) Vec<eranos_bindings::MemberSummary>);
 
     impl EranosMemberSummaryList {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -2060,10 +2060,10 @@ pub mod ffi {
             )))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// Which kind of `EranosPaymentAccountDetails` it is.
@@ -2140,10 +2140,10 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -2174,10 +2174,10 @@ pub mod ffi {
     pub struct EranosPaymentList(pub(crate) Vec<eranos_bindings::Payment>);
 
     impl EranosPaymentList {
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0.clone())))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0.clone()))
         }
 
         /// How many records the list holds.
@@ -2514,10 +2514,10 @@ pub mod ffi {
             }))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0)))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0))
         }
 
         /// How the tip is expressed.
@@ -2569,10 +2569,10 @@ pub mod ffi {
             Box::new(Self(eranos_bindings::TipValue::Fixed { amount: amount.0 }))
         }
 
-        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        /// A copy of `object`, which lives apart from what lends it.
         #[must_use]
-        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-            Some(Box::new(Self(object?.0)))
+        pub fn copy(object: &Self) -> Box<Self> {
+            Box::new(Self(object.0))
         }
 
         /// Which kind of `EranosTipValue` it is.

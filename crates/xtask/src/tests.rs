@@ -51,20 +51,35 @@ export RUSTC_WRAPPER=/cargo-llvm-cov
 /// programs, and a new line.
 const PROGRAMS: &str = "/programs\n";
 
+/// What `swift test --show-codecov-path` prints: `SwiftPM`'s report of the
+/// coverage, below the directory of the built programs, and a new line.
+const CODECOV: &str = "/programs/codecov/Eranos.json\n";
+
+/// The program that runs the Swift package's tests, below the directory of
+/// the built programs.
+const TEST_PROGRAM: &str = "/programs/EranosTests.xctest/Contents/MacOS/EranosTests";
+
+/// An XML report as `JaCoCo` and Kover write it, of a program whose tests took
+/// every branch.
+const BRANCHES: &str = r#"<report name="eranos"><package name="eranos"><sourcefile name="Money.java"><line nr="12" mi="0" ci="4" mb="0" cb="2"/><counter type="BRANCH" missed="0" covered="2"/></sourcefile></package></report>"#;
+
 /// A runner that records every step instead of running it, answers the step
 /// that prints async-lock's features with `tree`, the one that prints Node's
-/// version with `node`, those that print the C and C++ tests' coverage with
-/// `coverage`, the one that prints cargo-llvm-cov's environment with
-/// `exports`, the one that prints the directory of the Swift examples'
-/// programs with [`PROGRAMS`], the one that lists the paths `.gitignore`
-/// ignores with `ignored`, and every other output with `metadata`, records
-/// every directory it clears or creates and every file it writes, builds for
-/// Apple platforms when `apple`, has set only the environment variables
-/// `variables`, and fails at the step `failing` or at every file operation of
-/// the kind `failing_files`.
+/// version with `node`, those that print the C, C++, and Swift tests' coverage
+/// with `coverage`, those that print the Java and Kotlin tests' branches with
+/// `branches`, those that say where the Swift tests and their coverage are
+/// with [`TEST_PROGRAM`] and [`CODECOV`], the one that prints cargo-llvm-cov's
+/// environment with `exports`, the one that prints the directory of the Swift
+/// examples' programs with [`PROGRAMS`], the one that lists the paths
+/// `.gitignore` ignores with `ignored`, and every other output with
+/// `metadata`, records every directory it clears or creates, every file it
+/// writes, and every text it reports, builds for Apple platforms when `apple`,
+/// has set only the environment variables `variables`, and fails at the step
+/// `failing` or at every file operation of the kind `failing_files`.
 #[derive(Debug, Default)]
 pub(crate) struct Recorder {
     pub(crate) apple: bool,
+    pub(crate) branches: String,
     pub(crate) cleared: Vec<PathBuf>,
     pub(crate) coverage: String,
     pub(crate) created: Vec<PathBuf>,
@@ -72,6 +87,7 @@ pub(crate) struct Recorder {
     pub(crate) ignored: String,
     pub(crate) metadata: String,
     pub(crate) node: String,
+    pub(crate) reported: Vec<String>,
     pub(crate) steps: Vec<Step>,
     pub(crate) tree: String,
     pub(crate) variables: Vec<&'static str>,
@@ -93,12 +109,13 @@ pub(crate) enum FileOperation {
 
 impl Recorder {
     /// A recorder that answers with [`METADATA`], a tree without features,
-    /// Node 24, and [`COVERED`], builds for Apple platforms, has set every
+    /// Node 24, [`COVERED`], and [`BRANCHES`], builds for Apple platforms, has set every
     /// variable the Kotlin, Kotlin Multiplatform, and C and C++ gates need,
     /// and fails at no step.
     pub(crate) fn new() -> Self {
         Self {
             apple: true,
+            branches: BRANCHES.to_owned(),
             coverage: COVERED.to_owned(),
             exports: EXPORTS.to_owned(),
             metadata: METADATA.to_owned(),
@@ -136,8 +153,15 @@ impl Runner for Recorder {
         } else if [capi::C_PACKAGE, capi::CPP_PACKAGE]
             .iter()
             .any(|&package| *step == capi::coverage(package, "/LLVM_HOME"))
+            || *step == swift::line_records(TEST_PROGRAM, "/programs")
         {
             Ok(self.coverage.clone())
+        } else if *step == swift::test_program("/programs") {
+            Ok(format!("{TEST_PROGRAM}\n"))
+        } else if step.command_line().ends_with("--show-codecov-path") {
+            Ok(CODECOV.to_owned())
+        } else if step.command_line().starts_with("cat ") {
+            Ok(self.branches.clone())
         } else if step
             .command_line()
             .ends_with("cargo llvm-cov show-env --sh")
@@ -154,6 +178,10 @@ impl Runner for Recorder {
 
     fn probe(&mut self, step: &Step) -> Option<String> {
         self.output(step).ok()
+    }
+
+    fn report(&mut self, text: &str) {
+        self.reported.push(text.to_owned());
     }
 
     fn clear(&mut self, directory: &Path) -> Result<(), Failure> {
@@ -202,6 +230,21 @@ struct CleanLine {
 struct CleanOutcome {
     passed: bool,
     steps: Vec<Step>,
+}
+
+/// The steps of the Swift package's checks, with those that read where its
+/// tests' coverage is, which follow the step that says it.
+pub(crate) fn swift_checks(metadata: &Metadata) -> Vec<Step> {
+    let mut steps = plan::steps(&swift::checks(metadata));
+    steps.splice(
+        2..2,
+        [
+            swift::test_program("/programs"),
+            swift::line_records(TEST_PROGRAM, "/programs"),
+        ],
+    );
+
+    steps
 }
 
 /// The ports' steps: of the two examples of eranos that [`METADATA`] lists,
@@ -396,7 +439,7 @@ fn gates_runs_every_check_every_example_and_every_generator() {
     expected.extend(swift::package(&metadata));
     expected.push(swift::build());
     expected.push(swift::build_examples());
-    expected.extend(plan::steps(&swift::checks(&metadata)));
+    expected.extend(swift_checks(&metadata));
     expected.extend(packages);
 
     assert_eq!(recorder.steps, expected);
@@ -523,6 +566,7 @@ fn every_command_line_runs_what_it_names() {
         &["format", "typescript"],
         &["examples", "--language", "rust"],
         &["examples", "quickstart", "--language", "rust"],
+        &["gates", "--language", "rust"],
         &["package", "rust"],
     ] {
         let mut refused = Recorder::new();

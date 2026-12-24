@@ -91,11 +91,8 @@ coverage` ([DEVELOPMENT.md § 5](DEVELOPMENT.md#5-coverage-and-mutation-testing)
 merges a run with every feature and one without the default features, since
 each compiles code the other leaves out, with the foreign tests' runs on an
 instrumented build of eranos-uniffi and eranos-capi. Every line, region, and
-function is covered but for three kinds of region in the C bridge: the check
-that a text parameter is UTF-8 and the copy of an absent object, which would
-need a test for each function and each type, and the end of the process after a
-job of the worker thread panicked. A gap elsewhere is a missing test or dead
-code. The report leaves out:
+function is covered, so a gap is a missing test or dead code. The report leaves
+out:
 
 - the code the glue's proc macros write, for which rustc maps no coverage; the
   core's tests call every form of it;
@@ -132,12 +129,35 @@ A line or a function of the C and C++ layers counts as run when any copy of it
 ran, since each test file holds its own copies of the inline functions, and a
 template has one for each instantiation.
 
-Branches are not held in Kotlin and Java, where every class writes its
-equality as a chain of `&&` and `assertValue` compares each class with an
-equal value and with one that differs. In Python the last arm of an exhaustive
-`match`, `case _: assert_never(value)`, is left out. The Kotlin Multiplatform
-package runs the Kotlin tests and measures nothing, and Swift's coverage is
-read with `swift test --enable-code-coverage`.
+In Python the last arm of an exhaustive `match`, `case _: assert_never(value)`,
+is left out. The Kotlin Multiplatform package runs the Kotlin tests and
+measures nothing.
+
+The gates also print these, each with what no test ran, and hold none of them:
+
+| Package | Printed | By |
+| --- | --- | --- |
+| Swift | lines and functions | llvm-cov of Xcode |
+| Kotlin | branches | Kover |
+| Java | branches | JaCoCo |
+| C | branches | llvm-cov |
+
+Swift's regions are not printed: 4 never run, two in each of `adding(_:)` and
+`subtracting(_:)` of `Money`, which return what the library answers to a sum
+that it always refuses.
+
+The tests take every branch printed but 24 in Kotlin. Each is the arm that the
+compiler adds to a `when` over a sealed type or an enum for a value of none of
+its cases, and throws; Kover does not know that arm in the form in which Kotlin
+2.5 writes it. `assertValue`, in Kotlin and Java, compares each class that
+writes its equality out with an equal value, with one that differs in each
+field, with `null`, and with an object of another type. Kover leaves out the
+last comparison of an equality method when it compares references or a `Long`,
+so the figure alone does not show that a test changes that field.
+
+The C++ layer's branches are not printed: clang counts those of the comparisons
+that the compiler writes and of a `switch` that names every case, which no test
+can take.
 
 ## 6. Mutation testing
 

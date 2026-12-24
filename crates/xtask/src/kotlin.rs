@@ -19,6 +19,10 @@ const PROJECT: &str = "bindings/kotlin";
 /// and the build scripts, without the generated sources and Gradle's output.
 const KOTLIN_FILES: [&str; 4] = ["**/*.kt", "**/*.kts", "!generated/**", "!**/build/**"];
 
+/// The report of the tests' coverage, from the workspace root, which holds the
+/// branches they take.
+const BRANCHES: &str = "bindings/kotlin/eranos/build/reports/kover/report.xml";
+
 /// The Kotlin ports: gathered by the examples' `ports` task, each a `MainKt`
 /// whose library JNA loads.
 pub(crate) const JVM: Jvm = Jvm {
@@ -169,10 +173,15 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
         Action::run(
             Phase::Test,
             gradle(
-                &[":eranos:test", ":eranos:koverVerify"],
+                &[
+                    ":eranos:test",
+                    ":eranos:koverVerify",
+                    ":eranos:koverXmlReport",
+                ],
                 "the Kotlin tests and their coverage",
             ),
         ),
+        jvm::branch_report("Kotlin", BRANCHES),
         Action::run(Phase::Lint, jvm::ktlint(PROJECT, &KOTLIN_FILES, "ktlint")),
         Action::run(
             Phase::Lint,

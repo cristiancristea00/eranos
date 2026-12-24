@@ -30,6 +30,7 @@ fn actions_run_in_order_and_a_read_s_continuation_runs_next() {
 
             Ok(vec![
                 Action::run(Phase::Test, step("second")),
+                Action::report(Phase::Test, "the report".to_owned()),
                 Action::write(Phase::Documentation, PathBuf::from("/written"), output),
             ])
         }),
@@ -43,6 +44,7 @@ fn actions_run_in_order_and_a_read_s_continuation_runs_next() {
     );
     assert_eq!(recorder.cleared, [Path::new("/cleared")]);
     assert_eq!(recorder.created, [Path::new("/created")]);
+    assert_eq!(recorder.reported, ["the report"]);
     assert_eq!(recorder.written, [Path::new("/written")]);
 }
 

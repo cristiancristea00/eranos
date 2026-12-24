@@ -36,7 +36,7 @@ public class CurrencyCode internal constructor(
 
         /** The currency of each numeric code, at the code's index, so that an amount finds its currency without a hash. */
         private val byNumericCode: Array<CurrencyCode?> by lazy {
-            arrayOfNulls<CurrencyCode>(all.maxOf { it.numericCode } + 1).also { table -> all.forEach { table[it.numericCode] = it } }
+            arrayOfNulls<CurrencyCode>(NUMERIC_CODES).also { table -> all.forEach { table[it.numericCode] = it } }
         }
 
         /**
@@ -52,6 +52,9 @@ public class CurrencyCode internal constructor(
         internal fun numbered(numericCode: Int): CurrencyCode = checkNotNull(byNumericCode[numericCode])
     }
 }
+
+/** How many numeric codes ISO 4217 can give: each has three digits. */
+private const val NUMERIC_CODES: Int = 1_000
 
 /** The currency the library describes as [this]. */
 private fun CurrencyDetails.converted(): CurrencyCode = CurrencyCode(code, name, numericCode, decimalPlaces.toInt())

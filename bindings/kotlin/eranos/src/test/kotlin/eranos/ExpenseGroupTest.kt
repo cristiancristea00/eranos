@@ -142,6 +142,15 @@ class ExpenseGroupTest {
                 assertNull(reader.transfer(stranger.repayment))
                 assertNull(reader.transferAmount(stranger.repayment))
             }
+            group.withWriteBlocking { writer ->
+                assertNull(writer.member(stranger.ana))
+                assertNull(writer.isArchived(stranger.ana))
+                assertNull(writer.category(stranger.food))
+                assertNull(writer.expense(stranger.dinner))
+                assertNull(writer.expenseShares(stranger.dinner))
+                assertNull(writer.transfer(stranger.repayment))
+                assertNull(writer.transferAmount(stranger.repayment))
+            }
             assertNull(ExpenseGroup("Trip", flat.euro).withRead { it.language() })
         }
 
@@ -202,6 +211,9 @@ class ExpenseGroupTest {
         assertEquals(Money(15_000, lei), group.summaryBlocking().totalSpent)
         assertNull(group.noteBlocking())
         assertNull(group.languageBlocking())
+
+        group.setLanguageBlocking(Language.parse("ro"))
+        assertEquals(Language.parse("ro"), group.languageBlocking())
     }
 
     /**
@@ -249,6 +261,9 @@ class ExpenseGroupTest {
             assertEquals(lei, group.currency())
             assertEquals("Shared flat", group.note())
             assertEquals("ro", group.language().toString())
+
+            group.setLanguage(null)
+            assertNull(group.language())
         }
 
     /**
@@ -444,6 +459,9 @@ class ExpenseGroupTest {
         assertEquals("Home", writer.name())
         assertNull(writer.note())
         assertNull(writer.language())
+
+        writer.setLanguage(Language.parse("ro"))
+        assertEquals(Language.parse("ro"), writer.language())
 
         val food = checkNotNull(writer.category(flat.food))
         assertEquals(food, writer.replace(food))

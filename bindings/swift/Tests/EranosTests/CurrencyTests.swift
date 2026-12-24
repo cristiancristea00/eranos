@@ -50,3 +50,14 @@ private func amountsAddAndSubtractAsTheLibraryDoesUpToTheEndsOfTheRange() throws
         }
     }
 }
+
+#if os(macOS)
+    /// A numeric code of no currency would give an amount some currency, and show it in the wrong one;
+    /// the layer ends the program instead. A test can start a second process on macOS alone.
+    @Test
+    private func aNumericCodeOfNoCurrencyEndsTheProgram() async {
+        await #expect(processExitsWith: .failure) {
+            _ = Eranos.CurrencyCode(0)
+        }
+    }
+#endif

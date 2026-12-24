@@ -5,6 +5,7 @@
 //! C glue holds none of them.
 
 use proc_macro2::Ident;
+use quote::ToTokens as _;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Fields, Item, ItemTrait, Path, Token, Type};
 
@@ -65,6 +66,26 @@ impl Mirrored {
                 .flat_map(|variant| &variant.fields)
                 .collect(),
             Shape::Record(fields) => fields.iter().collect(),
+        }
+    }
+
+    /// Whether every value of the item holds `field`, one of its fields: a
+    /// record does, and an enum does when each variant has a field of that
+    /// name and type, since fields of one name and two types have a getter
+    /// each.
+    pub(crate) fn always_holds(&self, field: &Field) -> bool {
+        match &self.shape {
+            Shape::Choice(variants) => {
+                let written = field.written.to_token_stream().to_string();
+
+                variants.iter().all(|variant| {
+                    variant.fields.iter().any(|held| {
+                        field.name == held.name
+                            && written == held.written.to_token_stream().to_string()
+                    })
+                })
+            }
+            Shape::Record(_) => true,
         }
     }
 }

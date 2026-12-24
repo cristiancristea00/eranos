@@ -69,6 +69,7 @@ int main(void) {
             .name = "aPhoneNumberAndAnIbanComeBackFromTheGroupWithTheTextTheLibraryDerives",
         },
         {.body = anIdentifierThatIsNotOneIsRefusedByEveryLookup, .name = "anIdentifierThatIsNotOneIsRefusedByEveryLookup"},
+        {.body = everyCallOfTheGroupRefusesTextThatIsNotUtf8, .name = "everyCallOfTheGroupRefusesTextThatIsNotUtf8"},
         {
             .body = aLookupOfAnIdentifierNothingHasReportsNoErrorAndNoObject,
             .name = "aLookupOfAnIdentifierNothingHasReportsNoErrorAndNoObject",
@@ -82,10 +83,13 @@ int main(void) {
         {.body = aSavedGroupLoadsAsItWasSaved, .name = "aSavedGroupLoadsAsItWasSaved"},
         {.body = everyErrorHoldsWhatItsFailureHolds, .name = "everyErrorHoldsWhatItsFailureHolds"},
         {.body = everyAsynchronousCallReportsWhatItsSynchronousFormReturns, .name = "everyAsynchronousCallReportsWhatItsSynchronousFormReturns"},
+        {.body = everyAsynchronousCallRefusesTextThatIsNotUtf8, .name = "everyAsynchronousCallRefusesTextThatIsNotUtf8"},
         {.body = aReaderReadsTheGroupUntilItIsReleased, .name = "aReaderReadsTheGroupUntilItIsReleased"},
         {.body = aWriterReadsAndChangesTheGroupUntilItIsReleased, .name = "aWriterReadsAndChangesTheGroupUntilItIsReleased"},
         {.body = everyCallOfAReleasedWriterFails, .name = "everyCallOfAReleasedWriterFails"},
+        {.body = everyCallOfAWriterRefusesTextThatIsNotUtf8, .name = "everyCallOfAWriterRefusesTextThatIsNotUtf8"},
         {.body = everyReadOfAReleasedReaderFails, .name = "everyReadOfAReleasedReaderFails"},
+        {.body = everyLookupOfAReaderRefusesTextThatIsNotUtf8, .name = "everyLookupOfAReaderRefusesTextThatIsNotUtf8"},
         {
             .body = aChangeWaitingBehindAReaderIsCancelledAndLeavesTheGroupAsItWas,
             .name = "aChangeWaitingBehindAReaderIsCancelledAndLeavesTheGroupAsItWas",

@@ -126,7 +126,7 @@ jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
-// The XML report is what a script reads for the lines a test missed.
+// The gates read the XML report for the branches that the tests take.
 tasks.jacocoTestReport {
     reports {
         xml.required = true

@@ -304,7 +304,12 @@ final class ValuesTest {
         assertEquals(2026, date.year());
         assertEquals(9, date.month());
         assertEquals(23, date.day());
-        assertValue(date, CalendarDate.parse("2026-09-23"), CalendarDate.of(2026, 9, 24));
+        assertValue(
+                date,
+                CalendarDate.parse("2026-09-23"),
+                CalendarDate.of(2027, 9, 23),
+                CalendarDate.of(2026, 10, 23),
+                CalendarDate.of(2026, 9, 24));
 
         final EranosException.Calendar invalid =
                 assertThrows(EranosException.Calendar.class, () -> CalendarDate.of(2026, 2, 30));
@@ -318,7 +323,7 @@ final class ValuesTest {
         assertEquals("18:30", time.toString());
         assertEquals(18, time.hour());
         assertEquals(30, time.minute());
-        assertValue(time, TimeOfDay.parse("18:30"), TimeOfDay.of(18, 31));
+        assertValue(time, TimeOfDay.parse("18:30"), TimeOfDay.of(19, 30), TimeOfDay.of(18, 31));
         assertEquals(
                 new CalendarFailure.InvalidTime(),
                 assertThrows(EranosException.Calendar.class, () -> TimeOfDay.of(24, 0)).failure());
@@ -340,14 +345,23 @@ final class ValuesTest {
         assertEquals("+40712345678", phone.e164());
         assertEquals("+40 712 345 678", phone.international());
         assertEquals("+40 712 345 678", phone.toString());
-        assertValue(phone, PhoneNumber.parse("+40712345678"), PhoneNumber.parse("+40712345679"));
+        assertValue(
+                phone,
+                PhoneNumber.parse("+40712345678"),
+                PhoneNumber.converted(
+                        new eranos.internal.PhoneNumber("+40712345679", phone.international())),
+                PhoneNumber.converted(
+                        new eranos.internal.PhoneNumber(phone.e164(), "+40 712 345 679")));
         assertThrows(EranosException.Contact.class, () -> PhoneNumber.parse("0712345678"));
 
         final Iban iban = Iban.parse("ro49 aaaa 1b31 0075 9384 0000");
         assertEquals("RO49AAAA1B31007593840000", iban.toString());
         assertEquals("RO", iban.countryCode());
         assertValue(
-                iban, Iban.parse("RO49AAAA1B31007593840000"), Iban.parse("GB82WEST12345698765432"));
+                iban,
+                Iban.parse("RO49AAAA1B31007593840000"),
+                Iban.known("GB82WEST12345698765432", iban.countryCode()),
+                Iban.known(iban.toString(), "GB"));
 
         final EranosException.PaymentAccount refused =
                 assertThrows(

@@ -56,7 +56,8 @@ class EntriesTest {
 
     /**
      * An expense that converted with a field changed or dropped, or that the group stored another way, would divide another
-     * expense than the app built.
+     * expense than the app built; one that equalled an expense with a field changed would hide the change from an app that
+     * compares them before it replaces one.
      */
     @Test
     fun everyKindOfExpenseConvertsAndStoresWhole() {
@@ -71,7 +72,20 @@ class EntriesTest {
 
             val stored = present(flat.group.expenseBlocking(id))
             assertEquals(expense, stored)
-            assertValue(stored, stored.copy(), stored.copy(name = "Lunch"))
+            assertValue(
+                stored,
+                stored.copy(),
+                with(stored) { Expense(ExpenseId("other"), name, cost, payers, split, date, tip, time, category, note) },
+                stored.copy(name = "Lunch"),
+                stored.copy(cost = Cost.Local(flat.euros(1))),
+                stored.copy(payers = Split.Equal(listOf(flat.bob))),
+                stored.copy(split = ExpenseSplit.Whole(Split.Equal(listOf(flat.bob)))),
+                stored.copy(date = CalendarDate.of(2026, 9, 24)),
+                stored.copy(tip = TipRule(TipValue.Fixed(flat.euros(1)))),
+                stored.copy(time = TimeOfDay.of(10, 0)),
+                stored.copy(category = CategoryId("other")),
+                stored.copy(note = "Paid in cash"),
+            )
         }
     }
 
@@ -293,16 +307,21 @@ class EntriesTest {
         assertEquals(round, round.generated.converted())
         assertEquals(round, present(flat.group.expenseBlocking(flat.group.addBlocking(round))))
 
-        assertValue(Discount(half), Discount(half, DiscountScope.Line), Discount(half, DiscountScope.Unit))
-        assertValue(Discount(half), Discount(DiscountValue.Percentage(Percentage.ofBasisPoints(5_000))), Discount(oneEuro))
+        assertValue(Discount(half), Discount(half, DiscountScope.Line), Discount(oneEuro), Discount(half, DiscountScope.Unit))
         assertValue(half, DiscountValue.Percentage(Percentage.ofBasisPoints(5_000)), DiscountValue.Percentage(Percentage.ofBasisPoints(5_001)))
         assertValue(oneEuro, DiscountValue.Fixed(flat.euros(100)), DiscountValue.Fixed(flat.euros(101)))
 
-        val discounted = lines.first()
+        val price = flat.euros(333)
+        val three = Quantity.ofWhole(3)
+        val offEach = Discount(half, DiscountScope.Unit)
         assertValue(
-            discounted,
-            ExpenseItem(discounted.name, discounted.unitPrice, discounted.split, discounted.quantity, Discount(half, DiscountScope.Unit)),
-            ExpenseItem(discounted.name, discounted.unitPrice, discounted.split, discounted.quantity),
+            lines.first(),
+            ExpenseItem("Lemonade", price, ana, three, offEach),
+            ExpenseItem("Beer", price, ana, three, offEach),
+            ExpenseItem("Lemonade", flat.euros(334), ana, three, offEach),
+            ExpenseItem("Lemonade", price, Split.Equal(listOf(flat.bob)), three, offEach),
+            ExpenseItem("Lemonade", price, ana, Quantity.ONE, offEach),
+            ExpenseItem("Lemonade", price, ana, three),
         )
         assertEquals(listOf(DiscountScope.Line, DiscountScope.Unit), DiscountScope.entries)
 
@@ -312,12 +331,12 @@ class EntriesTest {
     }
 
     /**
-     * A split, a cost, or a tip that compared, hashed, or printed with a field left out would merge two an app holds apart.
+     * A split, or a member's share of one, that compared, hashed, or printed with a field left out would merge two an app holds
+     * apart.
      */
     @Test
-    fun splitsCostsAndTipsAreValues() {
+    fun splitsAreValues() {
         val flat = Flat()
-        val expenses = expenses(flat)
         val equal = Split.Equal(listOf(flat.bob, flat.ana))
 
         assertEquals(listOf(flat.bob, flat.ana), equal.members)
@@ -343,19 +362,42 @@ class EntriesTest {
             assertEquals(split, split.generated.converted())
         }
 
-        assertValue(parts.shares[0], MemberParts(flat.bob, Parts.ofHundredths(1)), MemberParts(flat.bob, Parts.ofHundredths(2)))
+        assertValue(
+            parts.shares[0],
+            MemberParts(flat.bob, Parts.ofHundredths(1)),
+            MemberParts(flat.ana, Parts.ofHundredths(1)),
+            MemberParts(flat.bob, Parts.ofHundredths(2)),
+        )
         assertValue(
             percentages.shares[0],
             MemberPercentage(flat.ana, Percentage.ofBasisPoints(1)),
             MemberPercentage(flat.bob, Percentage.ofBasisPoints(1)),
+            MemberPercentage(flat.ana, Percentage.ofBasisPoints(2)),
         )
-        assertValue(amounts.shares[0], MemberAmount(flat.bob, flat.euros(1)), MemberAmount(flat.ana, flat.euros(1)))
+        assertValue(
+            amounts.shares[0],
+            MemberAmount(flat.bob, flat.euros(1)),
+            MemberAmount(flat.ana, flat.euros(1)),
+            MemberAmount(flat.bob, flat.euros(2)),
+        )
+    }
+
+    /**
+     * A cost, an expense's split, or a tip that compared, hashed, or printed with a field left out would merge two an app holds
+     * apart.
+     */
+    @Test
+    fun costsExpenseSplitsAndTipsAreValues() {
+        val flat = Flat()
+        val expenses = expenses(flat)
+        val equal = Split.Equal(listOf(flat.bob, flat.ana))
 
         assertValue(expenses.dinner.cost, Cost.Local(flat.euros(3_000)), Cost.Local(flat.euros(1)))
         assertEquals(Money(5_000, CurrencyCode.of("RON")), expenses.taxi.cost.amount)
         assertValue(
             expenses.taxi.cost,
             Cost.Converted(expenses.taxi.cost.amount, ExchangeRate.parse("0.2")),
+            Cost.Converted(flat.euros(5_000), ExchangeRate.parse("0.2")),
             Cost.Converted(expenses.taxi.cost.amount, ExchangeRate.parse("0.3")),
         )
         assertValue(expenses.dinner.split, ExpenseSplit.Whole(Split.Equal(listOf(flat.ana, flat.bob))), ExpenseSplit.Whole(equal))
@@ -363,12 +405,11 @@ class EntriesTest {
         val itemised = expenses.taxi.split as ExpenseSplit.Itemised
         assertValue(itemised, ExpenseSplit.Itemised(itemised.items), ExpenseSplit.Itemised(emptyList()))
 
-        val item = itemised.items[0]
-        assertValue(item, ExpenseItem(item.name, item.unitPrice, item.split, Quantity.ofWhole(2)), ExpenseItem(item.name, item.unitPrice, item.split))
         assertEquals(Quantity.ONE, ExpenseItem("Bread", flat.euros(1), equal).quantity)
         assertValue(
             expenses.taxi.tip,
             TipRule(TipValue.Fixed(Money(500, CurrencyCode.of("RON"))), TipDistribution.Equal),
+            TipRule(TipValue.Fixed(flat.euros(500)), TipDistribution.Equal),
             TipRule(TipValue.Fixed(Money(500, CurrencyCode.of("RON")))),
         )
         assertEquals(TipDistribution.Proportional, expenses.dinner.tip.distribution)
@@ -405,19 +446,7 @@ class EntriesTest {
 
         val stored = present(flat.group.memberBlocking(id))
         assertEquals(carol, stored)
-        assertValue(stored, stored.copy(), stored.copy(firstName = "Caroline"))
         assertEquals(emptyList<PaymentAccount>(), Member("Dan").accounts)
-        assertValue(mainAccount, PaymentAccount("Main account", mainAccount.details), PaymentAccount("Savings", mainAccount.details))
-        assertValue(
-            mainAccount.details,
-            PaymentAccountDetails.Iban(Iban.parse("RO49AAAA1B31007593840000")),
-            PaymentAccountDetails.Iban(Iban.parse("GB82WEST12345698765432")),
-        )
-        assertValue(
-            paymentApp.details,
-            PaymentAccountDetails.Username(Username.parse("carol.pays")),
-            PaymentAccountDetails.Username(Username.parse("dan.pays")),
-        )
 
         val lei = CurrencyCode.of("RON")
         val cash =
@@ -440,7 +469,6 @@ class EntriesTest {
         assertEquals("10:00", storedCash.time.toString())
         assertEquals("Cash", storedCash.note)
         assertEquals(flat.euros(200), flat.group.transferAmountBlocking(payment))
-        assertValue(storedCash, storedCash.copy(), storedCash.copy(note = null))
 
         val travel = Category("Travel")
         assertEquals(travel, travel.generated.converted())
@@ -450,7 +478,76 @@ class EntriesTest {
 
         val storedTravel = present(flat.group.categoryBlocking(trip))
         assertEquals(travel, storedTravel)
-        assertValue(storedTravel, storedTravel.copy(), storedTravel.copy(name = "Trips"))
+    }
+
+    /**
+     * A member who equalled one with a detail or a payment account changed would hide the change from an app that compares them
+     * before it replaces one, and the group would keep paying the old account.
+     */
+    @Test
+    fun aMemberDiffersFromOneWithAnyDetailChanged() {
+        val mainAccount = PaymentAccount("Main account", PaymentAccountDetails.Iban(Iban.parse("RO49AAAA1B31007593840000")))
+        val paymentApp = PaymentAccount("Payment app", PaymentAccountDetails.Username(Username.parse("carol.pays")))
+        val carol =
+            Member(
+                firstName = "Carol",
+                lastName = "Popa",
+                email = Email.parse("carol@example.com"),
+                phone = PhoneNumber.parse("+40712345678"),
+                accounts = listOf(mainAccount, paymentApp),
+            )
+
+        assertValue(
+            carol,
+            carol.copy(),
+            with(carol) { Member(MemberId("other"), firstName, lastName, email, phone, accounts) },
+            carol.copy(firstName = "Caroline"),
+            carol.copy(lastName = null),
+            carol.copy(email = Email.parse("dan@example.com")),
+            carol.copy(phone = PhoneNumber.parse("+40712345679")),
+            carol.copy(accounts = listOf(mainAccount)),
+        )
+        assertValue(
+            mainAccount,
+            PaymentAccount("Main account", mainAccount.details),
+            PaymentAccount("Savings", mainAccount.details),
+            PaymentAccount("Main account", paymentApp.details),
+        )
+        assertValue(
+            mainAccount.details,
+            PaymentAccountDetails.Iban(Iban.parse("RO49AAAA1B31007593840000")),
+            PaymentAccountDetails.Iban(Iban.parse("GB82WEST12345698765432")),
+        )
+        assertValue(
+            paymentApp.details,
+            PaymentAccountDetails.Username(Username.parse("carol.pays")),
+            PaymentAccountDetails.Username(Username.parse("dan.pays")),
+        )
+    }
+
+    /**
+     * A transfer or a category that equalled one with a field changed would hide the change from an app that compares them
+     * before it replaces one.
+     */
+    @Test
+    fun aTransferOrACategoryDiffersFromOneWithAnyFieldChanged() {
+        val flat = Flat()
+        val cost = Cost.Converted(Money(1_000, CurrencyCode.of("RON")), ExchangeRate.parse("0.2"))
+        val cash = Transfer(flat.bob, flat.ana, cost, flat.day, TimeOfDay.of(10, 0), "Cash")
+        val travel = Category("Travel")
+
+        assertValue(
+            cash,
+            cash.copy(),
+            with(cash) { Transfer(TransferId("other"), sender, receiver, cost, date, time, note) },
+            cash.copy(sender = flat.ana),
+            cash.copy(receiver = flat.bob),
+            cash.copy(cost = Cost.Local(flat.euros(1_000))),
+            cash.copy(date = CalendarDate.of(2026, 9, 24)),
+            cash.copy(time = TimeOfDay.of(10, 1)),
+            cash.copy(note = null),
+        )
+        assertValue(travel, travel.copy(), Category(CategoryId("other"), "Travel"), travel.copy(name = "Trips"))
     }
 
     /**

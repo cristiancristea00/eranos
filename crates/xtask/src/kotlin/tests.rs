@@ -78,7 +78,8 @@ fn the_package_is_tested_linted_and_documented_in_order() {
     assert_eq!(
         lines,
         [
-            format!("{gradle} :eranos:test :eranos:koverVerify"),
+            format!("{gradle} :eranos:test :eranos:koverVerify :eranos:koverXmlReport"),
+            "cat bindings/kotlin/eranos/build/reports/kover/report.xml".to_owned(),
             "cd bindings/kotlin && ktlint --relative **/*.kt **/*.kts !generated/** !**/build/**"
                 .to_owned(),
             format!("{gradle} :eranos:detekt :examples:detekt"),

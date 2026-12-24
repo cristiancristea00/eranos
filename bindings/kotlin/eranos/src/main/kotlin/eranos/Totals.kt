@@ -37,7 +37,7 @@ public class Summary internal constructor(
     }
 
     /** The spending in the category with the identifier [id]: zero for a category without expenses. */
-    public fun categoryTotal(id: CategoryId): Money = categoryTotals.find { it.category == id }?.total ?: Money.zero(totalSpent.currency)
+    public fun categoryTotal(id: CategoryId): Money = categoryTotals.total(id, totalSpent.currency)
 
     /**
      * The share of the member with the identifier [member] of the spending in the category with the identifier [category]:
@@ -46,16 +46,28 @@ public class Summary internal constructor(
     public fun memberCategoryTotal(
         member: MemberId,
         category: CategoryId,
-    ): Money {
-        val totals = memberCategoryTotals.find { it.member == member }?.totals.orEmpty()
-
-        return totals.find { it.category == category }?.total ?: Money.zero(totalSpent.currency)
-    }
+    ): Money =
+        memberCategoryTotals
+            .find { it.member == member }
+            ?.totals
+            .orEmpty()
+            .total(category, totalSpent.currency)
 
     /** A description of every field, for logs. */
     override fun toString(): String =
         "Summary(totalSpent=$totalSpent, members=$members, categoryTotals=$categoryTotals, " +
             "memberCategoryTotals=$memberCategoryTotals)"
+}
+
+/** The total of the category with the identifier [id] among [this]: zero in [currency] when it has none. */
+private fun List<CategoryTotal>.total(
+    id: CategoryId,
+    currency: CurrencyCode,
+): Money {
+    val found = find { it.category == id }
+
+    // Not `found?.total ?:`, which asks of a total that is never null whether it is.
+    return if (null == found) Money.zero(currency) else found.total
 }
 
 /** The totals the generated code holds as [this]. */

@@ -145,6 +145,36 @@ fn the_command_line_puts_the_variables_first() {
     );
 }
 
+/// The variable that makes this test program the child that reports.
+const REPORTS: &str = "ERANOS_XTASK_TEST_REPORTS";
+
+/// A coverage that nothing holds to a level is only ever seen as this text,
+/// under a heading of its own, on standard output as the gates' steps are.
+#[test]
+fn a_report_is_printed_under_a_heading() {
+    if std::env::var_os(REPORTS).is_some() {
+        System.report("the C tests take 1 of 2 branches\n  a branch");
+
+        return;
+    }
+
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "--nocapture",
+            "process::tests::a_report_is_printed_under_a_heading",
+        ])
+        .env(REPORTS, "1")
+        .output()
+        .unwrap();
+    let printed = String::from_utf8(child.stdout).unwrap();
+
+    assert!(
+        printed.contains("\n==> the C tests take 1 of 2 branches\n  a branch\n"),
+        "{printed}"
+    );
+}
+
 /// Clearing removes a directory and what it holds, and a missing directory
 /// is already clear; without either, a gate would generate over stale files
 /// or fail on its first run.

@@ -333,9 +333,11 @@ fn a_language_s_gates_are_every_phase_of_its_package_then_its_ports() {
 
 /// A package whose gates went on after an example failed would compare its
 /// ports with a report nobody wrote, and one that started without its
-/// variable would stop half way: each stops the command where it happens.
+/// variable would stop half way: each stops the command where it happens, and
+/// so does a gate of the package or a port that fails, which would otherwise
+/// pass in CI.
 #[test]
-fn a_language_s_gates_stop_at_a_failing_example_or_a_missing_variable() {
+fn a_language_s_gates_stop_at_what_fails_or_at_a_missing_variable() {
     let example = ported_examples(&metadata()).remove(0).step;
     let mut failing = Recorder::new();
 
@@ -346,6 +348,19 @@ fn a_language_s_gates_stop_at_a_failing_example_or_a_missing_variable() {
         Err(Failure::Usage)
     );
     assert_eq!(failing.steps, [gates::metadata(), example]);
+
+    let sequential = metadata().inner(ports::DIRECTORY);
+
+    for step in [python::environment(), ports::library(&sequential)] {
+        let mut stopped = Recorder::new();
+        stopped.failing = Some(step.clone());
+
+        assert_matches!(
+            package_gates(&mut stopped, &[Language::Python]),
+            Err(Failure::Usage)
+        );
+        assert_eq!(stopped.steps.last(), Some(&step));
+    }
 
     let mut unset = Recorder::new();
     unset.variables.clear();

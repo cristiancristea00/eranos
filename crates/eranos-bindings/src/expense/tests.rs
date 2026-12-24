@@ -602,6 +602,14 @@ fn an_item_keeps_its_discount_and_refuses_one_its_line_cannot_take() {
             ),
             is_expected: discount_above_hundred_percent,
         },
+        // One that converts to no discount of the library's.
+        Refusal {
+            record: discounted_fare(
+                DiscountValue::Percentage { basis_points: -1 },
+                DiscountScope::Line,
+            ),
+            is_expected: invalid_percentage,
+        },
     ];
 
     for refusal in refusals {

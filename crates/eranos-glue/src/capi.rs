@@ -25,7 +25,7 @@ use std::fmt;
 use proc_macro2::{Ident, TokenStream, TokenTree};
 use quote::{format_ident, quote};
 
-use crate::capi::crossing::Plan;
+use crate::capi::crossing::{Lent, Plan};
 use crate::capi::items::Core;
 
 /// The C glue's hand-written types that the bridge names: the plain structs
@@ -281,34 +281,41 @@ struct Lending {
     /// The attribute by which Diplomat converts a reference to the core's
     /// value into one to the object, which has the value's layout.
     attribute: TokenStream,
-    /// The function that copies an object a getter lends, which may be none,
-    /// so that the C layer checks no pointer itself.
+    /// The function that copies an object a getter lends. Where that may be
+    /// none, so is its copy, so that the C layer checks no pointer itself.
     copy: TokenStream,
 }
 
-/// What the bridge writes for an opaque type that a getter lends, if
-/// `lent`, and nothing for any other; `copied` when the core's value is
-/// `Copy`.
-fn lending(lent: bool, copied: bool) -> Lending {
-    if !lent {
-        return Lending::default();
-    }
-
-    let copy = if copied {
-        quote!(object?.0)
+/// What the bridge writes for an opaque type that the getters lend as `lent`
+/// says, and nothing for one that none lends; `copied` when the core's value
+/// is `Copy`.
+fn lending(lent: Option<Lent>, copied: bool) -> Lending {
+    let clone = if copied {
+        TokenStream::new()
     } else {
-        quote!(object?.0.clone())
+        quote!(.clone())
+    };
+    let copy = match lent {
+        None => return Lending::default(),
+        Some(Lent::Present) => quote! {
+            #[doc = "A copy of `object`, which lives apart from what lends it."]
+            #[must_use]
+            pub fn copy(object: &Self) -> Box<Self> {
+                Box::new(Self(object.0 #clone))
+            }
+        },
+        Some(Lent::MaybeAbsent) => quote! {
+            #[doc = "A copy of `object`, which lives apart from what lends it, and none of none."]
+            #[must_use]
+            pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+                Some(Box::new(Self(object?.0 #clone)))
+            }
+        },
     };
 
     Lending {
         attribute: quote!(#[diplomat::transparent_convert]),
-        copy: quote! {
-            #[doc = "A copy of `object`, which lives apart from what lends it, and none of none."]
-            #[must_use]
-            pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
-                Some(Box::new(Self(#copy)))
-            }
-        },
+        copy,
     }
 }
 

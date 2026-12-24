@@ -65,13 +65,10 @@ public struct CurrencyCode: Hashable, Sendable, Comparable, Codable, CustomStrin
     }
 
     /// The currency that crosses as `numericCode`, the numeric code of one of the library's
-    /// currencies.
+    /// currencies; any other number ends the program.
     internal init(_ numericCode: Int32) {
-        guard let currency = Self.byNumericCode[Int(numericCode)] else {
-            preconditionFailure("no currency has the numeric code \(numericCode)")
-        }
-
-        self = currency
+        // The library sends the codes of its own list, from which the table is filled.
+        self = Self.byNumericCode[Int(numericCode)]!
     }
 
     /// The currency `decoder` holds as its code.

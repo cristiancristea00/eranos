@@ -48,6 +48,7 @@ void anExpenseWithoutACategoryOrATipReadsBackInTheBuiltInOneWithTheNoTipRule(Che
 void anEntryKeepsTheAppsIdentifierAndNoOtherEntryTakesIt(Check *check);
 void aPhoneNumberAndAnIbanComeBackFromTheGroupWithTheTextTheLibraryDerives(Check *check);
 void anIdentifierThatIsNotOneIsRefusedByEveryLookup(Check *check);
+void everyCallOfTheGroupRefusesTextThatIsNotUtf8(Check *check);
 void aLookupOfAnIdentifierNothingHasReportsNoErrorAndNoObject(Check *check);
 void theParticipantsOfASplitAndOfAnExpenseAreTheirMembers(Check *check);
 void anEntryTheGroupDoesNotHoldIsNeitherReplacedNorRemoved(Check *check);
@@ -61,10 +62,13 @@ void everyErrorHoldsWhatItsFailureHolds(Check *check);
 // --- asynchronous.c --------------------------------------------------------------------------------------------------
 
 void everyAsynchronousCallReportsWhatItsSynchronousFormReturns(Check *check);
+void everyAsynchronousCallRefusesTextThatIsNotUtf8(Check *check);
 void aReaderReadsTheGroupUntilItIsReleased(Check *check);
 void everyReadOfAReleasedReaderFails(Check *check);
+void everyLookupOfAReaderRefusesTextThatIsNotUtf8(Check *check);
 void aWriterReadsAndChangesTheGroupUntilItIsReleased(Check *check);
 void everyCallOfAReleasedWriterFails(Check *check);
+void everyCallOfAWriterRefusesTextThatIsNotUtf8(Check *check);
 void aChangeWaitingBehindAReaderIsCancelledAndLeavesTheGroupAsItWas(Check *check);
 
 #endif // TESTS_H

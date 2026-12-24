@@ -903,7 +903,9 @@ fn variant_getter(item: &Mirrored, variants: &[Variant], getter: &Getter<'_>) ->
         .map(|variant| pattern(&item.name, variant, None))
         .collect::<Vec<_>>();
 
-    let optional = !others.is_empty();
+    // The plan asks this too, to choose the form of `copy`, so no getter that
+    // may lend none feeds a `copy` that takes a reference.
+    let optional = !item.always_holds(getter.field);
     let absent = optional.then(|| quote!(#(#others)|* => None,));
     let mut text = described(getter);
 

@@ -49,14 +49,58 @@ class TotalsTest {
         assertEquals(flat.euros(1_500), summary.memberCategoryTotal(flat.ana, flat.food))
         assertEquals(flat.euros(0), summary.memberCategoryTotal(flat.ana, CategoryId.UNCATEGORISED))
         assertEquals(flat.euros(0), summary.memberCategoryTotal(stranger, flat.food))
+    }
 
+    /**
+     * A summary that equalled one with another member or total would leave an app that redraws only what changed showing the
+     * totals from before an expense.
+     */
+    @Test
+    fun aSummaryDiffersFromOneWithAnyTotalChanged() {
+        val flat = Flat()
+        val summary = flat.group.summaryBlocking()
         val again = flat.group.summaryBlocking()
-        val other = Flat().group.summaryBlocking()
+        val cent = flat.euros(1)
 
-        assertValue(summary, again, other)
-        assertValue(ana, again.members[0], bob)
-        assertValue(summary.categoryTotals[0], again.categoryTotals[0], other.categoryTotals[0])
-        assertValue(anaTotals, again.memberCategoryTotals[0], bobTotals)
+        with(summary) {
+            assertValue(
+                summary,
+                again,
+                Summary(cent, members, categoryTotals, memberCategoryTotals),
+                Summary(totalSpent, emptyList(), categoryTotals, memberCategoryTotals),
+                Summary(totalSpent, members, emptyList(), memberCategoryTotals),
+                Summary(totalSpent, members, categoryTotals, emptyList()),
+            )
+        }
+
+        with(summary.members[0]) {
+            assertValue(
+                summary.members[0],
+                again.members[0],
+                MemberSummary(flat.bob, paid, share, sent, received, net, balance),
+                MemberSummary(member, cent, share, sent, received, net, balance),
+                MemberSummary(member, paid, cent, sent, received, net, balance),
+                MemberSummary(member, paid, share, cent, received, net, balance),
+                MemberSummary(member, paid, share, sent, cent, net, balance),
+                MemberSummary(member, paid, share, sent, received, cent, balance),
+                MemberSummary(member, paid, share, sent, received, net, Balance.Settled),
+            )
+        }
+
+        assertValue(
+            summary.categoryTotals[0],
+            again.categoryTotals[0],
+            CategoryTotal(CategoryId.UNCATEGORISED, flat.euros(3_000)),
+            CategoryTotal(flat.food, cent),
+        )
+
+        val anaTotals = summary.memberCategoryTotals[0]
+        assertValue(
+            anaTotals,
+            again.memberCategoryTotals[0],
+            MemberCategoryTotals(flat.bob, anaTotals.totals),
+            MemberCategoryTotals(flat.ana, emptyList()),
+        )
     }
 
     /** A balance that printed on its own, or converted to another kind, would tell a member they owe what they are owed. */
@@ -91,12 +135,9 @@ class TotalsTest {
 
         val (ana, bob) = shares.members
         assertEquals(flat.ana, ana.member)
+        assertEquals(flat.bob, bob.member)
         assertEquals(flat.euros(3_000), ana.paid)
         assertEquals(flat.euros(1_500), ana.share)
-
-        val again = present(flat.group.expenseSharesBlocking(flat.dinner))
-        assertValue(shares, again, ExpenseShares(shares.members, shares.total, flat.euros(1)))
-        assertValue(ana, again.members[0], bob)
 
         assertEquals(
             listOf(
@@ -118,8 +159,7 @@ class TotalsTest {
             assertEquals(flat.bob, payment.sender)
             assertEquals(flat.ana, payment.receiver)
             assertEquals(flat.euros(500), payment.amount)
-            assertValue(settlement, flat.group.settlementBlocking(strategy), SettlementPlan(emptyList(), settlement.strategy))
-            assertValue(payment, Payment(flat.bob, flat.ana, flat.euros(500)), Payment(flat.ana, flat.bob, flat.euros(500)))
+            assertEquals(settlement, flat.group.settlementBlocking(strategy))
         }
 
         val (payment) = flat.group.settlementBlocking(SettlementStrategy.Greedy).payments
@@ -129,5 +169,48 @@ class TotalsTest {
         assertEquals(repayment, Transfer(repayment.id, payment, flat.day, note = "Settled"))
         assertEquals(repayment.copy(note = null), Transfer(repayment.id, payment, flat.day))
         assertNull(Transfer(payment, flat.day).note)
+    }
+
+    /**
+     * An expense's shares, a settlement, or a payment that equalled one with another member or amount would leave an app that
+     * redraws only what changed telling members to pay what they no longer owe.
+     */
+    @Test
+    fun sharesAndSettlementsDifferFromOnesWithAnyFieldChanged() {
+        val flat = Flat()
+        val cent = flat.euros(1)
+        val shares = present(flat.group.expenseSharesBlocking(flat.dinner))
+        val again = present(flat.group.expenseSharesBlocking(flat.dinner))
+        val (ana) = shares.members
+
+        assertValue(
+            shares,
+            again,
+            ExpenseShares(emptyList(), shares.total, shares.tip),
+            ExpenseShares(shares.members, cent, shares.tip),
+            ExpenseShares(shares.members, shares.total, cent),
+        )
+        assertValue(
+            ana,
+            again.members[0],
+            MemberShare(flat.bob, ana.paid, ana.share),
+            MemberShare(flat.ana, cent, ana.share),
+            MemberShare(flat.ana, ana.paid, cent),
+        )
+
+        val settlement = flat.group.settlementBlocking(SettlementStrategy.Greedy)
+        assertValue(
+            settlement,
+            flat.group.settlementBlocking(SettlementStrategy.Greedy),
+            SettlementPlan(emptyList(), SettlementStrategy.Greedy),
+            SettlementPlan(settlement.payments, SettlementStrategy.Direct),
+        )
+        assertValue(
+            settlement.payments[0],
+            Payment(flat.bob, flat.ana, flat.euros(500)),
+            Payment(flat.ana, flat.ana, flat.euros(500)),
+            Payment(flat.bob, flat.bob, flat.euros(500)),
+            Payment(flat.bob, flat.ana, cent),
+        )
     }
 }

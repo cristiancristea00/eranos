@@ -1,6 +1,6 @@
-# The coverage of the Rust tests on every push, as an annotated page, and every
-# week and on a dispatch, that of the binding glue too, which the packages'
-# tests run. Coverage is reported, never enforced.
+# The coverage of the Rust code on every push: what its own tests run and, of
+# the binding glue, what the packages' tests run. It is reported, as a page, a
+# table, and llvm-cov's own report, which shows regions; it is never enforced.
 name: Coverage
 
 on:
@@ -29,98 +29,16 @@ defaults:
     shell: bash
 
 jobs:
-  rust:
+  coverage:
     name: Coverage
     # A pull request whose branch lives in this repository was measured by the
     # push of its head commit; pull requests from forks run.
     if: >-
-      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@v2.91.3
-        with:
-          tool: cargo-llvm-cov@0.9.4
-      # Unit and integration tests; the stable toolchain does not measure
-      # doctests. Each feature set compiles an identifier generator the
-      # other leaves out, so the report merges both runs. They leave out what
-      # `cargo xtask coverage` does: the C and C++ tests measure eranos-capi,
-      # eranos-kmp and eranos-web compile the sources of eranos-uniffi again,
-      # no app loads the generators, and the glue's proc macros run inside the
-      # compiler, only when a crate that invokes them compiles; eranos-glue's
-      # tests measure what they call.
-      - run: >-
-          cargo llvm-cov --no-report --workspace --all-features --locked
-          --exclude eranos-capi --exclude eranos-glue-macros
-          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
-          --exclude eranos-web
-      - run: >-
-          cargo llvm-cov --no-report --workspace --no-default-features --locked
-          --exclude eranos-capi --exclude eranos-glue-macros
-          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
-          --exclude eranos-web
-      # The runs build the proc macros instrumented all the same, as a
-      # dependency of the crates they test, and a report that kept their files
-      # would read them as run or unrun as the cache decides.
-      - name: Export the reports
-        run: |
-          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --cobertura --output-path target/coverage.xml
-          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --json --summary-only --output-path target/coverage.json
-      - name: Render one HTML page
-        # gcovr reads only Cobertura, and takes only line counts from it; the
-        # sources come from the checkout. One file with its styles and scripts
-        # inlined is what an unzipped artefact can hold.
-        run: >-
-          pipx run --spec gcovr==8.9 gcovr
-          --cobertura-add-tracefile target/coverage.xml
-          --html-details target/eranos-coverage.html
-          --html-single-page --html-self-contained
-          --html-theme github.green
-          --html-title "eranos coverage"
-      - name: Upload the page
-        id: upload
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          # Not zipped, so the page opens in the browser, and the file name is
-          # the artefact's name.
-          path: target/eranos-coverage.html
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
-      - name: Summarise
-        env:
-          # Through the environment, not a template inside the script.
-          ARTEFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: |
-          {
-            echo '## Coverage'
-            echo
-            echo "Annotated source with line counts: [eranos-coverage.html]($ARTEFACT_URL)"
-            echo
-            echo '| File | Regions | Functions | Lines |'
-            echo '| :--- | ---: | ---: | ---: |'
-            jq -r --arg root "$GITHUB_WORKSPACE/" '
-              def cell: if .count == 0 then "-" else "\(.covered)/\(.count) (\(.percent * 100 | floor / 100)%)" end;
-              .data[0]
-              | (.files[] | "| `\(.filename | ltrimstr($root))` | \(.summary.regions | cell) | \(.summary.functions | cell) | \(.summary.lines | cell) |"),
-                "| **Total** | \(.totals.regions | cell) | \(.totals.functions | cell) | \(.totals.lines | cell) |"
-            ' target/coverage.json
-          } >>"$GITHUB_STEP_SUMMARY"
-
-  bindings:
-    name: Coverage with the binding glue
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository
     # On macOS, because only the Swift tests reach the whole of the glue.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -151,21 +69,61 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.4
       - run: cargo xtask coverage
-      - name: Export the report
-        run: cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --html --output-dir target/coverage-bindings
-      - name: Upload the report
+      # The runs build the proc macros instrumented all the same, as a
+      # dependency of the crates they test, and a report that kept their files
+      # would read them as run or unrun as the cache decides.
+      - name: Export the reports
+        run: |
+          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --cobertura --output-path target/coverage.xml
+          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --json --summary-only --output-path target/coverage.json
+          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --html --output-dir target/coverage
+      - name: Render one HTML page
+        # gcovr reads only Cobertura, and takes only line counts from it; the
+        # sources come from the checkout. One file with its styles and scripts
+        # inlined is what an unzipped artefact can hold.
+        run: >-
+          pipx run --spec gcovr==8.9 gcovr
+          --cobertura-add-tracefile target/coverage.xml
+          --html-details target/eranos-coverage.html
+          --html-single-page --html-self-contained
+          --html-theme github.green
+          --html-title "eranos coverage"
+      - name: Upload the page
+        id: page
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: eranos-coverage-bindings
-          path: target/coverage-bindings/html
+          # Not zipped, so the page opens in the browser, and the file name is
+          # the artefact's name.
+          path: target/eranos-coverage.html
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload llvm-cov's report
+        id: regions
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: eranos-coverage-regions
+          path: target/coverage/html
           retention-days: 7
           if-no-files-found: error
       - name: Summarise
+        env:
+          # Through the environment, not a template inside the script.
+          PAGE_URL: ${{ steps.page.outputs.artifact-url }}
+          REGIONS_URL: ${{ steps.regions.outputs.artifact-url }}
         run: |
           {
-            echo '## Coverage with the binding glue'
+            echo '## Coverage'
             echo
-            echo '```text'
-            cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --summary-only
-            echo '```'
+            echo "Annotated source with line counts: [eranos-coverage.html]($PAGE_URL)."
+            echo "The same with regions, zipped: [eranos-coverage-regions]($REGIONS_URL)."
+            echo
+            echo '| File | Regions | Functions | Lines |'
+            echo '| :--- | ---: | ---: | ---: |'
+            jq -r --arg root "$GITHUB_WORKSPACE/" '
+              def cell: if .count == 0 then "-" else "\(.covered)/\(.count) (\(.percent * 100 | floor / 100)%)" end;
+              .data[0]
+              | (.files[] | "| `\(.filename | ltrimstr($root))` | \(.summary.regions | cell) | \(.summary.functions | cell) | \(.summary.lines | cell) |"),
+                "| **Total** | \(.totals.regions | cell) | \(.totals.functions | cell) | \(.totals.lines | cell) |"
+            ' target/coverage.json
           } >>"$GITHUB_STEP_SUMMARY"

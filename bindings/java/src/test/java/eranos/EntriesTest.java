@@ -86,7 +86,8 @@ final class EntriesTest {
 
     /**
      * An expense that converted with a field changed or dropped, or that the group stored another
-     * way, would divide another expense than the app built.
+     * way, would divide another expense than the app built; one that equalled an expense with a
+     * field changed would hide the change from an app that compares them before it replaces one.
      */
     @Test
     void everyKindOfExpenseConvertsAndStoresWhole() throws EranosException {
@@ -110,7 +111,20 @@ final class EntriesTest {
             assertEquals(expense.category(), stored.category());
             assertEquals(expense.note(), stored.note());
             assertValue(
-                    stored, stored.toBuilder().build(), stored.toBuilder().name("Lunch").build());
+                    stored,
+                    stored.toBuilder().build(),
+                    stored.toBuilder().id(new ExpenseId("other")).build(),
+                    stored.toBuilder().name("Lunch").build(),
+                    stored.toBuilder().cost(new Cost.Local(flat.euros(1))).build(),
+                    stored.toBuilder().payers(new Split.Equal(List.of(flat.bob))).build(),
+                    stored.toBuilder()
+                            .split(new ExpenseSplit.Whole(new Split.Equal(List.of(flat.bob))))
+                            .build(),
+                    stored.toBuilder().date(CalendarDate.of(2026, 9, 24)).build(),
+                    stored.toBuilder().tip(new TipRule(new TipValue.Fixed(flat.euros(1)))).build(),
+                    stored.toBuilder().time(TimeOfDay.of(10, 0)).build(),
+                    stored.toBuilder().category(new CategoryId("other")).build(),
+                    stored.toBuilder().note("Paid in cash").build());
         }
 
         final Expense plain = flat.expense("Lunch", flat.ana, List.of(flat.bob));
@@ -478,7 +492,14 @@ final class EntriesTest {
 
         final ExpenseItem undiscounted = lemonades.toBuilder().discount(null).build();
         assertEquals(Optional.empty(), undiscounted.discount());
-        assertValue(lemonades, lemonades.toBuilder().build(), undiscounted);
+        assertValue(
+                lemonades,
+                lemonades.toBuilder().build(),
+                lemonades.toBuilder().name("Beer").build(),
+                lemonades.toBuilder().unitPrice(flat.euros(301)).build(),
+                lemonades.toBuilder().split(new Split.Equal(List.of(flat.ana))).build(),
+                lemonades.toBuilder().quantity(Quantity.ONE).build(),
+                undiscounted);
         assertEquals(lemonades, ExpenseItem.converted(lemonades.generated()));
 
         final ExpenseItem wine =
@@ -603,10 +624,6 @@ final class EntriesTest {
         assertEquals(carol.email(), stored.email());
         assertEquals(carol.phone(), stored.phone());
         assertEquals(carol.accounts(), stored.accounts());
-        assertValue(
-                stored,
-                stored.toBuilder().build(),
-                stored.toBuilder().firstName("Caroline").build());
 
         final Member plain = stored.toBuilder().lastName(null).email(null).phone(null).build();
         assertEquals(Optional.empty(), plain.lastName());
@@ -640,10 +657,6 @@ final class EntriesTest {
         assertEquals(Optional.of(TimeOfDay.of(10, 0)), storedCash.time());
         assertEquals(Optional.of("Cash"), storedCash.note());
         assertEquals(Optional.of(flat.euros(200)), flat.group.transferAmount(payment));
-        assertValue(
-                storedCash,
-                storedCash.toBuilder().build(),
-                storedCash.toBuilder().note(null).build());
 
         final Transfer back =
                 storedCash.toBuilder()
@@ -664,7 +677,7 @@ final class EntriesTest {
 
         final Category storedTravel = flat.group.category(trip).orElseThrow();
         assertEquals(trip, storedTravel.id());
-        assertValue(storedTravel, storedTravel.renamed("Travel"), storedTravel.renamed("Trips"));
+        assertEquals(travel, storedTravel);
 
         final EranosException.ExpenseGroup again =
                 assertThrows(
@@ -676,6 +689,75 @@ final class EntriesTest {
                     account.details(),
                     Conversions.converted(Conversions.generated(account.details())));
         }
+    }
+
+    /**
+     * A member who equalled one with a detail or a payment account changed would hide the change
+     * from an app that compares them before it replaces one, and the group would keep paying the
+     * old account.
+     */
+    @Test
+    void aMemberDiffersFromOneWithAnyDetailChanged() throws EranosException {
+        final Member carol =
+                Member.builder("Carol")
+                        .lastName("Popa")
+                        .email(Email.parse("carol@example.com"))
+                        .phone(PhoneNumber.parse("+40712345678"))
+                        .accounts(
+                                List.of(
+                                        new PaymentAccount(
+                                                "Payment app",
+                                                new PaymentAccountDetails.Username(
+                                                        Username.parse("carol.pays")))))
+                        .build();
+
+        assertValue(
+                carol,
+                carol.toBuilder().build(),
+                carol.toBuilder().id(new MemberId("other")).build(),
+                carol.toBuilder().firstName("Caroline").build(),
+                carol.toBuilder().lastName(null).build(),
+                carol.toBuilder().email(Email.parse("dan@example.com")).build(),
+                carol.toBuilder().phone(PhoneNumber.parse("+40712345679")).build(),
+                carol.toBuilder().accounts(List.of()).build());
+    }
+
+    /**
+     * A transfer or a category that equalled one with a field changed would hide the change from an
+     * app that compares them before it replaces one.
+     */
+    @Test
+    void aTransferOrACategoryDiffersFromOneWithAnyFieldChanged() throws EranosException {
+        final Flat flat = new Flat();
+        final Transfer cash =
+                Transfer.builder(
+                                flat.bob,
+                                flat.ana,
+                                new Cost.Converted(
+                                        new Money(1_000, CurrencyCode.of("RON")),
+                                        ExchangeRate.parse("0.2")),
+                                flat.day)
+                        .time(TimeOfDay.of(10, 0))
+                        .note("Cash")
+                        .build();
+
+        assertValue(
+                cash,
+                cash.toBuilder().build(),
+                cash.toBuilder().id(new TransferId("other")).build(),
+                cash.toBuilder().sender(flat.ana).build(),
+                cash.toBuilder().receiver(flat.bob).build(),
+                cash.toBuilder().cost(new Cost.Local(flat.euros(1_000))).build(),
+                cash.toBuilder().date(CalendarDate.of(2026, 9, 24)).build(),
+                cash.toBuilder().time(TimeOfDay.of(10, 1)).build(),
+                cash.toBuilder().note(null).build());
+
+        final Category travel = new Category("Travel");
+        assertValue(
+                travel,
+                travel.renamed("Travel"),
+                new Category(new CategoryId("other"), "Travel"),
+                travel.renamed("Trips"));
     }
 
     /**

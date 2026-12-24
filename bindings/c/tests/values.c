@@ -115,6 +115,7 @@ void anAmountParsesFormatsAndAdds(Check *const check) {
               holdsFailure(precise, ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_TOO_MANY_DECIMALS) && eranosErrorAllowed(precise, &allowed) &&
                   2 == allowed && isCurrency(eranosErrorCurrency(precise), "EUR"),
               "the euro has two decimal places, which the error holds with the currency");
+    checkThat(check, isKind(eranosMoneyParse("\xff", euro, &none), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == none, "an amount is text");
 
     eranosErrorDestroy(precise);
     eranosMoneyDestroy(largest);
@@ -193,6 +194,7 @@ void ratesPercentagesAndPartsParseFormatAndCheckAsTheLibraryDoes(Check *const ch
     EranosText *const text = eranosTextCreate();
     checkSucceeded(check, eranosExchangeRateParse("4.970", text), "a rate parses");
     checkThat(check, isText(text, "4.97"), "and is written without trailing zeros");
+    checkThat(check, isKind(eranosExchangeRateParse("\xff", text), ERANOS_ERROR_KIND_INVALID_TEXT) && isText(text, ""), "a rate is text");
     checkThat(check, isFailure(eranosExchangeRateParse("0", text), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_INVALID_EXCHANGE_RATE),
               "a rate is positive");
 
@@ -200,7 +202,13 @@ void ratesPercentagesAndPartsParseFormatAndCheckAsTheLibraryDoes(Check *const ch
     EranosMoney *converted = nullptr;
     checkSucceeded(check, eranosExchangeRateConvert("0.25", lei, "EUR", &converted), "an amount converts");
     checkThat(check, isAmount(converted, 1, "EUR"), "0.02 RON at 0.25 is 0.01 EUR, rounded half away from zero");
+    checkThat(check, isKind(eranosExchangeRateConvert("\xff", lei, "EUR", &converted), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == converted,
+              "a rate to convert at is text");
     checkThat(check, isKind(eranosExchangeRateConvert("0.25", lei, "\xff", &converted), ERANOS_ERROR_KIND_INVALID_TEXT), "a currency's code is text");
+    checkThat(check,
+              isFailure(eranosExchangeRateConvert("0.25", lei, "XYZ", &converted), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_UNKNOWN_CURRENCY) &&
+                  nullptr == converted,
+              "and one the library lists, or nothing is converted");
 
     int32_t basisPoints = 0;
     checkSucceeded(check, eranosPercentageParse("12.5 %", &basisPoints), "a percentage parses");
@@ -214,11 +222,15 @@ void ratesPercentagesAndPartsParseFormatAndCheckAsTheLibraryDoes(Check *const ch
     checkSucceeded(check, eranosPercentageCheck(0), "0 % is a percentage");
     checkThat(check, isFailure(eranosPercentageCheck(-1), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_INVALID_PERCENTAGE), "a negative one is not");
 
+    basisPoints = 1;
+    checkThat(check, isKind(eranosPercentageParse("\xff", &basisPoints), ERANOS_ERROR_KIND_INVALID_TEXT) && 0 == basisPoints, "a percentage is text");
+
     int32_t hundredths = 0;
     checkSucceeded(check, eranosPartsParse("0.5", &hundredths), "parts parse");
 
     eranosPartsFormat(hundredths, text);
     checkThat(check, 50 == hundredths && isText(text, "0.5"), "half a part is 50 hundredths");
+    checkThat(check, isKind(eranosPartsParse("\xff", &hundredths), ERANOS_ERROR_KIND_INVALID_TEXT) && 0 == hundredths, "parts are text");
     checkThat(check, isFailure(eranosPartsParse("half", &hundredths), ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_INVALID_PARTS),
               "a word is no parts");
     checkSucceeded(check, eranosPartsCheck(1), "a hundredth of a part is a number of parts");
@@ -697,6 +709,11 @@ void datesAndTimesAreCheckedAndWritten(Check *const check) {
                   0 == date.day,
               "parsed, it gives no date");
 
+    date = DAY;
+    checkThat(check,
+              isKind(eranosCalendarDateParse("\xff", &date), ERANOS_ERROR_KIND_INVALID_TEXT) && 0 == date.year && 0 == date.month && 0 == date.day,
+              "a date is text");
+
     EranosTimeOfDay time = {.hour = 1, .minute = 1};
     checkSucceeded(check, eranosTimeOfDayParse("18:30", &time), "a time parses");
 
@@ -708,6 +725,9 @@ void datesAndTimesAreCheckedAndWritten(Check *const check) {
     checkThat(check, isFailure(eranosTimeOfDayCheck(MIDNIGHT), ERANOS_ERROR_KIND_CALENDAR, ERANOS_FAILURE_CALENDAR_INVALID_TIME), "hour 24 does not");
     checkThat(check, isFailure(eranosTimeOfDayParse("25:00", &time), ERANOS_ERROR_KIND_CALENDAR, ERANOS_FAILURE_CALENDAR_INVALID_TIME), "parsed");
 
+    time.hour = 18;
+    checkThat(check, isKind(eranosTimeOfDayParse("\xff", &time), ERANOS_ERROR_KIND_INVALID_TEXT) && 0 == time.hour, "a time is text");
+
     eranosTextDestroy(text);
 }
 
@@ -716,6 +736,7 @@ void contactsAndAccountsAreCheckedAndMadeCanonical(Check *const check) {
     EranosText *const text = eranosTextCreate();
     checkSucceeded(check, eranosEmailParse(" ana@example.com ", text), "an email parses");
     checkThat(check, isText(text, "ana@example.com"), "trimmed");
+    checkThat(check, isKind(eranosEmailParse("\xff", text), ERANOS_ERROR_KIND_INVALID_TEXT) && isText(text, ""), "an email is text");
     checkThat(check, isFailure(eranosEmailParse("ana", text), ERANOS_ERROR_KIND_CONTACT, ERANOS_FAILURE_CONTACT_INVALID_EMAIL),
               "an email has a domain");
 
@@ -765,10 +786,12 @@ void contactsAndAccountsAreCheckedAndMadeCanonical(Check *const check) {
     checkThat(check, isKind(eranosIbanParse("\xff", &iban), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == iban, "an IBAN is text");
     checkSucceeded(check, eranosUsernameParse(" ana.pays ", text), "a username parses");
     checkThat(check, isText(text, "ana.pays"), "trimmed");
+    checkThat(check, isKind(eranosUsernameParse("\xff", text), ERANOS_ERROR_KIND_INVALID_TEXT) && isText(text, ""), "a username is text");
     checkThat(check, isFailure(eranosUsernameParse(" ", text), ERANOS_ERROR_KIND_PAYMENT_ACCOUNT, ERANOS_FAILURE_PAYMENT_ACCOUNT_EMPTY_USERNAME),
               "a blank username");
     checkSucceeded(check, eranosLanguageParse("pt-pt", text), "a language parses");
     checkThat(check, isText(text, "pt-PT"), "into its canonical tag");
+    checkThat(check, isKind(eranosLanguageParse("\xff", text), ERANOS_ERROR_KIND_INVALID_TEXT) && isText(text, ""), "a language is text");
     checkThat(check, isFailure(eranosLanguageParse("not a tag", text), ERANOS_ERROR_KIND_LANGUAGE, ERANOS_FAILURE_LANGUAGE_INVALID_LANGUAGE),
               "no tag");
 

@@ -342,6 +342,15 @@ fn report(records: &[&str]) -> String {
     format!("SF:/layer.h\n{}\nend_of_record\n", records.join("\n"))
 }
 
+/// What the gates print of `report` for `package`, or the failure that stops
+/// them.
+fn checked(package: Package, report: &str) -> Result<Vec<String>, Failure> {
+    let mut recorder = Recorder::new();
+    plan::execute(&mut recorder, check_coverage(package, report)?, &|_| true)?;
+
+    Ok(recorder.reported)
+}
+
 /// Tests that ran less than the whole layer would let a function no test
 /// calls pass for a tested one; a line that no copy ran stops the gates,
 /// which say what ran of each and name the line.
@@ -358,7 +367,7 @@ fn a_line_that_no_copy_ran_stops_the_gates() {
     ]);
 
     assert_eq!(
-        check_coverage(C_PACKAGE, &partial).unwrap_err().to_string(),
+        checked(C_PACKAGE, &partial).unwrap_err().to_string(),
         "the C tests run 2 of 3 lines and 2 of 2 functions of the C layer, which they cover whole, and leave unrun:\n  the line /layer.h:4"
     );
 
@@ -393,9 +402,7 @@ fn a_function_that_no_copy_ran_stops_the_gates() {
     ]);
 
     assert_eq!(
-        check_coverage(CPP_PACKAGE, &partial)
-            .unwrap_err()
-            .to_string(),
+        checked(CPP_PACKAGE, &partial).unwrap_err().to_string(),
         "the C++ tests run 2 of 2 lines and 1 of 2 functions of the C++ layer, which they cover whole, and leave unrun:\n  the function second at /layer.h:2"
     );
 }
@@ -423,48 +430,38 @@ fn a_function_that_one_copy_ran_passes() {
             "LH:1",
         ]);
 
-        assert_matches!(check_coverage(C_PACKAGE, &whole), Ok(()), "{ran}");
+        assert_matches!(checked(C_PACKAGE, &whole), Ok(_), "{ran}");
     }
 }
 
-/// Records the gates cannot read, or a report of nothing, would otherwise
-/// pass for full coverage; each fails as what it is.
+/// Records the gates cannot read would otherwise pass for full coverage; they
+/// stop the gates as what they are.
 #[test]
-fn line_records_of_another_form_are_refused() {
-    let function = "FN:1,first\nFNDA:1,first";
+fn unreadable_line_records_stop_the_gates() {
+    assert_matches!(checked(CPP_PACKAGE, "{}"), Err(Failure::CoverageRecords(_)));
+}
 
-    for output in [
-        // Nothing, no file, no function, and no line.
-        String::new(),
-        "\n".to_owned(),
-        "SF:/layer.h\nend_of_record\n".to_owned(),
-        report(&["DA:1,1"]),
-        report(&[function]),
-        // Another format, and a record the format does not have.
-        r#"{"data": []}"#.to_owned(),
-        report(&[function, "DA:1,1", "XX:1"]),
-        // A file that does not end, one within another, and records and an
-        // end outside any.
-        format!("SF:/layer.h\n{function}\nDA:1,1\n"),
-        format!("SF:/layer.h\n{function}\nDA:1,1\nSF:/other.h\nend_of_record\n"),
-        "DA:1,1\n".to_owned(),
-        format!("{}end_of_record\n", report(&[function, "DA:1,1"])),
-        // A line, a count, or a field that is not one, and the runs of a
-        // function the file does not have.
-        report(&["FN:one,first", "DA:1,1"]),
-        report(&["FN:1", "DA:1,1"]),
-        report(&["FN:1,first", "FNDA:-1,first", "DA:1,1"]),
-        report(&[function, "FNDA:1,second", "DA:1,1"]),
-        report(&[function, "DA:1"]),
-        report(&[function, "DA:one,1"]),
-        report(&[function, "DA:1,=="]),
-    ] {
-        assert_matches!(
-            check_coverage(CPP_PACKAGE, &output),
-            Err(Failure::CoverageRecords(_)),
-            "{output}"
-        );
-    }
+/// The C layer's branches are printed, with each that no copy took, and never
+/// stop the gates; the C++ layer's, some of which only the compiler writes,
+/// would read as gaps that no test can close.
+#[test]
+fn the_branches_of_the_c_layer_alone_are_printed() {
+    let records = report(&[
+        "FN:1,values.c:eranosFirst",
+        "FNDA:1,values.c:eranosFirst",
+        "DA:1,1",
+        "BRDA:1,0,0,1",
+        "BRDA:1,0,1,0",
+    ]);
+
+    assert_eq!(
+        checked(C_PACKAGE, &records).unwrap(),
+        ["the C tests take 1 of 2 branches\n  a branch at /layer.h:1"]
+    );
+    assert_eq!(
+        checked(CPP_PACKAGE, &records).unwrap(),
+        Vec::<String>::new()
+    );
 }
 
 /// Without an LLVM the gates would fail deep in the first build, or run

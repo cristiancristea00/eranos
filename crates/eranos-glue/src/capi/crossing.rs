@@ -377,7 +377,7 @@ pub(crate) struct Plan {
     /// The enums without data, each a C-like enum.
     pub(crate) choices: BTreeSet<String>,
     /// The opaque types that a getter lends, by their names in the bridge.
-    pub(crate) lent: BTreeSet<String>,
+    pub(crate) lent: BTreeMap<String, Lent>,
     /// The lists of records, by their element's name, each `true` when a
     /// call takes one.
     pub(crate) lists: BTreeMap<String, bool>,
@@ -419,9 +419,10 @@ impl Plan {
         Ok(plan)
     }
 
-    /// Whether a getter lends the bridge's opaque type `object`.
-    pub(crate) fn lends(&self, object: &Ident) -> bool {
-        self.lent.contains(&object.to_string())
+    /// How the getters lend the bridge's opaque type `object`, or none if
+    /// none does.
+    pub(crate) fn lends(&self, object: &Ident) -> Option<Lent> {
+        self.lent.get(&object.to_string()).copied()
     }
 
     /// Adds what `crossing` reaches, taken by a call if `taken`, and what its
@@ -441,7 +442,8 @@ impl Plan {
                 mark(&mut self.lists, element, taken);
 
                 let record = Crossing::Object(element.clone());
-                self.lend(&record);
+                // A list's `get` lends none past the end.
+                self.lend(&record, Lent::MaybeAbsent);
                 self.reach(&record, taken, core)
             }
             Crossing::Object(name) => {
@@ -459,9 +461,15 @@ impl Plan {
                 };
 
                 for field in item.fields() {
-                    let held = Value::of(&field.written, core)?.crossing;
-                    self.lend(&held);
-                    self.reach(&held, taken, core)?;
+                    let held = Value::of(&field.written, core)?;
+                    let lent = if held.optional || !item.always_holds(field) {
+                        Lent::MaybeAbsent
+                    } else {
+                        Lent::Present
+                    };
+
+                    self.lend(&held.crossing, lent);
+                    self.reach(&held.crossing, taken, core)?;
                 }
 
                 Ok(())
@@ -472,12 +480,25 @@ impl Plan {
         }
     }
 
-    /// Notes that a getter lends what `crossing` carries, if an opaque type
-    /// holds it.
-    fn lend(&mut self, crossing: &Crossing) {
-        self.lent
-            .extend(crossing.opaque().map(|opaque| opaque.to_string()));
+    /// Notes that a getter lends what `crossing` carries, as `lent` says, if
+    /// an opaque type holds it. A type that one getter may lend none of stays
+    /// so, whatever the others lend.
+    fn lend(&mut self, crossing: &Crossing, lent: Lent) {
+        if let Some(opaque) = crossing.opaque() {
+            let known = self.lent.entry(opaque.to_string()).or_insert(lent);
+            *known = lent.max(*known);
+        }
     }
+}
+
+/// How the getters lend an opaque type, which decides what its `copy` takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Lent {
+    /// Every getter lends an object.
+    Present,
+    /// Some getter lends none: a list past its end, an optional field, or a
+    /// field that a variant does not hold.
+    MaybeAbsent,
 }
 
 /// Marks `name` in `known` as reached, and as taken by a call if `taken`,

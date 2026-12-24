@@ -68,6 +68,8 @@ void aGroupHoldsItsDetailsAndChangesThem(Check *const check) {
 
     EranosNewExpenseGroup *noDetails = nullptr;
     checkThat(check, isKind(eranosNewExpenseGroupCreate("Flat", "\xff", &noDetails), ERANOS_ERROR_KIND_INVALID_TEXT), "a currency's code is text");
+    checkThat(check, isKind(eranosNewExpenseGroupCreate("\xff", "EUR", &noDetails), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == noDetails,
+              "a name is text");
     checkThat(check,
               isKind(eranosNewExpenseGroupCreateWithId("\xff", "Flat", "EUR", &noDetails), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == noDetails,
               "an identifier is text");
@@ -573,6 +575,73 @@ void anIdentifierThatIsNotOneIsRefusedByEveryLookup(Check *const check) {
     flatDestroy(flat);
 }
 
+/// Bytes that are not UTF-8, passed on, would reach the group as text it cannot hold, and a call that changed the group before it refused
+/// them would keep half of what the app asked for; each call that takes text refuses them, gives no object and no answer, and leaves the
+/// group as it was.
+void everyCallOfTheGroupRefusesTextThatIsNotUtf8(Check *const check) {
+    Flat const flat = flatOf();
+    EranosText *const before = eranosTextCreate();
+    EranosText *const after = eranosTextCreate();
+    eranosExpenseGroupSave(flat.group, before);
+
+    EranosExpenseGroup *loaded = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupLoad("\xff", &loaded), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == loaded, "a saved group");
+
+    EranosCategory *category = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupCategory(flat.group, "\xff", &category), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == category,
+              "a category");
+    checkThat(check, isKind(eranosExpenseGroupRemoveCategory(flat.group, "\xff", &category), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == category,
+              "a category's removal");
+
+    EranosExpense *expense = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupExpense(flat.group, "\xff", &expense), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == expense,
+              "an expense");
+    checkThat(check, isKind(eranosExpenseGroupRemoveExpense(flat.group, "\xff", &expense), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == expense,
+              "an expense's removal");
+
+    EranosExpenseShares *shares = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupExpenseShares(flat.group, "\xff", &shares), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == shares,
+              "an expense's shares");
+
+    EranosMember *member = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupMember(flat.group, "\xff", &member), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == member, "a member");
+    checkThat(check, isKind(eranosExpenseGroupRemoveMember(flat.group, "\xff", &member), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == member,
+              "a member's removal");
+
+    bool found = true;
+    bool archived = true;
+    checkThat(check,
+              isKind(eranosExpenseGroupIsArchived(flat.group, "\xff", &found, &archived), ERANOS_ERROR_KIND_INVALID_TEXT) && !found && archived,
+              "whether a member is archived, which gives no answer");
+
+    EranosTransfer *transfer = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupTransfer(flat.group, "\xff", &transfer), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == transfer,
+              "a transfer");
+    checkThat(check, isKind(eranosExpenseGroupRemoveTransfer(flat.group, "\xff", &transfer), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == transfer,
+              "a transfer's removal");
+
+    EranosMoney *amount = nullptr;
+    checkThat(check, isKind(eranosExpenseGroupTransferAmount(flat.group, "\xff", &amount), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == amount,
+              "a transfer's amount");
+
+    EranosCurrencyRateList *const rates = eranosCurrencyRateListCreate();
+    checkThat(check, isKind(eranosExpenseGroupChangeCurrency(flat.group, "\xff", rates), ERANOS_ERROR_KIND_INVALID_TEXT), "a change of currency");
+    eranosCurrencyRateListDestroy(rates);
+
+    checkThat(check, isKind(eranosExpenseGroupSetName(flat.group, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a name");
+    checkThat(check, isKind(eranosExpenseGroupSetNote(flat.group, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a note");
+    checkThat(check, isKind(eranosExpenseGroupSetLanguage(flat.group, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a language");
+    checkThat(check, isKind(eranosExpenseGroupArchiveMember(flat.group, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a member's archiving");
+    checkThat(check, isKind(eranosExpenseGroupUnarchiveMember(flat.group, "\xff"), ERANOS_ERROR_KIND_INVALID_TEXT), "a member's unarchiving");
+
+    eranosExpenseGroupSave(flat.group, after);
+    checkThat(check, isText(after, eranosTextData(before)), "the group is as it was");
+
+    eranosTextDestroy(after);
+    eranosTextDestroy(before);
+    flatDestroy(flat);
+}
+
 /// A lookup that reported an error for an identifier nothing has, or gave an object or an answer for it, would make an app treat a deleted
 /// entry as a failure, or show one that is gone, or a member who left as active; each lookup, in every form, reports no error and gives no
 /// object and no answer.
@@ -615,6 +684,22 @@ void aLookupOfAnIdentifierNothingHasReportsNoErrorAndNoObject(Check *const check
                    "whether a member is archived, through a read handle");
     checkThat(check, !found && archived, "which gives no answer there either");
     eranosExpenseGroupReaderDestroy(reader);
+
+    EranosExpenseGroupWriter *const writer = eranosExpenseGroupWrite(flat.group);
+    checkSucceeded(check, eranosExpenseGroupWriterCategory(writer, unknown, &category), "a category, through a write handle");
+    checkSucceeded(check, eranosExpenseGroupWriterExpense(writer, unknown, &expense), "an expense, through a write handle");
+    checkSucceeded(check, eranosExpenseGroupWriterExpenseShares(writer, unknown, &shares), "an expense's shares, through a write handle");
+    checkSucceeded(check, eranosExpenseGroupWriterMember(writer, unknown, &member), "a member, through a write handle");
+    checkSucceeded(check, eranosExpenseGroupWriterTransfer(writer, unknown, &transfer), "a transfer, through a write handle");
+    checkSucceeded(check, eranosExpenseGroupWriterTransferAmount(writer, unknown, &amount), "a transfer's amount, through a write handle");
+    checkThat(check, nullptr == category && nullptr == expense && nullptr == shares && nullptr == member && nullptr == transfer && nullptr == amount,
+              "the write handle's lookups find none");
+
+    found = true;
+    checkSucceeded(check, eranosExpenseGroupWriterIsArchived(writer, unknown, &found, &archived),
+                   "whether a member is archived, through a write handle");
+    checkThat(check, !found && archived, "which gives no answer through it either");
+    eranosExpenseGroupWriterDestroy(writer);
 
     Waiter waiter;
     EranosFoundCategoryCallback const categoryCallback = {waiting(&waiter), receiveCategory};
@@ -825,7 +910,9 @@ void theSummaryAndTheSharesAddUp(Check *const check) {
     checkThat(check,
               isKind(eranosSummaryMember(summary, "\xff", &absent), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == absent &&
                   isKind(eranosSummaryCategoryTotal(summary, "\xff", &spent), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == spent &&
-                  isKind(eranosSummaryMemberCategoryTotal(summary, "\xff", "\xff", &spent), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == spent,
+                  isKind(eranosSummaryMemberCategoryTotal(summary, "\xff", "\xff", &spent), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == spent &&
+                  isKind(eranosSummaryMemberCategoryTotal(summary, eranosTextData(flat.ana), "\xff", &spent), ERANOS_ERROR_KIND_INVALID_TEXT) &&
+                  nullptr == spent,
               "a lookup's identifiers are text");
 
     EranosExpenseShares *shares = nullptr;
@@ -1030,6 +1117,7 @@ void aChangeOfCurrencyConvertsEveryEntry(Check *const check) {
 
     EranosCurrencyRate *none = nullptr;
     checkThat(check, isKind(eranosCurrencyRateCreate("\xff", "5", &none), ERANOS_ERROR_KIND_INVALID_TEXT), "a currency's code is text");
+    checkThat(check, isKind(eranosCurrencyRateCreate("EUR", "\xff", &none), ERANOS_ERROR_KIND_INVALID_TEXT) && nullptr == none, "and so is its rate");
 
     EranosCurrencyRateList *const empty = eranosCurrencyRateListCreate();
     EranosError *const missing = eranosExpenseGroupChangeCurrency(flat.group, "RON", empty);

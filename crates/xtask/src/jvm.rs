@@ -1,8 +1,11 @@
-//! What the JVM packages share: their Gradle runs, and how the JVM starts
-//! the port of an example.
+//! What the JVM packages share: their Gradle runs, the branches their tests
+//! take, and how the JVM starts the port of an example.
 
+use crate::Failure;
 use crate::gates::Metadata;
+use crate::plan::{Action, Phase};
 use crate::process::Step;
+use crate::records::Tally;
 
 /// The step that runs Gradle's `tasks` in `project`, a directory under the
 /// workspace root, reported as `name`, with every deprecation warning an
@@ -50,6 +53,90 @@ pub(crate) fn gradle_on_library(
     arguments.extend(tasks);
 
     gradle(project, &arguments, name)
+}
+
+/// The action that prints how many branches of the `language` layer its tests
+/// take, from the XML report at `path`, from the workspace root, which a
+/// Gradle run wrote before it. Nothing holds the branches to the whole layer,
+/// since the compilers write some that no test can take.
+#[must_use]
+pub(crate) fn branch_report(language: &'static str, path: &str) -> Action {
+    Action::read(
+        Phase::Test,
+        Step::new(&[path], &format!("the {language} tests' branches"), "cat"),
+        move |report| {
+            let branches = branches(&report)?;
+
+            Ok(vec![Action::report(
+                Phase::Test,
+                format!(
+                    "the {language} tests take {branches} branches{}",
+                    branches.unrun
+                ),
+            )])
+        },
+    )
+}
+
+/// How many branches the tests took, read from `report`, the XML that `JaCoCo`
+/// and Kover write alike: a `sourcefile` element for each source file, and in
+/// it a `line` element for each line of code, whose `mb` and `cb` are the
+/// branches that the tests missed and took.
+///
+/// # Errors
+///
+/// [`Failure::CoverageRecords`] with the first line of another form, and when
+/// the report holds no line, since a report of nothing would pass for a whole
+/// one.
+fn branches(report: &str) -> Result<Tally, Failure> {
+    let mut tally = Tally::default();
+    let mut file = None;
+    let mut is_empty = true;
+
+    for element in report.split('<') {
+        if element.starts_with("sourcefile ") {
+            file = attribute(element, " name=\"");
+        }
+
+        if !element.starts_with("line ") {
+            continue;
+        }
+
+        let unreadable = || Failure::CoverageRecords(format!("`<{}`", element.trim_end()));
+        let count = |start| {
+            attribute(element, start)
+                .and_then(|value| value.parse::<usize>().ok())
+                .ok_or_else(unreadable)
+        };
+        let file = file.ok_or_else(unreadable)?;
+        let line = count(" nr=\"")?;
+        let missed = count(" mb=\"")?;
+        let taken = count(" cb=\"")?;
+        let all = missed + taken;
+
+        is_empty = false;
+        tally.add(
+            taken,
+            all,
+            format_args!("{missed} of the {all} branches at {file}:{line}"),
+        );
+    }
+
+    if is_empty {
+        return Err(Failure::CoverageRecords("they hold no line".to_owned()));
+    }
+
+    Ok(tally)
+}
+
+/// The value of the attribute of `element`, an XML start tag, that `start`
+/// begins: a space, its name, and `="`, in which form `JaCoCo` and Kover write
+/// every attribute. The caller writes it whole, since a report has thousands
+/// of lines, and joining it here would allocate for each attribute of each.
+fn attribute<'report>(element: &'report str, start: &str) -> Option<&'report str> {
+    let (_, value) = element.split_once(start)?;
+
+    value.split_once('"').map(|(value, _)| value)
 }
 
 /// Where a JVM language's ports are gathered, and how the JVM starts one.

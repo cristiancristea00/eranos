@@ -378,7 +378,7 @@ requests from forks. Each can be dispatched by hand.
 | --- | --- | --- |
 | `ci.yml` | formatting, clippy, rustdoc, the check of async-lock's features, and the target lints; the tests on Linux, macOS, and Windows, for each feature set by itself; every example, and each benchmark once in test mode | |
 | `bindings.yml` | `cargo xtask gates --language` for each package that the change can break, and the C and C++ tests compiled by GCC 14, which backs the packages' GCC floors | every package, weekly |
-| `coverage.yml` | the Rust tests' coverage page, kept for 7 days | `cargo xtask coverage`, weekly |
+| `coverage.yml` | `cargo xtask coverage` on macOS, as a page and as llvm-cov's report with regions, each kept for 7 days | weekly |
 | `audit.yml` | `cargo deny check advisories sources`, when the crates or the rules change | daily, and on a pull request a review of the dependencies it adds |
 | `workflows.yml` | actionlint, shellcheck, zizmor, and the check of `actions.lock`, when `.github` changes | |
 | `codeql.yml` | CodeQL on every language but Kotlin, whose release 2.5 it does not read yet; only on main and on pull requests to it | weekly |
@@ -393,7 +393,6 @@ builds one package on one runner, for `bindings.yml` and `release.yml`.
 
 ```sh
 gh workflow run bindings.yml --ref main -f language=web # one package's gates
-gh workflow run coverage.yml --ref main                 # with the binding glue
 gh workflow run release.yml --ref main                  # the packages, without a release
 ```
 
@@ -427,10 +426,13 @@ waits for. The audit fails once the entry is needless.
 - **`… is not set`** from the gates, or `SDK location not found` from Gradle:
   export the variables of [§ 1](#1-prerequisites).
 - **`the gates run on Node 24`**: put Node 24 first on `PATH`, as § 1 does.
-- **`the C tests run … lines and … functions of the C layer`**: the lines and
-  functions that no test ran follow. `llvm-cov show build/tests
+- **`the C tests run … lines and … functions of the C layer`** as an error: the
+  lines and functions that no test ran follow. `llvm-cov show build/tests
   -instr-profile=build/tests.profdata include`, in the package's directory,
   shows them in the source.
+- **`the Swift tests run … lines and … functions`**, or **`the Kotlin tests take
+  … branches`**, as those of Java and C do: a report, not an error; what follows
+  is what no test ran ([TESTING.md § 5](TESTING.md#5-coverage)).
 - **`the Swift port of … prints … at line …`**, or another language's port:
   `cargo xtask examples <example> --language <language>` runs the example and
   the port again.

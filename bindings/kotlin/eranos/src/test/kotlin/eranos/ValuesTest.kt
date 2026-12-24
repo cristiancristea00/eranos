@@ -42,7 +42,7 @@ class ValuesTest {
         assertEquals("unknown currency code", unknown.message)
 
         val price = Money.parse("12.5", euro)
-        assertValue(price, Money(1_250, euro), Money(1_251, euro))
+        assertValue(price, Money(1_250, euro), Money(1_251, euro), Money(1_250, lei))
         assertEquals("12.50 EUR", price.toString())
         assertEquals(Money(1_300, euro), price + Money(50, euro))
         assertEquals(Money(1_200, euro), price - Money(50, euro))
@@ -104,7 +104,8 @@ class ValuesTest {
 
     /**
      * An amount crosses with its currency's numeric code alone, so a table that gave another currency for a code would show
-     * every amount in the wrong one.
+     * every amount in the wrong one, and one that gave any currency for a code the library does not list would show an amount
+     * in a currency nobody chose.
      */
     @Test
     fun anAmountFindsItsCurrencyByTheNumericCode() {
@@ -118,6 +119,8 @@ class ValuesTest {
 
         assertEquals("Euro", CurrencyCode.of("EUR").name)
         assertEquals(978, CurrencyCode.of("EUR").numericCode)
+        // 959 is gold, which ISO 4217 lists without a minor unit.
+        assertThrows<IllegalStateException> { eranos.internal.Money(-5, 959).converted() }
     }
 
     /**
@@ -231,7 +234,13 @@ class ValuesTest {
         assertEquals(2026, date.year)
         assertEquals(9, date.month)
         assertEquals(23, date.day)
-        assertValue(date, CalendarDate.parse("2026-09-23"), CalendarDate.of(2026, 9, 24))
+        assertValue(
+            date,
+            CalendarDate.parse("2026-09-23"),
+            CalendarDate.of(2027, 9, 23),
+            CalendarDate.of(2026, 10, 23),
+            CalendarDate.of(2026, 9, 24),
+        )
 
         val invalid = assertThrows<EranosException.Calendar> { CalendarDate.of(2026, 2, 30) }
         assertEquals(CalendarFailure.InvalidDate, invalid.failure)
@@ -242,7 +251,7 @@ class ValuesTest {
         assertEquals("18:30", time.toString())
         assertEquals(18, time.hour)
         assertEquals(30, time.minute)
-        assertValue(time, TimeOfDay.parse("18:30"), TimeOfDay.of(18, 31))
+        assertValue(time, TimeOfDay.parse("18:30"), TimeOfDay.of(19, 30), TimeOfDay.of(18, 31))
 
         val midnight = assertThrows<EranosException.Calendar> { TimeOfDay.of(24, 0) }
         assertEquals(CalendarFailure.InvalidTime, midnight.failure)
@@ -264,13 +273,23 @@ class ValuesTest {
         assertEquals("+40712345678", phone.e164)
         assertEquals("+40 712 345 678", phone.international)
         assertEquals("+40 712 345 678", phone.toString())
-        assertValue(phone, PhoneNumber.parse("+40712345678"), PhoneNumber.parse("+40712345679"))
+        assertValue(
+            phone,
+            PhoneNumber.parse("+40712345678"),
+            PhoneNumber("+40712345679", phone.international),
+            PhoneNumber(phone.e164, "+40 712 345 679"),
+        )
         assertThrows<EranosException.Contact> { PhoneNumber.parse("0712345678") }
 
         val iban = Iban.parse("ro49 aaaa 1b31 0075 9384 0000")
         assertEquals("RO49AAAA1B31007593840000", iban.toString())
         assertEquals("RO", iban.countryCode)
-        assertValue(iban, Iban.parse("RO49AAAA1B31007593840000"), Iban.parse("GB82WEST12345698765432"))
+        assertValue(
+            iban,
+            Iban.parse("RO49AAAA1B31007593840000"),
+            Iban("GB82WEST12345698765432", iban.countryCode),
+            Iban(iban.toString(), "GB"),
+        )
 
         val refused = assertThrows<EranosException.PaymentAccount> { Iban.parse("RO49AAAA1B31007593840001") }
         assertEquals(PaymentAccountFailure.InvalidIban(IbanReason.InvalidChecksum), refused.failure)
