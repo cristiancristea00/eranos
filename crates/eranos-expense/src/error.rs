@@ -3,8 +3,8 @@
 use eranos_core::MemberId;
 use eranos_money::{CurrencyCode, Money};
 
-/// An [`Expense`](crate::Expense) or [`ExpenseItem`](crate::ExpenseItem) whose parts do not
-/// fit together.
+/// An [`Expense`](crate::Expense) or [`ExpenseItem`](crate::ExpenseItem) whose
+/// parts do not fit together.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
 #[non_exhaustive]
 pub enum ExpenseError {
@@ -139,6 +139,7 @@ pub trait FromExpenseError: Sized {
     #[must_use]
     fn from_expense_error(error: &ExpenseError) -> Self {
         let message = error.to_string();
+
         match error {
             ExpenseError::EmptyName => Self::empty_name(message),
             ExpenseError::NonPositiveAmount => Self::non_positive_amount(message),

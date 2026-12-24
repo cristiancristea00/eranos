@@ -58,6 +58,7 @@ impl Percentage {
         if BOUND < basis_points {
             return Err(MoneyError::InvalidPercentage);
         }
+
         Ok(Self(basis_points))
     }
 
@@ -69,9 +70,7 @@ impl Percentage {
     /// [`MoneyError::InvalidPercentage`] for anything else, including values
     /// above [`MAX`](Self::MAX).
     pub fn parse(text: &str) -> Result<Self, MoneyError> {
-        let text = text.trim();
-        let number = text.strip_suffix('%').map_or(text, str::trim_end);
-        parse_hundredths(number)
+        parse_hundredths(text.trim().trim_suffix('%').trim_end())
             .ok_or(MoneyError::InvalidPercentage)
             .and_then(Self::from_basis_points)
     }
@@ -103,6 +102,7 @@ impl Percentage {
     /// ```
     pub fn from_f64(value: f64) -> Result<Self, MoneyError> {
         let text = decimal::rounded(value, PLACES).ok_or(MoneyError::NotFinite)?;
+
         Self::parse(&text)
     }
 
@@ -167,6 +167,7 @@ impl Parts {
         if 0 == hundredths || BOUND < hundredths {
             return Err(MoneyError::InvalidParts);
         }
+
         Ok(Self(hundredths))
     }
 
@@ -191,6 +192,7 @@ impl Parts {
     /// [`MoneyError::InvalidParts`] for anything else, zero included.
     pub fn parse(text: &str) -> Result<Self, MoneyError> {
         let hundredths = parse_hundredths(text.trim()).ok_or(MoneyError::InvalidParts)?;
+
         Self::from_hundredths(hundredths)
     }
 
@@ -220,6 +222,7 @@ impl Parts {
     /// ```
     pub fn from_f64(value: f64) -> Result<Self, MoneyError> {
         let text = decimal::rounded(value, PLACES).ok_or(MoneyError::NotFinite)?;
+
         Self::parse(&text)
     }
 

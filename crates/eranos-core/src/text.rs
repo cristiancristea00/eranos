@@ -27,7 +27,7 @@ pub fn general_category(character: char) -> GeneralCategory {
 /// # Errors
 ///
 /// `error` when `text` is blank.
-pub fn required<E>(text: impl Into<String>, error: E) -> Result<String, E> {
+pub fn required<Failure>(text: impl Into<String>, error: Failure) -> Result<String, Failure> {
     optional(text).ok_or(error)
 }
 

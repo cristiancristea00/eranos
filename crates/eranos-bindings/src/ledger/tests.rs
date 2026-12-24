@@ -69,6 +69,7 @@ fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
             totals: vec![rent("home")],
         }],
     };
+
     assert_eq!(summary.member("ana"), totals("ana"));
     assert_eq!(
         summary.member("bob"),
@@ -82,6 +83,7 @@ fn a_lookup_in_the_summary_finds_its_totals_and_zero_for_the_rest() {
             balance: Balance::Settled,
         }
     );
+
     assert_eq!(summary.category_total("home"), record(4_500));
     assert_eq!(summary.category_total("food"), record(0));
     assert_eq!(summary.member_category_total("ana", "home"), record(4_500));
@@ -107,6 +109,7 @@ fn the_summary_and_the_shares_keep_every_number() {
         .build()
         .unwrap();
     let rent = group.add_expense(rent).unwrap();
+
     group
         .add_transfer(
             Transfer::builder(bob, ana, euros(1_000), day)
@@ -117,6 +120,7 @@ fn the_summary_and_the_shares_keep_every_number() {
 
     let summary = Summary::from_library(group.summary());
     assert_eq!(summary.total_spent, record(9_000));
+
     let uncategorised = eranos::CategoryId::UNCATEGORISED.to_string();
     assert_eq!(
         summary.category_totals,

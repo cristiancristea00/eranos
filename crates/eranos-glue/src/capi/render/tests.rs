@@ -36,6 +36,13 @@ fn file() -> File {
                     self.0
                 }
 
+                pub fn doubled(&self, other: &Self) -> i32 {
+                    let own = self.value();
+                    let others = other.value();
+                    record(own, others);
+                    own + others
+                }
+
                 const LIMIT: i32 = 1;
             }
 
@@ -62,22 +69,26 @@ fn a_file_reads_as_doc_comments_and_items_a_line_apart() {
     let file = file();
     let text = text(&file);
     let lines = text.lines().collect::<Vec<_>>();
+
     assert_eq!(lines.first(), Some(&NOTICE[0]));
     assert_eq!(lines.get(1), Some(&NOTICE[1]));
     assert_eq!(lines.get(2), Some(&""));
     assert_eq!(lines.get(3), Some(&"//! A file."));
+
     assert!(lines.contains(&"/// A module."));
     assert!(lines.contains(&"    /// A record."));
     assert!(lines.contains(&"        /// Its value."));
     assert!(lines.contains(&"        /// Always there."));
     assert!(lines.contains(&"        /// The first."));
     assert!(lines.contains(&"    ///"));
+
     let imports = lines
         .iter()
         .position(|line| line.starts_with("    use crate :: first"))
         .unwrap();
     assert!(lines[imports + 1].starts_with("    use crate :: second"));
     assert_eq!(lines[imports + 2], "");
+
     let summary = lines
         .iter()
         .position(|line| line.starts_with("    /// Its methods"))
@@ -87,10 +98,34 @@ fn a_file_reads_as_doc_comments_and_items_a_line_apart() {
         "    /// Its methods, whose summary runs long enough to wrap past the width of the page once"
     );
     assert_eq!(lines[summary + 1], "    /// indented.");
-    assert!(lines.iter().all(|line| line.chars().count() <= WIDTH));
+
+    assert!(lines.iter().all(|line| WIDTH >= line.chars().count()));
     assert!(text.contains("# [doc (hidden)]"));
     assert!(text.contains("# [must_use]"));
     assert!(compare::same(&text, &file).unwrap());
+}
+
+/// A generated function would run its steps together, unlike a hand-written
+/// one, or a blank line would divide the bindings of one step.
+#[test]
+fn a_function_reads_as_steps_a_line_apart() {
+    let text = text(&file());
+
+    let (_, body) = text.split_once("fn doubled").unwrap();
+    let lines = body.lines().skip(1).take(7).collect::<Vec<_>>();
+
+    assert_eq!(
+        lines,
+        [
+            "            let own = self . value () ;",
+            "            let others = other . value () ;",
+            "",
+            "            record (own , others) ;",
+            "",
+            "            own + others",
+            "        }",
+        ]
+    );
 }
 
 /// A paragraph wraps at the last word that fits, and a word wider than the

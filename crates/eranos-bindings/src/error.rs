@@ -41,8 +41,8 @@ pub enum EranosError {
         /// The library's message.
         detail: String,
     },
-    /// A [`PaymentAccountError`], about a payment account: its IBAN, username, or
-    /// label.
+    /// A [`PaymentAccountError`], about a payment account: its IBAN, username,
+    /// or label.
     PaymentAccount {
         /// Which failure, with what it holds.
         failure: PaymentAccountFailure,
@@ -105,8 +105,8 @@ pub enum EranosError {
         /// The library's message.
         detail: String,
     },
-    /// An [`ExpenseGroupError`], about how an entry fits the group, or the group's
-    /// lock.
+    /// An [`ExpenseGroupError`], about how an entry fits the group, or the
+    /// group's lock.
     ExpenseGroup {
         /// Which failure, with what it holds.
         failure: ExpenseGroupFailure,
@@ -162,6 +162,7 @@ impl EranosError {
         // The reader counts no column when the text is empty or ends in a line
         // break.
         let column = count(error.column()).max(1);
+
         let fault = if error.is_syntax() {
             "is not valid JSON"
         } else if error.is_eof() {
@@ -169,6 +170,7 @@ impl EranosError {
         } else {
             "has a value its format does not allow"
         };
+
         Self::InvalidJson {
             line,
             column,
@@ -200,6 +202,7 @@ impl EranosError {
                 "the phone number's international form is not the one the library writes for it"
             }
         };
+
         Self::MismatchedRecord {
             field,
             detail: detail.to_owned(),
@@ -207,8 +210,7 @@ impl EranosError {
     }
 
     /// What went wrong, as the library words it.
-    #[must_use]
-    pub fn detail(&self) -> &str {
+    fn detail(&self) -> &str {
         match self {
             Self::Id { detail, .. }
             | Self::PaymentAccount { detail, .. }
@@ -238,7 +240,7 @@ impl fmt::Display for EranosError {
 
 impl std::error::Error for EranosError {}
 
-/// What an [`PaymentAccountError`] reports: a case per variant, with
+/// What a [`PaymentAccountError`] reports: a case per variant, with
 /// what the variant holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -254,8 +256,8 @@ pub enum PaymentAccountFailure {
     EmptyUsername,
 }
 
-/// What a [`CalendarError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`CalendarError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CalendarFailure {
@@ -265,8 +267,8 @@ pub enum CalendarFailure {
     InvalidTime,
 }
 
-/// What a [`CategoryError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`CategoryError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CategoryFailure {
@@ -274,8 +276,8 @@ pub enum CategoryFailure {
     EmptyName,
 }
 
-/// What a [`ContactError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`ContactError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContactFailure {
@@ -285,8 +287,8 @@ pub enum ContactFailure {
     InvalidPhoneNumber,
 }
 
-/// What an [`ExpenseError`] reports: a case per variant, with
-/// what the variant holds.
+/// What an [`ExpenseError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ExpenseFailure {
@@ -348,7 +350,7 @@ pub enum ExpenseFailure {
     Overflow,
 }
 
-/// What a [`ExpenseGroupError`] reports: a case per variant, with
+/// What an [`ExpenseGroupError`] reports: a case per variant, with
 /// what the variant holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -439,8 +441,8 @@ pub enum ExpenseGroupFailure {
     Overflow,
 }
 
-/// What an [`IdError`] reports: a case per variant, with
-/// what the variant holds.
+/// What an [`IdError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IdFailure {
@@ -454,8 +456,8 @@ pub enum IdFailure {
     SurroundingWhitespace,
 }
 
-/// What a [`LanguageError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`LanguageError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum LanguageFailure {
@@ -463,8 +465,8 @@ pub enum LanguageFailure {
     InvalidLanguage,
 }
 
-/// What a [`MemberError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`MemberError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MemberFailure {
@@ -472,8 +474,8 @@ pub enum MemberFailure {
     EmptyFirstName,
 }
 
-/// What a [`MoneyError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`MoneyError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MoneyFailure {
@@ -509,8 +511,8 @@ pub enum MoneyFailure {
     Overflow,
 }
 
-/// What a [`SettlementError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`SettlementError`] reports: a case per variant, with what the
+/// variant holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SettlementFailure {
@@ -521,8 +523,8 @@ pub enum SettlementFailure {
     },
 }
 
-/// What a [`TransferError`] reports: a case per variant, with
-/// what the variant holds.
+/// What a [`TransferError`] reports: a case per variant, with what the variant
+/// holds.
 #[eranos_glue_macros::mirrored]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TransferFailure {

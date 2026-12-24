@@ -1,21 +1,20 @@
 //! The bridge's group: every call's synchronous form, which blocks while
 //! another call holds the lock, and its asynchronous form, which runs on the
-//! group's worker thread and reports its outcome to a callback there; the
-//! read handle's form of every read; the write handle's form of every call;
-//! the cancellation of asynchronous calls;
-//! and the outcome of each kind of answer, which a callback receives, and
-//! which hands a record or a list over by moving it out, so no form copies
-//! an answer. The group's synchronous form of a call
-//! that cannot fail returns its answer itself, as the core's form does
-//! outside wasm, and a `Result` only for text it checks. A
-//! synchronous form hands a lookup's flag over as a `DiplomatOption`, since
-//! Diplomat refuses an `Option` of a value inside a `Result`.
+//! group's worker thread and reports its outcome to a callback there; the read
+//! handle's form of every read; the write handle's form of every call; the
+//! cancellation of asynchronous calls; and the outcome of each kind of answer,
+//! which a callback receives, and which hands a record or a list over by
+//! moving it out, so no form copies an answer. The group's synchronous form of
+//! a call that cannot fail returns its answer itself, as the core's form does
+//! outside wasm, and a `Result` only for text it checks. A synchronous form
+//! hands a lookup's flag over as a `DiplomatOption`, since Diplomat refuses an
+//! `Option` of a value inside a `Result`.
 //!
 //! A call that takes optional text has a twin of each form that passes none,
 //! since C passes no absent text: `set_language` has `clear_language`. The
-//! group's constructors and read handle, the read handle's release, the
-//! cancellation, and the outcomes that hand over a group or a read handle
-//! are templates.
+//! group's constructors, the calls that take its handles, the handles'
+//! release, the cancellation, and the outcomes that hand over a group or a
+//! handle are templates.
 
 use std::collections::BTreeMap;
 
@@ -27,14 +26,6 @@ use crate::capi::crossing::{Answer, Crossing, parameter_crossing};
 use crate::capi::items::Core;
 use crate::capi::{INVALID_TEXT, Named, doc, eranos, list};
 use crate::docs::foreign;
-
-/// The failure of a read's synchronous form on wasm, where it cannot wait
-/// for the lock.
-const READ_BUSY: &str = "[`EranosError`] of the kind `ExpenseGroup` with the failure `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.";
-
-/// The failure of a change's synchronous form on wasm, where it cannot wait
-/// for the lock.
-const WRITE_BUSY: &str = "[`EranosError`] of the kind `ExpenseGroup` with the failure `ExpenseGroupBusy` on wasm while another call holds the lock.";
 
 /// The failure of a read or write handle's form once the handle is
 /// released.
@@ -52,20 +43,18 @@ pub(crate) fn items(core: &Core) -> syn::Result<Vec<Named>> {
     let mut reader = Vec::new();
     let mut writer = Vec::new();
     let mut outcomes = BTreeMap::new();
+
     for call in &core.calls.calls {
         let answer = Answer::of(&call.answer, core)?;
         let forms = forms(call, core)?;
-        let busy = match call.access {
-            Access::Read => READ_BUSY,
-            Access::Write => WRITE_BUSY,
-        };
-        let own = (!call.infallible).then_some(busy);
+
         group.extend(
             forms
                 .iter()
-                .map(|form| synchronous(call, &answer, form, &quote!(self.handle), own)),
+                .map(|form| synchronous(call, &answer, form, &quote!(self.handle), None)),
         );
         group.extend(forms.iter().map(|form| asynchronous(call, &answer, form)));
+
         if Access::Read == call.access {
             reader.extend(
                 forms
@@ -73,14 +62,17 @@ pub(crate) fn items(core: &Core) -> syn::Result<Vec<Named>> {
                     .map(|form| synchronous(call, &answer, form, &quote!(self.0), Some(RELEASED))),
             );
         }
+
         writer.extend(
             forms
                 .iter()
                 .map(|form| synchronous(call, &answer, form, &quote!(self.0), Some(RELEASED))),
         );
+
         let outcome = outcome(&answer);
         outcomes.insert(outcome.name.clone(), outcome);
     }
+
     let mut items = vec![
         cancellation(),
         group_item(&group),
@@ -91,15 +83,14 @@ pub(crate) fn items(core: &Core) -> syn::Result<Vec<Named>> {
         writer_outcome(),
     ];
     items.extend(outcomes.into_values());
+
     Ok(items)
 }
 
 /// A parameter of a form.
 #[derive(Clone)]
 struct Argument<'call> {
-    /// The core's parameter.
     parameter: &'call Parameter,
-    /// How it crosses.
     crossing: Crossing,
 }
 
@@ -139,6 +130,7 @@ fn forms<'call>(call: &'call Call, core: &Core) -> syn::Result<Vec<Form<'call>>>
         .iter()
         .filter(|argument| matches!(argument.parameter.kind, Kind::OptionalText))
         .count();
+
     match optional {
         0 => Ok(vec![full]),
         1 => {
@@ -149,6 +141,7 @@ fn forms<'call>(call: &'call Call, core: &Core) -> syn::Result<Vec<Form<'call>>>
                     "a group call that takes optional text sets it, and its name starts with `set_`",
                 ));
             };
+
             let clearing = Form {
                 name: format_ident!("clear_{set}"),
                 arguments: arguments
@@ -158,6 +151,7 @@ fn forms<'call>(call: &'call Call, core: &Core) -> syn::Result<Vec<Form<'call>>>
                     })
                     .collect(),
             };
+
             Ok(vec![full, clearing])
         }
         _ => Err(syn::Error::new(
@@ -169,7 +163,6 @@ fn forms<'call>(call: &'call Call, core: &Core) -> syn::Result<Vec<Form<'call>>>
 
 /// How a synchronous form hands out its answer.
 struct Delivery {
-    /// The form's body.
     body: TokenStream,
     /// What it returns when it succeeds.
     output: TokenStream,
@@ -178,12 +171,12 @@ struct Delivery {
 }
 
 /// The synchronous `form` of `call`, which answers `answer`: it calls the
-/// core's form on `receiver`, the group's handle or the read handle, which
-/// fails as `own` says besides the call's refusal, or, for the group's
-/// handle and a call that cannot fail, fails for nothing of its own and
-/// returns what the call answers, as the core's form does outside wasm. A
-/// form that takes text returns a `Result` all the same, for text that is
-/// not UTF-8.
+/// core's form on `receiver`, the group's handle or the read or write handle.
+/// A read or write handle fails as `own` says besides the call's refusal; the
+/// group's handle fails for nothing of its own, since the bridge is never
+/// built for wasm, where it would report a lock that is taken, and so a call
+/// that cannot fail returns what it answers. A form that takes text returns a
+/// `Result` all the same, for text that is not UTF-8.
 fn synchronous(
     call: &Call,
     answer: &Answer,
@@ -201,22 +194,26 @@ fn synchronous(
         .arguments
         .iter()
         .map(|argument| argument.as_ref().map_or_else(|| quote!(None), lent));
+
     let invocation = quote!(#receiver.#core_name(#(#arguments),*));
+    let refuses = own.is_some() || !call.infallible;
     let Delivery {
         body,
         output,
         write,
-    } = if own.is_some() {
+    } = if refuses {
         refusable(answer, &invocation)
     } else {
         waited(answer, &invocation)
     };
+
     let documentation = synchronous_doc(call, answer, form, own);
     let write = write.map(|write| quote!(, #write));
     let unit = output.to_string() == quote!(()).to_string();
     let signature = quote!(pub fn #name(&self #(, #parameters)* #write));
-    if own.is_some() || takes_text(form) {
-        let body = if own.is_some() {
+
+    if refuses || takes_text(form) {
+        let body = if refuses {
             body
         } else if unit {
             quote!(#body; Ok(()))
@@ -300,6 +297,7 @@ fn refusable(answer: &Answer, invocation: &TokenStream) -> Delivery {
             body: quote! {
                 let text = #invocation.map_err(crate::failed)?;
                 crate::write_optional(write, text.as_deref());
+
                 Ok(())
             },
             output: quote!(()),
@@ -321,6 +319,7 @@ fn refusable(answer: &Answer, invocation: &TokenStream) -> Delivery {
             body: quote! {
                 let text = #invocation.map_err(crate::failed)?;
                 crate::write_text(write, &text);
+
                 Ok(())
             },
             output: quote!(()),
@@ -336,6 +335,7 @@ fn refusable(answer: &Answer, invocation: &TokenStream) -> Delivery {
 /// `DiplomatWrite`, optional text with whether there is some.
 fn waited(answer: &Answer, value: &TokenStream) -> Delivery {
     let write = Some(quote!(write: &mut DiplomatWrite));
+
     match answer {
         Answer::Flag => Delivery {
             body: value.clone(),
@@ -409,6 +409,7 @@ fn lent(argument: &Argument<'_>) -> TokenStream {
         Crossing::List(_) | Crossing::Object(_) | Crossing::TextList => quote!(&#name.0),
         Crossing::Text => quote!(crate::text(#name)?),
     };
+
     if matches!(argument.parameter.kind, Kind::OptionalText) {
         quote!(Some(#lent))
     } else {
@@ -432,6 +433,7 @@ fn synchronous_doc(
         Answer::Text => " Writes it into `write`.",
         Answer::Flag | Answer::List(_) | Answer::Nothing | Answer::Record(_) => "",
     };
+
     let summary = if form.name == call.name {
         format!("{}{handed}", foreign(call.docs.summary()))
     } else {
@@ -445,14 +447,19 @@ fn synchronous_doc(
             .join(", ");
         format!("The form of `{}` that passes no {absent}.", call.name)
     };
+
     let mut errors = Vec::new();
+
     if !call.infallible {
         errors.push("The library's refusal.");
     }
+
     errors.extend(own);
+
     if takes_text(form) {
         errors.push(INVALID_TEXT);
     }
+
     let errors = errors.join(" ");
     let details = call
         .docs
@@ -461,10 +468,13 @@ fn synchronous_doc(
         .map(|detail| foreign(detail))
         .collect::<Vec<_>>();
     let mut paragraphs = vec![summary.as_str()];
+
     paragraphs.extend(details.iter().map(String::as_str));
+
     if !errors.is_empty() {
         paragraphs.extend(["# Errors", errors.as_str()]);
     }
+
     doc(&paragraphs)
 }
 
@@ -482,6 +492,7 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
     let parameters = taken
         .iter()
         .map(|argument| argument.crossing.parameter(&argument.parameter.name));
+
     let prepared = taken.iter().filter_map(|argument| {
         let name = &argument.parameter.name;
         let value = match &argument.crossing {
@@ -492,6 +503,7 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
             }
             Crossing::Text => quote!(crate::decoded(#name)),
         };
+
         Some(quote!(let #name = #value;))
     });
     let arguments = form.arguments.iter().map(|argument| {
@@ -504,6 +516,7 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
                 } else {
                     quote!(#name)
                 };
+
                 if matches!(argument.parameter.kind, Kind::OptionalText) {
                     quote!(Some(#value))
                 } else {
@@ -512,7 +525,9 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
             },
         )
     });
+
     let outcome = outcome_name(answer);
+
     // A record or a list that the call always returns starts present, and is
     // absent once it is taken.
     let made = if let Answer::List(_) | Answer::Record(_) = answer {
@@ -520,10 +535,12 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
     } else {
         quote!(#outcome)
     };
+
     let documentation = doc(&[&format!(
         "The asynchronous form of `{}`: it runs on the group's worker thread, in the order of the calls, and reports its outcome to `callback` there. Cancelling `cancellation` stops the call at its next yield, or at once while it waits for the lock, or, while the call is queued behind earlier calls, when its turn comes, and reports the kind `Cancelled`, leaving the group as it was.",
         form.name
     )]);
+
     quote! {
         #documentation
         pub fn #method(
@@ -535,6 +552,7 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             #(#prepared)*
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -577,21 +595,24 @@ fn outcome(answer: &Answer) -> Named {
     } else {
         quote!(opaque)
     };
+
     let Holding {
         answer,
         returns,
         value,
     } = holding(answer);
+
     let summary = doc(&[&format!(
         "The outcome of an asynchronous call that returns {returns}, which its callback receives and destroys."
     )]);
+
     Named {
         name: name.to_string(),
         tokens: quote! {
             #summary
             #[diplomat::#opaque]
             #[derive(Debug)]
-            pub struct #name(pub(crate) Result<#answer, crate::Failure>);
+            pub struct #name(Result<#answer, crate::Failure>);
 
             impl #name {
                 #[doc = "Whether the call succeeded."]
@@ -732,10 +753,12 @@ fn cancellation() -> Named {
     Named {
         name: "EranosCancellation".to_owned(),
         tokens: quote! {
-            /// A cancellation of asynchronous calls, which one cancellation can be given to several of.
+            /// A cancellation of asynchronous calls, which one cancellation can be given to
+            /// several of.
             ///
-            /// Cancelling it stops the calls it was given at their next yield, or at once while they
-            /// wait for the lock, and they report the kind `Cancelled`, leaving the group as it was.
+            /// Cancelling it stops the calls it was given at their next yield, or at once while
+            /// they wait for the lock, and they report the kind `Cancelled`, leaving the group as
+            /// it was.
             #[diplomat::opaque]
             #[derive(Debug)]
             pub struct EranosCancellation(pub(crate) Arc<eranos_bindings::Cancellation>);
@@ -762,8 +785,8 @@ fn cancellation() -> Named {
     }
 }
 
-/// The group, with its constructors and read handle around `methods`, the
-/// forms of every call.
+/// The group, with its constructors before `methods`, the forms of every
+/// call, and the calls that take its handles after them.
 fn group_item(methods: &[TokenStream]) -> Named {
     Named {
         name: "EranosExpenseGroup".to_owned(),
@@ -788,9 +811,10 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 ///
                 /// # Errors
                 ///
-                /// [`EranosError`] of the kind `Id` for an identifier the rules refuse, of the kind
-                /// `Money` for a currency the library does not list, of the kind `ExpenseGroup` for a
-                /// blank name, and of the kind `Language` for a language that is not a tag.
+                /// [`EranosError`] of the kind `Id` for an identifier the rules refuse, of the
+                /// kind `Money` for a currency the library does not list, of the kind
+                /// `ExpenseGroup` for a blank name, and of the kind `Language` for a language that
+                /// is not a tag.
                 pub fn create(details: &EranosNewExpenseGroup) -> Result<Box<Self>, Box<EranosError>> {
                     eranos_bindings::ExpenseGroupHandle::new(&details.0)
                         .map(|handle| Box::new(Self::from(handle)))
@@ -802,8 +826,9 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 /// # Errors
                 ///
                 /// [`EranosError`] of the kind `InvalidJson` for text that is not a saved group,
-                /// of the kind `ExpenseGroup` for a format this release cannot read, of the module whose
-                /// rule an entry breaks, and of the kind `InvalidText` for text that is not UTF-8.
+                /// of the kind `ExpenseGroup` for a format this release cannot read, of the module
+                /// whose rule an entry breaks, and of the kind `InvalidText` for text that is not
+                /// UTF-8.
                 pub fn load(json: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
                     eranos_bindings::ExpenseGroupHandle::load(crate::text(json)?)
                         .map(|handle| Box::new(Self::from(handle)))
@@ -819,6 +844,7 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 ) {
                     let json = crate::decoded(json);
                     let cancellation = cancellation.map(EranosCancellation::shared);
+
                     crate::run(
                         async move {
                             eranos_bindings::ExpenseGroupHandle::load_async(json?, cancellation)
@@ -851,6 +877,7 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 ) {
                     let handle = self.handle.clone();
                     let cancellation = cancellation.map(EranosCancellation::shared);
+
                     crate::spawn(
                         &self.jobs,
                         async move {
@@ -883,6 +910,7 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 ) {
                     let handle = self.handle.clone();
                     let cancellation = cancellation.map(EranosCancellation::shared);
+
                     crate::spawn(
                         &self.jobs,
                         async move {
@@ -909,7 +937,7 @@ fn group_outcome() -> Named {
             /// The outcome of the asynchronous load, which its callback receives and destroys.
             #[diplomat::opaque_mut]
             #[derive(Debug)]
-            pub struct EranosExpenseGroupOutcome(pub(crate) Result<Option<EranosExpenseGroup>, crate::Failure>);
+            pub struct EranosExpenseGroupOutcome(Result<Option<EranosExpenseGroup>, crate::Failure>);
 
             impl EranosExpenseGroupOutcome {
                 /// Whether the load succeeded.
@@ -946,7 +974,7 @@ fn reader_item(methods: &[TokenStream]) -> Named {
             /// so the reads of one report see no change in between; a change waits for it.
             #[diplomat::opaque]
             #[derive(Debug)]
-            pub struct EranosExpenseGroupReader(pub(crate) eranos_bindings::ExpenseGroupReader);
+            pub struct EranosExpenseGroupReader(eranos_bindings::ExpenseGroupReader);
 
             impl EranosExpenseGroupReader {
                 /// Releases the lock at once; later reads report the kind `Released`.
@@ -973,7 +1001,7 @@ fn writer_item(methods: &[TokenStream]) -> Named {
             /// thread that holds one waits forever: release or destroy the handle first.
             #[diplomat::opaque]
             #[derive(Debug)]
-            pub struct EranosExpenseGroupWriter(pub(crate) eranos_bindings::ExpenseGroupWriter);
+            pub struct EranosExpenseGroupWriter(eranos_bindings::ExpenseGroupWriter);
 
             impl EranosExpenseGroupWriter {
                 /// Releases the lock at once; later calls report the kind `Released`.
@@ -998,7 +1026,7 @@ fn writer_outcome() -> Named {
             #[diplomat::opaque_mut]
             #[derive(Debug)]
             pub struct EranosExpenseGroupWriterOutcome(
-                pub(crate) Result<Option<eranos_bindings::ExpenseGroupWriter>, crate::Failure>,
+                Result<Option<eranos_bindings::ExpenseGroupWriter>, crate::Failure>,
             );
 
             impl EranosExpenseGroupWriterOutcome {
@@ -1041,7 +1069,7 @@ fn reader_outcome() -> Named {
             #[diplomat::opaque_mut]
             #[derive(Debug)]
             pub struct EranosExpenseGroupReaderOutcome(
-                pub(crate) Result<Option<eranos_bindings::ExpenseGroupReader>, crate::Failure>,
+                Result<Option<eranos_bindings::ExpenseGroupReader>, crate::Failure>,
             );
 
             impl EranosExpenseGroupReaderOutcome {

@@ -5,6 +5,7 @@
 //! Run with `cargo run -p eranos --example members_and_accounts`.
 #![forbid(unsafe_code)]
 
+use std::assert_matches;
 use std::error::Error;
 
 use eranos::error::ExpenseGroupError;
@@ -79,6 +80,7 @@ fn describe(account: &PaymentAccount) -> String {
         PaymentAccountDetails::Username(username) => username.as_str().to_owned(),
         _ => format!("{:?}", account.kind()),
     };
+
     format!("{}: {details}", account.name())
 }
 
@@ -147,12 +149,14 @@ fn members(group: &mut ExpenseGroup) -> Result<Flatmates, Box<dyn Error>> {
             .build()?,
     )?;
     let bob = group.add_member(Member::builder("Bob").build()?)?;
+
     print_members(group);
     println!(
         "The phone number was stored in E.164 form, +40712345678, and the table shows it\n\
          grouped for reading; the IBAN was stored in its electronic form, uppercase and\n\
          without spaces, the way banking apps accept it."
     );
+
     Ok(Flatmates { ana, bob })
 }
 
@@ -180,6 +184,7 @@ fn validation() {
         kind: "phone",
         result: outcome(PhoneNumber::parse(input), |phone| phone.e164().to_owned()),
     };
+
     print_table(
         [
             iban("ro49 aaaa 1b31 0075 9384 0000"),
@@ -210,6 +215,7 @@ fn moving_out(group: &mut ExpenseGroup, flatmates: Flatmates) -> Result<(), Box<
     )
     .build()?;
     let rent = group.add_expense(rent)?;
+
     group.archive_member(bob)?;
     println!(
         "Bob shared September's rent, then moved out. He is archived, not removed: his\n\
@@ -226,6 +232,7 @@ fn moving_out(group: &mut ExpenseGroup, flatmates: Flatmates) -> Result<(), Box<
     )
     .build()?;
     let refused = group.add_expense(utilities);
+
     println!(
         "October's utilities cannot include him:\n  error: {}",
         refused
@@ -243,15 +250,13 @@ fn moving_out(group: &mut ExpenseGroup, flatmates: Flatmates) -> Result<(), Box<
     );
 
     assert_eq!(refused, Err(ExpenseGroupError::ArchivedMember(bob)));
-    assert!(matches!(
-        removal,
-        Err(ExpenseGroupError::MemberInUse { .. })
-    ));
+    assert_matches!(removal, Err(ExpenseGroupError::MemberInUse { .. }));
     assert_eq!(
         group.summary().member(bob).balance(),
         Balance::Owes(Money::parse("450.00", CurrencyCode::EUR)?)
     );
     assert!(group.expense(rent).is_some());
+
     Ok(())
 }
 
@@ -265,5 +270,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     let flatmates = members(&mut group)?;
     validation();
+
     moving_out(&mut group, flatmates)
 }

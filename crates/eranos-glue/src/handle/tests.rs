@@ -6,7 +6,7 @@
 //! part of the trait would break every binding at once.
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::ItemTrait;
 
 use super::*;
@@ -54,6 +54,7 @@ fn docs(summary: &str) -> Docs {
     let Some(syn::TraitItem::Fn(function)) = item.items.first() else {
         panic!("one call");
     };
+
     Docs::parse(&function.attrs, &function.sig.ident).unwrap()
 }
 
@@ -63,6 +64,7 @@ fn docs(summary: &str) -> Docs {
 fn written() -> Vec<syn::Item> {
     let item = trait_item();
     let file: syn::File = syn::parse2(expand(&Calls::parse(&item).unwrap(), &item)).unwrap();
+
     file.items
 }
 
@@ -81,6 +83,7 @@ fn text(tokens: impl ToTokens) -> String {
 fn every_call_writes_its_function_and_both_forms_on_the_group_handle() {
     let items = written();
     assert_eq!(8, items.len());
+
     let functions: TokenStream = quote! {
         #[doc = r" The group's name."]
         fn name(group: &ExpenseGroup) -> String {
@@ -123,6 +126,7 @@ fn expected_group_handle() -> TokenStream {
         docs("Sets the note."),
         docs("The payments that settle every balance."),
     );
+
     let (name_doc, name_future) = (
         name.synchronous(Access::Read, true),
         name.asynchronous(true),
@@ -139,7 +143,9 @@ fn expected_group_handle() -> TokenStream {
         settlement.synchronous(Access::Read, false),
         settlement.asynchronous(false),
     );
+
     let (name_unfailing_doc, note_unfailing_doc) = (name.unfailing(), note.unfailing());
+
     quote! {
         impl ExpenseGroupHandle {
             #[doc = #name_unfailing_doc]
@@ -234,6 +240,7 @@ fn every_read_writes_its_form_on_the_read_handle_and_the_table_hands_the_trait()
         docs("Sets the note.").writer(true),
         docs("The payments that settle every balance.").writer(false),
     );
+
     let writer: TokenStream = quote! {
         impl ExpenseGroupWriter {
             #[doc = #name_written]
@@ -254,6 +261,7 @@ fn every_read_writes_its_form_on_the_read_handle_and_the_table_hands_the_trait()
             }
         }
     };
+
     let reader: TokenStream = quote! {
         impl ExpenseGroupReader {
             #[doc = #name]
@@ -266,6 +274,7 @@ fn every_read_writes_its_form_on_the_read_handle_and_the_table_hands_the_trait()
             }
         }
     };
+
     let item = trait_item();
     let table_doc = "Hands every group call to the macro whose path it is given, as the trait `ExpenseGroupCalls` lists \
                      them, attributes and documentation included: `expense_group_calls!(path::to::callback);` expands to \
@@ -280,7 +289,9 @@ fn every_read_writes_its_form_on_the_read_handle_and_the_table_hands_the_trait()
             };
         }
     };
+
     let items = written();
+
     assert_eq!(
         text(&items[5]),
         text(syn::parse2::<syn::Item>(reader).unwrap())

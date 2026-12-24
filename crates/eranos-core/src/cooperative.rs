@@ -9,7 +9,7 @@
 //! yields: after a budget of work, never after an amount of time, so a
 //! computation yields at the same points on every device.
 
-use std::future::{Future, IntoFuture, poll_fn};
+use std::future::poll_fn;
 use std::pin::pin;
 #[cfg(not(target_family = "wasm"))]
 use std::sync::Arc;
@@ -21,14 +21,17 @@ use std::thread::{self, Thread};
 
 /// Lets the executor run other tasks once: the returned future wakes its
 /// task and pends, then completes on its next poll.
-pub fn yield_now() -> impl Future<Output = ()> + Send {
+fn yield_now() -> impl Future<Output = ()> + Send {
     let mut yielded = false;
+
     poll_fn(move |context| {
         if yielded {
             return Poll::Ready(());
         }
+
         yielded = true;
         context.waker().wake_by_ref();
+
         Poll::Pending
     })
 }
@@ -67,8 +70,8 @@ impl Pacer {
     }
 }
 
-/// A future that pends only by yielding, through [`yield_now`] or a
-/// [`Pacer`]: it never waits for another task, a lock, or a timer.
+/// A future that pends only by yielding, as a [`Pacer`] makes it do: it never
+/// waits for another task, a lock, or a timer.
 ///
 /// [`complete`](Self::complete) runs it to completion without an executor,
 /// and it can be awaited like any future, since it converts into one.
@@ -84,25 +87,26 @@ impl Pacer {
 /// ```
 #[derive(Debug)]
 #[must_use = "a cooperative future does nothing unless it is completed or awaited"]
-pub struct Cooperative<F> {
-    future: F,
+pub struct Cooperative<Computation> {
+    future: Computation,
 }
 
-impl<F: Future> Cooperative<F> {
+impl<Computation: Future> Cooperative<Computation> {
     /// Marks `future` as cooperative.
     ///
     /// The future must pend only by yielding: [`complete`](Self::complete)
     /// polls it again at once after every `Pending`, so a future that waits
     /// for something else keeps the thread busy until that is ready.
-    pub const fn new(future: F) -> Self {
+    pub const fn new(future: Computation) -> Self {
         Self { future }
     }
 
     /// Runs the future to completion on this thread, polling it again at once
     /// whenever it yields.
-    pub fn complete(self) -> F::Output {
+    pub fn complete(self) -> Computation::Output {
         let mut future = pin!(self.future);
         let mut context = Context::from_waker(Waker::noop());
+
         loop {
             if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
                 return output;
@@ -111,11 +115,11 @@ impl<F: Future> Cooperative<F> {
     }
 }
 
-impl<F: Future> IntoFuture for Cooperative<F> {
-    type Output = F::Output;
-    type IntoFuture = F;
+impl<Computation: Future> IntoFuture for Cooperative<Computation> {
+    type Output = Computation::Output;
+    type IntoFuture = Computation;
 
-    fn into_future(self) -> F {
+    fn into_future(self) -> Computation {
         self.future
     }
 }
@@ -124,9 +128,9 @@ impl<F: Future> IntoFuture for Cooperative<F> {
 /// waits.
 ///
 /// The thread wakes when the future's waker is called, which makes this the
-/// driver for a future that waits for another thread, such as one for a
-/// shared group's lock. It is not compiled for wasm, where the one thread would sleep with no
-/// thread left to wake it.
+/// driver for a future that waits for another thread, such as one for a shared
+/// group's lock. It is not compiled for wasm, where the one thread would sleep
+/// with no thread left to wake it.
 ///
 /// # Examples
 ///
@@ -136,7 +140,7 @@ impl<F: Future> IntoFuture for Cooperative<F> {
 /// assert_eq!(block_on(async { 6 * 7 }), 42);
 /// ```
 #[cfg(not(target_family = "wasm"))]
-pub fn block_on<F: IntoFuture>(future: F) -> F::Output {
+pub fn block_on<Awaitable: IntoFuture>(future: Awaitable) -> Awaitable::Output {
     let mut future = pin!(future.into_future());
 
     // Most futures are ready at once, such as one for a lock nothing holds, so
@@ -157,6 +161,7 @@ pub fn block_on<F: IntoFuture>(future: F) -> F::Output {
         if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
             return output;
         }
+
         // A wake before the park makes it return at once, and a spurious
         // return only polls again.
         thread::park();

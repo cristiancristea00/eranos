@@ -23,6 +23,7 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
         false
     } else {
         let word: Ident = syn::parse2(attribute)?;
+
         match word.to_string().as_str() {
             "error" => true,
             _ => {
@@ -33,8 +34,10 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
             }
         }
     };
+
     let item: Item = syn::parse2(item)?;
     let mut stripped = item.clone();
+
     let (name, kind) = if let Item::Struct(record) = &mut stripped {
         if error || !matches!(record.fields, Fields::Named(_)) {
             return Err(syn::Error::new_spanned(
@@ -42,19 +45,25 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
                 "a mirrored struct is a record with named fields, and an error is an enum",
             ));
         }
+
         if !record.generics.params.is_empty() {
             return Err(generic(&record.ident));
         }
+
         record.attrs.clear();
+
         for field in &mut record.fields {
             field.attrs.clear();
         }
+
         (record.ident.clone(), quote!(Record))
     } else if let Item::Enum(choice) = &mut stripped {
         if !choice.generics.params.is_empty() {
             return Err(generic(&choice.ident));
         }
+
         choice.attrs.clear();
+
         for variant in &mut choice.variants {
             if matches!(variant.fields, Fields::Unnamed(_)) || variant.discriminant.is_some() {
                 return Err(syn::Error::new_spanned(
@@ -62,11 +71,14 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
                     "a mirrored enum's variant is a unit or names its fields",
                 ));
             }
+
             variant.attrs.clear();
+
             for field in &mut variant.fields {
                 field.attrs.clear();
             }
         }
+
         let kind = if error { quote!(Error) } else { quote!(Enum) };
         (choice.ident.clone(), kind)
     } else {
@@ -75,6 +87,7 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
             "a mirrored item is a struct or an enum",
         ));
     };
+
     let macro_name = format_ident!("mirror_{}", crate::snake_case(&name.to_string()));
     let doc = format!(
         "Imports [`{name}`] where it is invoked, and hands its mirror to the macro whose path it is \
@@ -82,6 +95,7 @@ pub(crate) fn mirrored(attribute: TokenStream, item: TokenStream) -> syn::Result
          glue crate writes its own copy, which names the item."
     );
     let dollar = Punct::new('$', Spacing::Alone);
+
     Ok(quote! {
         #item
 

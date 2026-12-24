@@ -100,7 +100,7 @@ impl CurrencyRate {
     /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
     /// and
     /// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate).
-    pub(crate) fn to_library(&self) -> Result<library::CurrencyRate, EranosError> {
+    fn to_library(&self) -> Result<library::CurrencyRate, EranosError> {
         Ok(library::CurrencyRate::new(
             currency(&self.currency)?,
             exchange_rate(&self.rate)?,
@@ -186,11 +186,13 @@ const fn by_numeric_code() -> [Option<library::CurrencyCode>; NUMERIC_CODES] {
     let currencies = library::CurrencyCode::all();
     let mut table = [None; NUMERIC_CODES];
     let mut index = 0;
+
     while index < currencies.len() {
         let currency = currencies[index];
         table[currency.numeric_code() as usize] = Some(currency);
         index += 1;
     }
+
     table
 }
 
@@ -251,6 +253,7 @@ impl CurrencyChange {
             .iter()
             .map(CurrencyRate::to_library)
             .collect::<Result<Vec<_>, EranosError>>()?;
+
         Ok(Self {
             currency: currency(code)?,
             rates,
@@ -305,6 +308,7 @@ pub(crate) fn parts(hundredths: i32) -> Result<library::Parts, EranosError> {
 pub(crate) fn quantity(ten_thousandths: i64) -> Result<library::Quantity, EranosError> {
     let ten_thousandths =
         u64::try_from(ten_thousandths).map_err(|_| MoneyError::InvalidQuantity)?;
+
     Ok(library::Quantity::from_ten_thousandths(ten_thousandths)?)
 }
 

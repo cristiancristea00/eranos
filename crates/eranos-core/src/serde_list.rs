@@ -20,9 +20,11 @@ const FEW: usize = 8;
 ///
 /// The deserialiser's error when the input is not a list, or an element is
 /// refused.
-pub fn deserialise<'de, D, Element>(deserialiser: D) -> Result<Vec<Element>, D::Error>
+pub fn deserialise<'de, Deserialiser, Element>(
+    deserialiser: Deserialiser,
+) -> Result<Vec<Element>, Deserialiser::Error>
 where
-    D: Deserializer<'de>,
+    Deserialiser: Deserializer<'de>,
     Element: Deserialize<'de>,
 {
     deserialiser.deserialize_seq(ListVisitor(PhantomData))
@@ -48,6 +50,7 @@ impl<'de, Element: Deserialize<'de>> Visitor<'de> for ListVisitor<Element> {
             return Ok(vec![first]);
         };
         let mut list = Vec::with_capacity(FEW);
+
         list.extend([first, second]);
 
         while let Some(element) = elements.next_element()? {

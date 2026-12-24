@@ -53,14 +53,17 @@ fn an_identifier_is_held_in_place() {
 fn texts_compare_order_and_hash_as_strings_do() {
     let state = RandomState::new();
     let held: HashSet<Text> = texts().map(Text::from).collect();
+
     for left in texts() {
         assert!(held.contains(left.as_str()), "{left}");
+
         for right in texts() {
             let (first, second) = (Text::from(left.as_str()), Text::from(right.as_str()));
             assert_eq!(first == second, left == right);
             assert_eq!(first == right.as_str(), left == right);
             assert_eq!(first.cmp(&second), left.cmp(&right));
         }
+
         assert_eq!(
             state.hash_one(Text::from(left.as_str())),
             state.hash_one(left.as_str())

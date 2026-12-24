@@ -47,6 +47,7 @@ const FEW_MEMBERS: usize = 16;
 ///     MemberAmount::new(ana, Money::parse("12.50", CurrencyCode::EUR)?),
 ///     MemberAmount::new(bob, Money::parse("7.50", CurrencyCode::EUR)?),
 /// ]);
+///
 /// assert_eq!(exact.members().collect::<Vec<_>>(), [ana, bob]);
 /// # let _ = (even, couple, fixed);
 /// # Ok::<(), eranos::error::MoneyError>(())
@@ -106,7 +107,7 @@ impl Split {
     }
 
     /// The members, in the order they were listed.
-    pub fn members(&self) -> impl Iterator<Item = MemberId> + '_ {
+    pub fn members(&self) -> impl Iterator<Item = MemberId> {
         match self {
             Self::Equal(members) => Members::Equal {
                 members: members.iter(),
@@ -162,15 +163,13 @@ impl Split {
                         member: share.member,
                     });
                 }
+
                 let total_basis_points = shares
                     .iter()
                     .map(|share| u64::from(share.percentage.basis_points()))
                     .sum();
-                if total_basis_points == u64::from(Percentage::HUNDRED.basis_points()) {
-                    Ok(())
-                } else {
-                    Err(ExpenseError::PercentagesDoNotAddUp { total_basis_points })
-                }
+                (u64::from(Percentage::HUNDRED.basis_points()) == total_basis_points)
+                    .ok_or(ExpenseError::PercentagesDoNotAddUp { total_basis_points })
             }
             Self::Amounts(shares) => {
                 for &MemberAmount { member, amount } in shares {
@@ -180,14 +179,17 @@ impl Split {
                             found: amount.currency(),
                         });
                     }
+
                     if !amount.is_positive() {
                         return Err(ExpenseError::NonPositiveShare { member });
                     }
                 }
+
                 let sum: i128 = shares
                     .iter()
                     .map(|share| i128::from(share.amount.minor_units()))
                     .sum();
+
                 if sum == i128::from(total.minor_units()) {
                     Ok(())
                 } else {
@@ -341,9 +343,7 @@ impl Iterator for Members<'_> {
 /// A member's share of an amount a split divides, in minor units.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Share {
-    /// The member.
     pub(crate) member: MemberId,
-    /// The member's part of the amount.
     pub(crate) amount: i64,
 }
 
@@ -445,40 +445,58 @@ mod serde_impls {
     use super::{MemberAmount, MemberParts, MemberPercentage};
 
     impl Serialize for MemberParts {
-        fn serialize<S: Serializer>(&self, serialiser: S) -> Result<S::Ok, S::Error> {
+        fn serialize<Serialiser: Serializer>(
+            &self,
+            serialiser: Serialiser,
+        ) -> Result<Serialiser::Ok, Serialiser::Error> {
             (self.member, self.parts).serialize(serialiser)
         }
     }
 
     impl<'de> Deserialize<'de> for MemberParts {
-        fn deserialize<D: Deserializer<'de>>(deserialiser: D) -> Result<Self, D::Error> {
+        fn deserialize<Deserialiser: Deserializer<'de>>(
+            deserialiser: Deserialiser,
+        ) -> Result<Self, Deserialiser::Error> {
             let (member, parts) = <(MemberId, Parts)>::deserialize(deserialiser)?;
+
             Ok(Self::new(member, parts))
         }
     }
 
     impl Serialize for MemberPercentage {
-        fn serialize<S: Serializer>(&self, serialiser: S) -> Result<S::Ok, S::Error> {
+        fn serialize<Serialiser: Serializer>(
+            &self,
+            serialiser: Serialiser,
+        ) -> Result<Serialiser::Ok, Serialiser::Error> {
             (self.member, self.percentage).serialize(serialiser)
         }
     }
 
     impl<'de> Deserialize<'de> for MemberPercentage {
-        fn deserialize<D: Deserializer<'de>>(deserialiser: D) -> Result<Self, D::Error> {
+        fn deserialize<Deserialiser: Deserializer<'de>>(
+            deserialiser: Deserialiser,
+        ) -> Result<Self, Deserialiser::Error> {
             let (member, percentage) = <(MemberId, Percentage)>::deserialize(deserialiser)?;
+
             Ok(Self::new(member, percentage))
         }
     }
 
     impl Serialize for MemberAmount {
-        fn serialize<S: Serializer>(&self, serialiser: S) -> Result<S::Ok, S::Error> {
+        fn serialize<Serialiser: Serializer>(
+            &self,
+            serialiser: Serialiser,
+        ) -> Result<Serialiser::Ok, Serialiser::Error> {
             (self.member, self.amount).serialize(serialiser)
         }
     }
 
     impl<'de> Deserialize<'de> for MemberAmount {
-        fn deserialize<D: Deserializer<'de>>(deserialiser: D) -> Result<Self, D::Error> {
+        fn deserialize<Deserialiser: Deserializer<'de>>(
+            deserialiser: Deserialiser,
+        ) -> Result<Self, Deserialiser::Error> {
             let (member, amount) = <(MemberId, Money)>::deserialize(deserialiser)?;
+
             Ok(Self::new(member, amount))
         }
     }
@@ -517,9 +535,9 @@ impl From<MemberId> for Split {
     }
 }
 
-impl<const N: usize> From<[MemberId; N]> for Split {
+impl<const COUNT: usize> From<[MemberId; COUNT]> for Split {
     /// An equal split among `members`.
-    fn from(members: [MemberId; N]) -> Self {
+    fn from(members: [MemberId; COUNT]) -> Self {
         Self::equal(members)
     }
 }

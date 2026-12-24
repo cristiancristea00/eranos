@@ -29,6 +29,7 @@ pub trait FromContactError: Sized {
     #[must_use]
     fn from_contact_error(error: ContactError) -> Self {
         let message = error.to_string();
+
         match error {
             ContactError::InvalidEmail => Self::invalid_email(message),
             ContactError::InvalidPhoneNumber => Self::invalid_phone_number(message),

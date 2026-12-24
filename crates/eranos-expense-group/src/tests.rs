@@ -10,8 +10,6 @@ use eranos_calendar::CalendarDate;
 use eranos_expense::{ExpenseBuilder, MemberAmount, MemberParts, Split};
 use eranos_money::{Cost, Parts};
 use eranos_transfer::TransferBuilder;
-use std::future::IntoFuture;
-use std::iter;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -47,6 +45,7 @@ fn trip() -> Trip {
     let ana = group.add_member(person("Ana")).unwrap();
     let bob = group.add_member(person("Bob")).unwrap();
     let carol = group.add_member(person("Carol")).unwrap();
+
     Trip {
         group,
         ana,
@@ -101,27 +100,33 @@ fn edited_transfer(
 /// that every entry is kept under its own identifier along the way.
 fn rebuilt(group: &ExpenseGroup) -> Ledger {
     let mut tally = Tally::new(group.currency);
+
     for (&id, expense) in &group.expenses {
         assert_eq!(id, expense.id());
+
         let resolved = resolve_expense(expense, group.currency).unwrap();
         tally.add(posting(&resolved, expense));
     }
+
     for (&id, transfer) in &group.transfers {
         assert_eq!(id, transfer.id());
+
         tally.add(transfer_posting(transfer, group.currency).unwrap());
     }
+
     tally.into_ledger().unwrap()
 }
 
 /// Asserts that `change` fails with `expected` and leaves the group,
 /// including its derived totals, exactly as it was.
-fn assert_unchanged<T: std::fmt::Debug>(
+fn assert_unchanged<Returned: std::fmt::Debug>(
     group: &mut ExpenseGroup,
     expected: &ExpenseGroupError,
-    change: impl FnOnce(&mut ExpenseGroup) -> Result<T, ExpenseGroupError>,
+    change: impl FnOnce(&mut ExpenseGroup) -> Result<Returned, ExpenseGroupError>,
 ) {
     let before = group.clone();
     let result = change(group);
+
     assert_eq!(result.err().as_ref(), Some(expected));
     assert_eq!(*group, before);
     assert_eq!(group.ledger, before.ledger);
@@ -139,6 +144,7 @@ fn a_new_group_starts_empty() {
     let other = ExpenseGroup::builder("Lisbon", CurrencyCode::EUR)
         .build()
         .unwrap();
+
     assert_ne!(group.id(), other.id());
     assert_eq!(group.name(), "Lisbon");
     assert_eq!(group.note(), None);
@@ -146,6 +152,7 @@ fn a_new_group_starts_empty() {
     assert_eq!(group.language().map(Language::as_str), Some("pt-PT"));
     assert_eq!(group.members().len(), 0);
     assert_eq!(group.summary().total_spent(), eur("0"));
+
     // A blank name is refused.
     assert!(
         ExpenseGroup::builder(" ", CurrencyCode::EUR)
@@ -154,16 +161,18 @@ fn a_new_group_starts_empty() {
     );
 }
 
-/// A new group's note would keep stray whitespace, or a note
-/// set before a clear, or after it, would end up otherwise than the last
-/// call says.
+/// A new group's note would keep stray whitespace, or a note set before a
+/// clear, or after it, would end up otherwise than the last call says.
 #[test]
 fn a_new_group_description_is_trimmed_and_the_last_call_wins() {
     let builder = || ExpenseGroup::builder("Lisbon", CurrencyCode::EUR);
     let described = builder().note("  Weekend \n").build().unwrap();
+
     assert_eq!(described.note(), Some("Weekend"));
+
     let set_after = builder().clear_note().note("Weekend").build().unwrap();
     assert_eq!(set_after.note(), Some("Weekend"));
+
     let cleared_after = builder().note("Weekend").clear_note().build().unwrap();
     assert_eq!(cleared_after.note(), None);
 }
@@ -177,7 +186,9 @@ fn a_new_group_takes_the_identifier_it_is_given() {
     let group = ExpenseGroup::builder_with_id(id, "Lisbon", CurrencyCode::EUR)
         .build()
         .unwrap();
+
     assert_eq!(group.id(), id);
+
     // Without one, each group generates its own.
     let generated = || {
         ExpenseGroup::builder("Lisbon", CurrencyCode::EUR)
@@ -186,12 +197,14 @@ fn a_new_group_takes_the_identifier_it_is_given() {
             .id()
     };
     assert_ne!(generated(), generated());
+
     // The last call wins.
     let other = ExpenseGroupId::new("zz").unwrap();
     let moved = ExpenseGroup::builder_with_id(id, "Lisbon", CurrencyCode::EUR)
         .id(other)
         .build()
         .unwrap();
+
     assert_eq!(moved.id(), other);
 }
 
@@ -205,21 +218,25 @@ fn entries_take_the_identifiers_they_are_given_once() {
         .unwrap();
     let (ana_id, bob_id) = (MemberId::new("!a").unwrap(), MemberId::new("zz").unwrap());
     let ana = Member::builder_with_id(ana_id, "Ana").build().unwrap();
+
     assert_eq!(group.add_member(ana), Ok(ana_id));
     assert_eq!(
         group.add_member(Member::builder_with_id(bob_id, "Bob").build().unwrap()),
         Ok(bob_id)
     );
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateMember(ana_id),
         |group| group.add_member(Member::builder_with_id(ana_id, "Anna").build().unwrap()),
     );
     let food_id = CategoryId::new("-food").unwrap();
+
     assert_eq!(
         group.add_category(Category::with_id(food_id, "Food").unwrap()),
         Ok(food_id)
     );
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateCategory(food_id),
@@ -232,7 +249,9 @@ fn entries_take_the_identifiers_they_are_given_once() {
             .id(dinner_id)
             .category(food_id)
     };
+
     assert_eq!(group.add_expense(dinner().build().unwrap()), Ok(dinner_id));
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateExpense(dinner_id),
@@ -244,15 +263,18 @@ fn entries_take_the_identifiers_they_are_given_once() {
             .to_builder()
             .id(repayment_id)
     };
+
     assert_eq!(
         group.add_transfer(repayment().build().unwrap()),
         Ok(repayment_id)
     );
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateTransfer(repayment_id),
         |group| group.add_transfer(repayment().note("Again").build().unwrap()),
     );
+
     // Each is stored under its key, and the books balance.
     assert_eq!(
         group.members().map(Member::id).collect::<Vec<_>>(),
@@ -284,21 +306,27 @@ fn details_change_in_place() {
     group
         .add_expense(shared("10.00", ana, &[ana, bob]))
         .unwrap();
+
     let summary = group.summary().clone();
     group.set_name("Porto").unwrap();
     group.set_note("  Weekend  ");
     group.set_language(Language::parse("en").unwrap());
+
     assert_eq!(group.name(), "Porto");
     assert_eq!(group.note(), Some("Weekend"));
     assert_eq!(group.language().map(Language::as_str), Some("en"));
+
     // Clearing works, with blank text or by name, and a blank name is
     // refused.
     group.set_note("");
     group.set_language(None);
+
     assert_eq!(group.note(), None);
     assert_eq!(group.language(), None);
+
     group.set_note("Weekend");
     group.clear_note();
+
     assert_eq!(group.note(), None);
     assert!(group.set_name(" ").is_err());
     assert_eq!(group.name(), "Porto");
@@ -316,8 +344,10 @@ fn members_are_added_replaced_and_listed_in_creation_order() {
         carol,
     } = trip();
     let ids: Vec<MemberId> = group.members().map(Member::id).collect();
+
     assert_eq!(ids, vec![ana, bob, carol]);
     assert!(ana < bob && bob < carol);
+
     // Replacing returns the previous details.
     let robert = group
         .member(bob)
@@ -327,16 +357,20 @@ fn members_are_added_replaced_and_listed_in_creation_order() {
         .build()
         .unwrap();
     let previous = group.replace_member(robert).unwrap();
+
     assert_eq!(previous.first_name(), "Bob");
     assert_eq!(group.member(bob).map(Member::first_name), Some("Robert"));
+
     // The same member is added once, under its own identifier.
     let dan = person("Dan");
     assert_eq!(group.add_member(dan.clone()), Ok(dan.id()));
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateMember(dan.id()),
         |group| group.add_member(dan),
     );
+
     // A member the group does not have cannot be replaced.
     let eve = person("Eve");
     assert_unchanged(
@@ -344,6 +378,7 @@ fn members_are_added_replaced_and_listed_in_creation_order() {
         &ExpenseGroupError::UnknownMember(eve.id()),
         |group| group.replace_member(eve.clone()),
     );
+
     assert_eq!(group.member(eve.id()), None);
 }
 
@@ -369,9 +404,12 @@ fn an_archived_member_keeps_history_but_joins_no_new_expense() {
     let coffee = group
         .add_expense(shared("6.00", carol, &[ana, bob]))
         .unwrap();
+
     group.archive_member(carol).unwrap();
     group.archive_member(carol).unwrap();
+
     assert_eq!(group.is_archived(carol), Some(true));
+
     // New details keep her archived.
     let renamed = group
         .member(carol)
@@ -381,6 +419,7 @@ fn an_archived_member_keeps_history_but_joins_no_new_expense() {
         .build()
         .unwrap();
     group.replace_member(renamed).unwrap();
+
     assert_eq!(group.is_archived(carol), Some(true));
 
     // A new expense with Carol is refused.
@@ -389,12 +428,15 @@ fn an_archived_member_keeps_history_but_joins_no_new_expense() {
         &ExpenseGroupError::ArchivedMember(carol),
         |group| group.add_expense(shared("5.00", ana, &[ana, carol])),
     );
+
     // Replacing an expense she was in may keep her in her role: a
     // participant of the dinner, the payer of the coffee.
     let dearer = edited_expense(&group, dinner, |builder| builder.cost(eur("36.00")));
     group.replace_expense(dearer).unwrap();
+
     let pricier = edited_expense(&group, coffee, |builder| builder.cost(eur("7.00")));
     group.replace_expense(pricier).unwrap();
+
     // It cannot move her to the other role.
     let paid_by_her = edited_expense(&group, dinner, |builder| builder.paid_by(carol));
     assert_unchanged(
@@ -410,6 +452,7 @@ fn an_archived_member_keeps_history_but_joins_no_new_expense() {
         &ExpenseGroupError::ArchivedMember(carol),
         |group| group.replace_expense(shared_with_her),
     );
+
     // Replacing one she was not in cannot add her.
     let with_her = edited_expense(&group, lunch, |builder| {
         builder.split(Split::equal([ana, bob, carol]))
@@ -420,17 +463,21 @@ fn an_archived_member_keeps_history_but_joins_no_new_expense() {
         |group| group.replace_expense(with_her),
     );
     group.remove_expense(lunch).unwrap();
+
     // She can still settle up.
     group.add_transfer(transfer(carol, ana, "5.00")).unwrap();
+
     assert_eq!(
         group.summary().member(carol).balance(),
         eranos_ledger::Balance::Settled
     );
+
     // Unarchived, she joins expenses again.
     group.unarchive_member(carol).unwrap();
     group
         .add_expense(shared("5.00", ana, &[ana, carol]))
         .unwrap();
+
     assert_eq!(group.ledger, rebuilt(&group));
 }
 
@@ -467,14 +514,17 @@ fn only_an_unreferenced_member_can_be_removed() {
         },
         |group| group.remove_member(carol),
     );
+
     // Once the transfer is gone, Carol can be removed.
     group.remove_transfer(repayment).unwrap();
+
     assert_eq!(
         group
             .remove_member(carol)
             .map(|member| member.first_name().to_owned()),
         Ok("Carol".to_owned())
     );
+
     let stranger = MemberId::new("stranger").unwrap();
     assert_unchanged(
         &mut group,
@@ -490,20 +540,24 @@ fn categories_keep_unique_names() {
     let Trip { mut group, .. } = trip();
     let food = group.add_category(Category::new("Food").unwrap()).unwrap();
     let fuel = group.add_category(Category::new("Fuel").unwrap()).unwrap();
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateCategoryName { existing: food },
         |group| group.add_category(Category::new("FOOD").unwrap()),
     );
+
     // Renaming to its own name in another case is fine; to another's is not.
     let renamed = group.category(food).unwrap().renamed("food").unwrap();
     group.replace_category(renamed).unwrap();
+
     let clashing = group.category(fuel).unwrap().renamed("Food").unwrap();
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateCategoryName { existing: food },
         |group| group.replace_category(clashing),
     );
+
     // The same category is added once.
     let again = group.category(fuel).unwrap().renamed("Other").unwrap();
     assert_unchanged(
@@ -515,6 +569,7 @@ fn categories_keep_unique_names() {
     // An unused one goes, and unknown ones are reported.
     let removed = group.remove_category(fuel).unwrap();
     assert_eq!(removed.name(), "Fuel");
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::UnknownCategory(fuel),
@@ -525,6 +580,7 @@ fn categories_keep_unique_names() {
         &ExpenseGroupError::UnknownCategory(fuel),
         |group| group.replace_category(removed),
     );
+
     assert_eq!(
         group.categories().map(Category::id).collect::<Vec<_>>(),
         vec![CategoryId::UNCATEGORISED, food]
@@ -541,6 +597,7 @@ fn category_names_compare_by_canonical_caseless_matching() {
         .add_category(Category::new("Straße").unwrap())
         .unwrap();
     let cafe = group.add_category(Category::new("Café").unwrap()).unwrap();
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::DuplicateCategoryName { existing: street },
@@ -559,8 +616,10 @@ fn category_names_compare_by_canonical_caseless_matching() {
 fn the_built_in_category_stays() {
     let Trip { mut group, .. } = trip();
     let built_in = group.category(CategoryId::UNCATEGORISED).unwrap().clone();
+
     assert_eq!(built_in.name(), "Uncategorised");
     assert_eq!(group.categories().len(), 1);
+
     assert_unchanged(&mut group, &ExpenseGroupError::BuiltInCategory, |group| {
         group.remove_category(CategoryId::UNCATEGORISED)
     });
@@ -573,6 +632,7 @@ fn the_built_in_category_stays() {
         &ExpenseGroupError::DuplicateCategory(CategoryId::UNCATEGORISED),
         |group| group.add_category(built_in),
     );
+
     // So is another category under its identifier.
     let other = Category::with_id(CategoryId::UNCATEGORISED, "Other").unwrap();
     assert_unchanged(
@@ -580,6 +640,7 @@ fn the_built_in_category_stays() {
         &ExpenseGroupError::DuplicateCategory(CategoryId::UNCATEGORISED),
         |group| group.add_category(other),
     );
+
     // Its name is taken, in any case.
     assert_unchanged(
         &mut group,
@@ -606,19 +667,24 @@ fn removing_a_category_moves_its_expenses_to_uncategorised() {
         .build()
         .unwrap();
     let lunch = group.add_expense(lunch).unwrap();
+
     group
         .add_expense(shared("10.00", bob, &[ana, bob]))
         .unwrap();
+
     let balances: Vec<_> = group.summary().members().collect();
     group.settlement(SettlementStrategy::Greedy).unwrap();
+
     assert_eq!(group.summary().category_total(food), eur("20.00"));
 
     group.remove_category(food).unwrap();
+
     // The expense and its totals move, per member too.
     assert_eq!(
         group.expense(lunch).map(Expense::category),
         Some(CategoryId::UNCATEGORISED)
     );
+
     let summary = group.summary();
     assert_eq!(
         summary.category_total(CategoryId::UNCATEGORISED),
@@ -630,6 +696,7 @@ fn removing_a_category_moves_its_expenses_to_uncategorised() {
         eur("15.00")
     );
     assert_eq!(summary.member_category_totals(bob).count(), 1);
+
     // Balances, and with them the cached settlement, stay.
     assert_eq!(summary.members().collect::<Vec<_>>(), balances);
     assert!(keeps_a_plan(&group));
@@ -648,6 +715,7 @@ fn an_expense_must_fit_the_group() {
         ..
     } = trip();
     let stranger = MemberId::new("stranger").unwrap();
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::UnknownMember(stranger),
@@ -659,11 +727,13 @@ fn an_expense_must_fit_the_group() {
         .category(missing)
         .build()
         .unwrap();
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::UnknownCategory(missing),
         |group| group.add_expense(categorised),
     );
+
     // A foreign expense needs a converted cost; one in the group currency
     // must not have one, even at a rate of 1.
     let foreign = Expense::builder(
@@ -692,6 +762,7 @@ fn an_expense_must_fit_the_group() {
         &ExpenseGroupError::UnexpectedExchangeRate,
         |group| group.add_expense(rated),
     );
+
     // With its rate, the foreign expense counts in the group currency.
     let converted = foreign
         .to_builder()
@@ -699,6 +770,7 @@ fn an_expense_must_fit_the_group() {
         .build()
         .unwrap();
     group.add_expense(converted).unwrap();
+
     assert_eq!(group.summary().total_spent(), eur("10.00"));
 }
 
@@ -716,6 +788,7 @@ fn expenses_move_the_totals_incrementally() {
     let hotel = group
         .add_expense(shared("90.00", ana, &[ana, bob, carol]))
         .unwrap();
+
     assert_eq!(
         group.summary().member(bob).balance(),
         eranos_ledger::Balance::Owes(eur("30.00"))
@@ -737,6 +810,7 @@ fn expenses_move_the_totals_incrementally() {
             .split(Split::equal([ana, bob]))
     });
     let previous = group.replace_expense(cheaper).unwrap();
+
     assert_eq!(previous.amount(), eur("90.00"));
     assert_eq!(group.summary().total_spent(), eur("60.00"));
     assert_eq!(
@@ -749,6 +823,7 @@ fn expenses_move_the_totals_incrementally() {
     let removed = group.remove_expense(hotel).unwrap();
     assert_eq!(removed.amount(), eur("60.00"));
     assert_eq!(group.ledger, empty);
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::UnknownExpense(hotel),
@@ -759,6 +834,7 @@ fn expenses_move_the_totals_incrementally() {
         &ExpenseGroupError::UnknownExpense(hotel),
         |group| group.replace_expense(removed.clone()),
     );
+
     // An entry with a known identifier, such as one synced from another
     // device, is added once.
     group.add_expense(removed.clone()).unwrap();
@@ -767,6 +843,7 @@ fn expenses_move_the_totals_incrementally() {
         &ExpenseGroupError::DuplicateExpense(hotel),
         |group| group.add_expense(removed),
     );
+
     assert_eq!(
         group.expenses().map(Expense::id).collect::<Vec<_>>(),
         vec![hotel]
@@ -787,7 +864,9 @@ fn transfers_move_balances_exactly() {
         .add_expense(shared("30.00", ana, &[ana, bob, carol]))
         .unwrap();
     group.archive_member(bob).unwrap();
+
     let repayment = group.add_transfer(transfer(bob, ana, "10.00")).unwrap();
+
     assert_eq!(
         group.summary().member(bob).balance(),
         eranos_ledger::Balance::Settled
@@ -803,6 +882,7 @@ fn transfers_move_balances_exactly() {
             .sender(carol)
     });
     let previous = group.replace_transfer(cash).unwrap();
+
     assert_eq!(previous.amount(), eur("10.00"));
     assert_eq!(group.transfer_amount(repayment), Some(eur("10.00")));
     assert_eq!(
@@ -839,6 +919,7 @@ fn transfers_move_balances_exactly() {
         &ExpenseGroupError::UnknownTransfer(repayment),
         |group| group.replace_transfer(removed),
     );
+
     assert_eq!(group.transfers().len(), 0);
     assert_eq!(group.transfer_amount(repayment), None);
 }
@@ -875,6 +956,7 @@ fn a_debt_that_moves_without_a_balance_drops_the_plans() {
             MemberAmount::new(second, eur("10.00")),
         ])
     };
+
     // Ana's balance is zero, and debts to her and by her remain.
     let both = shared("30.00", ana, &[ana])
         .to_builder()
@@ -882,8 +964,11 @@ fn a_debt_that_moves_without_a_balance_drops_the_plans() {
         .split(shares(ana, carol))
         .build()
         .unwrap();
+
     group.add_expense(both.clone()).unwrap();
+
     let before = open_balances(&group);
+
     assert_eq!(
         group.settlement(SettlementStrategy::Direct).unwrap().len(),
         3
@@ -897,8 +982,10 @@ fn a_debt_that_moves_without_a_balance_drops_the_plans() {
         .build()
         .unwrap();
     group.replace_expense(bobs).unwrap();
+
     assert_eq!(open_balances(&group), before);
     assert!(!keeps_a_plan(&group));
+
     let direct = group.settlement(SettlementStrategy::Direct).unwrap();
     assert_eq!(direct.payments()[0].sender(), carol);
     assert_eq!(direct.payments()[0].receiver(), bob);
@@ -917,6 +1004,7 @@ fn settlements_are_cached_until_a_balance_changes() {
     let dinner = group
         .add_expense(shared("30.00", ana, &[ana, bob, carol]))
         .unwrap();
+
     assert!(!keeps_a_plan(&group));
     assert_eq!(
         group.settlement(SettlementStrategy::Greedy).unwrap().len(),
@@ -927,11 +1015,14 @@ fn settlements_are_cached_until_a_balance_changes() {
     // Members and categories move no balance, and neither does an edit of an
     // expense that leaves its cost and shares as they were.
     group.add_member(person("Dan")).unwrap();
+
     let food = group.add_category(Category::new("Food").unwrap()).unwrap();
     let noted = group.expense(dinner).unwrap().to_builder();
+
     group
         .replace_expense(noted.note("Tapas").category(food).build().unwrap())
         .unwrap();
+
     assert!(keeps_a_plan(&group));
 
     // Another payer of a cost shared alike moves balances.
@@ -939,11 +1030,14 @@ fn settlements_are_cached_until_a_balance_changes() {
     group
         .replace_expense(bobs.paid_by(bob).build().unwrap())
         .unwrap();
+
     assert!(!keeps_a_plan(&group));
+
     let restored = group.expense(dinner).unwrap().to_builder();
     group
         .replace_expense(restored.paid_by(ana).build().unwrap())
         .unwrap();
+
     assert_eq!(
         group.settlement(SettlementStrategy::Greedy).unwrap().len(),
         2
@@ -951,11 +1045,13 @@ fn settlements_are_cached_until_a_balance_changes() {
 
     // A transfer moves them too, so the next request computes the plan again.
     group.add_transfer(transfer(bob, ana, "10.00")).unwrap();
+
     assert!(!keeps_a_plan(&group));
     assert_eq!(
         group.settlement(SettlementStrategy::Greedy).unwrap().len(),
         1
     );
+
     for &strategy in SettlementStrategy::all() {
         assert_eq!(
             group.settlement(strategy).unwrap().payments()[0].sender(),
@@ -975,17 +1071,22 @@ fn an_asynchronous_settlement_fills_the_cache_the_synchronous_call_reads() {
         .unwrap();
     let hub = group.add_member(person("Hub")).unwrap();
     let mut last = hub;
+
     for minor_units in 1..=16 {
         last = group.add_member(person("Member")).unwrap();
         group
             .add_expense(paid_for(cents(minor_units), last, hub))
             .unwrap();
     }
+
     let strategy = SettlementStrategy::MinimumTransfers;
+
     {
         let mut context = Context::from_waker(Waker::noop());
         let mut call = pin!(group.settlement_async(strategy).into_future());
+
         assert!(call.as_mut().poll(&mut context).is_pending());
+
         let Poll::Ready(Ok(computed)) = call.as_mut().poll(&mut context) else {
             panic!("the plan did not complete after its one yield");
         };
@@ -996,6 +1097,7 @@ fn an_asynchronous_settlement_fills_the_cache_the_synchronous_call_reads() {
 
     // Settling the last member's balance clears the cache.
     group.add_transfer(sent(hub, last, cents(16))).unwrap();
+
     assert_eq!(
         group
             .settlement_async(strategy)
@@ -1035,6 +1137,7 @@ fn a_currency_change_reconverts_every_entry() {
 
     // Moving to the current currency does nothing.
     group.change_currency(CurrencyCode::EUR, &[]).unwrap();
+
     // Every currency in use needs exactly one rate.
     assert_unchanged(
         &mut group,
@@ -1065,8 +1168,10 @@ fn a_currency_change_reconverts_every_entry() {
             &[CurrencyRate::new(CurrencyCode::EUR, eur_to_ron)],
         )
         .unwrap();
+
     assert_eq!(group.currency(), CurrencyCode::RON);
-    // 10.00 EUR became 50.00 RON; the RON taxi is now local.
+
+    // 10.00 EUR became 50.00 RON; the RON taxi is local.
     let ron = |text| Money::parse(text, CurrencyCode::RON).unwrap();
     assert_eq!(group.summary().total_spent(), ron("100.00"));
     assert_eq!(
@@ -1092,23 +1197,30 @@ fn a_currency_change_changes_nothing_until_it_completes() {
         bob,
         ..
     } = trip();
+
     for _ in 0..2_000 {
         group.add_expense(shared("1.00", ana, &[ana, bob])).unwrap();
     }
+
     for _ in 0..100 {
         group.add_transfer(transfer(bob, ana, "0.50")).unwrap();
     }
+
     let rates = [CurrencyRate::new(CurrencyCode::EUR, two())];
     let mut context = Context::from_waker(Waker::noop());
+
     for yields in 1..=2 {
         let mut changed = group.clone();
+
         {
             let call = changed.change_currency_async(CurrencyCode::RON, &rates);
             let mut call = pin!(call.into_future());
+
             for _ in 0..yields {
                 assert!(call.as_mut().poll(&mut context).is_pending());
             }
         }
+
         assert_eq!(changed, group);
         assert_eq!(changed.ledger, group.ledger);
     }
@@ -1117,11 +1229,14 @@ fn a_currency_change_changes_nothing_until_it_completes() {
     {
         let call = group.change_currency_async(CurrencyCode::RON, &rates);
         let mut call = pin!(call.into_future());
+
         for _ in 0..2 {
             assert!(call.as_mut().poll(&mut context).is_pending());
         }
+
         assert_eq!(call.as_mut().poll(&mut context), Poll::Ready(Ok(())));
     }
+
     assert_eq!(group.currency(), CurrencyCode::RON);
     assert_eq!(
         group.summary().total_spent(),
@@ -1154,6 +1269,7 @@ fn a_transfer_cost_must_suit_the_group_currency() {
     let missing = ExpenseGroupError::MissingExchangeRate {
         currency: CurrencyCode::RON,
     };
+
     assert_unchanged(&mut group, &missing, |group| group.add_transfer(lei()));
     let rated = Transfer::builder(
         ana,
@@ -1168,9 +1284,11 @@ fn a_transfer_cost_must_suit_the_group_currency() {
         &ExpenseGroupError::UnexpectedExchangeRate,
         |group| group.add_transfer(rated),
     );
+
     // A replacement is checked the same way.
     let cash = group.add_transfer(transfer(ana, bob, "25.00")).unwrap();
     let unrated = edited_transfer(&group, cash, |builder| builder.cost(lei().cost()));
+
     assert_unchanged(&mut group, &missing, |group| {
         group.replace_transfer(unrated)
     });
@@ -1191,6 +1309,7 @@ fn a_pegged_currency_needs_its_rate_even_at_par() {
             .build()
             .unwrap()
     };
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::MissingExchangeRate {
@@ -1201,6 +1320,7 @@ fn a_pegged_currency_needs_its_rate_even_at_par() {
     group
         .add_expense(ferry(bermudian_dollars.at(ExchangeRate::ONE)))
         .unwrap();
+
     assert_eq!(
         group.summary().total_spent(),
         Money::from_minor_units(5_000, CurrencyCode::USD)
@@ -1219,15 +1339,21 @@ fn equality_ignores_the_caches() {
     group
         .add_expense(shared("10.00", ana, &[ana, bob]))
         .unwrap();
+
     let copy = group.clone();
     group.settlement(SettlementStrategy::Direct).unwrap();
+
     assert_eq!(group, copy);
+
     // Any entry difference is a difference.
     let mut other = copy.clone();
     other.add_transfer(transfer(bob, ana, "5.00")).unwrap();
+
     assert_ne!(group, other);
+
     let mut archived = copy.clone();
     archived.archive_member(bob).unwrap();
+
     assert_ne!(copy, archived);
 }
 
@@ -1243,10 +1369,12 @@ fn an_overflowing_expense_is_refused() {
     } = trip();
     let huge = || {
         let amount = Money::from_minor_units(i64::MAX, CurrencyCode::EUR);
+
         Expense::builder("Huge", amount, ana, Split::equal([bob]), day())
             .build()
             .unwrap()
     };
+
     group.add_expense(huge()).unwrap();
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
         group.add_expense(huge())
@@ -1272,6 +1400,7 @@ fn only_members_are_archived_or_unarchived() {
     let Trip { mut group, .. } = trip();
     let stranger = MemberId::new("stranger").unwrap();
     let unknown = ExpenseGroupError::UnknownMember(stranger);
+
     assert_unchanged(&mut group, &unknown, |group| group.archive_member(stranger));
     assert_unchanged(&mut group, &unknown, |group| {
         group.unarchive_member(stranger)
@@ -1290,6 +1419,7 @@ fn only_a_member_the_group_holds_is_archived_or_active() {
         ..
     } = trip();
     group.archive_member(carol).unwrap();
+
     assert_eq!(group.is_archived(ana), Some(false));
     assert_eq!(group.is_archived(carol), Some(true));
     assert_eq!(group.is_archived(MemberId::new("stranger").unwrap()), None);
@@ -1347,6 +1477,7 @@ fn a_currency_change_needs_a_rate_for_every_transfer_too() {
     group
         .add_expense(shared("10.00", ana, &[ana, bob]))
         .unwrap();
+
     let cash = Transfer::builder(
         bob,
         ana,
@@ -1358,6 +1489,7 @@ fn a_currency_change_needs_a_rate_for_every_transfer_too() {
     .build()
     .unwrap();
     group.add_transfer(cash).unwrap();
+
     // A rate for the euro expense, none for the forint transfer.
     assert_unchanged(
         &mut group,
@@ -1415,9 +1547,11 @@ fn a_currency_change_with_totals_out_of_range_changes_nothing() {
         bob,
         ..
     } = trip();
+
     for _ in 0..2 {
         group.add_expense(paid_for(cents(LARGE), ana, bob)).unwrap();
     }
+
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, doubled);
 }
 
@@ -1432,9 +1566,12 @@ fn a_replacement_out_of_range_is_refused() {
         ..
     } = trip();
     group.add_expense(paid_for(cents(LARGE), ana, bob)).unwrap();
+
     let second = group.add_expense(paid_for(cents(LARGE), ana, bob)).unwrap();
+
     // LARGE and HUGE together are past i64::MAX.
     let huge = edited_expense(&group, second, |builder| builder.cost(cents(HUGE)));
+
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
         group.replace_expense(huge)
     });
@@ -1453,9 +1590,7 @@ fn a_replacement_out_of_range_is_refused() {
 fn an_expense_of_many_members_moves_every_total_and_goes_whole() {
     let Trip { mut group, .. } = trip();
     let before = group.clone();
-    let guests: Vec<MemberId> = iter::repeat_with(|| group.add_member(person("Guest")).unwrap())
-        .take(20)
-        .collect();
+    let guests = Vec::from_fn(20, |_| group.add_member(person("Guest")).unwrap());
     let by_parts =
         |members: &[MemberId]| {
             Split::parts(members.iter().zip(1..).map(|(&member, parts)| {
@@ -1470,9 +1605,12 @@ fn an_expense_of_many_members_moves_every_total_and_goes_whole() {
         day(),
     );
     let party = group.add_expense(party.build().unwrap()).unwrap();
+
     assert_eq!(group.ledger, rebuilt(&group));
+
     let shares = group.expense_shares(party).unwrap();
     assert_eq!(shares.members().len(), 20);
+
     for share in shares.members() {
         let totals = group.summary().member(share.member());
         assert_eq!(
@@ -1480,7 +1618,9 @@ fn an_expense_of_many_members_moves_every_total_and_goes_whole() {
             (share.paid(), share.share())
         );
     }
+
     group.remove_expense(party).unwrap();
+
     assert_eq!(group.ledger, before.ledger);
 }
 
@@ -1497,6 +1637,7 @@ fn removing_an_expense_out_of_range_is_refused() {
         ..
     } = trip();
     group.add_expense(paid_for(cents(LARGE), bob, ana)).unwrap();
+
     let for_bob = group.add_expense(paid_for(cents(LARGE), ana, bob)).unwrap();
     group.add_transfer(sent(bob, ana, cents(HUGE))).unwrap();
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
@@ -1517,6 +1658,7 @@ fn removing_a_transfer_out_of_range_is_refused() {
         carol,
     } = trip();
     group.add_expense(paid_for(cents(HUGE), ana, bob)).unwrap();
+
     let repayment = group.add_transfer(sent(bob, ana, cents(EXTRA))).unwrap();
     group.add_transfer(sent(ana, carol, cents(EXTRA))).unwrap();
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
@@ -1536,6 +1678,7 @@ fn a_transfer_out_of_range_is_refused() {
         ..
     } = trip();
     group.add_expense(paid_for(cents(HUGE), ana, bob)).unwrap();
+
     // Ana is owed HUGE; sending Bob EXTRA would put her past i64::MAX.
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
         group.add_transfer(sent(ana, bob, cents(EXTRA)))
@@ -1548,10 +1691,12 @@ fn a_transfer_out_of_range_is_refused() {
     });
 
     let repayment = group.add_transfer(sent(bob, ana, cents(EXTRA))).unwrap();
+
     // The other way round, Ana would be owed 1e19.
     let reversed = edited_transfer(&group, repayment, |builder| {
         builder.sender(ana).receiver(bob)
     });
+
     assert_unchanged(&mut group, &ExpenseGroupError::Overflow, |group| {
         group.replace_transfer(reversed)
     });
@@ -1561,6 +1706,7 @@ fn a_transfer_out_of_range_is_refused() {
     });
     let stranger = MemberId::new("stranger").unwrap();
     let from_a_stranger = edited_transfer(&group, repayment, |builder| builder.sender(stranger));
+
     assert_unchanged(
         &mut group,
         &ExpenseGroupError::UnknownMember(stranger),
@@ -1660,6 +1806,7 @@ fn replaces_expense(
         return false;
     };
     let edited = edit(expense.to_builder()).build();
+
     edited.is_ok_and(|edited| group.replace_expense(edited).is_ok())
 }
 
@@ -1677,6 +1824,7 @@ fn apply(
     let transfer_at = |current: &ExpenseGroup, position: usize| {
         current.transfers().map(Transfer::id).nth(position)
     };
+
     match operation.clone() {
         Operation::Archive { member } => group.archive_member(members[member]).is_ok(),
         Operation::Unarchive { member } => group.unarchive_member(members[member]).is_ok(),
@@ -1691,8 +1839,10 @@ fn apply(
             category,
         } => {
             let mut chosen: Vec<MemberParts> = Vec::new();
+
             for participant in participants {
                 let member = members[participant.member];
+
                 if chosen.iter().all(|share| share.member() != member) {
                     chosen.push(MemberParts::new(
                         member,
@@ -1700,6 +1850,7 @@ fn apply(
                     ));
                 }
             }
+
             let id = id.map_or_else(ExpenseId::generate, |index| {
                 ExpenseId::new(GIVEN[index]).unwrap()
             });
@@ -1714,6 +1865,7 @@ fn apply(
             .category(categories[category])
             .build()
             .unwrap();
+
             group.add_expense(expense).is_ok()
         }
         Operation::NoteExpense { position } => {
@@ -1753,6 +1905,7 @@ fn apply(
             .build() else {
                 return false;
             };
+
             group.add_transfer(transfer).is_ok()
         }
         Operation::RemoveTransfer { position } => {
@@ -1768,9 +1921,11 @@ proptest! {
     #[test]
     fn random_changes_keep_the_group_consistent(operations in proptest::collection::vec(operation(), 1..40)) {
         let mut group = ExpenseGroup::builder_with_id(ExpenseGroupId::new(GIVEN[3]).unwrap(), "Random", CurrencyCode::EUR).build().unwrap();
+
         // Members and categories under given and generated identifiers.
         let mut members: Vec<MemberId> = ["Ana", "Bob", "Carol"].iter().map(|name| group.add_member(person(name)).unwrap()).collect();
         let given = |index: usize| MemberId::new(GIVEN[index]).unwrap();
+
         members.push(group.add_member(Member::builder_with_id(given(1), "Dan").build().unwrap()).unwrap());
         members.push(group.add_member(Member::builder_with_id(given(2), "Eve").build().unwrap()).unwrap());
         let food = Category::with_id(CategoryId::new(GIVEN[0]).unwrap(), "Food").unwrap();
@@ -1779,29 +1934,38 @@ proptest! {
             group.add_category(food).unwrap(),
             group.add_category(Category::new("Fuel").unwrap()).unwrap(),
         ];
+
         for operation in &operations {
             let before = group.clone();
+
             if !apply(&mut group, &members, &categories, operation) {
                 prop_assert_eq!(&group, &before);
                 prop_assert_eq!(&group.ledger, &before.ledger);
             }
+
             prop_assert_eq!(&group.ledger, &rebuilt(&group));
+
             // The plans asked for before the change, or computed after it, are
             // the ones a group without any gives.
             let mut fresh = group.clone();
             fresh.settlements.clear();
+
             for &strategy in SettlementStrategy::all() {
                 prop_assert_eq!(group.settlement(strategy), fresh.settlement(strategy));
             }
+
             let nets: i64 = group.summary().members().map(|summary| summary.net().minor_units()).sum();
             prop_assert_eq!(nets, 0);
         }
+
         for &strategy in SettlementStrategy::all() {
             let mut settled = group.clone();
             let payments = settled.settlement(strategy).unwrap().payments().to_vec();
+
             for payment in payments {
                 settled.add_transfer(Transfer::builder_from_payment(&payment, day()).build().unwrap()).unwrap();
             }
+
             prop_assert!(settled.summary().members().all(|summary| summary.net().is_zero()));
         }
     }

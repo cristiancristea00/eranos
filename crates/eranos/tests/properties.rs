@@ -1,13 +1,14 @@
 //! Properties of random groups through the public API: every split method,
-//! itemised bills with whole and fractional quantities and discounts off
-//! the line or off each unit, both tip
-//! distributions, several payers, foreign currencies, and transfers. Whatever the entries, the books must balance
+//! itemised bills with whole and fractional quantities and discounts off the
+//! line or off each unit, both tip distributions, several payers, foreign
+//! currencies, and transfers. Whatever the entries, the books must balance
 //! (paid, consumed, and spent agree; balances sum to zero; categories add up),
 //! every strategy's plan must clear every balance, the fewest-payments plan
-//! must beat or match greedy, a plan awaited in an executor must equal the
-//! one computed on the caller's thread, a saved group must load as it was, and
-//! a group must not depend on the order its entries arrived in (two devices
-//! syncing the same entries must agree). Entries draw identifiers an app gives as well as generated ones.
+//! must beat or match greedy, a plan awaited in an executor must equal the one
+//! computed on the caller's thread, a saved group must load as it was, and a
+//! group must not depend on the order its entries arrived in (two devices
+//! syncing the same entries must agree). Entries draw identifiers an app gives
+//! as well as generated ones.
 #![forbid(unsafe_code)]
 #![expect(
     clippy::unwrap_used,
@@ -85,9 +86,11 @@ fn positive_parts(total: i64, weights: &[u32]) -> Option<Vec<i64>> {
         .map(|&weight| total * i64::from(weight) / sum)
         .collect();
     let leftover = total - parts.iter().sum::<i64>();
+
     for part in parts.iter_mut().take(usize::try_from(leftover).ok()?) {
         *part += 1;
     }
+
     parts.iter().all(|&part| 0 < part).then_some(parts)
 }
 
@@ -96,8 +99,10 @@ impl SplitRecipe {
     /// the drawn method cannot give everyone a positive share.
     fn build(&self, members: &[MemberId], total: Money) -> Split {
         let mut chosen: Vec<WeightedMember> = Vec::new();
+
         for recipe in &self.members {
             let member = members[recipe.index];
+
             if chosen.iter().all(|weighted| weighted.member != member) {
                 chosen.push(WeightedMember {
                     member,
@@ -105,8 +110,10 @@ impl SplitRecipe {
                 });
             }
         }
+
         let weights: Vec<u32> = chosen.iter().map(|weighted| weighted.weight).collect();
         let equal = Split::equal(chosen.iter().map(|weighted| weighted.member));
+
         match self.method {
             0 => equal,
             1 => Split::parts(chosen.iter().map(|weighted| {
@@ -175,6 +182,7 @@ impl DiscountRecipe {
         } else {
             DiscountScope::Line
         };
+
         Discount::percentage(Percentage::from_basis_points(self.basis_points).unwrap())
             .scoped(scope)
     }
@@ -285,6 +293,7 @@ impl ExpenseRecipe {
         let whole = || {
             let amount = money(self.amount);
             let split = self.split.build(members, amount);
+
             Expense::builder_with_id(id, "Whole", cost(amount), members[0], split, day())
         };
         let itemised = |items: &Vec<ExpenseItemRecipe>| {
@@ -299,6 +308,7 @@ impl ExpenseRecipe {
                         .build()
                         .unwrap();
                     let line = priced.line_total();
+
                     priced
                         .to_builder()
                         .split(item.split.build(members, line))
@@ -310,6 +320,7 @@ impl ExpenseRecipe {
                 .iter()
                 .map(|item| item.line_total().minor_units())
                 .sum();
+
             Expense::builder_with_id(
                 id,
                 "Itemised",
@@ -320,6 +331,7 @@ impl ExpenseRecipe {
             )
         };
         let mut builder = self.items.as_ref().map_or_else(whole, itemised);
+
         if let Some(recipe) = self.tip {
             let tip = if recipe.fixed {
                 TipRule::fixed(money(i64::from(recipe.value)))
@@ -331,11 +343,14 @@ impl ExpenseRecipe {
             } else {
                 TipDistribution::Proportional
             };
+
             builder = builder.tip(tip.distributed(distribution));
         }
+
         // The payers divide the total, known only once the tip is resolved;
         // the draft, paid by the first member, resolves it.
         let draft = builder.clone().build().unwrap();
+
         builder
             .payers(self.payers.build(members, draft.total()))
             .build()
@@ -403,6 +418,7 @@ fn entries(recipe: &ExpenseGroupRecipe) -> Entries {
             } else {
                 MemberId::generate()
             };
+
             Member::builder_with_id(id, "Member").build().unwrap()
         })
         .collect();
@@ -422,6 +438,7 @@ fn entries(recipe: &ExpenseGroupRecipe) -> Entries {
             let id = transfer
                 .id
                 .map_or_else(TransferId::generate, |start| given(start, position));
+
             Transfer::builder_with_id(
                 id,
                 ids[transfer.sender],
@@ -433,6 +450,7 @@ fn entries(recipe: &ExpenseGroupRecipe) -> Entries {
             .unwrap()
         })
         .collect();
+
     Entries {
         members,
         expenses,
@@ -445,15 +463,18 @@ fn base(members: &[Member]) -> ExpenseGroup {
     let mut group = ExpenseGroup::builder("Random", CurrencyCode::EUR)
         .build()
         .unwrap();
+
     for member in members {
         group.add_member(member.clone()).unwrap();
     }
+
     group
 }
 
 /// `base` with the entries added in the order given.
 fn group(base: &ExpenseGroup, expenses: &[Expense], transfers: &[Transfer]) -> ExpenseGroup {
     let mut group = base.clone();
+
     for expense in expenses {
         // A conversion far out of range is refused; nothing else may be.
         match group.add_expense(expense.clone()) {
@@ -461,9 +482,11 @@ fn group(base: &ExpenseGroup, expenses: &[Expense], transfers: &[Transfer]) -> E
             Err(error) => panic!("a valid expense was refused: {error}"),
         }
     }
+
     for transfer in transfers {
         group.add_transfer(transfer.clone()).unwrap();
     }
+
     group
 }
 
@@ -477,10 +500,12 @@ proptest! {
         let summary = group.summary();
         let total = |values: Vec<Money>| values.iter().map(|value| i128::from(value.minor_units())).sum::<i128>();
         let spent = i128::from(summary.total_spent().minor_units());
+
         prop_assert_eq!(total(summary.members().map(|member| member.paid()).collect()), spent);
         prop_assert_eq!(total(summary.members().map(|member| member.share()).collect()), spent);
         prop_assert_eq!(total(summary.members().map(|member| member.net()).collect()), 0);
         prop_assert_eq!(total(summary.category_totals().map(CategoryTotal::total).collect()), spent);
+
         for totals in summary.members() {
             prop_assert_eq!(total(summary.member_category_totals(totals.member()).map(CategoryTotal::total).collect()), i128::from(totals.share().minor_units()));
         }
@@ -497,16 +522,21 @@ proptest! {
         let open = group.summary().members().filter(|member| !member.net().is_zero()).count();
         let minimum = group.settlement(SettlementStrategy::MinimumTransfers).unwrap();
         let greedy = group.settlement(SettlementStrategy::Greedy).unwrap().len();
+
         prop_assert!(minimum.len() <= greedy);
         prop_assert!(greedy <= open.saturating_sub(1));
         prop_assert_eq!(group.settlement(SettlementStrategy::Adaptive).unwrap(), minimum);
+
         for &strategy in SettlementStrategy::all() {
             let mut settled = group.clone();
             let plan = settled.settlement(strategy).unwrap().clone();
+
             for payment in plan.payments() {
                 prop_assert!(payment.amount().is_positive());
+
                 settled.add_transfer(Transfer::builder_from_payment(payment, day()).build().unwrap()).unwrap();
             }
+
             prop_assert!(settled.summary().members().all(|member| member.net().is_zero()));
             prop_assert!(settled.settlement(strategy).unwrap().is_empty());
         }
@@ -518,8 +548,10 @@ proptest! {
     fn an_awaited_plan_equals_a_computed_one(recipe in group_recipe()) {
         let Entries { members, expenses, transfers } = entries(&recipe);
         let group = group(&base(&members), &expenses, &transfers);
+
         for &strategy in SettlementStrategy::all() {
-            // A copy, so each call computes its plan instead of reading the other's.
+            // A copy, so each call computes its plan instead of reading the
+            // other's.
             let awaited = group.clone();
             prop_assert_eq!(block_on(awaited.settlement_async(strategy)), group.settlement(strategy));
         }
@@ -539,6 +571,7 @@ proptest! {
             CurrencyRate::new(CurrencyCode::JPY, rate("0.0067")),
             CurrencyRate::new(CurrencyCode::RON, rate("0.22")),
         ];
+
         prop_assert_eq!(
             block_on(awaited.change_currency_async(CurrencyCode::USD, &rates)),
             computed.change_currency(CurrencyCode::USD, &rates)
@@ -554,11 +587,14 @@ proptest! {
         let Entries { members, mut expenses, mut transfers } = entries(&recipe);
         let base = base(&members);
         let forward = group(&base, &expenses, &transfers);
+
         expenses.reverse();
         transfers.reverse();
         let backward = group(&base, &expenses, &transfers);
+
         prop_assert_eq!(&forward, &backward);
         prop_assert_eq!(forward.summary(), backward.summary());
+
         for &strategy in SettlementStrategy::all() {
             prop_assert_eq!(forward.settlement(strategy).unwrap(), backward.settlement(strategy).unwrap());
         }
@@ -572,6 +608,7 @@ proptest! {
         let mut group = group(&base(&members), &expenses, &transfers);
         let summary = group.summary().clone();
         let ids: Vec<ExpenseId> = group.expenses().map(Expense::id).collect();
+
         for id in ids {
             let expense = group.remove_expense(id).unwrap();
             prop_assert_eq!(group.add_expense(expense), Ok(id));

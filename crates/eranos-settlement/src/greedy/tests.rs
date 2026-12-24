@@ -80,6 +80,7 @@ fn settling_exact_opposites_first_saves_a_payment() {
 fn the_largest_first_plan_stays_when_pairing_first_costs_a_payment() {
     let open = balances(&[-14, -4, -16, -9, 20, 16, 18, -7, -4]);
     let pairing = pair_opposites(&open);
+
     assert_eq!(pairing.flows.len() + largest_first(&pairing.rest).len(), 7);
     assert_eq!(largest_first(&open).len(), 6);
     assert_eq!(settle(&open), largest_first(&open));
@@ -95,7 +96,9 @@ fn small_nets(count: usize) -> impl Strategy<Value = Vec<i64>> {
             .map(|(amount, positive)| if positive { amount } else { -amount })
             .collect();
         let sum: i64 = nets.iter().sum();
+
         nets.push(-sum);
+
         nets
     })
 }
@@ -108,6 +111,7 @@ proptest! {
         let open = balances(&nets);
         let plan = settle(&open);
         let largest = largest_first(&open);
+
         prop_assert!(plan.len() <= largest.len());
         prop_assert!(plan.len() < largest.len() || plan == largest);
     }
@@ -117,6 +121,7 @@ proptest! {
     fn greedy_stays_within_three_halves_of_the_minimum(nets in small_nets(10)) {
         let open = balances(&nets);
         let fewest = Cooperative::new(minimum::settle(&open)).complete().unwrap();
+
         prop_assert!(2 * settle(&open).len() <= 3 * fewest.len());
     }
 
@@ -128,14 +133,18 @@ proptest! {
     ) {
         let mut nets: Vec<i64> = draws.into_iter().map(|(amount, positive)| if positive { amount } else { -amount }).collect();
         let sum: i64 = nets.iter().sum();
+
         nets.push(-sum);
         let open = balances(&nets);
         let flows = settle(&open);
         let count = nets.iter().filter(|&&net| 0 != net).count();
+
         prop_assert!(flows.len() <= count.saturating_sub(1));
+
         for &OpenBalance { member, net } in &open {
             let received: i64 = flows.iter().filter(|flow| flow.members.to == member).map(|flow| flow.amount).sum();
             let sent: i64 = flows.iter().filter(|flow| flow.members.from == member).map(|flow| flow.amount).sum();
+
             prop_assert_eq!(net - received + sent, 0);
             prop_assert!(0 <= net || 0 == received);
             prop_assert!(0 >= net || 0 == sent);

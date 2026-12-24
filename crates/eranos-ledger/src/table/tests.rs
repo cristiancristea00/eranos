@@ -52,6 +52,7 @@ proptest! {
     fn a_table_is_a_sorted_map_whose_slots_stay_put(steps in vec(Step::any(), 1..80)) {
         let mut table: Table<u8, i32> = Table::new();
         let mut model: BTreeMap<u8, ModelRow> = BTreeMap::new();
+
         for step in steps {
             match step {
                 Step::Add { key, expected, amount } => {
@@ -60,7 +61,9 @@ proptest! {
                     let row = ModelRow { slot: placed.slot, value: *placed.row };
                     let position = placed.position;
                     let before = model.insert(key, row);
+
                     prop_assert_eq!(position, model.keys().position(|&other| key == other).unwrap());
+
                     // A row keeps its slot, and a new one starts at zero.
                     prop_assert_eq!(
                         before.unwrap_or(ModelRow { slot: row.slot, value: 0 }),
@@ -79,21 +82,26 @@ proptest! {
                     model.retain(|_, row| 0 == row.value % 2);
                 }
             }
+
             let rows: Vec<_> = table
                 .iter()
                 .map(|keyed| (keyed.key, ModelRow { slot: keyed.slot, value: keyed.row }))
                 .collect();
             prop_assert_eq!(rows, model.iter().map(|(&key, &row)| (key, row)).collect::<Vec<_>>());
+
             // No two rows share a slot, and each is below the number of slots.
             let mut slots: Vec<_> = model.values().map(|row| row.slot).collect();
             slots.sort_unstable();
             slots.dedup();
+
             prop_assert_eq!(slots.len(), model.len());
             prop_assert!(slots.iter().all(|slot| slot.number() < table.slots()));
+
             for key in 0..12 {
                 prop_assert_eq!(table.get(&key).copied(), model.get(&key).map(|row| row.value));
             }
         }
+
         // Slots are reused: twelve keys never take more than twelve.
         prop_assert!(table.slots() <= 12);
     }

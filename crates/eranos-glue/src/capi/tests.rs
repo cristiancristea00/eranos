@@ -4,7 +4,7 @@
 //! type after another rule than the C API's would fail to build, or build a
 //! C API other than the one the C and C++ packages call.
 
-use quote::{ToTokens, quote};
+use quote::{ToTokens as _, quote};
 
 use super::*;
 
@@ -316,6 +316,7 @@ fn imports(generated: &Generated) -> Vec<String> {
         panic!("one module");
     };
     let (_, content) = module.content.as_ref().unwrap();
+
     content
         .iter()
         .filter_map(|item| {
@@ -339,12 +340,14 @@ fn the_bridge_is_two_modules_that_import_what_they_name() {
         files.iter().map(Generated::path).collect::<Vec<_>>(),
         ["generated/expense_group.rs", "generated/records.rs"]
     );
+
     for generated in &files {
         let text = generated.text();
         assert!(text.starts_with("// Written by `cargo xtask generate`"));
         assert!(generated.is_written_in(&text).unwrap());
         assert!(format!("{generated:?}").contains(generated.path()));
     }
+
     let expected = |imports: TokenStream| {
         syn::parse2::<syn::File>(imports)
             .unwrap()
@@ -408,12 +411,15 @@ fn names_and_prose_follow_the_c_api() {
     let name = format_ident!("MemberAmount");
     assert_eq!(eranos(&name), "EranosMemberAmount");
     assert_eq!(list(&name), "EranosMemberAmountList");
+
     assert_eq!(inside("The amount."), "the amount.");
     assert_eq!(inside("IBAN of the account."), "IBAN of the account.");
     assert_eq!(inside("A"), "A");
     assert_eq!(inside(""), "");
+
     assert_eq!(capitalised("in `A`, x"), "In `A`, x");
     assert_eq!(capitalised(""), "");
+
     assert_eq!(
         doc(&["One.", "Two."]).to_string(),
         quote!(#[doc = "One.\n\nTwo."]).to_string()
@@ -437,6 +443,7 @@ fn every_identifier_of_a_stream_counts() {
         ),
         &mut found,
     );
+
     assert!(
         ["outer", "inner", "Box", "new", "Deep", "fn"]
             .iter()
@@ -451,17 +458,21 @@ fn every_identifier_of_a_stream_counts() {
 fn sources_the_rules_refuse_give_no_bridge() {
     assert!(bridge(&["fn (".to_owned()]).is_err());
     assert!(bridge(&[RECORDS.to_owned()]).is_err());
+
     let refused = CALLS.replace("-> bool {}", "-> i32 {}");
     assert_ne!(refused, CALLS);
     assert!(bridge(&[RECORDS.to_owned(), refused]).is_err());
+
     let unsupported = RECORDS.replace("pub iban: Text,", "pub iban: f64,");
     assert!(bridge(&[unsupported, CALLS.to_owned()]).is_err());
+
     let optional = RECORDS.replace(
         "        note: Text,\n        /// Since",
         "        note: Option<String>,\n        /// Since",
     );
     assert_ne!(optional, RECORDS);
     assert!(bridge(&[optional, CALLS.to_owned()]).is_err());
+
     let twice = CALLS.replace(
         "count: i32) -> Result<(), EranosError>",
         "count: Option<&str>) -> Result<(), EranosError>",

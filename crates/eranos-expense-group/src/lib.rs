@@ -1,11 +1,11 @@
 //! Groups: the members, categories, expenses, and transfers of a trip, a
 //! household, or any shared spending, with their totals kept current.
 //!
-//! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. The facade does not re-export [`FromExpenseGroupError`] and
-//! [`FromLanguageError`], through which a crate that tells every failure
-//! apart converts one without the wildcard arm a `match` outside this crate
-//! would need.
+//! An internal crate of eranos: depend on `eranos`, which re-exports the types
+//! callers use. The facade does not re-export [`FromExpenseGroupError`] and
+//! [`FromLanguageError`], through which a crate that tells every failure apart
+//! converts one without the wildcard arm a `match` outside this crate would
+//! need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -19,7 +19,6 @@ mod shared;
 use std::cell::LazyCell;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::future::Future;
 use std::mem;
 
 pub use builder::ExpenseGroupBuilder;
@@ -79,6 +78,7 @@ const ENTRIES_PER_YIELD: u64 = 1_024;
 /// group.add_expense(Expense::builder("Dinner", eur("60.00")?, bob, everyone, day).build()?)?;
 ///
 /// assert_eq!(group.summary().total_spent(), eur("360.00")?);
+///
 /// // Everyone's share is 120.00: Ana gets back 180.00, Bob owes 60.00, Carol 120.00.
 /// let settlement = group.settlement(SettlementStrategy::MinimumTransfers)?;
 /// assert_eq!(settlement.len(), 2); // Bob pays Ana 60.00, Carol pays Ana 120.00
@@ -187,6 +187,7 @@ impl ExpenseGroup {
     /// [`ExpenseGroupError::EmptyName`] when the name is blank.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ExpenseGroupError> {
         self.name = text::required(name, ExpenseGroupError::EmptyName)?;
+
         Ok(())
     }
 
@@ -209,12 +210,12 @@ impl ExpenseGroup {
     ///
     /// # Errors
     ///
-    /// - [`ExpenseGroupError::DuplicateExchangeRate`] when `rates` lists a currency
-    ///   twice.
-    /// - [`ExpenseGroupError::MissingExchangeRate`] when a currency in use has no
-    ///   rate.
-    /// - [`ExpenseGroupError::Overflow`] when a converted total leaves the range of
-    ///   an amount.
+    /// - [`ExpenseGroupError::DuplicateExchangeRate`] when `rates` lists a
+    ///   currency twice.
+    /// - [`ExpenseGroupError::MissingExchangeRate`] when a currency in use has
+    ///   no rate.
+    /// - [`ExpenseGroupError::Overflow`] when a converted total leaves the
+    ///   range of an amount.
     ///
     /// # Examples
     ///
@@ -290,6 +291,7 @@ impl ExpenseGroup {
         if currency == self.currency {
             return Ok(());
         }
+
         // A change names a rate for each of a few currencies, so scanning the
         // list finds one sooner than a map keyed by currency would.
         for (position, rate) in rates.iter().enumerate() {
@@ -303,6 +305,7 @@ impl ExpenseGroup {
                 });
             }
         }
+
         let rate_for = |source: CurrencyCode| -> Result<Option<ExchangeRate>, ExpenseGroupError> {
             if source == currency {
                 Ok(None)
@@ -324,6 +327,7 @@ impl ExpenseGroup {
             let rate = rate_for(expense.amount().currency())?;
             let resolved = resolve_expense_at(expense, rate, currency)
                 .map_err(|_| ExpenseGroupError::Overflow)?;
+
             tally.add(posting(&resolved, expense));
             pacer.advance(1).await;
         }
@@ -354,6 +358,7 @@ impl ExpenseGroup {
         self.currency = currency;
         self.ledger = ledger;
         self.invalidate_settlements();
+
         Ok(())
     }
 
@@ -370,8 +375,7 @@ impl ExpenseGroup {
         self.note = text::optional(note);
     }
 
-    /// Clears the note, which
-    /// [`set_note`](Self::set_note) sets.
+    /// Clears the note, which [`set_note`](Self::set_note) sets.
     pub fn clear_note(&mut self) {
         self.note = None;
     }
@@ -393,7 +397,7 @@ impl ExpenseGroup {
     /// Every member, archived ones included, in identifier order, which is
     /// creation order for generated identifiers; each carries its
     /// identifier.
-    pub fn members(&self) -> impl ExactSizeIterator<Item = &Member> + '_ {
+    pub fn members(&self) -> impl ExactSizeIterator<Item = &Member> {
         self.members.values().map(|record| &record.member)
     }
 
@@ -414,6 +418,7 @@ impl ExpenseGroup {
     /// let mut group = ExpenseGroup::builder("Flat", CurrencyCode::EUR).build()?;
     /// let ana = group.add_member(Member::builder("Ana").build()?)?;
     /// assert_eq!(group.is_archived(ana), Some(false));
+    ///
     /// group.archive_member(ana)?;
     /// assert_eq!(group.is_archived(ana), Some(true));
     /// assert_eq!(group.is_archived(MemberId::new("stranger")?), None);
@@ -427,10 +432,11 @@ impl ExpenseGroup {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupError::DuplicateMember`] when the group already has a member
-    /// with this identifier.
+    /// [`ExpenseGroupError::DuplicateMember`] when the group already has a
+    /// member with this identifier.
     pub fn add_member(&mut self, member: Member) -> Result<MemberId, ExpenseGroupError> {
         let id = member.id();
+
         match self.members.entry(id) {
             Entry::Occupied(_) => Err(ExpenseGroupError::DuplicateMember(id)),
             Entry::Vacant(slot) => {
@@ -455,6 +461,7 @@ impl ExpenseGroup {
             .members
             .get_mut(&id)
             .ok_or(ExpenseGroupError::UnknownMember(id))?;
+
         Ok(mem::replace(&mut record.member, member))
     }
 
@@ -470,6 +477,7 @@ impl ExpenseGroup {
             .get_mut(&id)
             .ok_or(ExpenseGroupError::UnknownMember(id))?
             .archived = true;
+
         Ok(())
     }
 
@@ -484,6 +492,7 @@ impl ExpenseGroup {
             .get_mut(&id)
             .ok_or(ExpenseGroupError::UnknownMember(id))?
             .archived = false;
+
         Ok(())
     }
 
@@ -499,6 +508,7 @@ impl ExpenseGroup {
         if !self.members.contains_key(&id) {
             return Err(ExpenseGroupError::UnknownMember(id));
         }
+
         let expenses: Vec<ExpenseId> = self
             .expenses
             .values()
@@ -517,6 +527,7 @@ impl ExpenseGroup {
             .filter(|transfer| transfer.sender() == id || transfer.receiver() == id)
             .map(|transfer| transfer.id())
             .collect();
+
         if !expenses.is_empty() || !transfers.is_empty() {
             return Err(ExpenseGroupError::MemberInUse {
                 member: id,
@@ -524,6 +535,7 @@ impl ExpenseGroup {
                 transfers,
             });
         }
+
         self.members
             .remove(&id)
             .map(|record| record.member)
@@ -535,7 +547,7 @@ impl ExpenseGroup {
     /// Every category: the built-in Uncategorised one first, then the
     /// others in identifier order, which is creation order for generated
     /// identifiers; each carries its identifier.
-    pub fn categories(&self) -> impl ExactSizeIterator<Item = &Category> + '_ {
+    pub fn categories(&self) -> impl ExactSizeIterator<Item = &Category> {
         self.categories.values()
     }
 
@@ -550,15 +562,18 @@ impl ExpenseGroup {
     ///
     /// - [`ExpenseGroupError::DuplicateCategory`] when the group already has a
     ///   category with this identifier.
-    /// - [`ExpenseGroupError::DuplicateCategoryName`] when another category has the
-    ///   same name under Unicode canonical caseless matching.
+    /// - [`ExpenseGroupError::DuplicateCategoryName`] when another category
+    ///   has the same name under Unicode canonical caseless matching.
     pub fn add_category(&mut self, category: Category) -> Result<CategoryId, ExpenseGroupError> {
         let id = category.id();
+
         if self.categories.contains_key(&CategoryKey::new(id)) {
             return Err(ExpenseGroupError::DuplicateCategory(id));
         }
+
         self.check_category_name(&category, None)?;
         self.categories.insert(CategoryKey::new(id), category);
+
         Ok(id)
     }
 
@@ -570,17 +585,21 @@ impl ExpenseGroup {
     /// - [`ExpenseGroupError::BuiltInCategory`] for the built-in Uncategorised
     ///   category, whose name is fixed.
     /// - [`ExpenseGroupError::UnknownCategory`] when there is no such category.
-    /// - [`ExpenseGroupError::DuplicateCategoryName`] when another category has the
-    ///   new name.
+    /// - [`ExpenseGroupError::DuplicateCategoryName`] when another category
+    ///   has the new name.
     pub fn replace_category(&mut self, category: Category) -> Result<Category, ExpenseGroupError> {
         let id = category.id();
+
         if CategoryId::UNCATEGORISED == id {
             return Err(ExpenseGroupError::BuiltInCategory);
         }
+
         if !self.categories.contains_key(&CategoryKey::new(id)) {
             return Err(ExpenseGroupError::UnknownCategory(id));
         }
+
         self.check_category_name(&category, Some(id))?;
+
         self.categories
             .insert(CategoryKey::new(id), category)
             .ok_or(ExpenseGroupError::UnknownCategory(id))
@@ -601,16 +620,20 @@ impl ExpenseGroup {
         if CategoryId::UNCATEGORISED == id {
             return Err(ExpenseGroupError::BuiltInCategory);
         }
+
         let category = self
             .categories
             .remove(&CategoryKey::new(id))
             .ok_or(ExpenseGroupError::UnknownCategory(id))?;
+
         for expense in self.expenses.values_mut() {
             if expense.category() == id {
                 recategorise(expense, CategoryId::UNCATEGORISED);
             }
         }
+
         self.ledger.move_category(id, CategoryId::UNCATEGORISED);
+
         Ok(category)
     }
 
@@ -644,7 +667,7 @@ impl ExpenseGroup {
 
     /// Every expense, in identifier order, which is creation order for
     /// generated identifiers; each carries its identifier.
-    pub fn expenses(&self) -> impl ExactSizeIterator<Item = &Expense> + '_ {
+    pub fn expenses(&self) -> impl ExactSizeIterator<Item = &Expense> {
         self.expenses.values().map(AsRef::as_ref)
     }
 
@@ -670,15 +693,17 @@ impl ExpenseGroup {
     ///
     /// - [`ExpenseGroupError::DuplicateExpense`] when the group already has an
     ///   expense with this identifier.
-    /// - [`ExpenseGroupError::UnknownMember`] or [`ExpenseGroupError::ArchivedMember`] when
-    ///   a payer or participant is not an active member.
-    /// - [`ExpenseGroupError::UnknownCategory`] when the category does not exist.
-    /// - [`ExpenseGroupError::MissingExchangeRate`] when the expense is in another
-    ///   currency and its cost is local, and
+    /// - [`ExpenseGroupError::UnknownMember`] or
+    ///   [`ExpenseGroupError::ArchivedMember`] when a payer or participant is
+    ///   not an active member.
+    /// - [`ExpenseGroupError::UnknownCategory`] when the category does not
+    ///   exist.
+    /// - [`ExpenseGroupError::MissingExchangeRate`] when the expense is in
+    ///   another currency and its cost is local, and
     ///   [`ExpenseGroupError::UnexpectedExchangeRate`] when it is in the group
     ///   currency and its cost is converted.
-    /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of an
-    ///   amount.
+    /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of
+    ///   an amount.
     pub fn add_expense(&mut self, expense: Expense) -> Result<ExpenseId, ExpenseGroupError> {
         let id = expense.id();
 
@@ -689,6 +714,7 @@ impl ExpenseGroup {
         self.check_expense(&expense, None)?;
         let resolved = resolve(&expense, self.currency)?;
         let added = posting(&resolved, &expense);
+
         commit(&mut self.ledger, &mut self.settlements, &Change::Add(added))?;
         self.expenses.insert(id, Box::new(expense));
 
@@ -705,8 +731,9 @@ impl ExpenseGroup {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupError::UnknownExpense`] when there is no such expense, and the
-    /// errors of [`add_expense`](Self::add_expense) about the expense itself.
+    /// [`ExpenseGroupError::UnknownExpense`] when there is no such expense,
+    /// and the errors of [`add_expense`](Self::add_expense) about the expense
+    /// itself.
     pub fn replace_expense(&mut self, expense: Expense) -> Result<Expense, ExpenseGroupError> {
         let id = expense.id();
         let previous = self
@@ -727,6 +754,7 @@ impl ExpenseGroup {
                 previous: posting(&removed, previous),
                 replacement: posting(&added, &expense),
             };
+
             commit(&mut self.ledger, &mut self.settlements, &change)?;
         }
 
@@ -741,13 +769,14 @@ impl ExpenseGroup {
     /// # Errors
     ///
     /// - [`ExpenseGroupError::UnknownExpense`] when there is no such expense.
-    /// - [`ExpenseGroupError::Overflow`] when the remaining totals would leave the
-    ///   range of an amount.
+    /// - [`ExpenseGroupError::Overflow`] when the remaining totals would leave
+    ///   the range of an amount.
     pub fn remove_expense(&mut self, id: ExpenseId) -> Result<Expense, ExpenseGroupError> {
         let Entry::Occupied(slot) = self.expenses.entry(id) else {
             return Err(ExpenseGroupError::UnknownExpense(id));
         };
         let expense = slot.get();
+
         resolve(expense, self.currency).and_then(|resolved| {
             let removed = Change::Remove(posting(&resolved, expense));
 
@@ -761,7 +790,7 @@ impl ExpenseGroup {
 
     /// Every transfer, in identifier order, which is creation order for
     /// generated identifiers; each carries its identifier.
-    pub fn transfers(&self) -> impl ExactSizeIterator<Item = &Transfer> + '_ {
+    pub fn transfers(&self) -> impl ExactSizeIterator<Item = &Transfer> {
         self.transfers.values().map(AsRef::as_ref)
     }
 
@@ -787,12 +816,12 @@ impl ExpenseGroup {
     ///
     /// - [`ExpenseGroupError::DuplicateTransfer`] when the group already has a
     ///   transfer with this identifier.
-    /// - [`ExpenseGroupError::UnknownMember`] when the sender or the recipient is
-    ///   not a member.
+    /// - [`ExpenseGroupError::UnknownMember`] when the sender or the recipient
+    ///   is not a member.
     /// - [`ExpenseGroupError::MissingExchangeRate`] or
     ///   [`ExpenseGroupError::UnexpectedExchangeRate`] as for expenses.
-    /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of an
-    ///   amount.
+    /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of
+    ///   an amount.
     pub fn add_transfer(&mut self, transfer: Transfer) -> Result<TransferId, ExpenseGroupError> {
         let id = transfer.id();
 
@@ -813,15 +842,16 @@ impl ExpenseGroup {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupError::UnknownTransfer`] when there is no such transfer, and
-    /// the errors of [`add_transfer`](Self::add_transfer) about the transfer
-    /// itself.
+    /// [`ExpenseGroupError::UnknownTransfer`] when there is no such transfer,
+    /// and the errors of [`add_transfer`](Self::add_transfer) about the
+    /// transfer itself.
     pub fn replace_transfer(&mut self, transfer: Transfer) -> Result<Transfer, ExpenseGroupError> {
         let id = transfer.id();
         let previous = self
             .transfers
             .get(&id)
             .ok_or(ExpenseGroupError::UnknownTransfer(id))?;
+
         self.check_transfer(&transfer)?;
         let change = transfer_posting(&transfer, self.currency).and_then(|replacement| {
             transfer_posting(previous, self.currency).map(|previous| Change::Replace {
@@ -842,8 +872,8 @@ impl ExpenseGroup {
     /// # Errors
     ///
     /// - [`ExpenseGroupError::UnknownTransfer`] when there is no such transfer.
-    /// - [`ExpenseGroupError::Overflow`] when the remaining totals would leave the
-    ///   range of an amount.
+    /// - [`ExpenseGroupError::Overflow`] when the remaining totals would leave
+    ///   the range of an amount.
     pub fn remove_transfer(&mut self, id: TransferId) -> Result<Transfer, ExpenseGroupError> {
         let Entry::Occupied(slot) = self.transfers.entry(id) else {
             return Err(ExpenseGroupError::UnknownTransfer(id));
@@ -892,9 +922,9 @@ impl ExpenseGroup {
     /// Only the exact solver yields, while it fills its table, and never for
     /// 16 open balances or fewer: [`SettlementStrategy::MinimumTransfers`]
     /// always, and [`SettlementStrategy::Adaptive`] when it settles exactly.
-    /// The plan is
-    /// cached once it is complete, and [`settlement`](Self::settlement)
-    /// reads it; a call dropped before then caches nothing.
+    /// The plan is cached once it is complete, and
+    /// [`settlement`](Self::settlement) reads it; a call dropped before then
+    /// caches nothing.
     ///
     /// # Errors
     ///
@@ -910,6 +940,7 @@ impl ExpenseGroup {
     /// let ana = group.add_member(Member::builder("Ana").build()?)?;
     /// let bob = group.add_member(Member::builder("Bob").build()?)?;
     /// let day = CalendarDate::new(2026, 9, 23)?;
+    ///
     /// // Bob paid Ana 20.00 too much.
     /// group.add_transfer(Transfer::builder(bob, ana, Money::parse("20.00", CurrencyCode::EUR)?, day).build()?)?;
     ///
@@ -935,6 +966,7 @@ impl ExpenseGroup {
     /// converted one in any other currency, even at a rate of 1.
     fn check_cost(&self, cost: Cost) -> Result<(), ExpenseGroupError> {
         let currency = cost.amount().currency();
+
         match (cost.conversion(), currency == self.currency) {
             (None, false) => Err(ExpenseGroupError::MissingExchangeRate { currency }),
             (None, true) | (Some(_), false) => Ok(()),
@@ -975,9 +1007,11 @@ impl ExpenseGroup {
         }
 
         let category = expense.category();
+
         if !self.categories.contains_key(&CategoryKey::new(category)) {
             return Err(ExpenseGroupError::UnknownCategory(category));
         }
+
         self.check_cost(expense.cost())
     }
 
@@ -993,9 +1027,11 @@ impl ExpenseGroup {
             .members
             .get(&member)
             .ok_or(ExpenseGroupError::UnknownMember(member))?;
+
         if record.archived && !is_kept() {
             return Err(ExpenseGroupError::ArchivedMember(member));
         }
+
         Ok(())
     }
 
@@ -1006,6 +1042,7 @@ impl ExpenseGroup {
                 return Err(ExpenseGroupError::UnknownMember(member));
             }
         }
+
         self.check_cost(transfer.cost())
     }
 }

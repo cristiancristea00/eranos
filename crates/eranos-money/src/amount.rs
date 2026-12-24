@@ -77,24 +77,24 @@ impl Money {
     /// ```
     pub fn parse(text: &str, currency: CurrencyCode) -> Result<Self, MoneyError> {
         let text = text.trim();
-        let (negative, unsigned) = text
-            .strip_prefix('-')
-            .map_or((false, text), |rest| (true, rest));
         let allowed = currency.decimal_places();
-        let magnitude =
-            decimal::parse_fixed(unsigned, allowed).map_err(|refusal| match refusal {
+        let magnitude = decimal::parse_fixed(text.trim_prefix('-'), allowed).map_err(
+            |refusal| match refusal {
                 FixedRefusal::NotDecimal => MoneyError::InvalidAmount,
                 FixedRefusal::TooManyPlaces => MoneyError::TooManyDecimals { allowed, currency },
                 FixedRefusal::TooLarge => MoneyError::Overflow,
-            })?;
+            },
+        )?;
+
         // Subtracted from zero rather than negated: the most negative
         // amount's magnitude is above `i64::MAX`.
-        let minor_units = if negative {
+        let minor_units = if text.starts_with('-') {
             0_i64.checked_sub_unsigned(magnitude)
         } else {
             i64::try_from(magnitude).ok()
         }
         .ok_or(MoneyError::Overflow)?;
+
         Ok(Self::from_minor_units(minor_units, currency))
     }
 
@@ -129,6 +129,7 @@ impl Money {
     pub fn from_f64(value: f64, currency: CurrencyCode) -> Result<Self, MoneyError> {
         let text =
             decimal::rounded(value, currency.decimal_places()).ok_or(MoneyError::NotFinite)?;
+
         Self::parse(&text, currency)
     }
 
@@ -196,6 +197,7 @@ impl Money {
             .minor_units
             .checked_add(other.minor_units)
             .ok_or(MoneyError::Overflow)?;
+
         Ok(Self::from_minor_units(sum, self.currency))
     }
 
@@ -212,18 +214,15 @@ impl Money {
             .minor_units
             .checked_sub(other.minor_units)
             .ok_or(MoneyError::Overflow)?;
+
         Ok(Self::from_minor_units(difference, self.currency))
     }
 
     fn same_currency(self, other: Self) -> Result<(), MoneyError> {
-        if self.currency == other.currency {
-            Ok(())
-        } else {
-            Err(MoneyError::CurrencyMismatch {
-                left: self.currency,
-                right: other.currency,
-            })
-        }
+        (self.currency == other.currency).ok_or(MoneyError::CurrencyMismatch {
+            left: self.currency,
+            right: other.currency,
+        })
     }
 }
 
@@ -259,6 +258,7 @@ pub fn format_minor_units(minor_units: i64, decimal_places: u8) -> impl fmt::Dis
     fmt::from_fn(move |formatter| {
         let sign = if 0 > minor_units { "-" } else { "" };
         let magnitude = minor_units.unsigned_abs();
+
         if 0 == decimal_places {
             return write!(formatter, "{sign}{magnitude}");
         }

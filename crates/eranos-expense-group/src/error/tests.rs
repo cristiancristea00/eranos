@@ -18,6 +18,7 @@ fn usage_counts_agree_with_their_nouns() {
     assert_eq!(usage(3, 0), "3 expenses");
     assert_eq!(usage(0, 1), "1 transfer");
     assert_eq!(usage(0, 2), "2 transfers");
+
     // Both kinds, each in its own number.
     assert_eq!(usage(1, 2), "1 expense and 2 transfers");
     assert_eq!(count(1, "item", "items"), "1 item");
@@ -26,8 +27,8 @@ fn usage_counts_agree_with_their_nouns() {
 
 conversion_test! {
     /// A conversion that called another variant's method, or dropped what the
-    /// variant holds or its message, would show the apps another failure than the
-    /// library's.
+    /// variant holds or its message, would show the apps another failure than
+    /// the library's.
     fn every_failure_of_language_error_converts_through_the_method_of_its_variant: LanguageError => ConvertedLanguageError through FromLanguageError::from_language_error() {
         methods {
             invalid_language() => String::new();
@@ -41,8 +42,8 @@ conversion_test! {
 
 conversion_test! {
     /// A conversion that called another variant's method, or dropped what the
-    /// variant holds or its message, would show the apps another failure than the
-    /// library's.
+    /// variant holds or its message, would show the apps another failure than
+    /// the library's.
     fn every_failure_of_group_error_converts_through_the_method_of_its_variant: ExpenseGroupError => ConvertedExpenseGroupError through FromExpenseGroupError::from_expense_group_error(&) {
         methods {
             unsupported_format(format: u32) => format!("{format}");

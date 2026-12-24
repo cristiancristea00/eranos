@@ -63,8 +63,10 @@ fn by_definition(total: i64, weights: &[u64], rotation: u64) -> Vec<i64> {
         .iter()
         .map(|weight| magnitude * weight / sum)
         .collect();
+
     let start = usize::try_from(rotation % u64::try_from(len).unwrap()).unwrap();
     let mut claims: Vec<usize> = (0..len).map(|turn| (start + turn) % len).collect();
+
     // The sort is stable, so equal remainders keep the order of the rotation.
     claims.sort_by_key(|&index| std::cmp::Reverse(magnitude * weights[index] % sum));
     let leftover = usize::try_from(magnitude - parts.iter().sum::<u128>()).unwrap();
@@ -149,9 +151,11 @@ proptest! {
     ) {
         prop_assume!(weights.iter().any(|&weight| 0 < weight));
         let parts = divide(total, &weights, rotation);
+
         for (index, &part) in parts.iter().enumerate() {
             let share = exact_share(total, &weights, index);
             let floor = share.numerator / share.denominator;
+
             prop_assert!(i128::from(part) == floor || i128::from(part) == floor + 1);
         }
     }
@@ -177,8 +181,10 @@ fn an_even_split_gives_the_leftover_from_the_rotation_start() {
     assert_eq!(divide(10, &[1, 1, 1], 0), vec![4, 3, 3]);
     assert_eq!(divide(10, &[1, 1, 1], 1), vec![3, 4, 3]);
     assert_eq!(divide(10, &[1, 1, 1], 2), vec![3, 3, 4]);
+
     // The rotation wraps around the number of parts.
     assert_eq!(divide(10, &[1, 1, 1], 3), vec![4, 3, 3]);
+
     // Two leftover units go to consecutive parts from the start.
     assert_eq!(divide(11, &[1, 1, 1], 2), vec![4, 3, 4]);
 }
@@ -231,6 +237,7 @@ fn all_zero_weights_count_as_equal() {
     assert_eq!(divide(5, &[0, 0], 0), vec![3, 2]);
     assert_eq!(divide(5, &[0, 0], 1), vec![2, 3]);
     assert_eq!(divide(-5, &[0, 0], 0), vec![-3, -2]);
+
     // Nothing to split gives zeros, whatever the weights.
     assert_eq!(divide(0, &[0, 0], 0), vec![0, 0]);
     assert_eq!(divide(0, &[3, 1], 7), vec![0, 0]);
@@ -254,13 +261,16 @@ fn extreme_totals_and_weights_do_not_overflow() {
         parts.iter().map(|&part| i128::from(part)).sum::<i128>(),
         i128::from(i64::MAX)
     );
+
     // The smallest total, whose magnitude does not fit in i64.
     assert_eq!(
         divide(i64::MIN, &[1, 1], 0),
         vec![i64::MIN / 2, i64::MIN / 2]
     );
+
     // All of the smallest total to a single part.
     assert_eq!(divide(i64::MIN, &[0, 1], 0), vec![0, i64::MIN]);
+
     // A product beyond 64 bits ranks the leftover by its remainder too: of
     // 3/4 and 1/4 of i64::MAX, whose fractions are .25 and .75, the second
     // rounds up.
@@ -279,6 +289,7 @@ fn the_rotation_is_fnv1a_over_the_entry_and_the_pass() {
     assert_eq!(Rotations::of(nil).pass(0), 0x7770_b8d5_79c4_8211);
     assert_eq!(Rotations::of(nil).pass(1), 0x5875_f1cc_6ed5_37f0);
     assert_eq!(Rotations::of("ana").pass(7), 0x74cb_c470_528b_ef42);
+
     // The text's UTF-8 bytes: ă is two of them.
     assert_eq!(Rotations::of("Ană").pass(7), 0x8364_c87b_0255_b938);
 }
@@ -290,11 +301,13 @@ fn division_rounds_half_away_from_zero() {
     // Exact halves go away from zero on both sides.
     assert_eq!(divide_rounding_half_away(5, 2), 3);
     assert_eq!(divide_rounding_half_away(-5, 2), -3);
+
     // Below half rounds towards zero, above half away from it.
     assert_eq!(divide_rounding_half_away(4, 3), 1);
     assert_eq!(divide_rounding_half_away(5, 3), 2);
     assert_eq!(divide_rounding_half_away(-4, 3), -1);
     assert_eq!(divide_rounding_half_away(-5, 3), -2);
+
     // Exact quotients are unchanged.
     assert_eq!(divide_rounding_half_away(0, 7), 0);
     assert_eq!(divide_rounding_half_away(21, 7), 3);
@@ -305,10 +318,13 @@ fn division_rounds_half_away_from_zero() {
 fn basis_points_round_half_away_from_zero() {
     // 12.5 % of 10.00 is exact.
     assert_eq!(apply_basis_points(1000, 1250), Some(125));
+
     // 12.5 % of 0.99 is 12.375 cents.
     assert_eq!(apply_basis_points(99, 1250), Some(12));
+
     // 15 % of 0.10 is 1.5 cents.
     assert_eq!(apply_basis_points(10, 1500), Some(2));
+
     // A result beyond i64 is refused instead of wrapped.
     assert_eq!(apply_basis_points(i64::MAX, 20_000), None);
 }
@@ -320,13 +336,17 @@ fn basis_points_round_half_away_from_zero() {
 fn ten_thousandths_round_half_away_from_zero() {
     // 0.35 kg at 42.00 is exact: 14.70.
     assert_eq!(apply_ten_thousandths(4_200, 3_500), Some(1_470));
+
     // 0.335 at 1.00 is 33.5 cents, and -0.335 at 1.00 is -33.5.
     assert_eq!(apply_ten_thousandths(100, 3_350), Some(34));
     assert_eq!(apply_ten_thousandths(-100, 3_350), Some(-34));
+
     // 0.452 at 12.99 is 5.87148.
     assert_eq!(apply_ten_thousandths(1_299, 4_520), Some(587));
+
     // A ten-thousandth of a cent rounds to nothing.
     assert_eq!(apply_ten_thousandths(1, 1), Some(0));
+
     // A result beyond i64 is refused instead of wrapped, at either end.
     assert_eq!(apply_ten_thousandths(i64::MAX, 20_000), None);
     assert_eq!(apply_ten_thousandths(i64::MIN, 20_000), None);

@@ -1,11 +1,11 @@
 //! Where a member can be paid: bank accounts and payment-app usernames.
 //!
-//! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. The facade does not re-export the conversion traits
-//! [`FromPaymentAccountDetails`], [`FromPaymentAccountError`], and [`FromIbanError`],
-//! through which a crate that tells every variant apart converts account
-//! details or a failure without the wildcard arm a `match` outside this crate
-//! would need.
+//! An internal crate of eranos: depend on `eranos`, which re-exports the types
+//! callers use. The facade does not re-export the conversion traits
+//! [`FromPaymentAccountDetails`], [`FromPaymentAccountError`], and
+//! [`FromIbanError`], through which a crate that tells every variant apart
+//! converts account details or a failure without the wildcard arm a `match`
+//! outside this crate would need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -55,6 +55,7 @@ impl PaymentAccount {
         details: impl Into<PaymentAccountDetails>,
     ) -> Result<Self, PaymentAccountError> {
         let name = text::required(name, PaymentAccountError::EmptyName)?;
+
         Ok(Self {
             name,
             details: details.into(),
@@ -80,7 +81,7 @@ impl PaymentAccount {
     }
 }
 
-/// The details of an [`PaymentAccount`]: where the money goes.
+/// The details of a [`PaymentAccount`]: where the money goes.
 ///
 /// Serialised as `{"iban": "…"}` or `{"username": "…"}`, in clear text.
 #[derive(Clone, PartialEq, Eq)]
@@ -105,6 +106,7 @@ impl fmt::Debug for PaymentAccountDetails {
             Self::Iban(_) => "Iban",
             Self::Username(_) => "Username",
         };
+
         formatter.debug_tuple(kind).finish_non_exhaustive()
     }
 }
@@ -132,7 +134,8 @@ impl From<Username> for PaymentAccountDetails {
     }
 }
 
-/// Builds a value from [`PaymentAccountDetails`], one method per kind of account.
+/// Builds a value from [`PaymentAccountDetails`], one method per kind of
+/// account.
 pub trait FromPaymentAccountDetails: Sized {
     /// The value for a bank account's `iban`.
     fn iban(iban: &Iban) -> Self;
@@ -150,7 +153,7 @@ pub trait FromPaymentAccountDetails: Sized {
     }
 }
 
-/// The kind of an [`PaymentAccount`], without its details.
+/// The kind of a [`PaymentAccount`], without its details.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(
     feature = "serde",
@@ -186,9 +189,11 @@ impl Username {
     /// [`PaymentAccountError::EmptyUsername`] when the text is blank.
     pub fn new(text: &str) -> Result<Self, PaymentAccountError> {
         let trimmed = text.trim();
+
         if trimmed.is_empty() {
             return Err(PaymentAccountError::EmptyUsername);
         }
+
         Ok(Self(trimmed.to_owned()))
     }
 
@@ -213,7 +218,7 @@ impl FromStr for Username {
     }
 }
 
-/// The serialised form of an [`PaymentAccount`], validated on the way in.
+/// The serialised form of a [`PaymentAccount`], validated on the way in.
 #[cfg(feature = "serde")]
 #[derive(serde::Deserialize)]
 struct PaymentAccountRecord {

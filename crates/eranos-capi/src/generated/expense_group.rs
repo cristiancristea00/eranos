@@ -53,7 +53,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosCategoryListOutcome(
-        pub(crate) Result<Option<Vec<eranos_bindings::Category>>, crate::Failure>,
+        Result<Option<Vec<eranos_bindings::Category>>, crate::Failure>,
     );
 
     impl EranosCategoryListOutcome {
@@ -86,9 +86,7 @@ pub mod ffi {
     /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosCategoryOutcome(
-        pub(crate) Result<Option<eranos_bindings::Category>, crate::Failure>,
-    );
+    pub struct EranosCategoryOutcome(Result<Option<eranos_bindings::Category>, crate::Failure>);
 
     impl EranosCategoryOutcome {
         /// Whether the call succeeded.
@@ -121,9 +119,7 @@ pub mod ffi {
     /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosCurrencyOutcome(
-        pub(crate) Result<Option<eranos_bindings::Currency>, crate::Failure>,
-    );
+    pub struct EranosCurrencyOutcome(Result<Option<eranos_bindings::Currency>, crate::Failure>);
 
     impl EranosCurrencyOutcome {
         /// Whether the call succeeded.
@@ -202,6 +198,7 @@ pub mod ffi {
         ) {
             let json = crate::decoded(json);
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::run(
                 async move {
                     eranos_bindings::ExpenseGroupHandle::load_async(json?, cancellation)
@@ -231,6 +228,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -263,6 +261,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -280,9 +279,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn category(
             &self,
             id: &DiplomatStr,
@@ -307,6 +305,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -325,8 +324,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn add_category(
             &self,
             category: &EranosCategory,
@@ -337,6 +335,7 @@ pub mod ffi {
                 .add_category(&category.0)
                 .map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -354,6 +353,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let category = category.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -371,8 +371,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn replace_category(
             &self,
             category: &EranosCategory,
@@ -397,6 +396,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let category = category.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -415,9 +415,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn remove_category(
             &self,
             id: &DiplomatStr,
@@ -442,6 +441,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -473,6 +473,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -491,9 +492,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn change_currency(
             &self,
             currency: &DiplomatStr,
@@ -520,6 +520,7 @@ pub mod ffi {
             let cancellation = cancellation.map(EranosCancellation::shared);
             let currency = crate::decoded(currency);
             let rates = rates.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -551,6 +552,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -568,9 +570,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn expense(
             &self,
             id: &DiplomatStr,
@@ -595,6 +596,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -613,9 +615,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn expense_shares(
             &self,
             id: &DiplomatStr,
@@ -640,6 +641,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -657,8 +659,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn add_expense(
             &self,
             expense: &EranosExpense,
@@ -666,6 +667,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.handle.add_expense(&expense.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -683,6 +685,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let expense = expense.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -700,8 +703,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn replace_expense(
             &self,
             expense: &EranosExpense,
@@ -726,6 +728,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let expense = expense.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -743,9 +746,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn remove_expense(
             &self,
             id: &DiplomatStr,
@@ -770,6 +772,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -801,6 +804,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -833,6 +837,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -850,9 +855,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn member(
             &self,
             id: &DiplomatStr,
@@ -877,6 +881,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -894,9 +899,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn is_archived(
             &self,
             id: &DiplomatStr,
@@ -921,6 +925,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -942,8 +947,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn add_member(
             &self,
             member: &EranosMember,
@@ -951,6 +955,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.handle.add_member(&member.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -968,6 +973,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let member = member.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -989,8 +995,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn replace_member(
             &self,
             member: &EranosMember,
@@ -1015,6 +1020,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let member = member.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1032,9 +1038,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn archive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
                 .archive_member(crate::text(id)?)
@@ -1055,6 +1060,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1072,9 +1078,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn unarchive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
                 .unarchive_member(crate::text(id)?)
@@ -1095,6 +1100,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1112,9 +1118,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn remove_member(
             &self,
             id: &DiplomatStr,
@@ -1139,6 +1144,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1169,6 +1175,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1186,9 +1193,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn set_name(&self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
                 .set_name(crate::text(name)?)
@@ -1209,6 +1215,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let name = crate::decoded(name);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1226,8 +1233,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
+        /// The library's refusal.
         pub fn settlement(
             &self,
             strategy: EranosSettlementStrategy,
@@ -1252,6 +1258,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let strategy = strategy.into();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1283,6 +1290,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1300,9 +1308,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn transfer(
             &self,
             id: &DiplomatStr,
@@ -1327,6 +1334,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1345,9 +1353,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while a change holds the lock or waits for it.
-        /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn transfer_amount(
             &self,
             id: &DiplomatStr,
@@ -1372,6 +1379,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1390,8 +1398,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn add_transfer(
             &self,
             transfer: &EranosTransfer,
@@ -1402,6 +1409,7 @@ pub mod ffi {
                 .add_transfer(&transfer.0)
                 .map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -1419,6 +1427,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let transfer = transfer.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1436,8 +1445,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn replace_transfer(
             &self,
             transfer: &EranosTransfer,
@@ -1462,6 +1470,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let transfer = transfer.0.clone();
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1479,9 +1488,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn remove_transfer(
             &self,
             id: &DiplomatStr,
@@ -1506,6 +1514,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let id = crate::decoded(id);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1536,6 +1545,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1556,6 +1566,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle.set_note(Some(crate::text(note)?));
+
             Ok(())
         }
 
@@ -1578,6 +1589,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let note = crate::decoded(note);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1603,6 +1615,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1634,6 +1647,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1652,9 +1666,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock. [`EranosError`] of the
-        /// kind `InvalidText` for text that is not UTF-8.
+        /// The library's refusal. [`EranosError`] of the kind `InvalidText` for text that is not
+        /// UTF-8.
         pub fn set_language(&self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
                 .set_language(Some(crate::text(language)?))
@@ -1665,8 +1678,7 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// The library's refusal. [`EranosError`] of the kind `ExpenseGroup` with the failure
-        /// `ExpenseGroupBusy` on wasm while another call holds the lock.
+        /// The library's refusal.
         pub fn clear_language(&self) -> Result<(), Box<EranosError>> {
             self.handle.set_language(None).map_err(crate::failed)
         }
@@ -1685,6 +1697,7 @@ pub mod ffi {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
             let language = crate::decoded(language);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1710,6 +1723,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1740,6 +1754,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1771,6 +1786,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1803,6 +1819,7 @@ pub mod ffi {
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
+
             crate::spawn(
                 &self.jobs,
                 async move {
@@ -1821,9 +1838,7 @@ pub mod ffi {
     /// The outcome of the asynchronous load, which its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosExpenseGroupOutcome(
-        pub(crate) Result<Option<EranosExpenseGroup>, crate::Failure>,
-    );
+    pub struct EranosExpenseGroupOutcome(Result<Option<EranosExpenseGroup>, crate::Failure>);
 
     impl EranosExpenseGroupOutcome {
         /// Whether the load succeeded.
@@ -1851,7 +1866,7 @@ pub mod ffi {
     /// reads of one report see no change in between; a change waits for it.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosExpenseGroupReader(pub(crate) eranos_bindings::ExpenseGroupReader);
+    pub struct EranosExpenseGroupReader(eranos_bindings::ExpenseGroupReader);
 
     impl EranosExpenseGroupReader {
         /// Releases the lock at once; later reads report the kind `Released`.
@@ -1867,6 +1882,7 @@ pub mod ffi {
         pub fn id(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.id().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2021,6 +2037,7 @@ pub mod ffi {
         pub fn name(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.name().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2092,6 +2109,7 @@ pub mod ffi {
         pub fn note(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.note().map_err(crate::failed)?;
             crate::write_optional(write, text.as_deref());
+
             Ok(())
         }
 
@@ -2104,6 +2122,7 @@ pub mod ffi {
         pub fn language(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.language().map_err(crate::failed)?;
             crate::write_optional(write, text.as_deref());
+
             Ok(())
         }
 
@@ -2115,6 +2134,7 @@ pub mod ffi {
         pub fn save(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.save().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
     }
@@ -2124,7 +2144,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosExpenseGroupReaderOutcome(
-        pub(crate) Result<Option<eranos_bindings::ExpenseGroupReader>, crate::Failure>,
+        Result<Option<eranos_bindings::ExpenseGroupReader>, crate::Failure>,
     );
 
     impl EranosExpenseGroupReaderOutcome {
@@ -2160,7 +2180,7 @@ pub mod ffi {
     /// that holds one waits forever: release or destroy the handle first.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosExpenseGroupWriter(pub(crate) eranos_bindings::ExpenseGroupWriter);
+    pub struct EranosExpenseGroupWriter(eranos_bindings::ExpenseGroupWriter);
 
     impl EranosExpenseGroupWriter {
         /// Releases the lock at once; later calls report the kind `Released`.
@@ -2176,6 +2196,7 @@ pub mod ffi {
         pub fn id(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.id().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2221,6 +2242,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.0.add_category(&category.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2342,6 +2364,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.0.add_expense(&expense.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2449,6 +2472,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.0.add_member(&member.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2519,6 +2543,7 @@ pub mod ffi {
         pub fn name(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.name().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2605,6 +2630,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = self.0.add_transfer(&transfer.0).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -2647,6 +2673,7 @@ pub mod ffi {
         pub fn note(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.note().map_err(crate::failed)?;
             crate::write_optional(write, text.as_deref());
+
             Ok(())
         }
 
@@ -2680,6 +2707,7 @@ pub mod ffi {
         pub fn language(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.language().map_err(crate::failed)?;
             crate::write_optional(write, text.as_deref());
+
             Ok(())
         }
 
@@ -2713,6 +2741,7 @@ pub mod ffi {
         pub fn save(&self, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = self.0.save().map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
     }
@@ -2722,7 +2751,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosExpenseGroupWriterOutcome(
-        pub(crate) Result<Option<eranos_bindings::ExpenseGroupWriter>, crate::Failure>,
+        Result<Option<eranos_bindings::ExpenseGroupWriter>, crate::Failure>,
     );
 
     impl EranosExpenseGroupWriterOutcome {
@@ -2756,7 +2785,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosExpenseListOutcome(
-        pub(crate) Result<Option<Vec<eranos_bindings::Expense>>, crate::Failure>,
+        Result<Option<Vec<eranos_bindings::Expense>>, crate::Failure>,
     );
 
     impl EranosExpenseListOutcome {
@@ -2789,9 +2818,7 @@ pub mod ffi {
     /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosExpenseOutcome(
-        pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>,
-    );
+    pub struct EranosExpenseOutcome(Result<Option<eranos_bindings::Expense>, crate::Failure>);
 
     impl EranosExpenseOutcome {
         /// Whether the call succeeded.
@@ -2825,7 +2852,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosExpenseSharesOutcome(
-        pub(crate) Result<Option<eranos_bindings::ExpenseShares>, crate::Failure>,
+        Result<Option<eranos_bindings::ExpenseShares>, crate::Failure>,
     );
 
     impl EranosExpenseSharesOutcome {
@@ -2859,7 +2886,7 @@ pub mod ffi {
     /// which its callback receives and destroys.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosFoundFlagOutcome(pub(crate) Result<Option<bool>, crate::Failure>);
+    pub struct EranosFoundFlagOutcome(Result<Option<bool>, crate::Failure>);
 
     impl EranosFoundFlagOutcome {
         /// Whether the call succeeded.
@@ -2892,7 +2919,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosMemberListOutcome(
-        pub(crate) Result<Option<Vec<eranos_bindings::Member>>, crate::Failure>,
+        Result<Option<Vec<eranos_bindings::Member>>, crate::Failure>,
     );
 
     impl EranosMemberListOutcome {
@@ -2925,9 +2952,7 @@ pub mod ffi {
     /// callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosMemberOutcome(
-        pub(crate) Result<Option<eranos_bindings::Member>, crate::Failure>,
-    );
+    pub struct EranosMemberOutcome(Result<Option<eranos_bindings::Member>, crate::Failure>);
 
     impl EranosMemberOutcome {
         /// Whether the call succeeded.
@@ -2960,9 +2985,7 @@ pub mod ffi {
     /// callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosMoneyOutcome(
-        pub(crate) Result<Option<eranos_bindings::Money>, crate::Failure>,
-    );
+    pub struct EranosMoneyOutcome(Result<Option<eranos_bindings::Money>, crate::Failure>);
 
     impl EranosMoneyOutcome {
         /// Whether the call succeeded.
@@ -2995,7 +3018,7 @@ pub mod ffi {
     /// receives and destroys.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosOptionalTextOutcome(pub(crate) Result<Option<String>, crate::Failure>);
+    pub struct EranosOptionalTextOutcome(Result<Option<String>, crate::Failure>);
 
     impl EranosOptionalTextOutcome {
         /// Whether the call succeeded.
@@ -3024,7 +3047,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosSettlementPlanOutcome(
-        pub(crate) Result<Option<eranos_bindings::SettlementPlan>, crate::Failure>,
+        Result<Option<eranos_bindings::SettlementPlan>, crate::Failure>,
     );
 
     impl EranosSettlementPlanOutcome {
@@ -3058,9 +3081,7 @@ pub mod ffi {
     /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosSummaryOutcome(
-        pub(crate) Result<Option<eranos_bindings::Summary>, crate::Failure>,
-    );
+    pub struct EranosSummaryOutcome(Result<Option<eranos_bindings::Summary>, crate::Failure>);
 
     impl EranosSummaryOutcome {
         /// Whether the call succeeded.
@@ -3093,7 +3114,7 @@ pub mod ffi {
     /// destroys.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosTextOutcome(pub(crate) Result<String, crate::Failure>);
+    pub struct EranosTextOutcome(Result<String, crate::Failure>);
 
     impl EranosTextOutcome {
         /// Whether the call succeeded.
@@ -3122,7 +3143,7 @@ pub mod ffi {
     #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosTransferListOutcome(
-        pub(crate) Result<Option<Vec<eranos_bindings::Transfer>>, crate::Failure>,
+        Result<Option<Vec<eranos_bindings::Transfer>>, crate::Failure>,
     );
 
     impl EranosTransferListOutcome {
@@ -3155,9 +3176,7 @@ pub mod ffi {
     /// its callback receives and destroys.
     #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosTransferOutcome(
-        pub(crate) Result<Option<eranos_bindings::Transfer>, crate::Failure>,
-    );
+    pub struct EranosTransferOutcome(Result<Option<eranos_bindings::Transfer>, crate::Failure>);
 
     impl EranosTransferOutcome {
         /// Whether the call succeeded.
@@ -3190,7 +3209,7 @@ pub mod ffi {
     /// destroys.
     #[diplomat::opaque]
     #[derive(Debug)]
-    pub struct EranosUnitOutcome(pub(crate) Result<(), crate::Failure>);
+    pub struct EranosUnitOutcome(Result<(), crate::Failure>);
 
     impl EranosUnitOutcome {
         /// Whether the call succeeded.

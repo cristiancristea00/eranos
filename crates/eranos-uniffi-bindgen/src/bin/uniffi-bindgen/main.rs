@@ -1,5 +1,5 @@
-//! The `uniffi` generator for Swift, Kotlin, and Python, of the release that builds
-//! the library, so the generated code reads the library's metadata as
+//! The `uniffi` generator for Swift, Kotlin, and Python, of the release that
+//! builds the library, so the generated code reads the library's metadata as
 //! written.
 //!
 //! The Swift and the Python it writes read and write buffers through the code

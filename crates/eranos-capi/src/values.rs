@@ -1,11 +1,11 @@
-//! The values of the C and C++ APIs: amounts, dates, times, lists of text, and the helpers that parse,
-//! write, and check values as the library does.
+//! The values of the C and C++ APIs: amounts, dates, times, lists of text, and the helpers that
+//! parse, write, and check values as the library does.
 //!
-//! The objects of phone numbers and IBANs, which the library parses, are written with the records, in
-//! the module `generated`.
+//! The objects of phone numbers and IBANs, which the library parses, are written with the records,
+//! in the module `generated`.
 
-/// The types and functions of the C and C++ APIs; C names each type as it is here, and C++ puts it in the
-/// namespace `eranos::detail`.
+/// The types and functions of the C and C++ APIs; C names each type as it is here, and C++ puts it
+/// in the namespace `eranos::detail`.
 #[expect(
     clippy::unnecessary_box_returns,
     reason = "the functions Diplomat writes hand out an opaque type only in a box"
@@ -36,8 +36,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Calendar` for text that is not a date, and of the kind `InvalidText` for text
-        /// that is not UTF-8.
+        /// [`EranosError`] of the kind `Calendar` for text that is not a date, and of the kind
+        /// `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Self, Box<EranosError>> {
             eranos_bindings::calendar_date_parse(crate::text(text)?)
                 .map(Into::into)
@@ -75,8 +75,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Calendar` for text that is not a time, and of the kind `InvalidText` for text
-        /// that is not UTF-8.
+        /// [`EranosError`] of the kind `Calendar` for text that is not a time, and of the kind
+        /// `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Self, Box<EranosError>> {
             eranos_bindings::time_of_day_parse(crate::text(text)?)
                 .map(Into::into)
@@ -119,6 +119,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn push(&mut self, text: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.push(crate::text(text)?.into());
+
             Ok(())
         }
 
@@ -282,12 +283,13 @@ pub mod ffi {
             EranosCurrency::transparent_convert(&self.0.currency)
         }
 
-        /// The amount written `text` in `currency`, which comes from the library, as for `create`: "12.50", "12.5", or "-3".
+        /// The amount written `text` in `currency`, which comes from the library, as for `create`:
+        /// "12.50", "12.5", or "-3".
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Money` for text that is not an amount of the currency, and of the kind
-        /// `InvalidText` for text that is not UTF-8.
+        /// [`EranosError`] of the kind `Money` for text that is not an amount of the currency, and
+        /// of the kind `InvalidText` for text that is not UTF-8.
         pub fn parse(
             text: &DiplomatStr,
             currency: &EranosCurrency,
@@ -297,9 +299,10 @@ pub mod ffi {
                 .map_err(crate::failed)
         }
 
-        /// The amount of the double `value` in `currency`, which comes from the library, as for `create`: 1.005 in EUR is 1.01 EUR. The library writes the double in its shortest
-        /// decimal form, rounds it half away from zero to the currency's decimal places, and parses
-        /// it, so every binding gets the same amount from the same double.
+        /// The amount of the double `value` in `currency`, which comes from the library, as for
+        /// `create`: 1.005 in EUR is 1.01 EUR. The library writes the double in its shortest
+        /// decimal form, rounds it half away from zero to the currency's decimal places, and
+        /// parses it, so every binding gets the same amount from the same double.
         ///
         /// # Errors
         ///
@@ -323,7 +326,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Money` for amounts in two currencies, or a sum out of range.
+        /// [`EranosError`] of the kind `Money` for amounts in two currencies, or a sum out of
+        /// range.
         pub fn add(&self, other: &Self) -> Result<Box<Self>, Box<EranosError>> {
             eranos_bindings::money_add(&self.0, &other.0)
                 .map(|money| Box::new(Self(money)))
@@ -334,7 +338,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Money` for amounts in two currencies, or a difference out of range.
+        /// [`EranosError`] of the kind `Money` for amounts in two currencies, or a difference out
+        /// of range.
         pub fn subtract(&self, other: &Self) -> Result<Box<Self>, Box<EranosError>> {
             eranos_bindings::money_subtract(&self.0, &other.0)
                 .map(|money| Box::new(Self(money)))
@@ -362,20 +367,22 @@ pub mod ffi {
             let text =
                 eranos_bindings::exchange_rate_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
         /// Writes the exchange rate of the double `value` as the library writes it: 4.9765 is
-        /// "4.9765". The library writes the double in its shortest decimal form, rounds it half away
-        /// from zero to 18 decimal places, and parses it, so 25.5 is "25.5".
+        /// "4.9765". The library writes the double in its shortest decimal form, rounds it half
+        /// away from zero to 18 decimal places, and parses it, so 25.5 is "25.5".
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Money` for a value that is NaN or infinite, or that is not a
-        /// positive rate at 18 decimal places.
+        /// [`EranosError`] of the kind `Money` for a value that is NaN or infinite, or that is not
+        /// a positive rate at 18 decimal places.
         pub fn from_double(value: f64, write: &mut DiplomatWrite) -> Result<(), Box<EranosError>> {
             let text = eranos_bindings::exchange_rate_from_f64(value).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -424,8 +431,8 @@ pub mod ffi {
         ///
         /// # Errors
         ///
-        /// [`EranosError`] of the kind `Money` for a value that is NaN or infinite, negative, or out
-        /// of range.
+        /// [`EranosError`] of the kind `Money` for a value that is NaN or infinite, negative, or
+        /// out of range.
         pub fn from_double(value: f64) -> Result<i32, Box<EranosError>> {
             eranos_bindings::percentage_from_f64(value).map_err(crate::failed)
         }
@@ -464,8 +471,8 @@ pub mod ffi {
         }
 
         /// The parts of the double `value`, in hundredths: 1.005 is 101. The library writes the
-        /// double in its shortest decimal form, rounds it half away from zero to two decimal places,
-        /// and parses it.
+        /// double in its shortest decimal form, rounds it half away from zero to two decimal
+        /// places, and parses it.
         ///
         /// # Errors
         ///
@@ -575,6 +582,7 @@ pub mod ffi {
             let text =
                 eranos_bindings::identifier_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
 
@@ -605,6 +613,7 @@ pub mod ffi {
             let text =
                 eranos_bindings::language_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
     }
@@ -627,6 +636,7 @@ pub mod ffi {
         ) -> Result<(), Box<EranosError>> {
             let text = eranos_bindings::email_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
     }
@@ -650,6 +660,7 @@ pub mod ffi {
             let text =
                 eranos_bindings::username_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
+
             Ok(())
         }
     }

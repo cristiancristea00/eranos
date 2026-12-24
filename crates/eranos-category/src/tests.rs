@@ -16,8 +16,8 @@ fn category(name: &str) -> Category {
 /// it.
 #[test]
 fn category_names_are_trimmed() {
-    // Surrounding whitespace.
     assert_eq!(category("  Food \n").name(), "Food");
+
     // Inner whitespace stays.
     assert_eq!(category("Eating out").name(), "Eating out");
 }
@@ -35,7 +35,6 @@ fn the_built_in_category_is_the_same_everywhere() {
 /// A category without a name would appear as a blank entry in every picker.
 #[test]
 fn a_blank_category_name_is_rejected() {
-    // Empty and whitespace-only names.
     for name in ["", "   ", "\t\n"] {
         assert_eq!(
             Category::new(name),
@@ -58,6 +57,7 @@ fn folded_names_ignore_case() {
         category("Food").folded_name(),
         category("food").folded_name()
     );
+
     // Letters outside ASCII.
     assert_eq!(
         category("Café").folded_name(),
@@ -137,11 +137,13 @@ fn different_names_fold_differently() {
         category("Food").folded_name(),
         category("Fuel").folded_name()
     );
+
     // Accents are part of the name.
     assert_ne!(
         category("Cafe").folded_name(),
         category("Café").folded_name()
     );
+
     // The dotted and the dotless i stay distinct without Turkic folding, and
     // full-width letters and superscript digits without compatibility
     // folding.
@@ -169,6 +171,7 @@ fn different_names_fold_differently() {
             "{first} and {second}"
         );
     }
+
     // The name itself keeps its case.
     assert_eq!(category("FOOD").name(), "FOOD");
 }
@@ -179,6 +182,7 @@ fn different_names_fold_differently() {
 fn a_rename_keeps_the_identifier() {
     let food = category("Food");
     assert_ne!(category("Food").id(), food.id());
+
     // Renamed, trimmed, and validated like `new`.
     let groceries = food.renamed(" Groceries ").unwrap();
     assert_eq!(groceries.id(), food.id());
@@ -192,12 +196,16 @@ fn a_rename_keeps_the_identifier() {
 fn a_category_takes_the_identifier_it_is_given() {
     let id = CategoryId::new("-food").unwrap();
     let food = Category::with_id(id, " Food ").unwrap();
+
     assert_eq!(food.id(), id);
     assert_eq!(food.name(), "Food");
+
     // A rename keeps it.
     assert_eq!(food.renamed("Groceries").unwrap().id(), id);
+
     // The name is checked as `new` checks it.
     assert_eq!(Category::with_id(id, "\t"), Err(CategoryError::EmptyName));
+
     // The built-in category's identifier is accepted here; a group refuses
     // to add a second category under it.
     let other = Category::with_id(CategoryId::UNCATEGORISED, "Other").unwrap();
@@ -212,21 +220,27 @@ fn categories_round_trip_through_serde() {
     // Round trip, the identifier first.
     let food = category("Food");
     let json = serde_json::to_string(&food).unwrap();
+
     assert_eq!(json, format!(r#"{{"id":"{}","name":"Food"}}"#, food.id()));
     assert_eq!(serde_json::from_str::<Category>(&json).unwrap(), food);
+
     // Loading trims and validates like `new`.
     let padded = format!(r#"{{"id":"{}","name":" Food "}}"#, food.id());
     assert_eq!(serde_json::from_str::<Category>(&padded).unwrap(), food);
+
     let blank = format!(r#"{{"id":"{}","name":" "}}"#, food.id());
     assert!(serde_json::from_str::<Category>(&blank).is_err());
+
     // An identifier given from outside reads back as it was written.
     let lodging = Category::with_id(CategoryId::new("lodging").unwrap(), "Lodging").unwrap();
     let lodging_json = serde_json::to_string(&lodging).unwrap();
+
     assert_eq!(lodging_json, r#"{"id":"lodging","name":"Lodging"}"#);
     assert_eq!(
         serde_json::from_str::<Category>(&lodging_json).unwrap(),
         lodging
     );
+
     // The identifier is required.
     assert!(serde_json::from_str::<Category>(r#"{"name":"Food"}"#).is_err());
 }

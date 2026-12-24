@@ -35,11 +35,12 @@ impl PhoneNumber {
     ///
     /// [`ContactFailure::InvalidPhoneNumber`](crate::ContactFailure::InvalidPhoneNumber)
     /// for text that is not a phone number, and
-    /// [`EranosError::MismatchedRecord`] for an international form other
-    /// than the one the library writes for the number: such a record names
-    /// no number as the library writes it.
-    pub(crate) fn to_library(&self) -> Result<library::PhoneNumber, EranosError> {
+    /// [`EranosError::MismatchedRecord`] for an international form other than
+    /// the one the library writes for the number: such a record names no
+    /// number as the library writes it.
+    fn to_library(&self) -> Result<library::PhoneNumber, EranosError> {
         let phone = library::PhoneNumber::parse(&self.e164)?;
+
         if self.international == phone.international().as_str() {
             Ok(phone)
         } else {
@@ -94,21 +95,23 @@ impl PaymentAccountDetails {
     ///
     /// # Errors
     ///
-    /// [`PaymentAccountFailure::InvalidIban`](crate::PaymentAccountFailure::InvalidIban) for
-    /// an IBAN the library refuses, with the reason;
+    /// [`PaymentAccountFailure::InvalidIban`](crate::PaymentAccountFailure::InvalidIban)
+    /// for an IBAN the library refuses, with the reason;
     /// [`EranosError::MismatchedRecord`] for a country code other than the
     /// IBAN's: such details name no account of the IBAN registry; and
     /// [`PaymentAccountFailure::EmptyUsername`](crate::PaymentAccountFailure::EmptyUsername)
     /// for a blank username.
-    pub(crate) fn to_library(&self) -> Result<library::PaymentAccountDetails, EranosError> {
+    fn to_library(&self) -> Result<library::PaymentAccountDetails, EranosError> {
         Ok(match self {
             Self::Iban { iban, country_code } => {
                 let iban = library::Iban::parse(iban)?;
+
                 if country_code != iban.country_code() {
                     return Err(EranosError::mismatched_record(
                         MismatchedField::IbanCountryCode,
                     ));
                 }
+
                 iban.into()
             }
             Self::Username { username } => library::Username::new(username)?.into(),
@@ -159,8 +162,8 @@ impl PaymentAccount {
     /// # Errors
     ///
     /// The errors of [`PaymentAccountDetails::to_library`], and
-    /// [`PaymentAccountFailure::EmptyName`](crate::PaymentAccountFailure::EmptyName) for a
-    /// blank label.
+    /// [`PaymentAccountFailure::EmptyName`](crate::PaymentAccountFailure::EmptyName)
+    /// for a blank label.
     fn to_library(&self) -> Result<library::PaymentAccount, EranosError> {
         Ok(library::PaymentAccount::new(
             self.name.clone(),
@@ -256,6 +259,7 @@ impl Member {
             Some(last_name) => builder.last_name(last_name.as_str()),
             None => builder.clear_last_name(),
         };
+
         Ok(builder
             .email(email)
             .phone(phone)

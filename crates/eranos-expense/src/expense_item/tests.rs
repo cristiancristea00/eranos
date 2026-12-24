@@ -15,12 +15,10 @@ use crate::{DiscountScope, MemberAmount};
 
 // Two members, in identifier order.
 
-/// Ana, a member.
 fn ana() -> MemberId {
     MemberId::new("ana").unwrap()
 }
 
-/// Bob, a member.
 fn bob() -> MemberId {
     MemberId::new("bob").unwrap()
 }
@@ -56,6 +54,7 @@ fn the_quantity_defaults_to_one() {
         .unwrap();
     assert_eq!(pizza.quantity(), Quantity::ONE);
     assert_eq!(pizza.line_total(), euros(1_200));
+
     // The other fields are kept as given.
     assert_eq!(pizza.name(), "Pizza");
     assert_eq!(pizza.unit_price(), euros(1_200));
@@ -82,12 +81,16 @@ fn a_fractional_line_total_rounds_half_away_from_zero() {
             .build()
             .map(|item| item.line_total())
     };
+
     // 0.35 kg at 42.00 is exact.
     assert_eq!(line(4_200, "0.35"), Ok(euros(1_470)));
+
     // 0.335 at 1.00 is 33.5 cents, which rounds up.
     assert_eq!(line(100, "0.335"), Ok(euros(34)));
+
     // 0.452 at 12.99 is 5.87148, which rounds down.
     assert_eq!(line(1_299, "0.452"), Ok(euros(587)));
+
     // 1.5 at 4.50, and the smallest quantity at the largest price.
     assert_eq!(line(450, "1.5"), Ok(euros(675)));
     assert_eq!(line(i64::MAX, "0.0001"), Ok(euros(922_337_203_685_478)));
@@ -111,9 +114,12 @@ fn shared_by_is_an_equal_split() {
 #[test]
 fn the_last_split_setter_wins() {
     let builder = || ExpenseItem::builder("Beer", euros(450), [ana()]);
+
     // `split` replaces the constructor's equal split.
     let item = builder().split(Split::equal([bob()])).build().unwrap();
+
     assert_eq!(item.split(), &Split::equal([bob()]));
+
     // `shared_by` after `split`, and `split` after `shared_by`.
     let shared_by_last = builder()
         .split(Split::equal([ana()]))
@@ -121,12 +127,14 @@ fn the_last_split_setter_wins() {
         .build()
         .unwrap();
     assert_eq!(shared_by_last.split(), &Split::equal([bob()]));
+
     let split_last = builder()
         .shared_by([bob()])
         .split(Split::equal([ana()]))
         .build()
         .unwrap();
     assert_eq!(split_last.split(), &Split::equal([ana()]));
+
     // `shared_by` replaces the split of `builder`.
     let shared_by_twice = ExpenseItem::builder("Beer", euros(450), Split::equal([ana()]))
         .shared_by([bob()])
@@ -138,12 +146,11 @@ fn the_last_split_setter_wins() {
 /// A line without a name would appear blank on the itemised receipt.
 #[test]
 fn the_item_name_is_trimmed_and_required() {
-    // Surrounding whitespace.
     let item = ExpenseItem::builder("  Beer \n", euros(450), [ana()])
         .build()
         .unwrap();
     assert_eq!(item.name(), "Beer");
-    // Blank names.
+
     for name in ["", "   "] {
         assert_eq!(
             ExpenseItem::builder(name, euros(450), [ana()]).build(),
@@ -157,13 +164,13 @@ fn the_item_name_is_trimmed_and_required() {
 /// receipt's total.
 #[test]
 fn a_non_positive_unit_price_is_rejected() {
-    // Zero and negative prices.
     for unit_price in [euros(0), euros(-450)] {
         assert_eq!(
             ExpenseItem::builder("Beer", unit_price, [ana()]).build(),
             Err(ExpenseError::NonPositiveAmount)
         );
     }
+
     // The smallest positive price.
     assert!(
         ExpenseItem::builder("Mint", euros(1), [ana()])
@@ -185,6 +192,7 @@ fn a_line_that_rounds_to_zero_is_free() {
         .unwrap();
     assert_eq!(free.line_total(), euros(0));
     assert_eq!(free.quantity(), quantity("0.4"));
+
     // Half a cent rounds up to one.
     assert_eq!(
         ExpenseItem::builder("Mint", euros(1), [ana()])
@@ -193,6 +201,7 @@ fn a_line_that_rounds_to_zero_is_free() {
             .map(|item| item.line_total()),
         Ok(euros(1))
     );
+
     // Positive amounts never add up to a free line's total of zero, and a
     // zero amount is refused as a share of any line.
     let one_cent = Split::amounts([MemberAmount::new(ana(), euros(1))]);
@@ -205,6 +214,7 @@ fn a_line_that_rounds_to_zero_is_free() {
             actual: euros(1)
         })
     );
+
     let nothing = Split::amounts([MemberAmount::new(ana(), euros(0))]);
     assert_eq!(
         ExpenseItem::builder("Mint", euros(1), nothing)
@@ -225,6 +235,7 @@ fn a_line_total_out_of_range_is_rejected() {
             .build(),
         Err(ExpenseError::Overflow)
     );
+
     // A ten-thousandth more than one unit of the largest price.
     assert_eq!(
         ExpenseItem::builder("Yacht", euros(i64::MAX), [ana()])
@@ -232,6 +243,7 @@ fn a_line_total_out_of_range_is_rejected() {
             .build(),
         Err(ExpenseError::Overflow)
     );
+
     // One unit of the largest price fits.
     let item = ExpenseItem::builder("Yacht", euros(i64::MAX), [ana()])
         .build()
@@ -244,12 +256,15 @@ fn a_line_total_out_of_range_is_rejected() {
 #[test]
 fn the_split_must_divide_the_line_total() {
     let builder = || ExpenseItem::builder("Beer", euros(450), [ana()]).quantity(units(3));
+
     // Amounts that add up to 13.50.
     let split = Split::amounts([
         MemberAmount::new(ana(), euros(1_000)),
         MemberAmount::new(bob(), euros(350)),
     ]);
+
     assert!(builder().split(split).build().is_ok());
+
     // Amounts that add up to the unit price instead.
     let shares_of_the_unit_price = Split::amounts([
         MemberAmount::new(ana(), euros(300)),
@@ -262,6 +277,7 @@ fn the_split_must_divide_the_line_total() {
             actual: euros(450)
         })
     );
+
     // Any other invalid split.
     assert_eq!(
         builder().shared_by([]).build(),
@@ -286,6 +302,7 @@ fn a_rebuilt_item_accepts_a_new_split() {
         .build()
         .unwrap();
     assert_eq!(item.split(), &Split::equal([bob()]));
+
     // `shared_by` replaces a split set through `split`.
     let item = item.to_builder().shared_by([ana()]).build().unwrap();
     assert_eq!(item.split(), &Split::equal([ana()]));
@@ -307,8 +324,10 @@ fn builder_setters_replace_each_field() {
     assert_eq!(wine.unit_price(), euros(2_400));
     assert_eq!(wine.quantity(), units(2));
     assert_eq!(wine.line_total(), euros(4_800));
+
     // The split is kept.
     assert_eq!(wine.split(), beers().split());
+
     // The last quantity wins, and the line total follows it.
     let half = wine
         .to_builder()
@@ -328,12 +347,15 @@ fn a_discount_reduces_the_line_total() {
     let lemonade =
         || ExpenseItem::builder("Lemonade", euros(333), [ana(), bob()]).quantity(units(3));
     let half = Discount::percentage(Percentage::parse("50").unwrap());
+
     // 50 % off the line: 9.99 − 5.00.
     let off_the_line = lemonade().discount(half).build().unwrap();
+
     assert_eq!(off_the_line.line_total_before_discount(), euros(999));
     assert_eq!(off_the_line.discount(), Some(half));
     assert_eq!(off_the_line.discount_amount(), euros(500));
     assert_eq!(off_the_line.line_total(), euros(499));
+
     // 50 % off each unit: 3 × (3.33 − 1.67).
     let off_each_unit = lemonade()
         .discount(half.scoped(DiscountScope::Unit))
@@ -342,6 +364,7 @@ fn a_discount_reduces_the_line_total() {
     assert_eq!(off_each_unit.line_total_before_discount(), euros(999));
     assert_eq!(off_each_unit.discount_amount(), euros(501));
     assert_eq!(off_each_unit.line_total(), euros(498));
+
     // Without a discount, nothing is taken off.
     assert_eq!(beers().discount(), None);
     assert_eq!(beers().discount_amount(), euros(0));
@@ -357,9 +380,11 @@ fn a_discount_of_the_whole_price_makes_a_free_line() {
         .discount(on_the_house)
         .build()
         .unwrap();
+
     assert_eq!(free.line_total_before_discount(), euros(900));
     assert_eq!(free.discount_amount(), euros(900));
     assert_eq!(free.line_total(), euros(0));
+
     // Positive amounts never add up to a free line's total of zero.
     let shares = Split::amounts([MemberAmount::new(ana(), euros(900))]);
     assert_eq!(
@@ -379,6 +404,7 @@ fn a_discount_of_the_whole_price_makes_a_free_line() {
 #[test]
 fn a_discount_the_line_cannot_take_is_refused() {
     let lemonade = || ExpenseItem::builder("Lemonade", euros(300), [ana()]).quantity(units(3));
+
     // 10.00 off a line of 9.00, and 3.01 off a unit of 3.00.
     assert_eq!(
         lemonade().discount(Discount::fixed(euros(1_000))).build(),
@@ -390,6 +416,7 @@ fn a_discount_the_line_cannot_take_is_refused() {
             .build(),
         Err(ExpenseError::DiscountAbovePrice)
     );
+
     // A basis point above 100 %.
     assert_eq!(
         lemonade()
@@ -399,12 +426,13 @@ fn a_discount_the_line_cannot_take_is_refused() {
             .build(),
         Err(ExpenseError::DiscountAboveHundredPercent)
     );
+
     // A cent below zero.
     assert_eq!(
         lemonade().discount(Discount::fixed(euros(-1))).build(),
         Err(ExpenseError::NegativeDiscount)
     );
-    // A dollar.
+
     let dollar = Money::from_minor_units(100, CurrencyCode::USD);
     assert_eq!(
         lemonade().discount(Discount::fixed(dollar)).build(),
@@ -413,6 +441,7 @@ fn a_discount_the_line_cannot_take_is_refused() {
             found: CurrencyCode::USD
         })
     );
+
     // The line is checked before its split.
     assert_eq!(
         lemonade()
@@ -429,12 +458,15 @@ fn a_discount_the_line_cannot_take_is_refused() {
 fn to_builder_keeps_the_discount_and_none_clears_it() {
     let tenth = Discount::percentage(Percentage::parse("10").unwrap());
     let discounted = beers().to_builder().discount(tenth).build().unwrap();
+
     // Rebuilt unchanged, discount included.
     assert_eq!(discounted.to_builder().build().unwrap(), discounted);
     assert_eq!(discounted.line_total(), euros(1_215));
+
     // `None` clears it, and the line total follows.
     let cleared = discounted.to_builder().discount(None).build().unwrap();
     assert_eq!(cleared, beers());
+
     // The last discount wins.
     let unit = Discount::fixed(euros(50)).scoped(DiscountScope::Unit);
     let last = beers()
@@ -443,6 +475,7 @@ fn to_builder_keeps_the_discount_and_none_clears_it() {
         .discount(unit)
         .build()
         .unwrap();
+
     assert_eq!(last.discount(), Some(unit));
     assert_eq!(last.line_total(), euros(1_200));
 }
@@ -451,13 +484,14 @@ fn to_builder_keeps_the_discount_and_none_clears_it() {
 #[cfg(feature = "serde")]
 #[test]
 fn items_round_trip_through_serde() {
-    // Round trip.
     let json = serde_json::to_string(&beers()).unwrap();
     assert_eq!(serde_json::from_str::<ExpenseItem>(&json).unwrap(), beers());
+
     // Loading validates like the builder.
     let zero_quantity = json.replace(r#""quantity":"3""#, r#""quantity":"0""#);
     assert_ne!(zero_quantity, json);
     assert!(serde_json::from_str::<ExpenseItem>(&zero_quantity).is_err());
+
     // A record that is not an item's shape is refused before its checks.
     assert!(serde_json::from_str::<ExpenseItem>(r#"{"name":"Beer"}"#).is_err());
 }
@@ -474,18 +508,22 @@ fn a_quantity_is_saved_as_text_and_left_out_at_one() {
         .build()
         .unwrap();
     let saved_cheese = serde_json::to_value(&cheese).unwrap();
+
     assert_eq!(saved_cheese["quantity"], serde_json::json!("0.35"));
     assert_eq!(saved_cheese.get("line_total"), None);
     assert_eq!(
         serde_json::from_value::<ExpenseItem>(saved_cheese).unwrap(),
         cheese
     );
+
     // One unit is left out, and a record without a quantity reads as one.
     let pizza = ExpenseItem::builder("Pizza", euros(1_200), [ana()])
         .build()
         .unwrap();
     let saved_pizza = serde_json::to_value(&pizza).unwrap();
+
     assert_eq!(saved_pizza.get("quantity"), None);
+
     let loaded = serde_json::from_value::<ExpenseItem>(saved_pizza).unwrap();
     assert_eq!(loaded.quantity(), Quantity::ONE);
     assert_eq!(loaded.line_total(), euros(1_200));
@@ -503,6 +541,7 @@ fn a_discount_is_saved_when_there_is_one() {
         .build()
         .unwrap();
     let saved = serde_json::to_value(&lemonade).unwrap();
+
     assert_eq!(
         saved["discount"],
         serde_json::json!({"value": {"fixed": {"minor_units": 100, "currency": "EUR"}}, "scope": "unit"})
@@ -513,6 +552,7 @@ fn a_discount_is_saved_when_there_is_one() {
         serde_json::from_value::<ExpenseItem>(saved.clone()).unwrap(),
         lemonade
     );
+
     // A line without a discount writes none, and reads back without one.
     let saved_beers = serde_json::to_value(beers()).unwrap();
     assert_eq!(saved_beers.get("discount"), None);
@@ -522,10 +562,12 @@ fn a_discount_is_saved_when_there_is_one() {
             .discount(),
         None
     );
+
     // Loading checks the discount as the builder does.
     let mut above = saved;
     above["discount"]["value"]["fixed"]["minor_units"] = serde_json::json!(301);
     let refused = serde_json::from_value::<ExpenseItem>(above).unwrap_err();
+
     assert!(
         refused
             .to_string()
@@ -573,6 +615,7 @@ proptest! {
         } else {
             (DiscountScope::Line, before_discount.minor_units())
         };
+
         // A fixed discount is a share of what it reduces, so it fits.
         let discount = percentage.map_or_else(
             || Discount::fixed(euros(reduced * i64::from(fixed_share) / 10_000)),
@@ -583,6 +626,7 @@ proptest! {
             .discount(discount.scoped(scope))
             .build()
             .unwrap();
+
         prop_assert_eq!(item.line_total_before_discount(), before_discount);
         prop_assert_eq!(
             item.line_total().minor_units() + item.discount_amount().minor_units(),

@@ -93,6 +93,7 @@ pub trait FromMoneyError: Sized {
     #[must_use]
     fn from_money_error(error: &MoneyError) -> Self {
         let message = error.to_string();
+
         match error {
             MoneyError::InvalidAmount => Self::invalid_amount(message),
             MoneyError::TooManyDecimals { currency, allowed } => {

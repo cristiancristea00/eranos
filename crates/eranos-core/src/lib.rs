@@ -18,11 +18,11 @@
 //!
 //! The `text` module trims text and keeps blank optional text absent;
 //! `serde_text!` and `deserialise_through!` write the serde impls of the
-//! values whose serialised form is their text and of the values a
-//! constructor checks on the way in, and `serde_text` (feature `serde`)
-//! reads the text; `serde_list` reads a list at its size. [`cooperative`] holds the futures of the library's long
-//! computations, which yield at points of their own choosing, and their two
-//! drivers.
+//! values whose serialised form is their text and of the values a constructor
+//! checks on the way in, and `serde_text` (feature `serde`) reads the text;
+//! `serde_list` reads a list at its size. [`cooperative`] holds the futures of
+//! the library's long computations, which yield at points of their own
+//! choosing, and their two drivers.
 //!
 //! An internal crate of eranos: depend on `eranos`, which re-exports the
 //! types callers use. The facade does not re-export [`FromIdError`], through
@@ -75,7 +75,9 @@ static GENERATION: Mutex<()> = Mutex::new(());
 fn generate_uuid() -> Uuid {
     let generating = GENERATION.lock().unwrap_or_else(PoisonError::into_inner);
     let uuid = Uuid::now_v7();
+
     drop(generating);
+
     uuid
 }
 
@@ -151,9 +153,11 @@ impl IdentifierText {
         if text.is_empty() {
             return Err(IdError::Empty);
         }
+
         if MAX_LENGTH < text.len() {
             return Err(IdError::TooLong);
         }
+
         // Visible ASCII, such as a UUID or a document store's key, holds
         // neither a control character nor whitespace, and a fold without an
         // early return tests several bytes at a time: a load reads an
@@ -161,15 +165,19 @@ impl IdentifierText {
         let is_visible_ascii = text
             .bytes()
             .fold(true, |visible, byte| visible & byte.is_ascii_graphic());
+
         if is_visible_ascii {
             return Ok(from_valid(text));
         }
+
         if text.chars().any(char::is_control) {
             return Err(IdError::ControlCharacter);
         }
+
         if text.starts_with(char::is_whitespace) || text.ends_with(char::is_whitespace) {
             return Err(IdError::SurroundingWhitespace);
         }
+
         Ok(from_valid(text))
     }
 
@@ -177,6 +185,7 @@ impl IdentifierText {
     #[inline]
     const fn words(&self) -> &[[u8; 8]] {
         let (words, _) = self.0.as_chunks();
+
         words
     }
 
@@ -200,6 +209,7 @@ impl IdentifierText {
     /// The text.
     fn as_str(&self) -> &str {
         let Self(bytes) = self;
+
         // The bytes before the length are the UTF-8 of text that `new` checked
         // or that generation wrote, so neither fallback is taken.
         bytes
@@ -237,7 +247,9 @@ const fn from_constant(text: &str) -> IdentifierText {
     // `text` holds at most MAX_LENGTH bytes, or the build fails, so the split
     // is within the buffer, and its head has the length of `text`.
     let (head, _) = bytes.split_at_mut(text.len());
+
     head.copy_from_slice(text.as_bytes());
+
     IdentifierText(bytes)
 }
 
@@ -381,8 +393,10 @@ impl CategoryKey {
 }
 
 // Written out: Uncategorised before every other category, and the others in
-// identifier order.
+// identifier order. Inlined, since the maps and tables of other crates compare
+// keys at every step of a search.
 impl Ord for CategoryKey {
+    #[inline]
     fn cmp(&self, other: &Self) -> Ordering {
         (CategoryId::UNCATEGORISED != self.0)
             .cmp(&(CategoryId::UNCATEGORISED != other.0))

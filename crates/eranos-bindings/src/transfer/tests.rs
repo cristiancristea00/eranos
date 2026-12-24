@@ -3,6 +3,8 @@
 //! would reach it, and a transfer to add would lose the identifier its app
 //! gives it.
 
+use std::assert_matches;
+
 use eranos::{CurrencyCode, MemberId};
 
 use super::*;
@@ -181,11 +183,13 @@ fn a_transfer_to_add_converts_both_ways() {
 #[test]
 fn a_transfer_refuses_every_field_that_does_not_convert() {
     let stored = repayment().to_new().unwrap();
+
     for refusal in refused_transfers() {
         let errors = [
             refusal.record.to_new().unwrap_err(),
             refusal.record.replacing(&stored).unwrap_err(),
         ];
+
         for error in errors {
             assert!((refusal.is_expected)(&error), "{error:?}");
         }
@@ -198,6 +202,7 @@ fn a_transfer_refuses_every_field_that_does_not_convert() {
 fn a_replacement_keeps_the_identifier_and_takes_every_field() {
     let stored = repayment().to_new().unwrap();
     let id = stored.id().to_string();
+
     for record in [payment(), repayment()] {
         let replacement = record.replacing(&stored).unwrap();
         assert_eq!(
@@ -216,21 +221,26 @@ fn a_replacement_keeps_the_identifier_and_takes_every_field() {
 #[test]
 fn an_absent_or_blank_note_reads_back_absent() {
     let stored = repayment().to_new().unwrap();
+
     for note in [None, Some(" ".into())] {
         let record = Transfer {
             note,
             ..repayment()
         };
         let added = Transfer::from_library(&record.to_new().unwrap());
+
         assert_eq!(added.note, None);
+
         let replaced = Transfer::from_library(&record.replacing(&stored).unwrap());
         assert_eq!(replaced.note, None);
     }
+
     let padded = Transfer {
         note: Some(" Cash\n".into()),
         ..payment()
     };
     let added = Transfer::from_library(&padded.to_new().unwrap());
+
     assert_eq!(added.note.as_deref(), Some("Cash"));
 }
 
@@ -243,19 +253,22 @@ fn a_transfer_to_add_keeps_the_identifier_it_carries() {
         ..payment()
     };
     let transfer = named.to_new().unwrap();
+
     assert_eq!(transfer.id().as_str(), "zz");
     assert_eq!(Transfer::from_library(&transfer), named);
+
     let generated = payment();
     assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
+
     let padded = Transfer {
         id: " x".into(),
         ..payment()
     };
-    assert!(matches!(
+    assert_matches!(
         padded.to_new(),
         Err(EranosError::Id {
             failure: IdFailure::SurroundingWhitespace,
             ..
         })
-    ));
+    );
 }

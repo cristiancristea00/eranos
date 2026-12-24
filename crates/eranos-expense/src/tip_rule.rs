@@ -117,9 +117,11 @@ impl TipRule {
                         found: tip.currency(),
                     });
                 }
+
                 if tip.is_negative() {
                     return Err(ExpenseError::NegativeTip);
                 }
+
                 Ok(tip)
             }
         }

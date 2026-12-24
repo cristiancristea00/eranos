@@ -37,6 +37,7 @@ fn a_settlement_keeps_every_payment() {
         .add_member(Member::builder("Bob").build().unwrap())
         .unwrap();
     let day = CalendarDate::new(2026, 10, 1).unwrap();
+
     // Bob paid Ana 20.00 too much, so Ana owes it back.
     let transfer = Transfer::builder(
         bob,
@@ -46,10 +47,13 @@ fn a_settlement_keeps_every_payment() {
     )
     .build()
     .unwrap();
+
     group.add_transfer(transfer).unwrap();
+
     let settlement = group
         .settlement(library::SettlementStrategy::Greedy)
         .unwrap();
+
     assert_eq!(
         SettlementPlan::from_library(settlement),
         SettlementPlan {

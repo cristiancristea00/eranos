@@ -28,6 +28,7 @@ pub trait FromCalendarError: Sized {
     #[must_use]
     fn from_calendar_error(error: CalendarError) -> Self {
         let message = error.to_string();
+
         match error {
             CalendarError::InvalidDate => Self::invalid_date(message),
             CalendarError::InvalidTime => Self::invalid_time(message),

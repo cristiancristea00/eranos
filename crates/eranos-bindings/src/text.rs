@@ -65,7 +65,9 @@ impl Text {
         bytes
             .get_mut(..text.len())?
             .copy_from_slice(text.as_bytes());
-        let length = u8::try_from(text.len()).ok()?;
+        // The text fits in the array, so its length fits in a `u8`.
+        let length = u8::try_from(text.len()).unwrap_or_default();
+
         Some(Self(Stored::InPlace { length, bytes }))
     }
 }

@@ -21,11 +21,13 @@ fn whole_numbers_parse_to_minor_units() {
     // Two decimals.
     assert_eq!(parse_euros("12"), Ok(euros(1_200)));
     assert_eq!(parse_euros("0"), Ok(euros(0)));
+
     // No decimals.
     assert_eq!(
         Money::parse("1500", CurrencyCode::JPY),
         Ok(Money::from_minor_units(1_500, CurrencyCode::JPY))
     );
+
     // Three decimals.
     assert_eq!(
         Money::parse("7", CurrencyCode::BHD),
@@ -40,6 +42,7 @@ fn short_fractions_are_padded_to_the_minor_unit() {
     assert_eq!(parse_euros("12.3"), Ok(euros(1_230)));
     assert_eq!(parse_euros("12.34"), Ok(euros(1_234)));
     assert_eq!(parse_euros("0.05"), Ok(euros(5)));
+
     // Three decimals.
     assert_eq!(
         Money::parse("1.2", CurrencyCode::BHD),
@@ -49,6 +52,7 @@ fn short_fractions_are_padded_to_the_minor_unit() {
         Money::parse("1.234", CurrencyCode::BHD),
         Ok(Money::from_minor_units(1_234, CurrencyCode::BHD))
     );
+
     // Four decimals.
     assert_eq!(
         Money::parse("1.2345", CurrencyCode::CLF),
@@ -60,9 +64,9 @@ fn short_fractions_are_padded_to_the_minor_unit() {
 /// stored as positive amounts.
 #[test]
 fn negative_amounts_parse() {
-    // Negative amounts.
     assert_eq!(parse_euros("-12.34"), Ok(euros(-1_234)));
     assert_eq!(parse_euros("-0.05"), Ok(euros(-5)));
+
     // Negative zero is zero.
     assert_eq!(parse_euros("-0"), Ok(euros(0)));
 }
@@ -73,7 +77,7 @@ fn surrounding_whitespace_is_ignored() {
     // Spaces, tabs, and newlines.
     assert_eq!(parse_euros(" 12.34 "), Ok(euros(1_234)));
     assert_eq!(parse_euros("\t-12.34\n"), Ok(euros(-1_234)));
-    // Leading zeros.
+
     assert_eq!(parse_euros("00012.34"), Ok(euros(1_234)));
 }
 
@@ -84,17 +88,20 @@ fn malformed_amounts_are_rejected() {
     for text in ["1,50", "1 000", "1e3", "0x10", "1.2.3", "12.3a", "abc"] {
         assert_eq!(parse_euros(text), Err(MoneyError::InvalidAmount), "{text}");
     }
+
     // Missing digits on either side of the point.
     for text in [".5", "5.", ".", "-.5", "-5."] {
         assert_eq!(parse_euros(text), Err(MoneyError::InvalidAmount), "{text}");
     }
+
     // Signs other than one leading minus.
     for text in ["+5", "--1", "-", "- 1", "1-", "−1"] {
         assert_eq!(parse_euros(text), Err(MoneyError::InvalidAmount), "{text}");
     }
+
     // Digits outside ASCII.
     assert_eq!(parse_euros("١٢"), Err(MoneyError::InvalidAmount));
-    // Nothing at all.
+
     for text in ["", "   "] {
         assert_eq!(
             parse_euros(text),
@@ -116,6 +123,7 @@ fn extra_decimals_are_rejected_with_the_allowed_count() {
             currency: CurrencyCode::EUR
         })
     );
+
     // Trailing zeros count.
     assert_eq!(
         parse_euros("12.340"),
@@ -124,6 +132,7 @@ fn extra_decimals_are_rejected_with_the_allowed_count() {
             currency: CurrencyCode::EUR
         })
     );
+
     // No decimals: any fraction is too many.
     for text in ["1.0", "1.5"] {
         assert_eq!(
@@ -134,6 +143,7 @@ fn extra_decimals_are_rejected_with_the_allowed_count() {
             })
         );
     }
+
     // Three and four decimals.
     assert_eq!(
         Money::parse("1.2345", CurrencyCode::BHD),
@@ -162,6 +172,7 @@ fn amounts_beyond_the_i64_range_overflow() {
         Money::parse("9223372036854775807", CurrencyCode::JPY),
         Ok(Money::from_minor_units(i64::MAX, CurrencyCode::JPY))
     );
+
     // One minor unit more.
     assert_eq!(
         parse_euros("92233720368547758.08"),
@@ -171,7 +182,7 @@ fn amounts_beyond_the_i64_range_overflow() {
         Money::parse("9223372036854775808", CurrencyCode::JPY),
         Err(MoneyError::Overflow)
     );
-    // Far beyond.
+
     assert_eq!(
         parse_euros("99999999999999999999"),
         Err(MoneyError::Overflow)
@@ -180,6 +191,7 @@ fn amounts_beyond_the_i64_range_overflow() {
         parse_euros("-99999999999999999999.99"),
         Err(MoneyError::Overflow)
     );
+
     // Beyond even the 128-bit accumulator.
     assert_eq!(
         parse_euros("1000000000000000000000000000000000000000"),
@@ -199,8 +211,10 @@ fn a_double_converts_from_its_shortest_decimal_form() {
     assert_eq!(euros_from_f64(1.005), Ok(euros(101)));
     assert_eq!(euros_from_f64(2.675), Ok(euros(268)));
     assert_eq!(euros_from_f64(-2.675), Ok(euros(-268)));
+
     // A carry runs through every nine.
     assert_eq!(euros_from_f64(9.995), Ok(euros(1_000)));
+
     // `0.1 + 0.2` is 0.30000000000000004 as a double.
     assert_eq!(euros_from_f64(0.1 + 0.2), Ok(euros(30)));
     assert_eq!(euros_from_f64(12.0), Ok(euros(1_200)));
@@ -219,11 +233,13 @@ fn a_double_rounds_to_its_currency_s_decimal_places() {
         Money::from_f64(-1234.5, CurrencyCode::JPY),
         Ok(Money::from_minor_units(-1_235, CurrencyCode::JPY))
     );
+
     // Three decimals.
     assert_eq!(
         Money::from_f64(1.0005, CurrencyCode::BHD),
         Ok(Money::from_minor_units(1_001, CurrencyCode::BHD))
     );
+
     // Four decimals.
     assert_eq!(
         Money::from_f64(1.000_05, CurrencyCode::CLF),
@@ -245,6 +261,7 @@ fn a_double_that_rounds_to_zero_is_zero_without_a_sign() {
 #[test]
 fn large_doubles_convert_without_an_exponent_and_overflow_past_the_range() {
     assert_eq!(euros_from_f64(1e15), Ok(euros(100_000_000_000_000_000)));
+
     for value in [1e21, -1e21, f64::MAX] {
         assert_eq!(euros_from_f64(value), Err(MoneyError::Overflow), "{value}");
     }
@@ -268,6 +285,7 @@ fn display_shows_the_decimal_amount_and_code() {
     assert_eq!(euros(-5).to_string(), "-0.05 EUR");
     assert_eq!(euros(0).to_string(), "0.00 EUR");
     assert_eq!(euros(10_000).to_string(), "100.00 EUR");
+
     // No decimals.
     assert_eq!(
         Money::from_minor_units(1_500, CurrencyCode::JPY).to_string(),
@@ -277,6 +295,7 @@ fn display_shows_the_decimal_amount_and_code() {
         Money::from_minor_units(-1_500, CurrencyCode::JPY).to_string(),
         "-1500 JPY"
     );
+
     // Three and four decimals.
     assert_eq!(
         Money::from_minor_units(1_234, CurrencyCode::BHD).to_string(),
@@ -298,6 +317,7 @@ fn display_handles_the_extremes() {
     // Two decimals.
     assert_eq!(euros(i64::MIN).to_string(), "-92233720368547758.08 EUR");
     assert_eq!(euros(i64::MAX).to_string(), "92233720368547758.07 EUR");
+
     // No decimals.
     assert_eq!(
         Money::from_minor_units(i64::MIN, CurrencyCode::JPY).to_string(),
@@ -365,6 +385,7 @@ fn minor_units_format_at_any_number_of_decimal_places() {
             "{minor_units} at {decimal_places} places"
         );
     }
+
     let most = format_minor_units(1, u8::MAX).to_string();
     assert_eq!(most, format!("0.{}1", "0".repeat(254)));
 
@@ -374,10 +395,13 @@ fn minor_units_format_at_any_number_of_decimal_places() {
         for minor_units in [0, 1, -1, 1_234, i64::MIN, i64::MAX] {
             let text = format_minor_units(minor_units, decimal_places).to_string();
             let unsigned = text.strip_prefix('-').unwrap_or(&text);
+
             assert_eq!(text.starts_with('-'), 0 > minor_units, "{text}");
+
             let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
             assert_eq!(fraction.len(), usize::from(decimal_places), "{text}");
             assert!(1 == whole.len() || !whole.starts_with('0'), "{text}");
+
             let digits = format!("{whole}{fraction}");
             assert_eq!(
                 digits.parse::<u128>(),
@@ -406,10 +430,10 @@ fn display_writes_the_amount_as_the_formatter_does() {
 /// Balances would be classified as owed, owing, or settled wrongly.
 #[test]
 fn sign_checks_follow_the_minor_units() {
-    // Zero.
     let zero = Money::zero(CurrencyCode::EUR);
     assert_eq!(zero, euros(0));
     assert!(zero.is_zero() && !zero.is_positive() && !zero.is_negative());
+
     // One minor unit either side of zero.
     assert!(euros(1).is_positive() && !euros(1).is_zero() && !euros(1).is_negative());
     assert!(euros(-1).is_negative() && !euros(-1).is_zero() && !euros(-1).is_positive());
@@ -418,10 +442,10 @@ fn sign_checks_follow_the_minor_units() {
 /// Amounts would lose their value or currency when read back.
 #[test]
 fn accessors_return_the_parts() {
-    // Minor units and currency.
     let amount = Money::from_minor_units(1_234, CurrencyCode::RON);
     assert_eq!(amount.minor_units(), 1_234);
     assert_eq!(amount.currency(), CurrencyCode::RON);
+
     // The same minor units in another currency is another amount.
     assert_ne!(amount, Money::from_minor_units(1_234, CurrencyCode::EUR));
 }
@@ -429,12 +453,12 @@ fn accessors_return_the_parts() {
 /// Totals and balances would be computed wrongly.
 #[test]
 fn checked_arithmetic_adds_and_subtracts_same_currency_amounts() {
-    // Addition.
     assert_eq!(euros(1_234).checked_add(euros(166)), Ok(euros(1_400)));
     assert_eq!(euros(100).checked_add(euros(-300)), Ok(euros(-200)));
-    // Subtraction.
+
     assert_eq!(euros(1_400).checked_sub(euros(166)), Ok(euros(1_234)));
     assert_eq!(euros(100).checked_sub(euros(300)), Ok(euros(-200)));
+
     // The limits themselves are reachable.
     assert_eq!(
         euros(i64::MAX - 1).checked_add(euros(1)),
@@ -450,6 +474,7 @@ fn checked_arithmetic_adds_and_subtracts_same_currency_amounts() {
 #[test]
 fn mixed_currencies_are_rejected() {
     let dollars = Money::from_minor_units(100, CurrencyCode::USD);
+
     // Addition and subtraction name both currencies in order.
     assert_eq!(
         euros(100).checked_add(dollars),
@@ -465,6 +490,7 @@ fn mixed_currencies_are_rejected() {
             right: CurrencyCode::EUR
         })
     );
+
     // The currencies are checked before the range.
     assert_eq!(
         euros(i64::MAX).checked_add(dollars),
@@ -478,7 +504,6 @@ fn mixed_currencies_are_rejected() {
 /// A total past the 64-bit range would wrap around to a wrong balance.
 #[test]
 fn results_out_of_range_overflow() {
-    // Addition.
     assert_eq!(
         euros(i64::MAX).checked_add(euros(1)),
         Err(MoneyError::Overflow)
@@ -487,7 +512,7 @@ fn results_out_of_range_overflow() {
         euros(i64::MIN).checked_add(euros(-1)),
         Err(MoneyError::Overflow)
     );
-    // Subtraction.
+
     assert_eq!(
         euros(i64::MIN).checked_sub(euros(1)),
         Err(MoneyError::Overflow)
@@ -502,12 +527,12 @@ fn results_out_of_range_overflow() {
 #[cfg(feature = "serde")]
 #[test]
 fn amounts_serialise_as_minor_units_and_currency() {
-    // Round trip.
     let amount = euros(1_234);
     let json = serde_json::to_string(&amount).unwrap();
+
     assert_eq!(json, r#"{"minor_units":1234,"currency":"EUR"}"#);
     assert_eq!(serde_json::from_str::<Money>(&json).unwrap(), amount);
-    // An unknown currency.
+
     assert!(serde_json::from_str::<Money>(r#"{"minor_units":1,"currency":"XYZ"}"#).is_err());
 }
 
@@ -521,6 +546,7 @@ proptest! {
         let amount = Money::from_minor_units(minor_units, CurrencyCode::all()[index]);
         let text = amount.to_string();
         let (number, code) = text.rsplit_once(' ').unwrap();
+
         prop_assert_eq!(code, amount.currency().code());
         prop_assert_eq!(Money::parse(number, amount.currency()), Ok(amount));
     }
@@ -535,6 +561,7 @@ fn the_smallest_amount_parses() {
         Money::parse("-9223372036854775808", CurrencyCode::JPY),
         Ok(Money::from_minor_units(i64::MIN, CurrencyCode::JPY))
     );
+
     // One unit further is out of range on both sides.
     assert_eq!(
         parse_euros("-92233720368547758.09"),

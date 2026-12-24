@@ -1,12 +1,12 @@
 //! Transfers: money one member paid another, such as a repayment.
 //!
-//! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. [`resolve_transfer`] and [`resolve_transfer_at`], which
+//! An internal crate of eranos: depend on `eranos`, which re-exports the types
+//! callers use. [`resolve_transfer`] and [`resolve_transfer_at`], which
 //! convert a transfer into the group currency for the ledger, are the group's,
 //! and the facade does not re-export them; nor does it re-export
-//! [`FromTransferError`], through which a
-//! crate that tells every failure apart converts one without the wildcard arm
-//! a `match` outside this crate would need.
+//! [`FromTransferError`], through which a crate that tells every failure apart
+//! converts one without the wildcard arm a `match` outside this crate would
+//! need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -63,8 +63,8 @@ pub struct Transfer {
 }
 
 impl Transfer {
-    /// Starts a transfer from `sender` to `receiver` of `cost` on `date`, under an
-    /// identifier generated when it is called;
+    /// Starts a transfer from `sender` to `receiver` of `cost` on `date`,
+    /// under an identifier generated when it is called;
     /// [`builder_with_id`](Self::builder_with_id) takes one instead.
     ///
     /// A [`Money`] amount is a local cost, in the group currency;
@@ -78,8 +78,8 @@ impl Transfer {
         Self::builder_with_id(TransferId::generate(), sender, receiver, cost, date)
     }
 
-    /// Starts a transfer from `sender` to `receiver` of `cost` on `date`, under the
-    /// identifier `id`, such as the key an app's own store gives it;
+    /// Starts a transfer from `sender` to `receiver` of `cost` on `date`,
+    /// under the identifier `id`, such as the key an app's own store gives it;
     /// [`builder`](Self::builder) generates one instead.
     ///
     /// # Examples
@@ -91,6 +91,7 @@ impl Transfer {
     /// let (ana, bob) = (MemberId::generate(), MemberId::generate());
     /// let (amount, date) = (Money::parse("30.00", CurrencyCode::EUR)?, CalendarDate::new(2026, 9, 24)?);
     /// let repayment = Transfer::builder_with_id(TransferId::new("repayment-1")?, bob, ana, amount, date).build()?;
+    ///
     /// assert_eq!(repayment.id().as_str(), "repayment-1");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -135,9 +136,11 @@ impl Transfer {
     /// group.add_transfer(Transfer::builder(ana, bob, Money::parse("30.00", CurrencyCode::EUR)?, day).build()?)?;
     ///
     /// let payments = group.settlement(SettlementStrategy::Greedy)?.payments().to_vec();
+    ///
     /// for payment in &payments {
     ///     group.add_transfer(Transfer::builder_from_payment(payment, day).note("Settled").build()?)?;
     /// }
+    ///
     /// assert!(group.settlement(SettlementStrategy::Greedy)?.is_empty());
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -258,18 +261,21 @@ impl TransferBuilder {
     /// Replaces the identifier.
     pub const fn id(mut self, id: TransferId) -> Self {
         self.id = id;
+
         self
     }
 
     /// Replaces the member who paid.
     pub const fn sender(mut self, sender: MemberId) -> Self {
         self.sender = sender;
+
         self
     }
 
     /// Replaces the member who received the money.
     pub const fn receiver(mut self, receiver: MemberId) -> Self {
         self.receiver = receiver;
+
         self
     }
 
@@ -280,18 +286,21 @@ impl TransferBuilder {
     /// `transfer.cost().with_amount(amount)`.
     pub fn cost(mut self, cost: impl Into<Cost>) -> Self {
         self.cost = cost.into();
+
         self
     }
 
     /// Replaces the date.
     pub const fn date(mut self, date: CalendarDate) -> Self {
         self.date = date;
+
         self
     }
 
     /// Sets the time of day, or clears it with `None`.
     pub fn time(mut self, time: impl Into<Option<TimeOfDay>>) -> Self {
         self.time = time.into();
+
         self
     }
 
@@ -299,12 +308,14 @@ impl TransferBuilder {
     /// [`clear_note`](Self::clear_note) does.
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
+
         self
     }
 
     /// Clears the note, which [`note`](Self::note) sets.
     pub fn clear_note(mut self) -> Self {
         self.note = None;
+
         self
     }
 
@@ -320,10 +331,13 @@ impl TransferBuilder {
         if self.sender == self.receiver {
             return Err(TransferError::SameMember);
         }
+
         let amount = self.cost.amount();
+
         if !amount.is_positive() {
             return Err(TransferError::NonPositiveAmount);
         }
+
         Ok(Transfer {
             id: self.id,
             sender: self.sender,
@@ -361,6 +375,7 @@ fn from_record(record: TransferRecord) -> Result<Transfer, TransferError> {
     let builder =
         Transfer::builder_with_id(record.id, record.sender, record.receiver, cost, record.date)
             .time(record.time);
+
     match record.note {
         Some(note) => builder.note(note).build(),
         None => builder.build(),

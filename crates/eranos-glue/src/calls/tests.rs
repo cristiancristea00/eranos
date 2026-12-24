@@ -49,9 +49,11 @@ fn every_kind_of_parameter_is_owned_lent_and_crossed_by_its_rule() {
     })
     .unwrap();
     assert_eq!(text(&calls.name), "ExpenseGroupCalls");
+
     let [call] = calls.calls.as_slice() else {
         panic!("one call");
     };
+
     assert_eq!(Access::Write, call.access);
     assert_eq!(text(&call.name), "change");
     assert_eq!(text(&call.answer), text(quote!(SettlementPlan)));
@@ -75,12 +77,14 @@ fn every_kind_of_parameter_is_owned_lent_and_crossed_by_its_rule() {
             }
         })
     );
+
     let forms = |form: fn(&Parameter) -> TokenStream| -> Vec<String> {
         call.parameters
             .iter()
             .map(|parameter| text(form(parameter)))
             .collect()
     };
+
     assert_eq!(
         forms(Parameter::owned),
         [
@@ -154,24 +158,29 @@ fn a_call_s_group_answer_and_attribute_set_its_lock_its_fallibility_and_its_asyn
     let [name, note, settlement, rename, open, label] = calls.calls.as_slice() else {
         panic!("six calls");
     };
+
     assert_eq!(Access::Read, name.access);
     assert!(name.infallible);
     assert_eq!(text(&name.answer), text(quote!(String)));
     assert!(name.asynchronous.is_none());
     assert!(name.parameters.is_empty());
+
     assert_eq!(Access::Read, note.access);
     assert!(note.infallible);
     assert_eq!(text(&note.answer), text(quote!(Option<String>)));
+
     assert!(!settlement.infallible);
     assert_eq!(text(&settlement.answer), text(quote!(SettlementPlan)));
     assert_eq!(
         settlement.asynchronous.as_ref().map(text),
         Some(text(quote!(bodies::settlement)))
     );
+
     assert_eq!(Access::Write, rename.access);
     assert!(rename.infallible);
     assert!(rename.answers_nothing());
     assert!(open.infallible);
+
     let found: Type = parse_quote!(Option<Result<bool, EranosError>>);
     assert_eq!(text(&open.answer), text(found));
     assert!(label.infallible);
@@ -192,6 +201,7 @@ fn a_call_takes_its_asynchronous_body_alone_besides_its_documentation() {
             }
         })
     };
+
     for attributes in [quote!(#[read]), quote!(#[infallible]), quote!(#[cfg(test)])] {
         assert_eq!(
             call(attributes.clone()),
@@ -199,6 +209,7 @@ fn a_call_takes_its_asynchronous_body_alone_besides_its_documentation() {
             "{attributes}"
         );
     }
+
     assert_ne!(call(quote!(#[async_body])), "");
     assert_eq!(
         call(quote!(#[async_body = "bodies::change"])),
@@ -219,6 +230,7 @@ fn a_call_is_a_plain_function_with_a_body_that_takes_the_group_first() {
             }
         })
     };
+
     for plain in [
         quote!(
             const fn call(group: &ExpenseGroup) {}
@@ -249,12 +261,14 @@ fn a_call_is_a_plain_function_with_a_body_that_takes_the_group_first() {
             "{plain}"
         );
     }
+
     assert_eq!(
         signature(quote!(
             fn call(group: &ExpenseGroup);
         )),
         "a group call has a body, which its forms run under the lock"
     );
+
     for first in [
         quote!(
             fn call(&self) {}
@@ -301,7 +315,9 @@ fn a_receiver_after_the_group_is_refused() {
         panic!("one call");
     };
     let receiver: FnArg = parse_quote!(&self);
+
     function.sig.inputs.push(receiver);
+
     assert!(matches!(
         function.sig.inputs.last(),
         Some(FnArg::Receiver(_))
@@ -324,6 +340,7 @@ fn a_parameter_is_a_plain_name_of_a_type_a_rule_covers() {
             }
         })
     };
+
     for pattern in [
         quote!((first, second): (Member, Member)),
         quote!(mut id: String),
@@ -336,10 +353,12 @@ fn a_parameter_is_a_plain_name_of_a_type_a_rule_covers() {
             "{pattern}"
         );
     }
+
     assert_eq!(
         parameter(quote!(member: &mut Member)),
         "a group call takes no parameter by mutable reference"
     );
+
     for unsupported in [
         quote!(pair: &(Member, Member)),
         quote!(pair: (Member, Member)),
@@ -407,6 +426,7 @@ fn the_trait_is_a_plain_trait_of_calls() {
             "{heading}"
         );
     }
+
     assert_eq!(
         refusal(quote! {
             trait ExpenseGroupCalls {

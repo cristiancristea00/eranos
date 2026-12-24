@@ -37,17 +37,17 @@ fn line_total(
 /// unit, multiplying it by the quantity.
 #[test]
 fn a_discount_is_taken_off_the_line_by_default() {
-    // Percentages.
     let percentage = Discount::percentage(per_cent("10"));
     assert_eq!(
         percentage.value(),
         DiscountValue::Percentage(per_cent("10"))
     );
     assert_eq!(percentage.scope(), DiscountScope::Line);
-    // Fixed amounts.
+
     let fixed = Discount::fixed(euros(100));
     assert_eq!(fixed.value(), DiscountValue::Fixed(euros(100)));
     assert_eq!(fixed.scope(), DiscountScope::Line);
+
     // The scope's own default.
     assert_eq!(DiscountScope::default(), DiscountScope::Line);
 }
@@ -60,7 +60,7 @@ fn scoped_changes_only_the_scope() {
         .scoped(DiscountScope::Unit)
         .scoped(DiscountScope::Line);
     assert_eq!(percentage, Discount::percentage(per_cent("10")));
-    // Fixed amounts.
+
     let fixed = Discount::fixed(euros(100)).scoped(DiscountScope::Unit);
     assert_eq!(fixed.value(), DiscountValue::Fixed(euros(100)));
     assert_eq!(fixed.scope(), DiscountScope::Unit);
@@ -87,16 +87,19 @@ fn a_line_without_a_discount_keeps_its_total() {
 #[test]
 fn a_percentage_rounds_once_per_unit_off_each_unit_and_once_off_the_line() {
     let half = Discount::percentage(per_cent("50"));
+
     // Off each unit: 1.665 off 3.33 rounds to 1.67, leaving 1.66 a unit,
     // 4.98 for three.
     assert_eq!(
         line_total(euros(333), quantity("3"), half.scoped(DiscountScope::Unit)),
         Ok(euros(498))
     );
+
     // Off the line: 4.995 off 9.99 rounds to 5.00, leaving 4.99.
     let totals = LineTotals::of(euros(333), quantity("3"), Some(half)).unwrap();
     assert_eq!(totals.before_discount, euros(999));
     assert_eq!(totals.line_total, euros(499));
+
     // 10 % off 0.35 kg at 42.00: 1.47 off 14.70.
     assert_eq!(
         line_total(
@@ -106,6 +109,7 @@ fn a_percentage_rounds_once_per_unit_off_each_unit_and_once_off_the_line() {
         ),
         Ok(euros(1_323))
     );
+
     // Off each unit of a fractional quantity, the reduced price is
     // multiplied and rounded: 37.80 × 0.35 is 13.23.
     assert_eq!(
@@ -123,11 +127,13 @@ fn a_percentage_rounds_once_per_unit_off_each_unit_and_once_off_the_line() {
 #[test]
 fn a_fixed_discount_is_taken_off_as_entered() {
     let one_euro = Discount::fixed(euros(100));
+
     // Off the line: 9.00 − 1.00.
     assert_eq!(
         line_total(euros(300), quantity("3"), one_euro),
         Ok(euros(800))
     );
+
     // Off each unit: 3 × (3.00 − 1.00).
     assert_eq!(
         line_total(
@@ -137,6 +143,7 @@ fn a_fixed_discount_is_taken_off_as_entered() {
         ),
         Ok(euros(600))
     );
+
     // Off each of 0.35 units: 41.00 × 0.35 is 14.35.
     assert_eq!(
         line_total(
@@ -146,6 +153,7 @@ fn a_fixed_discount_is_taken_off_as_entered() {
         ),
         Ok(euros(1_435))
     );
+
     // A discount of zero changes nothing.
     assert_eq!(
         line_total(euros(300), quantity("3"), Discount::fixed(euros(0))),
@@ -176,6 +184,7 @@ fn a_discount_of_the_whole_price_makes_a_free_line() {
         assert_eq!(totals.before_discount, euros(900), "{scope:?}");
         assert_eq!(totals.line_total, euros(0), "{scope:?}");
     }
+
     // A fixed amount equal to the line, and to each unit.
     assert_eq!(
         line_total(euros(300), quantity("3"), Discount::fixed(euros(900))),
@@ -200,6 +209,7 @@ fn a_discount_above_what_it_reduces_is_refused() {
         line_total(euros(900), quantity("1"), Discount::fixed(euros(1_000))),
         Err(ExpenseError::DiscountAbovePrice)
     );
+
     // 3.01 off each unit at 3.00, though the line of 9.00 is larger.
     assert_eq!(
         line_total(
@@ -209,11 +219,13 @@ fn a_discount_above_what_it_reduces_is_refused() {
         ),
         Err(ExpenseError::DiscountAbovePrice)
     );
+
     // A cent off a free line of 0.4 of a cent.
     assert_eq!(
         line_total(euros(1), quantity("0.4"), Discount::fixed(euros(1))),
         Err(ExpenseError::DiscountAbovePrice)
     );
+
     // A basis point above 100 %, off the line and off each unit.
     for scope in [DiscountScope::Line, DiscountScope::Unit] {
         let above =
@@ -252,12 +264,15 @@ fn a_fixed_discount_in_another_currency_is_refused() {
         expected: CurrencyCode::EUR,
         found: CurrencyCode::USD,
     });
+
     // A dollar off a euro line.
     let dollar = Money::from_minor_units(100, CurrencyCode::USD);
+
     assert_eq!(
         line_total(euros(900), quantity("1"), Discount::fixed(dollar)),
         mismatch
     );
+
     // The currency is checked before the sign and the size.
     for minor_units in [-100, 100_000] {
         let dollars = Money::from_minor_units(minor_units, CurrencyCode::USD);
@@ -286,6 +301,7 @@ fn a_line_out_of_range_is_refused_whatever_its_discount() {
         ),
         Err(ExpenseError::Overflow)
     );
+
     // One unit of the largest price, less a cent off each unit and less
     // all of it off the line.
     assert_eq!(
@@ -313,14 +329,17 @@ fn discounts_round_trip_through_serde() {
     // Round trip, with the scope written.
     let discount = Discount::percentage(per_cent("10")).scoped(DiscountScope::Unit);
     let json = serde_json::to_string(&discount).unwrap();
+
     assert_eq!(json, r#"{"value":{"percentage":1000},"scope":"unit"}"#);
     assert_eq!(serde_json::from_str::<Discount>(&json).unwrap(), discount);
+
     // A fixed discount off the line.
     let fixed = Discount::fixed(euros(100));
     assert_eq!(
         serde_json::to_value(fixed).unwrap(),
         serde_json::json!({"value": {"fixed": {"minor_units": 100, "currency": "EUR"}}, "scope": "line"})
     );
+
     // A discount saved without a scope is off the line.
     let loaded: Discount = serde_json::from_str(r#"{"value":{"percentage":1000}}"#).unwrap();
     assert_eq!(loaded, Discount::percentage(per_cent("10")));

@@ -92,6 +92,7 @@ fn print_entries(group: &ExpenseGroup) {
             .transfer_amount(transfer.id())
             .unwrap_or_else(|| Money::zero(group.currency())),
     });
+
     print_table(expenses.chain(transfers), 2);
 }
 
@@ -100,6 +101,7 @@ fn print_balances(group: &ExpenseGroup) {
     print_table(
         group.members().map(|member| {
             let totals = summary.member(member.id());
+
             BalanceRow {
                 name: member.first_name().to_owned(),
                 paid: totals.paid(),
@@ -152,6 +154,7 @@ fn expenses(group: &mut ExpenseGroup, ana: MemberId, bob: MemberId) -> Result<()
          0.2 is 80.00 EUR. The ferry was paid in the group currency, a local cost at 1.",
         group.currency()
     );
+
     Ok(())
 }
 
@@ -172,6 +175,7 @@ fn repayment(group: &mut ExpenseGroup, ana: MemberId, bob: MemberId) -> Result<(
         group.summary().total_spent()
     );
     print_balances(group);
+
     Ok(())
 }
 
@@ -196,6 +200,7 @@ fn new_currency(group: &mut ExpenseGroup) -> Result<(), Box<dyn Error>> {
         group.summary().total_spent()
     );
     print_balances(group);
+
     Ok(())
 }
 
@@ -221,20 +226,24 @@ fn main() -> Result<(), Box<dyn Error>> {
         group.summary().total_spent()
     );
     print_balances(&group);
+
     assert_eq!(
         group.summary().member(bob).balance(),
         Balance::GetsBack(Money::parse("20.00", CurrencyCode::EUR)?)
     );
 
     repayment(&mut group, ana, bob)?;
+
     assert_eq!(group.summary().member(bob).balance(), Balance::Settled);
 
     new_currency(&mut group)?;
+
     // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
     assert_eq!(
         group.summary().total_spent(),
         Money::parse("1000.00", CurrencyCode::RON)?
     );
     assert_eq!(group.summary().member(bob).balance(), Balance::Settled);
+
     Ok(())
 }

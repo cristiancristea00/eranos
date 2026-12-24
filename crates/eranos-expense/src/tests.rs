@@ -8,28 +8,26 @@
 //! identifier, given or generated, through every edit, and keep the way a
 //! cost is shared through `FromExpenseSplit`.
 
+use std::assert_matches;
+
 use eranos_money::{CurrencyCode, Percentage, Quantity};
 
 use super::*;
 
 // Four members, in identifier order.
 
-/// Ana, a member.
 fn ana() -> MemberId {
     MemberId::new("ana").unwrap()
 }
 
-/// Bob, a member.
 fn bob() -> MemberId {
     MemberId::new("bob").unwrap()
 }
 
-/// Carol, a member.
 fn carol() -> MemberId {
     MemberId::new("carol").unwrap()
 }
 
-/// Dan, a member.
 fn dan() -> MemberId {
     MemberId::new("dan").unwrap()
 }
@@ -95,6 +93,7 @@ fn itemised_expense() -> Expense {
         .quantity(Quantity::from_whole(2).unwrap())
         .build()
         .unwrap();
+
     dinner()
         .paid_by(bob())
         .items([item("Pizza", 5_000), wine])
@@ -110,6 +109,7 @@ fn a_minimal_expense_keeps_its_fields_and_defaults() {
         .split(Split::equal([ana(), bob(), carol()]))
         .build()
         .unwrap();
+
     // Required fields; a plain amount is a local cost, at a rate of 1.
     assert_eq!(expense.name(), "Dinner");
     assert_eq!(expense.cost(), Cost::from(euros(9_000)));
@@ -121,12 +121,14 @@ fn a_minimal_expense_keeps_its_fields_and_defaults() {
         expense.split(),
         &ExpenseSplit::Whole(Split::equal([ana(), bob(), carol()]))
     );
+
     // Optional fields are absent or at their defaults: the built-in
     // category and no tip.
     assert_eq!(expense.note(), None);
     assert_eq!(expense.category(), CategoryId::UNCATEGORISED);
     assert_eq!(expense.tip(), TipRule::NONE);
     assert_eq!(expense.time(), None);
+
     // Without a tip, the total is the amount.
     assert_eq!(expense.total(), euros(9_000));
     assert_eq!(expense.tip_amount(), euros(0));
@@ -135,7 +137,6 @@ fn a_minimal_expense_keeps_its_fields_and_defaults() {
 /// Expenses would be listed with stray spaces or with no name at all.
 #[test]
 fn the_expense_name_is_trimmed_and_required() {
-    // Surrounding whitespace.
     let expense = Expense::builder(
         "  Dinner \n",
         euros(9_000),
@@ -146,7 +147,7 @@ fn the_expense_name_is_trimmed_and_required() {
     .build()
     .unwrap();
     assert_eq!(expense.name(), "Dinner");
-    // Blank names.
+
     for name in ["", "   "] {
         assert_eq!(
             dinner()
@@ -164,7 +165,6 @@ fn the_expense_name_is_trimmed_and_required() {
 /// way.
 #[test]
 fn a_non_positive_amount_is_rejected() {
-    // Zero and negative amounts.
     for amount in [euros(0), euros(-9_000)] {
         assert_eq!(
             dinner()
@@ -187,6 +187,7 @@ fn every_constructor_sets_its_payers_and_its_split() {
         MemberAmount::new(bob(), euros(4_000)),
     ]);
     let everyone = Split::equal([ana(), bob(), carol()]);
+
     // One payer and a whole split.
     let whole = Expense::builder(
         "Dinner",
@@ -197,8 +198,10 @@ fn every_constructor_sets_its_payers_and_its_split() {
     )
     .build()
     .unwrap();
+
     assert_eq!(whole.payers(), &Split::equal([bob()]));
     assert_eq!(whole.split(), &ExpenseSplit::Whole(everyone.clone()));
+
     // Several payers and a whole split.
     let shared = Expense::builder(
         "Dinner",
@@ -211,12 +214,14 @@ fn every_constructor_sets_its_payers_and_its_split() {
     .unwrap();
     assert_eq!(shared.payers(), &payers);
     assert_eq!(shared.split(), &ExpenseSplit::Whole(everyone));
+
     // One payer and items.
     let itemised = Expense::builder("Dinner", euros(9_000), bob(), [pizza()], september_23())
         .build()
         .unwrap();
     assert_eq!(itemised.payers(), &Split::equal([bob()]));
     assert_eq!(itemised.split(), &ExpenseSplit::Itemised(vec![pizza()]));
+
     // Several payers and items.
     let shared_receipt = Expense::builder(
         "Dinner",
@@ -239,11 +244,15 @@ fn every_constructor_sets_its_payers_and_its_split() {
 #[test]
 fn the_last_setter_wins() {
     let payers = || Split::amounts([MemberAmount::new(bob(), euros(9_000))]);
+
     // A list of payers after a single payer, and the reverse.
     let listed = dinner().paid_by(ana()).payers(payers()).build().unwrap();
+
     assert_eq!(listed.payers(), &payers());
+
     let single = dinner().payers(payers()).paid_by(carol()).build().unwrap();
     assert_eq!(single.payers(), &Split::equal([carol()]));
+
     // Items after a whole split, and the reverse.
     let receipt = dinner()
         .split(Split::equal([ana()]))
@@ -254,12 +263,14 @@ fn the_last_setter_wins() {
         receipt.split(),
         &ExpenseSplit::Itemised(vec![item("Pizza", 9_000)])
     );
+
     let whole = dinner()
         .items([item("Pizza", 9_000)])
         .split(Split::equal([bob()]))
         .build()
         .unwrap();
     assert_eq!(whole.split(), &ExpenseSplit::Whole(Split::equal([bob()])));
+
     // The same setter twice: `paid_by`.
     let expense = dinner()
         .paid_by(ana())
@@ -268,6 +279,7 @@ fn the_last_setter_wins() {
         .build()
         .unwrap();
     assert_eq!(expense.payers(), &Split::equal([bob()]));
+
     // `payers` twice.
     let payers_twice = dinner()
         .payers(Split::amounts([MemberAmount::new(ana(), euros(9_000))]))
@@ -279,6 +291,7 @@ fn the_last_setter_wins() {
         payers_twice.payers(),
         &Split::amounts([MemberAmount::new(bob(), euros(9_000))])
     );
+
     // `split` twice.
     let split_twice = dinner()
         .paid_by(ana())
@@ -290,6 +303,7 @@ fn the_last_setter_wins() {
         split_twice.split(),
         &ExpenseSplit::Whole(Split::equal([bob()]))
     );
+
     // `items` twice.
     let items_twice = dinner()
         .paid_by(ana())
@@ -324,7 +338,11 @@ fn items_must_add_up_to_the_amount() {
         .items([item("Pizza", 5_000), item("Wine", 4_000)])
         .build()
         .unwrap();
-    assert!(matches!(expense.split(), ExpenseSplit::Itemised(items) if 2 == items.len()));
+    assert_matches!(
+        expense.split(),
+        ExpenseSplit::Itemised(items) if 2 == items.len()
+    );
+
     // Lines of 50.00 and 30.00.
     assert_eq!(
         dinner()
@@ -336,6 +354,7 @@ fn items_must_add_up_to_the_amount() {
             actual: euros(8_000)
         })
     );
+
     // Item totals whose sum leaves the 64-bit range.
     assert_eq!(
         dinner()
@@ -355,18 +374,25 @@ fn a_free_line_adds_nothing_and_an_expense_of_free_lines_is_refused() {
         .quantity(Quantity::parse("0.4").unwrap())
         .build()
         .unwrap();
+
     // Beside a line of 90.00, the free line leaves the amount at 90.00.
     let expense = dinner()
         .paid_by(ana())
         .items([item("Dinner", 9_000), free.clone()])
         .build()
         .unwrap();
-    assert!(matches!(expense.split(), ExpenseSplit::Itemised(items) if 2 == items.len()));
+
+    assert_matches!(
+        expense.split(),
+        ExpenseSplit::Itemised(items) if 2 == items.len()
+    );
+
     // On its own, it adds up to an amount of zero, which no expense has.
     assert_eq!(
         Expense::builder("Mint", euros(0), ana(), [free.clone()], september_23()).build(),
         Err(ExpenseError::NonPositiveAmount)
     );
+
     // Any positive amount is more than its line adds up to.
     assert_eq!(
         Expense::builder("Mint", euros(1), ana(), [free], september_23()).build(),
@@ -406,12 +432,15 @@ fn the_participants_divide_the_amount_before_the_tip() {
             .paid_by(ana())
             .tip(TipRule::percentage(per_cent("10")))
     };
+
     // Shares of the 90.00 amount.
     let split = Split::amounts([
         MemberAmount::new(ana(), euros(4_500)),
         MemberAmount::new(bob(), euros(4_500)),
     ]);
+
     assert!(tipped().split(split).build().is_ok());
+
     // Shares of the 99.00 total.
     let shares_of_the_total = Split::amounts([
         MemberAmount::new(ana(), euros(4_950)),
@@ -424,6 +453,7 @@ fn the_participants_divide_the_amount_before_the_tip() {
             actual: euros(9_900)
         })
     );
+
     // Any other invalid split.
     assert_eq!(
         tipped().split(Split::equal([])).build(),
@@ -440,12 +470,15 @@ fn the_payers_cover_the_amount_plus_the_tip() {
             .split(Split::equal([ana(), bob()]))
             .tip(TipRule::percentage(per_cent("10")))
     };
+
     // Payments adding up to the 99.00 total.
     let payers = Split::amounts([
         MemberAmount::new(ana(), euros(5_000)),
         MemberAmount::new(bob(), euros(4_900)),
     ]);
+
     assert!(tipped().payers(payers).build().is_ok());
+
     // Payments adding up to the 90.00 amount only.
     assert_eq!(
         tipped()
@@ -456,6 +489,7 @@ fn the_payers_cover_the_amount_plus_the_tip() {
             actual: euros(9_000)
         })
     );
+
     // Any other invalid payers.
     assert_eq!(
         tipped().payers(Split::equal([])).build(),
@@ -475,19 +509,24 @@ fn total_and_tip_amount_include_the_tip() {
             .build()
             .unwrap()
     };
+
     // A percentage tip.
     let expense = tipped(TipRule::percentage(per_cent("10")));
+
     assert_eq!(expense.tip(), TipRule::percentage(per_cent("10")));
     assert_eq!(expense.tip_amount(), euros(900));
     assert_eq!(expense.total(), euros(9_900));
+
     // A fixed tip.
     let fixed_tip_expense = tipped(TipRule::fixed(euros(500)));
     assert_eq!(fixed_tip_expense.tip_amount(), euros(500));
     assert_eq!(fixed_tip_expense.total(), euros(9_500));
+
     // A zero tip.
     let zero_tip_expense = tipped(TipRule::fixed(euros(0)));
     assert_eq!(zero_tip_expense.tip_amount(), euros(0));
     assert_eq!(zero_tip_expense.total(), euros(9_000));
+
     // A cleared tip.
     let cleared_tip_expense = expense.to_builder().tip(TipRule::NONE).build().unwrap();
     assert_eq!(cleared_tip_expense.tip(), TipRule::NONE);
@@ -498,11 +537,12 @@ fn total_and_tip_amount_include_the_tip() {
 #[test]
 fn an_invalid_fixed_tip_is_rejected() {
     let builder = || dinner().paid_by(ana()).split(Split::equal([ana()]));
-    // Negative.
+
     assert_eq!(
         builder().tip(TipRule::fixed(euros(-100))).build(),
         Err(ExpenseError::NegativeTip)
     );
+
     // Another currency.
     let dollars = Money::from_minor_units(100, CurrencyCode::USD);
     assert_eq!(
@@ -527,13 +567,16 @@ fn a_total_out_of_range_is_rejected() {
             september_23(),
         )
     };
+
     // The largest amount without a tip.
     assert!(largest().build().is_ok());
+
     // A fixed tip on top of it.
     assert_eq!(
         largest().tip(TipRule::fixed(euros(1))).build(),
         Err(ExpenseError::Overflow)
     );
+
     // A percentage tip that does not fit on its own.
     assert_eq!(
         largest().tip(TipRule::percentage(per_cent("200"))).build(),
@@ -546,27 +589,32 @@ fn a_total_out_of_range_is_rejected() {
 #[test]
 fn the_description_is_trimmed_and_blank_clears_it() {
     let builder = || dinner().paid_by(ana()).split(Split::equal([ana()]));
-    // Surrounding whitespace.
+
     let expense = builder().note("  Birthday \n").build().unwrap();
+
     assert_eq!(expense.note(), Some("Birthday"));
+
     // Blank text is no note.
     let blank_description_expense = builder().note("   ").build().unwrap();
     assert_eq!(blank_description_expense.note(), None);
+
     // Blank text clears a note set before.
     let cleared_description_expense = full_expense().to_builder().note("").build().unwrap();
     assert_eq!(cleared_description_expense.note(), None);
 }
 
-/// An app could remove a note only by passing blank text, or a
-/// note set before the clear, or after it, would end up otherwise
-/// than the last call says.
+/// An app could remove a note only by passing blank text, or a note set before
+/// the clear, or after it, would end up otherwise than the last call says.
 #[test]
 fn clearing_the_description_removes_it_and_the_last_call_wins() {
     let cleared = full_expense().to_builder().clear_note().build().unwrap();
     assert_eq!(cleared.note(), None);
+
     let builder = || dinner().paid_by(ana()).split(Split::equal([ana()]));
     let set_after = builder().clear_note().note("Birthday").build().unwrap();
+
     assert_eq!(set_after.note(), Some("Birthday"));
+
     let cleared_after = builder().note("Birthday").clear_note().build().unwrap();
     assert_eq!(cleared_after.note(), None);
 }
@@ -574,11 +622,10 @@ fn clearing_the_description_removes_it_and_the_last_call_wins() {
 /// Optional details could not be added, or not removed once added.
 #[test]
 fn optional_fields_are_set_and_cleared_with_none() {
-    // Set.
     let expense = full_expense();
     assert_eq!(expense.category(), CategoryId::new("food").unwrap());
     assert_eq!(expense.time(), Some(TimeOfDay::new(20, 30).unwrap()));
-    // Cleared.
+
     let expense = expense
         .to_builder()
         .category(CategoryId::UNCATEGORISED)
@@ -595,8 +642,10 @@ fn optional_fields_are_set_and_cleared_with_none() {
 fn a_replaced_cost_brings_its_own_rate() {
     let expense = full_expense();
     let rate = ExchangeRate::parse("4.9765").unwrap();
+
     assert_eq!(expense.cost(), euros(9_000).at(rate));
     assert_eq!(expense.exchange_rate(), rate);
+
     // A plain amount makes the cost local; Ana pays the new total.
     let local_expense = expense
         .to_builder()
@@ -605,6 +654,7 @@ fn a_replaced_cost_brings_its_own_rate() {
         .build()
         .unwrap();
     assert_eq!(local_expense.cost(), Cost::from(euros(4_000)));
+
     // A corrected conversion keeps its rate.
     let corrected_expense = expense
         .to_builder()
@@ -626,6 +676,7 @@ fn members_are_the_payers_and_the_participants() {
         .build()
         .unwrap();
     assert_eq!(expense.members(), BTreeSet::from([ana(), bob(), dan()]));
+
     // A payer who also shares is counted once.
     let paid_by_a_participant = dinner()
         .paid_by(ana())
@@ -636,7 +687,7 @@ fn members_are_the_payers_and_the_participants() {
         paid_by_a_participant.members(),
         BTreeSet::from([ana(), bob()])
     );
-    // Itemised expenses.
+
     assert_eq!(
         itemised_expense().members(),
         BTreeSet::from([ana(), bob(), carol()])
@@ -650,6 +701,7 @@ fn participants_are_everyone_who_shares_the_cost() {
     // A whole split.
     let whole = ExpenseSplit::Whole(Split::equal([carol(), ana()]));
     assert_eq!(whole.participants(), BTreeSet::from([ana(), carol()]));
+
     // Items shared by overlapping members.
     assert_eq!(
         itemised_expense().split().participants(),
@@ -663,6 +715,7 @@ fn participants_are_everyone_who_shares_the_cost() {
 fn an_expense_keeps_its_identifier_through_edits() {
     let expense = full_expense();
     assert_ne!(full_expense().id(), expense.id());
+
     let renamed = expense.to_builder().name("Supper").build().unwrap();
     assert_eq!(renamed.id(), expense.id());
 }
@@ -677,6 +730,7 @@ fn an_expense_takes_the_identifier_it_is_given() {
     let (amount, date) = (euros(9_000), september_23());
     let (payers, split) = (Split::equal([ana()]), Split::equal([ana(), bob()]));
     let items = [item("Soup", 9_000)];
+
     // Each constructor that takes an identifier keeps it.
     for builder in [
         Expense::builder_with_id(id, "Dinner", amount, ana(), split.clone(), date),
@@ -686,6 +740,7 @@ fn an_expense_takes_the_identifier_it_is_given() {
     ] {
         assert_eq!(builder.build().unwrap().id(), id);
     }
+
     // Each of their twins generates one of its own.
     let generated: BTreeSet<ExpenseId> = [
         Expense::builder("Dinner", amount, ana(), split.clone(), date),
@@ -698,14 +753,18 @@ fn an_expense_takes_the_identifier_it_is_given() {
     .collect();
     assert_eq!(generated.len(), 4);
     assert!(!generated.contains(&id));
+
     let expense = dinner().id(id).build().unwrap();
     assert_eq!(expense.id(), id);
+
     // An edit keeps it.
     let renamed = expense.to_builder().name("Supper").build().unwrap();
     assert_eq!(renamed.id(), id);
+
     // The last call wins, and nothing else changes.
     let other = ExpenseId::new("zz").unwrap();
     let moved = expense.to_builder().id(other).build().unwrap();
+
     assert_eq!(moved.id(), other);
     assert_eq!(moved.to_builder().id(id).build().unwrap(), expense);
 }
@@ -716,7 +775,7 @@ fn to_builder_rebuilds_an_equal_expense() {
     // Every optional field set, whole split.
     let expense = full_expense();
     assert_eq!(expense.to_builder().build().unwrap(), expense);
-    // Itemised split.
+
     let itemised = itemised_expense();
     assert_eq!(itemised.to_builder().build().unwrap(), itemised);
 }
@@ -735,6 +794,7 @@ fn a_rebuilt_expense_accepts_a_new_form_of_split() {
         expense.split(),
         &ExpenseSplit::Itemised(vec![item("Pizza", 9_000)])
     );
+
     // Itemised into whole.
     let whole_expense = itemised_expense()
         .to_builder()
@@ -767,6 +827,7 @@ fn a_rebuilt_expense_accepts_a_new_form_of_payers() {
             MemberAmount::new(bob(), euros(4_500))
         ])
     );
+
     // A list into a single payer.
     let single_payer_expense = full_expense()
         .to_builder()
@@ -787,6 +848,7 @@ fn builder_setters_replace_each_field() {
             .build()
             .unwrap()
     };
+
     // Name, cost, and date replaced.
     let lunch_date = CalendarDate::new(2026, 9, 24).unwrap();
     let lunch = base()
@@ -796,10 +858,12 @@ fn builder_setters_replace_each_field() {
         .date(lunch_date)
         .build()
         .unwrap();
+
     assert_eq!(lunch.name(), "Lunch");
     assert_eq!(lunch.amount(), euros(3_000));
     assert_eq!(lunch.total(), euros(3_000));
     assert_eq!(lunch.date(), lunch_date);
+
     // A replaced cost is validated again.
     assert_eq!(
         base().to_builder().cost(euros(0)).build(),
@@ -812,10 +876,13 @@ fn builder_setters_replace_each_field() {
 #[test]
 fn a_rate_is_replaced_or_cleared_in_place() {
     let rate = ExchangeRate::parse("0.2011").unwrap();
+
     // Replaced, and only the cost changes.
     let expense = full_expense();
     let mut converted = expense.clone();
+
     rerate(&mut converted, Some(rate));
+
     assert_eq!(converted.cost(), euros(9_000).at(rate));
     assert_eq!(
         converted,
@@ -825,9 +892,10 @@ fn a_rate_is_replaced_or_cleared_in_place() {
             .build()
             .unwrap()
     );
-    // Cleared.
+
     let mut local = converted;
     rerate(&mut local, None);
+
     assert_eq!(local.cost(), Cost::from(euros(9_000)));
 }
 
@@ -837,7 +905,9 @@ fn a_rate_is_replaced_or_cleared_in_place() {
 fn an_expense_moves_to_a_category_in_place_and_keeps_the_rest() {
     let expense = full_expense();
     let mut moved = expense.clone();
+
     recategorise(&mut moved, CategoryId::UNCATEGORISED);
+
     assert_eq!(moved.category(), CategoryId::UNCATEGORISED);
     assert_eq!(
         moved,
@@ -857,13 +927,17 @@ fn expenses_round_trip_through_serde() {
     // A whole split with every optional field; the total is derived.
     let expense = full_expense();
     let json = serde_json::to_string(&expense).unwrap();
+
     assert!(!json.contains("total"));
     assert_eq!(serde_json::from_str::<Expense>(&json).unwrap(), expense);
+
     // An itemised split without a note or a tip.
     let itemised = itemised_expense();
     let itemised_json = serde_json::to_string(&itemised).unwrap();
+
     assert!(!itemised_json.contains("note"));
     assert!(!itemised_json.contains(r#""tip":"#));
+
     // A fixed zero tip is not the default, so it is written.
     let zero_tip = itemised
         .to_builder()
@@ -871,6 +945,7 @@ fn expenses_round_trip_through_serde() {
         .build()
         .unwrap();
     let zero_tip_json = serde_json::to_string(&zero_tip).unwrap();
+
     assert!(zero_tip_json.contains(r#""tip":{"value":{"fixed":"#));
     assert_eq!(
         serde_json::from_str::<Expense>(&zero_tip_json).unwrap(),
@@ -880,6 +955,7 @@ fn expenses_round_trip_through_serde() {
         serde_json::from_str::<Expense>(&itemised_json).unwrap(),
         itemised
     );
+
     // A conversion at 1 keeps its rate; a local cost is written without one.
     let pegged = itemised
         .to_builder()
@@ -887,12 +963,14 @@ fn expenses_round_trip_through_serde() {
         .build()
         .unwrap();
     let pegged_json = serde_json::to_string(&pegged).unwrap();
+
     assert!(pegged_json.contains(r#""exchange_rate":"1""#));
     assert!(!itemised_json.contains("exchange_rate"));
     assert_eq!(
         serde_json::from_str::<Expense>(&pegged_json).unwrap(),
         pegged
     );
+
     // Loading validates like the builder.
     let tampered = itemised_json.replace(
         r#""amount":{"minor_units":9000,"currency":"EUR""#,
@@ -900,6 +978,7 @@ fn expenses_round_trip_through_serde() {
     );
     assert_ne!(tampered, itemised_json);
     assert!(serde_json::from_str::<Expense>(&tampered).is_err());
+
     // A record that is not an expense's shape is refused before its checks.
     assert!(serde_json::from_str::<Expense>(r#"{"name":"Dinner"}"#).is_err());
 }
@@ -930,6 +1009,7 @@ fn an_expense_split_converts_through_the_method_of_its_variant() {
         ConvertedExpenseSplit::from_expense_split(&ExpenseSplit::Whole(split.clone())),
         ConvertedExpenseSplit::Whole(split)
     );
+
     let wine = ExpenseItem::builder("Wine", euros(2_400), [ana(), bob()])
         .build()
         .unwrap();
@@ -947,6 +1027,7 @@ fn versions_have_the_same_totals_unless_an_edit_moves_money() {
     let keeps_totals =
         |edited: ExpenseBuilder| has_same_totals(&original, &edited.build().unwrap());
     let edit = || original.to_builder();
+
     assert!(keeps_totals(edit()));
     assert!(keeps_totals(
         edit()
@@ -955,6 +1036,7 @@ fn versions_have_the_same_totals_unless_an_edit_moves_money() {
             .date(CalendarDate::new(2026, 9, 24).unwrap())
             .time(TimeOfDay::new(21, 30).unwrap())
     ));
+
     for moved in [
         // The identifier decides who gets a leftover cent.
         edit().id(ExpenseId::new("supper").unwrap()),

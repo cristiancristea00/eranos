@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::{ToTokens as _, quote};
 use syn::{ImplItem, ImplItemFn, Item};
 
 use super::*;
@@ -16,6 +16,7 @@ use crate::capi::tests::{CALLS, RECORDS, sources};
 /// The fixture's items, by name.
 fn named() -> BTreeMap<String, TokenStream> {
     let core = Core::parse(&sources()).unwrap();
+
     items(&core)
         .unwrap()
         .into_iter()
@@ -41,6 +42,7 @@ fn methods(tokens: &TokenStream) -> Vec<ImplItemFn> {
             let ImplItem::Fn(function) = member else {
                 panic!("methods alone");
             };
+
             function
         })
         .collect()
@@ -72,9 +74,11 @@ fn method(methods: &[ImplItemFn], name: &str) -> Method {
     let docs = crate::docs::Docs::lines(&method.attrs)
         .unwrap()
         .join("\n\n");
+
     method
         .attrs
         .retain(|attribute| !attribute.path().is_ident("doc"));
+
     Method {
         code: method.to_token_stream().to_string(),
         docs,
@@ -161,6 +165,7 @@ fn the_group_has_every_form_of_every_call_in_order() {
 fn the_write_handle_runs_every_call_through_itself() {
     let named = named();
     let writer = methods(&named["EranosExpenseGroupWriter"]);
+
     assert_eq!(
         names(&writer),
         [
@@ -184,6 +189,7 @@ fn the_write_handle_runs_every_call_through_itself() {
             "move_to",
         ]
     );
+
     assert_written(
         &writer,
         &[
@@ -199,6 +205,7 @@ fn the_write_handle_runs_every_call_through_itself() {
             },
         ],
     );
+
     assert_eq!(
         method(&writer, "set_note").docs,
         format!("Sets the note; blank text clears it.\n\n# Errors\n\n{RELEASED} {INVALID_TEXT}")
@@ -535,18 +542,19 @@ fn an_asynchronous_twin_passes_no_optional_text() {
 }
 
 /// Every form carries the call's documentation and its own failures, if it
-/// has any: the call's refusal and the lock on wasm by what the call takes,
-/// unless the call cannot fail, text that is not UTF-8 for a form that
-/// takes text, and the released handle for the read handle's; the twin says
-/// what it passes.
+/// has any: the call's refusal unless the call cannot fail, text that is not
+/// UTF-8 for a form that takes text, and the released handle for the read
+/// handle's, but no lock that is taken, which only a build for wasm reports;
+/// the twin says what it passes.
 #[test]
 fn every_form_says_how_it_fails() {
     let named = named();
     let group = methods(&named["EranosExpenseGroup"]);
+
     assert_eq!(
         method(&group, "expense").docs,
         format!(
-            "The expense with the identifier `id`. `None` when it finds none.\n\n# Errors\n\nThe library's refusal. {READ_BUSY} {INVALID_TEXT}"
+            "The expense with the identifier `id`. `None` when it finds none.\n\n# Errors\n\nThe library's refusal. {INVALID_TEXT}"
         )
     );
     assert_eq!(
@@ -563,21 +571,18 @@ fn every_form_says_how_it_fails() {
     );
     assert_eq!(
         method(&group, "add_expense").docs,
-        format!(
-            "Adds `expense` and returns its identifier. Writes it into `write`.\n\n# Errors\n\nThe library's refusal. {WRITE_BUSY}"
-        )
+        "Adds `expense` and returns its identifier. Writes it into `write`.\n\n# Errors\n\nThe library's refusal."
     );
     assert_eq!(
         method(&group, "clear_language").docs,
-        format!(
-            "The form of `set_language` that passes no `language`.\n\n# Errors\n\nThe library's refusal. {WRITE_BUSY}"
-        )
+        "The form of `set_language` that passes no `language`.\n\n# Errors\n\nThe library's refusal."
     );
     assert!(
         method(&group, "expense_async").docs.starts_with(
             "The asynchronous form of `expense`: it runs on the group's worker thread"
         )
     );
+
     let reader = methods(&named["EranosExpenseGroupReader"]);
     assert_eq!(
         method(&reader, "is_archived").docs,
@@ -593,6 +598,7 @@ fn every_form_says_how_it_fails() {
 fn the_read_handle_reads_through_itself() {
     let named = named();
     let reader = methods(&named["EranosExpenseGroupReader"]);
+
     assert_eq!(
         names(&reader),
         [
@@ -609,6 +615,7 @@ fn the_read_handle_reads_through_itself() {
             "summary",
         ]
     );
+
     assert_written(
         &reader,
         &[
@@ -636,6 +643,7 @@ fn the_read_handle_reads_through_itself() {
 #[test]
 fn each_kind_of_answer_has_its_outcome() {
     let named = named();
+
     for name in [
         "EranosExpenseListOutcome",
         "EranosExpenseOutcome",
@@ -651,6 +659,7 @@ fn each_kind_of_answer_has_its_outcome() {
     ] {
         assert!(named.contains_key(name), "{name}");
     }
+
     let held = |name: &str| {
         syn::parse2::<syn::File>(named[name].clone())
             .unwrap()
@@ -666,38 +675,39 @@ fn each_kind_of_answer_has_its_outcome() {
             })
             .unwrap()
     };
+
     assert_eq!(
         held("EranosSummaryOutcome"),
         quote! {
-            pub struct EranosSummaryOutcome(pub(crate) Result<Option<eranos_bindings::Summary>, crate::Failure>);
+            pub struct EranosSummaryOutcome(Result<Option<eranos_bindings::Summary>, crate::Failure>);
         }
         .to_string()
     );
     assert_eq!(
         held("EranosExpenseOutcome"),
         quote! {
-            pub struct EranosExpenseOutcome(pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>);
+            pub struct EranosExpenseOutcome(Result<Option<eranos_bindings::Expense>, crate::Failure>);
         }
         .to_string()
     );
     assert_eq!(
         held("EranosFlagOutcome"),
         quote! {
-            pub struct EranosFlagOutcome(pub(crate) Result<bool, crate::Failure>);
+            pub struct EranosFlagOutcome(Result<bool, crate::Failure>);
         }
         .to_string()
     );
     assert_eq!(
         held("EranosFoundFlagOutcome"),
         quote! {
-            pub struct EranosFoundFlagOutcome(pub(crate) Result<Option<bool>, crate::Failure>);
+            pub struct EranosFoundFlagOutcome(Result<Option<bool>, crate::Failure>);
         }
         .to_string()
     );
     assert_eq!(
         held("EranosExpenseListOutcome"),
         quote! {
-            pub struct EranosExpenseListOutcome(pub(crate) Result<Option<Vec<eranos_bindings::Expense> >, crate::Failure>);
+            pub struct EranosExpenseListOutcome(Result<Option<Vec<eranos_bindings::Expense> >, crate::Failure>);
         }
         .to_string()
     );
@@ -711,6 +721,7 @@ fn each_kind_of_answer_has_its_outcome() {
 fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
     let named = named();
     let value = |name: &str| method(&methods(&named[name]), "value").code;
+
     assert_eq!(
         value("EranosTextOutcome"),
         printed(quote! {
@@ -727,6 +738,7 @@ fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
             }
         })
     );
+
     let take = |name: &str| method(&methods(&named[name]), "take").code;
     assert_eq!(
         take("EranosExpenseOutcome"),
@@ -775,6 +787,7 @@ fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
 fn a_lookup_s_flag_has_an_outcome_of_its_own() {
     let named = named();
     let value = |name: &str| method(&methods(&named[name]), "value").code;
+
     assert_eq!(
         value("EranosFlagOutcome"),
         printed(quote! {
@@ -817,6 +830,7 @@ fn a_lookup_s_flag_has_an_outcome_of_its_own() {
 fn calls_the_bridge_cannot_carry_are_refused() {
     let refusal = |calls: &str| {
         let core = Core::parse(&[RECORDS.to_owned(), calls.to_owned()]).unwrap();
+
         items(&core).err().map_or_default(|error| error.to_string())
     };
     assert_eq!(

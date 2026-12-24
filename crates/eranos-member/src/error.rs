@@ -20,6 +20,7 @@ pub trait FromMemberError: Sized {
     #[must_use]
     fn from_member_error(error: MemberError) -> Self {
         let message = error.to_string();
+
         match error {
             MemberError::EmptyFirstName => Self::empty_first_name(message),
         }

@@ -4,7 +4,6 @@
 //! be visible; an independent brute force checks the count on random small
 //! groups.
 
-use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Waker};
 
@@ -20,18 +19,20 @@ fn member(number: u8) -> usize {
 }
 
 /// Runs one of the solver's computations to its end.
-fn completed<F: Future>(future: F) -> F::Output {
+fn completed<Computation: Future>(future: Computation) -> Computation::Output {
     Cooperative::new(future).complete()
 }
 
 /// How many polls of `future` pend before it is ready.
-fn pending_polls<F: Future>(future: F) -> usize {
+fn pending_polls<Computation: Future>(future: Computation) -> usize {
     let mut future = pin!(future);
     let mut context = Context::from_waker(Waker::noop());
     let mut pending = 0;
+
     while future.as_mut().poll(&mut context).is_pending() {
         pending += 1;
     }
+
     pending
 }
 
@@ -72,6 +73,7 @@ fn after(balances: &[OpenBalance], flows: &[Flow]) -> Vec<i64> {
                 .filter(|flow| flow.members.from == member)
                 .map(|flow| flow.amount)
                 .sum();
+
             net - received + sent
         })
         .collect()
@@ -85,6 +87,7 @@ fn brute_force_minimum(nets: &[i64]) -> usize {
             return 0;
         };
         let mut best = 0;
+
         // Every group containing `first` that sums to zero.
         for mask in 0_u32..(1 << others.len()) {
             let sum: i64 = first
@@ -92,6 +95,7 @@ fn brute_force_minimum(nets: &[i64]) -> usize {
                     .filter(|&index| 1 == mask >> index & 1)
                     .map(|index| others[index])
                     .sum::<i64>();
+
             if 0 == sum {
                 let remaining: Vec<i64> = (0..others.len())
                     .filter(|&index| 0 == mask >> index & 1)
@@ -100,9 +104,12 @@ fn brute_force_minimum(nets: &[i64]) -> usize {
                 best = best.max(1 + most_groups(&remaining));
             }
         }
+
         best
     }
+
     let open: Vec<i64> = nets.iter().copied().filter(|&net| 0 != net).collect();
+
     open.len() - most_groups(&open)
 }
 
@@ -115,7 +122,9 @@ fn random_nets(count: usize) -> impl Strategy<Value = Vec<i64>> {
             .map(|(amount, positive)| if positive { amount } else { -amount })
             .collect();
         let sum: i64 = nets.iter().sum();
+
         nets.push(-sum);
+
         nets
     })
 }
@@ -126,6 +135,7 @@ fn random_nets(count: usize) -> impl Strategy<Value = Vec<i64>> {
 fn it_finds_zero_sum_groups_greedy_misses() {
     let open = balances(&[1, 3, 3, 4, -5, -6]);
     let flows = completed(settle(&open)).unwrap();
+
     assert_eq!(flows.len(), 4);
     assert_eq!(greedy::settle(&open).len(), 5);
     assert!(after(&open, &flows).iter().all(|&net| 0 == net));
@@ -149,8 +159,10 @@ fn exact_opposites_pay_each_other_directly() {
 fn a_group_settles_with_one_payment_fewer_than_its_size() {
     let group = balances(&[700, 200, -300, -600]);
     let flows = settle_group(&group);
+
     assert_eq!(flows.len(), 3);
     assert!(after(&group, &flows).iter().all(|&net| 0 == net));
+
     // Debtors and creditors are taken in member order.
     assert_eq!(flows[0], flow(3, 1, 300));
 }
@@ -168,6 +180,7 @@ fn nothing_to_settle_needs_no_payment() {
 fn unpaired(count: i64) -> Vec<OpenBalance> {
     let mut nets: Vec<i64> = (1..count).collect();
     nets.push(-nets.iter().sum::<i64>());
+
     balances(&nets)
 }
 
@@ -178,6 +191,7 @@ fn unpaired(count: i64) -> Vec<OpenBalance> {
 fn the_table_fill_yields_once_per_budget_of_work() {
     assert_eq!(pending_polls(settle(&unpaired(16))), 0);
     assert_eq!(pending_polls(settle(&unpaired(17))), 1);
+
     // Yielding changes no payment.
     assert_eq!(
         completed(settle(&unpaired(17))).map(|flows| flows.len()),
@@ -212,18 +226,21 @@ fn a_table_too_large_to_allocate_is_out_of_memory() {
 fn the_groups_partition_the_balances() {
     let open = balances(&[1, 3, 3, 4, -5, -6]);
     let groups = completed(zero_sum_groups(&open)).unwrap();
+
     assert_eq!(groups.len(), 2);
     assert!(
         groups
             .iter()
             .all(|group| 0 == group.iter().map(|balance| balance.net).sum::<i64>())
     );
+
     let mut members: Vec<usize> = groups
         .iter()
         .flatten()
         .map(|balance| balance.member)
         .collect();
     members.sort_unstable();
+
     assert_eq!(
         members,
         open.iter()
@@ -247,6 +264,7 @@ fn full_table(nets: &[i64]) -> Vec<u8> {
             .map(|position| table[subset & !(1 << position)])
             .max()
             .unwrap();
+
         table.push(best + u8::from(0 == sum));
     }
 
@@ -261,6 +279,7 @@ proptest! {
     fn the_table_holds_what_the_full_recurrence_gives(nets in random_nets(10)) {
         let mut table = vec![0];
         fill_subsets(&mut table, 1..1 << nets.len(), &SubsetSums::new(&balances(&nets)));
+
         prop_assert_eq!(table, full_table(&nets));
     }
 
@@ -270,6 +289,7 @@ proptest! {
     fn the_count_matches_an_exhaustive_search(nets in random_nets(8)) {
         let open = balances(&nets);
         let flows = completed(settle(&open)).unwrap();
+
         prop_assert_eq!(flows.len(), brute_force_minimum(&nets));
     }
 
@@ -279,8 +299,10 @@ proptest! {
     fn every_plan_clears_the_balances_without_overpaying(nets in random_nets(12)) {
         let open = balances(&nets);
         let flows = completed(settle(&open)).unwrap();
+
         prop_assert!(after(&open, &flows).iter().all(|&net| 0 == net));
         prop_assert!(flows.len() <= greedy::settle(&open).len());
+
         for &Flow { members: Positions { from, to }, amount } in &flows {
             let net = |member: usize| open.iter().find(|balance| balance.member == member).map_or(0, |balance| balance.net);
             prop_assert!(0 < amount);

@@ -5,6 +5,8 @@
 //! or go in other than the library would write it, and an entry to add would
 //! lose the identifier its app gives it.
 
+use std::assert_matches;
+
 use eranos::MemberId;
 
 use super::*;
@@ -233,6 +235,7 @@ fn a_member_to_add_converts_both_ways() {
     for record in [ana(), bob()] {
         assert_eq!(Member::from_library(&record.to_new().unwrap()), record);
     }
+
     // The values are parsed as the library parses them; the derived text is
     // what it writes for them.
     let entered = Member {
@@ -251,6 +254,7 @@ fn a_member_to_add_converts_both_ways() {
         ..ana()
     };
     let held = Member::from_library(&entered.to_new().unwrap());
+
     assert_eq!(held.accounts, [iban_account()]);
     assert_eq!(held.email, ana().email);
     assert_eq!(held.phone, ana().phone);
@@ -261,11 +265,13 @@ fn a_member_to_add_converts_both_ways() {
 #[test]
 fn a_member_refuses_every_detail_that_does_not_convert() {
     let stored = ana().to_new().unwrap();
+
     for refusal in refused_accounts().into_iter().chain(refused_contacts()) {
         let errors = [
             refusal.record.to_new().unwrap_err(),
             refusal.record.replacing(&stored).unwrap_err(),
         ];
+
         for error in errors {
             assert!((refusal.is_expected)(&error), "{error:?}");
         }
@@ -282,21 +288,24 @@ fn a_member_to_add_keeps_the_identifier_they_carry() {
         ..ana()
     };
     let member = named.to_new().unwrap();
+
     assert_eq!(member.id(), id);
     assert_eq!(Member::from_library(&member), named);
+
     let generated = ana();
     assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
+
     let padded = Member {
         id: " x".into(),
         ..ana()
     };
-    assert!(matches!(
+    assert_matches!(
         padded.to_new(),
         Err(EranosError::Id {
             failure: IdFailure::SurroundingWhitespace,
             ..
         })
-    ));
+    );
 }
 
 /// A replacement would lose the stored member's identifier, or keep a
@@ -304,6 +313,7 @@ fn a_member_to_add_keeps_the_identifier_they_carry() {
 #[test]
 fn a_replacement_keeps_the_identifier_and_takes_every_detail() {
     let stored = ana().to_new().unwrap();
+
     for record in [bob(), ana()] {
         let replacement = record.replacing(&stored).unwrap();
         assert_eq!(
@@ -322,18 +332,23 @@ fn a_replacement_keeps_the_identifier_and_takes_every_detail() {
 #[test]
 fn an_absent_or_blank_last_name_reads_back_absent() {
     let stored = ana().to_new().unwrap();
+
     for last_name in [None, Some(" ".into())] {
         let record = Member { last_name, ..ana() };
         let added = Member::from_library(&record.to_new().unwrap());
+
         assert_eq!(added.last_name, None);
+
         let replaced = Member::from_library(&record.replacing(&stored).unwrap());
         assert_eq!(replaced.last_name, None);
     }
+
     let padded = Member {
         last_name: Some(" Popescu ".into()),
         ..bob()
     };
     let added = Member::from_library(&padded.to_new().unwrap());
+
     assert_eq!(added.last_name.as_deref(), Some("Popescu"));
 }
 
@@ -348,7 +363,9 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
     };
     let stored = food.to_new().unwrap();
     let id = stored.id().to_string();
+
     assert_eq!(Category::from_library(&stored), food);
+
     let renamed = Category {
         id: id.clone().into(),
         name: "Groceries".into(),
@@ -359,6 +376,7 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
             .map(|category| Category::from_library(&category)),
         Ok(renamed.clone())
     );
+
     // A category to add under an identifier keeps it.
     assert_eq!(
         renamed
@@ -366,17 +384,19 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
             .map(|category| Category::from_library(&category)),
         Ok(renamed.clone())
     );
+
     let padded = Category {
         id: " x".into(),
         ..renamed
     };
-    assert!(matches!(
+    assert_matches!(
         padded.to_new(),
         Err(EranosError::Id {
             failure: IdFailure::SurroundingWhitespace,
             ..
         })
-    ));
+    );
+
     let blank = Category {
         id: identifier_generate().into(),
         name: " ".into(),
@@ -385,19 +405,17 @@ fn a_category_converts_and_keeps_its_identifier_when_renamed() {
         id: id.into(),
         ..blank.clone()
     };
+
     for error in [
         blank.to_new().unwrap_err(),
         blank_rename.replacing(&stored).unwrap_err(),
     ] {
-        assert!(
-            matches!(
-                error,
-                EranosError::Category {
-                    failure: CategoryFailure::EmptyName,
-                    ..
-                }
-            ),
-            "{error:?}"
+        assert_matches!(
+            error,
+            EranosError::Category {
+                failure: CategoryFailure::EmptyName,
+                ..
+            }
         );
     }
 }

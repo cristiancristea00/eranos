@@ -8,7 +8,7 @@ use super::*;
 
 /// Compiles only when `T` can move to another thread and be shared between
 /// threads.
-const fn assert_send_and_sync<T: Send + Sync>() {}
+const fn assert_send_and_sync<Type: Send + Sync>() {}
 
 /// A glue crate could not export an object, or hand a record or an error to
 /// another thread, if a public type lost `Send` or `Sync`.
@@ -20,6 +20,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<ExpenseGroupHandle>();
         assert_send_and_sync::<ExpenseGroupReader>();
         assert_send_and_sync::<ExpenseGroupWriter>();
+
         // The error, and the failure of every module.
         assert_send_and_sync::<PaymentAccountFailure>();
         assert_send_and_sync::<CalendarFailure>();
@@ -35,6 +36,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<MoneyFailure>();
         assert_send_and_sync::<SettlementFailure>();
         assert_send_and_sync::<TransferFailure>();
+
         // Values.
         assert_send_and_sync::<CalendarDate>();
         assert_send_and_sync::<Cost>();
@@ -45,6 +47,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<Money>();
         assert_send_and_sync::<PhoneNumber>();
         assert_send_and_sync::<TimeOfDay>();
+
         // Entries and how they divide.
         assert_send_and_sync::<PaymentAccount>();
         assert_send_and_sync::<PaymentAccountDetails>();
@@ -62,6 +65,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<TipDistribution>();
         assert_send_and_sync::<TipValue>();
         assert_send_and_sync::<Transfer>();
+
         // Totals and settlements.
         assert_send_and_sync::<Balance>();
         assert_send_and_sync::<CategoryTotal>();

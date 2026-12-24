@@ -6,8 +6,8 @@
 //! again: a test of xtask fails while a file holds other code than the
 //! generator writes.
 
-/// The group, its read handle, the cancellation of asynchronous calls, and
-/// the outcomes that their callbacks receive.
+/// The group, its read and write handles, the cancellation of asynchronous
+/// calls, and the outcomes that their callbacks receive.
 pub mod expense_group;
 /// The records, lists, and enums the group's calls take and answer.
 ///

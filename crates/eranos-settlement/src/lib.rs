@@ -6,12 +6,11 @@
 //! [`SettlementStrategy::Direct`] have a member only pay or only receive.
 //!
 //! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. [`Settlements`], the group's cache of plans,
-//! [`settle`], and [`settle_async`] are the group's, and the facade does not
-//! re-export them; nor does it re-export [`FromSettlementError`] and
-//! [`FromSettlementStrategy`], through which a crate that tells every variant
-//! apart converts a failure or a strategy without the wildcard arm a `match`
-//! outside this crate would need.
+//! types callers use. [`Settlements`], which computes and keeps the plans, is
+//! the group's, and the facade does not re-export it; nor does it re-export
+//! [`FromSettlementError`] and [`FromSettlementStrategy`], through which a
+//! crate that tells every variant apart converts a failure or a strategy
+//! without the wildcard arm a `match` outside this crate would need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -22,7 +21,6 @@ mod greedy;
 mod minimum;
 mod opposites;
 
-use std::future::Future;
 use std::sync::OnceLock;
 
 use eranos_core::MemberId;
@@ -49,6 +47,7 @@ pub use error::{FromSettlementError, SettlementError};
 /// let ana = group.add_member(Member::builder("Ana").build()?)?;
 /// let bob = group.add_member(Member::builder("Bob").build()?)?;
 /// let day = CalendarDate::new(2026, 9, 23)?;
+///
 /// // Bob paid Ana 20.00 too much.
 /// group.add_transfer(Transfer::builder(bob, ana, Money::parse("20.00", CurrencyCode::EUR)?, day).build()?)?;
 ///
@@ -68,9 +67,9 @@ pub enum SettlementStrategy {
     /// left, the exact solver settles them and the plan is the one
     /// [`MinimumTransfers`](Self::MinimumTransfers) gives; when more are left,
     /// or when the solver's table of 2ⁿ bytes cannot be allocated, the plan is
-    /// the one [`Greedy`](Self::Greedy) gives. [`SettlementPlan::strategy`] names
-    /// the strategy whose plan it is. It never fails, and it yields only while
-    /// the exact solver fills its table.
+    /// the one [`Greedy`](Self::Greedy) gives. [`SettlementPlan::strategy`]
+    /// names the strategy whose plan it is. It never fails, and it yields only
+    /// while the exact solver fills its table.
     ///
     /// Within the limit it takes the time of
     /// [`MinimumTransfers`](Self::MinimumTransfers) for at most 20 balances
@@ -84,15 +83,14 @@ pub enum SettlementStrategy {
     /// The fewest payments possible.
     ///
     /// Finding them is NP-hard, and this solves it exactly: exact opposite
-    /// balances are paired first (always optimal), then a dynamic program
-    /// over all subsets of the remaining `n` balances finds the largest
-    /// number of groups that each sum to zero; every such group settles with
-    /// one payment fewer than its size. It needs O(2ⁿ·n) time and 2ⁿ bytes
-    /// of memory, with no size limit, so every extra open balance doubles
-    /// both: 20 balances take 1 MiB and 30 take 1 GiB. The operating system
-    /// may end the process before an allocation fails, so
-    /// prefer [`Adaptive`](Self::Adaptive), which settles large groups
-    /// greedily.
+    /// balances are paired first (always optimal), then a dynamic program over
+    /// all subsets of the remaining `n` balances finds the largest number of
+    /// groups that each sum to zero; every such group settles with one payment
+    /// fewer than its size. It needs O(2ⁿ·n) time and 2ⁿ bytes of memory, with
+    /// no size limit, so every extra open balance doubles both: 20 balances
+    /// take 1 MiB and 30 take 1 GiB. The operating system may end the process
+    /// before an allocation fails, so prefer [`Adaptive`](Self::Adaptive),
+    /// which settles large groups greedily.
     MinimumTransfers,
     /// The largest debtor pays the largest creditor, repeatedly, after exact
     /// opposites pay each other where that saves a payment.
@@ -293,7 +291,10 @@ impl Settlements {
     ///
     /// # Errors
     ///
-    /// As for [`settle`], computed on every request that fails.
+    /// [`SettlementError::OutOfMemory`] when the exact solver's table does not
+    /// fit in memory, for [`SettlementStrategy::MinimumTransfers`] only:
+    /// [`SettlementStrategy::Adaptive`] settles greedily instead. A request
+    /// that fails is computed again.
     pub fn get(
         &self,
         strategy: SettlementStrategy,
@@ -302,23 +303,29 @@ impl Settlements {
         self.get_async(strategy, ledger).complete()
     }
 
-    /// The settlement of `ledger` by `strategy`, computed with
-    /// [`settle_async`] the first time it is asked for.
+    /// The settlement of `ledger` by `strategy`, as [`get`](Self::get) gives
+    /// it, yielding as it is computed.
+    ///
+    /// The exact solver yields while it fills its table, for the adaptive
+    /// strategy's exact plans and for the fewest payments; the greedy and
+    /// direct strategies never yield.
     ///
     /// # Errors
     ///
-    /// As for [`settle`], computed on every request that fails.
+    /// As for [`get`](Self::get).
     pub fn get_async(
         &self,
         strategy: SettlementStrategy,
         ledger: &Ledger,
     ) -> Cooperative<impl Future<Output = Result<&SettlementPlan, SettlementError>> + Send> {
         let slot = self.slot(strategy);
+
         Cooperative::new(async move {
             if let Some(kept) = slot.get() {
                 return Ok(kept);
             }
-            let computed = settle_async(strategy, ledger).await?;
+
+            let computed = settle(strategy, ledger).await?;
             // Of two requests computing at once, the first to complete
             // keeps its plan, which equals the other's.
             Ok(slot.get_or_init(|| computed))
@@ -343,38 +350,13 @@ impl Settlements {
     }
 }
 
-/// Settles the balances of `ledger` with `strategy`.
+/// Settles the balances of `ledger` with `strategy`, yielding as
+/// [`Settlements::get_async`] says.
 ///
 /// # Errors
 ///
-/// [`SettlementError::OutOfMemory`] when the exact solver's table does not
-/// fit in memory, for [`SettlementStrategy::MinimumTransfers`] only:
-/// [`SettlementStrategy::Adaptive`] settles greedily instead.
-pub fn settle(
-    strategy: SettlementStrategy,
-    ledger: &Ledger,
-) -> Result<SettlementPlan, SettlementError> {
-    settle_async(strategy, ledger).complete()
-}
-
-/// Settles the balances of `ledger` with `strategy`, yielding as it works.
-///
-/// The exact solver yields while it fills its table, for the adaptive
-/// strategy's exact plans and for the fewest payments; the greedy and direct
-/// strategies never yield.
-///
-/// # Errors
-///
-/// As for [`settle`].
-pub fn settle_async(
-    strategy: SettlementStrategy,
-    ledger: &Ledger,
-) -> Cooperative<impl Future<Output = Result<SettlementPlan, SettlementError>> + Send + '_> {
-    Cooperative::new(settle_paced(strategy, ledger))
-}
-
-/// The computation of [`settle_async`].
-async fn settle_paced(
+/// As for [`Settlements::get`].
+async fn settle(
     strategy: SettlementStrategy,
     ledger: &Ledger,
 ) -> Result<SettlementPlan, SettlementError> {
@@ -397,6 +379,7 @@ async fn settle_paced(
             strategy,
         },
     };
+
     // By payer, then recipient, as `SettlementPlan::payments` promises, since
     // positions follow the identifiers. The direct strategy makes one payment
     // per pair of members, and every other clears a debtor or a creditor with
@@ -417,6 +400,7 @@ async fn settle_paced(
             .into_iter()
             .filter_map(|flow| flow.into_payment(&members, currency)),
     );
+
     Ok(SettlementPlan {
         payments,
         strategy: computed_by,
@@ -425,7 +409,7 @@ async fn settle_paced(
 
 /// The members of `ledger` with a non-zero net balance, in identifier
 /// order, whose positions name them in the open balances.
-fn open(ledger: &Ledger) -> impl Iterator<Item = MemberSummary> + '_ {
+fn open(ledger: &Ledger) -> impl Iterator<Item = MemberSummary> {
     ledger
         .summary()
         .members()

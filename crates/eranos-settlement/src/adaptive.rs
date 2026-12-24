@@ -27,16 +27,19 @@ pub(super) async fn settle(balances: &[OpenBalance]) -> Plan {
 /// computed from the same pairing, as greedy's own.
 async fn settle_within(balances: &[OpenBalance], limit: usize) -> Plan {
     let pairing = pair_opposites(balances);
+
     if pairing.rest.len() <= limit
         && let Ok(exact) = minimum::settle_rest(&pairing.rest).await
     {
         let mut flows = pairing.flows;
         flows.extend(exact);
+
         return Plan {
             flows,
             strategy: SettlementStrategy::MinimumTransfers,
         };
     }
+
     Plan {
         flows: greedy::settle_paired(balances, pairing),
         strategy: SettlementStrategy::Greedy,

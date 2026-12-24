@@ -3,6 +3,8 @@
 //! outside the group, or let a refusal of the library through as a success
 //! would give every binding the same wrong answer.
 
+use std::assert_matches;
+
 use eranos::{CategoryId, CurrencyCode, ExpenseGroup, ExpenseId, MemberId, TransferId};
 
 use crate::calendar::CalendarDate;
@@ -105,15 +107,19 @@ fn flat() -> Flat {
     let mut group = ExpenseGroup::builder("Flat", CurrencyCode::EUR)
         .build()
         .unwrap();
+
     let ana = calls::add_member(&mut group, &new_member("Ana")).unwrap();
     let bob = calls::add_member(&mut group, &new_member("Bob")).unwrap();
     let food = calls::add_category(&mut group, &new_category("Food")).unwrap();
+
     let dinner = Expense {
         category: food.clone().into(),
         ..new_expense("Dinner", &ana, &[&ana, &bob])
     };
     let dinner = calls::add_expense(&mut group, &dinner).unwrap();
+
     let repayment = calls::add_transfer(&mut group, &new_transfer(&bob, &ana, 1_000)).unwrap();
+
     Flat {
         ana,
         bob,
@@ -131,7 +137,9 @@ fn flat() -> Flat {
 fn every_read_converts_what_the_group_holds() {
     let flat = flat();
     let group = &flat.group;
+
     assert_eq!(calls::id(group), group.id().to_string());
+
     let categories = calls::categories(group);
     assert_eq!(
         categories[1],
@@ -145,6 +153,7 @@ fn every_read_converts_what_the_group_holds() {
         Ok(Some(categories[1].clone()))
     );
     assert_eq!(calls::currency(group), euros(0).currency);
+
     let expenses = calls::expenses(group);
     assert_eq!(expenses.len(), 1);
     assert_eq!(expenses[0].id, flat.dinner.as_str());
@@ -152,6 +161,7 @@ fn every_read_converts_what_the_group_holds() {
         calls::expense(group, &flat.dinner),
         Ok(Some(expenses[0].clone()))
     );
+
     let dinner: ExpenseId = flat.dinner.parse().unwrap();
     assert_eq!(
         calls::expense_shares(group, &flat.dinner),
@@ -164,6 +174,7 @@ fn every_read_converts_what_the_group_holds() {
         calls::summary(group),
         Summary::from_library(group.summary())
     );
+
     let members = calls::members(group);
     assert_eq!(
         members
@@ -178,6 +189,7 @@ fn every_read_converts_what_the_group_holds() {
     );
     assert_eq!(calls::is_archived(group, &flat.ana), Ok(Some(false)));
     assert_eq!(calls::name(group), "Flat");
+
     for strategy in [
         SettlementStrategy::Adaptive,
         SettlementStrategy::Direct,
@@ -190,6 +202,7 @@ fn every_read_converts_what_the_group_holds() {
             Ok(SettlementPlan::from_library(settled))
         );
     }
+
     let transfers = calls::transfers(group);
     assert_eq!(transfers.len(), 1);
     assert_eq!(
@@ -202,6 +215,7 @@ fn every_read_converts_what_the_group_holds() {
     );
     assert_eq!(calls::note(group), None);
     assert_eq!(calls::language(group), None);
+
     let saved: ExpenseGroup = serde_json::from_str(&calls::save(group)).unwrap();
     assert_eq!(&saved, group);
 
@@ -213,6 +227,7 @@ fn every_read_converts_what_the_group_holds() {
         MemberId::new("member-9").unwrap(),
         TransferId::new("transfer-9").unwrap(),
     );
+
     assert_eq!(calls::category(group, &category.to_string()), Ok(None));
     assert_eq!(calls::expense(group, &expense.to_string()), Ok(None));
     assert_eq!(calls::expense_shares(group, &expense.to_string()), Ok(None));
@@ -258,18 +273,18 @@ fn assert_every_call_refuses_text_that_is_not_an_identifier(calls: &[CallWithTex
     ];
     let mut flat = flat();
     let before = flat.group.clone();
+
     for call in calls {
         for RefusedText { text, failure } in &refused {
             let refusal = call(&mut flat.group, text);
-            assert!(
-                matches!(
-                    refusal,
-                    Some(EranosError::Id { failure: found, .. }) if found == *failure
-                ),
-                "{text:?}: {refusal:?}"
+            assert_matches!(
+                refusal,
+                Some(EranosError::Id { failure: found, .. }) if found == *failure,
+                "{text:?}"
             );
         }
     }
+
     assert_eq!(flat.group, before);
 }
 
@@ -306,6 +321,7 @@ fn category_with_id(id: &str) -> Category {
 /// hold paid and shares alone.
 fn expense_with_id(id: &str) -> Expense {
     let member = identifier_generate();
+
     Expense {
         id: id.into(),
         ..new_expense("Lunch", &member, &[&member])
@@ -353,10 +369,12 @@ fn categories_change_through_the_records() {
     let mut flat = flat();
     let group = &mut flat.group;
     let travel = calls::add_category(group, &new_category("Travel")).unwrap();
+
     let renamed = Category {
         id: travel.clone().into(),
         name: "Trips".into(),
     };
+
     assert_eq!(
         calls::replace_category(group, &renamed),
         Ok(Category {
@@ -402,47 +420,44 @@ fn categories_change_through_the_records() {
         )
         .unwrap_err(),
     ];
-    assert!(
-        matches!(
-            refusals,
-            [
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateCategory { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateCategoryName { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownCategory { .. },
-                    ..
-                },
-                EranosError::Category {
-                    failure: CategoryFailure::EmptyName,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateCategoryName { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::BuiltInCategory,
-                    ..
-                },
-            ]
-        ),
-        "{refusals:?}"
+    assert_matches!(
+        refusals,
+        [
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateCategory { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateCategoryName { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownCategory { .. },
+                ..
+            },
+            EranosError::Category {
+                failure: CategoryFailure::EmptyName,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateCategoryName { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::BuiltInCategory,
+                ..
+            },
+        ]
     );
 
     assert_eq!(calls::remove_category(group, &travel), Ok(renamed));
-    assert!(matches!(
+    assert_matches!(
         calls::remove_category(group, &travel),
         Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::UnknownCategory { .. },
             ..
         })
-    ));
+    );
 }
 
 /// An expense change would add a second expense under an identifier the
@@ -452,12 +467,15 @@ fn expenses_change_through_the_records() {
     let mut flat = flat();
     let (ana, bob) = (flat.ana.as_str(), flat.bob.as_str());
     let group = &mut flat.group;
+
     let lunch = calls::add_expense(group, &new_expense("Lunch", bob, &[ana, bob])).unwrap();
     let replacement = Expense {
         id: lunch.clone().into(),
         ..new_expense("Late lunch", ana, &[ana, bob])
     };
+
     let replaced = calls::replace_expense(group, &replacement).unwrap();
+
     assert_eq!(
         replaced,
         Expense {
@@ -496,43 +514,41 @@ fn expenses_change_through_the_records() {
         )
         .unwrap_err(),
     ];
-    assert!(
-        matches!(
-            refusals,
-            [
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateExpense { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownExpense { .. },
-                    ..
-                },
-                EranosError::Expense {
-                    failure: ExpenseFailure::EmptyName,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-            ]
-        ),
-        "{refusals:?}"
+
+    assert_matches!(
+        refusals,
+        [
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateExpense { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownExpense { .. },
+                ..
+            },
+            EranosError::Expense {
+                failure: ExpenseFailure::EmptyName,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+        ]
     );
 
     assert_eq!(calls::remove_expense(group, &lunch), Ok(replacement));
-    assert!(matches!(
+    assert_matches!(
         calls::remove_expense(group, &lunch),
         Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::UnknownExpense { .. },
             ..
         })
-    ));
+    );
 }
 
 /// A member change would add a second member under an identifier the group
@@ -542,11 +558,13 @@ fn members_change_through_the_records() {
     let mut flat = flat();
     let group = &mut flat.group;
     let carol = calls::add_member(group, &new_member("Carol")).unwrap();
+
     let renamed = Member {
         id: carol.clone().into(),
         last_name: Some("Ionescu".into()),
         ..new_member("Carol")
     };
+
     assert_eq!(
         calls::replace_member(group, &renamed),
         Ok(Member {
@@ -555,9 +573,13 @@ fn members_change_through_the_records() {
         })
     );
     assert_eq!(calls::member(group, &carol), Ok(Some(renamed.clone())));
+
     calls::archive_member(group, &carol).unwrap();
+
     assert_eq!(calls::is_archived(group, &carol), Ok(Some(true)));
+
     calls::unarchive_member(group, &carol).unwrap();
+
     assert_eq!(calls::is_archived(group, &carol), Ok(Some(false)));
 
     let nobody = MemberId::new("member-9").unwrap().to_string();
@@ -582,45 +604,43 @@ fn members_change_through_the_records() {
         calls::remove_member(group, &nobody).unwrap_err(),
         calls::remove_member(group, &flat.ana).unwrap_err(),
     ];
-    assert!(
-        matches!(
-            refusals,
-            [
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateMember { .. },
-                    ..
-                },
-                EranosError::Member {
-                    failure: MemberFailure::EmptyFirstName,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::Member {
-                    failure: MemberFailure::EmptyFirstName,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::MemberInUse { .. },
-                    ..
-                },
-            ]
-        ),
-        "{refusals:?}"
+
+    assert_matches!(
+        refusals,
+        [
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateMember { .. },
+                ..
+            },
+            EranosError::Member {
+                failure: MemberFailure::EmptyFirstName,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::Member {
+                failure: MemberFailure::EmptyFirstName,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::MemberInUse { .. },
+                ..
+            },
+        ]
     );
 
     assert_eq!(calls::remove_member(group, &carol), Ok(renamed));
@@ -633,11 +653,13 @@ fn transfers_change_through_the_records() {
     let mut flat = flat();
     let (ana, bob) = (flat.ana.as_str(), flat.bob.as_str());
     let group = &mut flat.group;
+
     let payment = calls::add_transfer(group, &new_transfer(ana, bob, 500)).unwrap();
     let replacement = Transfer {
         id: payment.clone().into(),
         ..new_transfer(ana, bob, 700)
     };
+
     assert_eq!(
         calls::replace_transfer(group, &replacement),
         Ok(Transfer {
@@ -679,43 +701,41 @@ fn transfers_change_through_the_records() {
         )
         .unwrap_err(),
     ];
-    assert!(
-        matches!(
-            refusals,
-            [
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::DuplicateTransfer { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownTransfer { .. },
-                    ..
-                },
-                EranosError::Transfer {
-                    failure: TransferFailure::SameMember,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::UnknownMember { .. },
-                    ..
-                },
-            ]
-        ),
-        "{refusals:?}"
+
+    assert_matches!(
+        refusals,
+        [
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::DuplicateTransfer { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownTransfer { .. },
+                ..
+            },
+            EranosError::Transfer {
+                failure: TransferFailure::SameMember,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::UnknownMember { .. },
+                ..
+            },
+        ]
     );
 
     assert_eq!(calls::remove_transfer(group, &payment), Ok(replacement));
-    assert!(matches!(
+    assert_matches!(
         calls::remove_transfer(group, &payment),
         Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::UnknownTransfer { .. },
             ..
         })
-    ));
+    );
 }
 
 /// The name, note, or language would change to text the library
@@ -725,39 +745,51 @@ fn transfers_change_through_the_records() {
 fn the_name_description_and_language_change_through_text() {
     let mut flat = flat();
     let group = &mut flat.group;
+
     calls::set_name(group, "Home").unwrap();
+
     assert_eq!(calls::name(group), "Home");
-    assert!(matches!(
+    assert_matches!(
         calls::set_name(group, " "),
         Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::EmptyName,
             ..
         })
-    ));
+    );
     assert_eq!(calls::name(group), "Home");
 
     calls::set_note(group, Some(" Rent and food\n"));
+
     assert_eq!(calls::note(group).as_deref(), Some("Rent and food"));
+
     calls::set_note(group, Some(" "));
+
     assert_eq!(calls::note(group), None);
+
     calls::set_note(group, Some("Rent"));
     calls::set_note(group, None);
+
     assert_eq!(calls::note(group), None);
 
     calls::set_language(group, Some("pt-pt")).unwrap();
+
     assert_eq!(calls::language(group).as_deref(), Some("pt-PT"));
-    assert!(matches!(
+    assert_matches!(
         calls::set_language(group, Some("not a tag")),
         Err(EranosError::Language {
             failure: LanguageFailure::InvalidLanguage,
             ..
         })
-    ));
+    );
     assert_eq!(calls::language(group).as_deref(), Some("pt-PT"));
+
     calls::set_language(group, None).unwrap();
+
     assert_eq!(calls::language(group), None);
+
     calls::set_language(group, Some("pt-pt")).unwrap();
     calls::set_language(group, Some("  ")).unwrap();
+
     assert_eq!(calls::language(group), None);
 }
 
@@ -768,6 +800,7 @@ fn the_currency_changes_at_the_given_rates() {
     let mut flat = flat();
     let (ana, bob) = (flat.ana.as_str(), flat.bob.as_str());
     let group = &mut flat.group;
+
     let taxi = Expense {
         cost: Cost::Converted {
             amount: Money {
@@ -781,7 +814,9 @@ fn the_currency_changes_at_the_given_rates() {
         },
         ..new_expense("Taxi", ana, &[ana, bob])
     };
+
     calls::add_expense(group, &taxi).unwrap();
+
     let rate = |currency: &str, rate: &str| CurrencyRate {
         currency: currency.into(),
         rate: rate.into(),
@@ -794,33 +829,32 @@ fn the_currency_changes_at_the_given_rates() {
         calls::change_currency(group, "RON", &[rate("XYZ", "5")]).unwrap_err(),
         calls::change_currency(group, "USD", &[rate("EUR", "1.1")]).unwrap_err(),
     ];
-    assert!(
-        matches!(
-            refusals,
-            [
-                EranosError::Money {
-                    failure: MoneyFailure::UnknownCurrency,
-                    ..
-                },
-                EranosError::Money {
-                    failure: MoneyFailure::InvalidExchangeRate,
-                    ..
-                },
-                EranosError::Money {
-                    failure: MoneyFailure::UnknownCurrency,
-                    ..
-                },
-                EranosError::ExpenseGroup {
-                    failure: ExpenseGroupFailure::MissingExchangeRate { .. },
-                    ..
-                },
-            ]
-        ),
-        "{refusals:?}"
+
+    assert_matches!(
+        refusals,
+        [
+            EranosError::Money {
+                failure: MoneyFailure::UnknownCurrency,
+                ..
+            },
+            EranosError::Money {
+                failure: MoneyFailure::InvalidExchangeRate,
+                ..
+            },
+            EranosError::Money {
+                failure: MoneyFailure::UnknownCurrency,
+                ..
+            },
+            EranosError::ExpenseGroup {
+                failure: ExpenseGroupFailure::MissingExchangeRate { .. },
+                ..
+            },
+        ]
     );
     assert_eq!(*group, before);
 
     calls::change_currency(group, "RON", &[rate("EUR", "5")]).unwrap();
+
     assert_eq!(calls::currency(group), Currency::from(CurrencyCode::RON));
     assert_eq!(
         calls::summary(group).total_spent,

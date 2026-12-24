@@ -46,6 +46,7 @@ impl From<&EranosError> for FlatError {
     )]
     fn from(error: &EranosError) -> Self {
         let message = error.to_string();
+
         match error {
             EranosError::Id { failure, .. } => Self {
                 kind: ErrorKind::Id,
@@ -372,7 +373,8 @@ pub struct Payload {
     /// How many open balances the plan has:
     /// [`SettlementFailure::OutOfMemory`].
     pub balances: Option<i64>,
-    /// The category, as its identifier: [`ExpenseGroupFailure::DuplicateCategory`],
+    /// The category, as its identifier:
+    /// [`ExpenseGroupFailure::DuplicateCategory`],
     /// [`ExpenseGroupFailure::UnknownCategory`].
     pub category: Option<String>,
     /// The column where the saved group stops being one, from 1:
@@ -395,7 +397,8 @@ pub struct Payload {
     /// How many characters the country's IBANs have:
     /// [`IbanReason::WrongLength`].
     pub expected_length: Option<i64>,
-    /// The expense, as its identifier: [`ExpenseGroupFailure::DuplicateExpense`],
+    /// The expense, as its identifier:
+    /// [`ExpenseGroupFailure::DuplicateExpense`],
     /// [`ExpenseGroupFailure::UnknownExpense`].
     pub expense: Option<String>,
     /// The expenses that name the member: [`ExpenseGroupFailure::MemberInUse`].
@@ -414,8 +417,10 @@ pub struct Payload {
     pub line: Option<i64>,
     /// The member, as their identifier: [`ExpenseFailure::DuplicateMember`],
     /// [`ExpenseFailure::NonPositiveShare`],
-    /// [`ExpenseGroupFailure::ArchivedMember`], [`ExpenseGroupFailure::DuplicateMember`],
-    /// [`ExpenseGroupFailure::MemberInUse`], [`ExpenseGroupFailure::UnknownMember`].
+    /// [`ExpenseGroupFailure::ArchivedMember`],
+    /// [`ExpenseGroupFailure::DuplicateMember`],
+    /// [`ExpenseGroupFailure::MemberInUse`],
+    /// [`ExpenseGroupFailure::UnknownMember`].
     pub member: Option<String>,
     /// The check the IBAN failed: [`PaymentAccountFailure::InvalidIban`].
     pub reason: Option<IbanReasonKind>,
@@ -425,10 +430,12 @@ pub struct Payload {
     /// What the percentages add up to, in basis points:
     /// [`ExpenseFailure::PercentagesDoNotAddUp`].
     pub total_basis_points: Option<i64>,
-    /// The transfer, as its identifier: [`ExpenseGroupFailure::DuplicateTransfer`],
+    /// The transfer, as its identifier:
+    /// [`ExpenseGroupFailure::DuplicateTransfer`],
     /// [`ExpenseGroupFailure::UnknownTransfer`].
     pub transfer: Option<String>,
-    /// The transfers that name the member: [`ExpenseGroupFailure::MemberInUse`].
+    /// The transfers that name the member:
+    /// [`ExpenseGroupFailure::MemberInUse`].
     pub transfers: Option<Vec<Text>>,
 }
 

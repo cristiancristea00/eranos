@@ -1,16 +1,16 @@
 //! Expenses: what was bought, who paid, and how the cost is shared.
 //!
-//! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. [`resolve_expense`] and [`resolve_expense_at`], which
-//! divide an expense into group-currency shares for the ledger, [`rerate`]
-//! and [`recategorise`], which change an expense in place,
-//! [`has_same_totals`], and [`listed_participants`] are the group's, and the
-//! facade does not re-export them; nor does it re-export the conversion traits
+//! An internal crate of eranos: depend on `eranos`, which re-exports the types
+//! callers use. [`resolve_expense`] and [`resolve_expense_at`], which divide
+//! an expense into group-currency shares for the ledger, [`rerate`] and
+//! [`recategorise`], which change an expense in place, [`has_same_totals`],
+//! and [`listed_participants`] are the group's, and the facade does not
+//! re-export them; nor does it re-export the conversion traits
 //! ([`FromDiscountScope`], [`FromDiscountValue`], [`FromExpenseError`],
 //! [`FromExpenseSplit`], [`FromSplit`], [`FromTipDistribution`], and
-//! [`FromTipValue`]), through which a crate that
-//! tells every variant of an enum apart converts it without the wildcard arm
-//! a `match` outside this crate would need.
+//! [`FromTipValue`]), through which a crate that tells every variant of an
+//! enum apart converts it without the wildcard arm a `match` outside this
+//! crate would need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -60,6 +60,7 @@ use eranos_money::{Cost, ExchangeRate, Money};
 /// let dinner = Expense::builder("Dinner", amount, ana, Split::equal([ana, bob, carol]), date)
 ///     .tip(TipRule::percentage(Percentage::parse("10")?))
 ///     .build()?;
+///
 /// assert_eq!(dinner.tip_amount(), Money::parse("9.00", CurrencyCode::EUR)?);
 /// assert_eq!(dinner.total(), Money::parse("99.00", CurrencyCode::EUR)?);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -122,6 +123,7 @@ impl Expense {
     /// let (amount, date) = (Money::parse("30.00", CurrencyCode::EUR)?, CalendarDate::new(2026, 9, 23)?);
     /// let id = ExpenseId::new("dinner-1")?;
     /// let dinner = Expense::builder_with_id(id, "Dinner", amount, ana, Split::equal([ana, bob]), date).build()?;
+    ///
     /// assert_eq!(dinner.id().as_str(), "dinner-1");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -340,9 +342,9 @@ impl From<Vec<ExpenseItem>> for ExpenseSplit {
     }
 }
 
-impl<const N: usize> From<[ExpenseItem; N]> for ExpenseSplit {
+impl<const COUNT: usize> From<[ExpenseItem; COUNT]> for ExpenseSplit {
     /// The amount divided item by item.
-    fn from(items: [ExpenseItem; N]) -> Self {
+    fn from(items: [ExpenseItem; COUNT]) -> Self {
         Self::Itemised(items.into())
     }
 }
@@ -399,12 +401,14 @@ impl ExpenseBuilder {
     /// who gets a leftover cent.
     pub const fn id(mut self, id: ExpenseId) -> Self {
         self.id = id;
+
         self
     }
 
     /// Replaces the name.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = name.into();
+
         self
     }
 
@@ -415,6 +419,7 @@ impl ExpenseBuilder {
     /// `expense.cost().with_amount(amount)`.
     pub fn cost(mut self, cost: impl Into<Cost>) -> Self {
         self.cost = cost.into();
+
         self
     }
 
@@ -422,12 +427,14 @@ impl ExpenseBuilder {
     /// the same as `payers(Split::equal([member]))`.
     pub fn paid_by(mut self, member: MemberId) -> Self {
         self.payers = Split::equal([member]);
+
         self
     }
 
     /// Replaces who paid the total (amount plus tip) and how much each.
     pub fn payers(mut self, payers: Split) -> Self {
         self.payers = payers;
+
         self
     }
 
@@ -435,36 +442,42 @@ impl ExpenseBuilder {
     /// to the amount.
     pub fn items(mut self, items: impl IntoIterator<Item = ExpenseItem>) -> Self {
         self.split = ExpenseSplit::Itemised(items.into_iter().collect());
+
         self
     }
 
     /// Replaces the split with `split`, which divides the whole amount.
     pub fn split(mut self, split: Split) -> Self {
         self.split = ExpenseSplit::Whole(split);
+
         self
     }
 
     /// Replaces the date.
     pub const fn date(mut self, date: CalendarDate) -> Self {
         self.date = date;
+
         self
     }
 
     /// Replaces the tip; [`TipRule::NONE`] removes it.
     pub const fn tip(mut self, tip: TipRule) -> Self {
         self.tip = tip;
+
         self
     }
 
     /// Sets the time of day, or clears it with `None`.
     pub fn time(mut self, time: impl Into<Option<TimeOfDay>>) -> Self {
         self.time = time.into();
+
         self
     }
 
     /// Replaces the category; [`CategoryId::UNCATEGORISED`] clears it.
     pub const fn category(mut self, category: CategoryId) -> Self {
         self.category = category;
+
         self
     }
 
@@ -472,13 +485,14 @@ impl ExpenseBuilder {
     /// [`clear_note`](Self::clear_note) does.
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
+
         self
     }
 
-    /// Clears the note, which [`note`](Self::note)
-    /// sets.
+    /// Clears the note, which [`note`](Self::note) sets.
     pub fn clear_note(mut self) -> Self {
         self.note = None;
+
         self
     }
 
@@ -502,19 +516,25 @@ impl ExpenseBuilder {
     pub fn build(self) -> Result<Expense, ExpenseError> {
         let name = text::required(self.name, ExpenseError::EmptyName)?;
         let amount = self.cost.amount();
+
         if !amount.is_positive() {
             return Err(ExpenseError::NonPositiveAmount);
         }
+
         let (payers, split) = (self.payers, self.split);
+
         match &split {
             ExpenseSplit::Whole(split) => split.validate(amount)?,
             ExpenseSplit::Itemised(items) => validate_items(items, amount)?,
         }
+
         let tip_amount = self.tip.amount_on(amount)?;
         let total = amount
             .checked_add(tip_amount)
             .map_err(|_| ExpenseError::Overflow)?;
+
         payers.validate(total)?;
+
         Ok(Expense {
             id: self.id,
             name,
@@ -538,21 +558,28 @@ fn validate_items(items: &[ExpenseItem], amount: Money) -> Result<(), ExpenseErr
     if items.is_empty() {
         return Err(ExpenseError::NoItems);
     }
+
     let mut sum = 0_i128;
+
     for item in items {
         let line_total = item.line_total();
+
         if line_total.currency() != amount.currency() {
             return Err(ExpenseError::CurrencyMismatch {
                 expected: amount.currency(),
                 found: line_total.currency(),
             });
         }
+
         sum += i128::from(line_total.minor_units());
     }
+
     if sum == i128::from(amount.minor_units()) {
         return Ok(());
     }
+
     let actual = i64::try_from(sum).map_err(|_| ExpenseError::Overflow)?;
+
     Err(ExpenseError::ItemsDoNotAddUp {
         expected: amount,
         actual: Money::from_minor_units(actual, amount.currency()),
@@ -633,6 +660,7 @@ fn from_record(record: ExpenseRecord) -> Result<Expense, ExpenseError> {
     .tip(record.tip)
     .time(record.time)
     .category(record.category.unwrap_or(CategoryId::UNCATEGORISED));
+
     match record.note {
         Some(note) => builder.note(note).build(),
         None => builder.build(),

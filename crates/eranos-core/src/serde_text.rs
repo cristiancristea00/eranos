@@ -7,19 +7,22 @@ use std::str::FromStr;
 use serde::Deserializer;
 use serde::de::{Error, Visitor};
 
-/// Deserialises a string and parses it with `T`'s [`FromStr`], so the value
-/// passes the same validation as when it is parsed directly.
+/// Deserialises a string and parses it with `Value`'s [`FromStr`], so the
+/// value passes the same validation as when it is parsed directly.
 ///
 /// # Errors
 ///
 /// The deserialiser's error, naming `expected`, when the input is not a
-/// string, and its custom error with `T`'s message when `T` refuses the
-/// text.
-pub fn deserialise<'de, D, T>(deserialiser: D, expected: &'static str) -> Result<T, D::Error>
+/// string, and its custom error with `Value`'s message when `Value` refuses
+/// the text.
+pub fn deserialise<'de, Deserialiser, Value>(
+    deserialiser: Deserialiser,
+    expected: &'static str,
+) -> Result<Value, Deserialiser::Error>
 where
-    D: Deserializer<'de>,
-    T: FromStr,
-    T::Err: fmt::Display,
+    Deserialiser: Deserializer<'de>,
+    Value: FromStr,
+    Value::Err: fmt::Display,
 {
     deserialiser.deserialize_str(TextVisitor {
         expected,
@@ -27,23 +30,23 @@ where
     })
 }
 
-struct TextVisitor<T> {
+struct TextVisitor<Value> {
     expected: &'static str,
-    target: PhantomData<T>,
+    target: PhantomData<Value>,
 }
 
-impl<T> Visitor<'_> for TextVisitor<T>
+impl<Value> Visitor<'_> for TextVisitor<Value>
 where
-    T: FromStr,
-    T::Err: fmt::Display,
+    Value: FromStr,
+    Value::Err: fmt::Display,
 {
-    type Value = T;
+    type Value = Value;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.expected)
     }
 
-    fn visit_str<E: Error>(self, text: &str) -> Result<T, E> {
-        text.parse().map_err(E::custom)
+    fn visit_str<Failure: Error>(self, text: &str) -> Result<Value, Failure> {
+        text.parse().map_err(Failure::custom)
     }
 }

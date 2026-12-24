@@ -33,11 +33,13 @@ pub(super) fn pair_opposites(balances: &[OpenBalance]) -> Pairing<'_> {
             .cmp(&right.net)
             .then_with(|| left.member.cmp(&right.member))
     });
+
     // At the first creditor of each amount, the next one of that amount
     // still unpaid.
     let mut next: Vec<usize> = (0..creditors.len()).collect();
     let mut paired = Vec::new();
     let mut flows = Vec::new();
+
     for debtor in balances.iter().filter(|balance| 0 > balance.net) {
         // The ledger keeps every value above i64::MIN, so negating fits.
         let debt = -debtor.net;
@@ -45,6 +47,7 @@ pub(super) fn pair_opposites(balances: &[OpenBalance]) -> Pairing<'_> {
         let Some(candidate) = next.get_mut(first) else {
             continue;
         };
+
         if let Some(creditor) = creditors.get(*candidate)
             && debt == creditor.net
         {
@@ -60,18 +63,21 @@ pub(super) fn pair_opposites(balances: &[OpenBalance]) -> Pairing<'_> {
             paired.push(creditor.member);
         }
     }
+
     if paired.is_empty() && balances.iter().all(|balance| 0 != balance.net) {
         return Pairing {
             flows,
             rest: Cow::Borrowed(balances),
         };
     }
+
     paired.sort_unstable();
     let rest = balances
         .iter()
         .copied()
         .filter(|balance| 0 != balance.net && paired.binary_search(&balance.member).is_err())
         .collect();
+
     Pairing {
         flows,
         rest: Cow::Owned(rest),

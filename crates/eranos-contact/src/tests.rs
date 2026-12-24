@@ -15,6 +15,7 @@ use super::*;
 fn debug_prints_the_kind_of_contact_detail_and_not_the_detail() {
     let email = Email::parse("ana@example.com").unwrap();
     assert_eq!(format!("{email:?}"), "Email(..)");
+
     let phone = PhoneNumber::parse("+40712345678").unwrap();
     assert_eq!(format!("{phone:?}"), "PhoneNumber(..)");
 }
@@ -27,8 +28,10 @@ fn a_well_formed_email_is_accepted() {
         Email::parse("Ana.Popescu@Example.com").unwrap().as_str(),
         "Ana.Popescu@Example.com"
     );
+
     // The shortest shape: a domain needs no dot.
     assert_eq!(Email::parse("a@b").unwrap().as_str(), "a@b");
+
     // A subaddress, capitals, and every atext symbol.
     for text in [
         "ana+splitwise@example.com",
@@ -37,6 +40,7 @@ fn a_well_formed_email_is_accepted() {
     ] {
         assert_eq!(Email::parse(text).unwrap().as_str(), text);
     }
+
     // `FromStr` parses the same way.
     assert_eq!(
         "ana@example.com".parse::<Email>(),
@@ -53,6 +57,7 @@ fn an_email_needs_one_at_with_text_on_both_sides() {
         Email::parse("ana.example.com"),
         Err(ContactError::InvalidEmail)
     );
+
     // More than one `@`.
     for text in ["ana@@example.com", "ana@ex@ample.com", "@ana@example.com"] {
         assert_eq!(
@@ -61,6 +66,7 @@ fn an_email_needs_one_at_with_text_on_both_sides() {
             "{text}"
         );
     }
+
     // An empty side.
     for text in ["@example.com", "ana@", "@"] {
         assert_eq!(
@@ -69,7 +75,7 @@ fn an_email_needs_one_at_with_text_on_both_sides() {
             "{text}"
         );
     }
-    // Nothing at all.
+
     for text in ["", "   "] {
         assert_eq!(
             Email::parse(text),
@@ -107,6 +113,7 @@ fn whitespace_inside_an_email_is_rejected() {
 fn dots_separate_non_empty_atoms_in_a_local_part() {
     // Dots between atoms.
     assert!(Email::parse("ana.popescu@example.com").is_ok());
+
     // A doubled dot, and a dot at either end.
     for text in [
         "ana..popescu@example.com",
@@ -160,6 +167,7 @@ fn a_quoted_local_part_may_hold_any_printable_character() {
     ] {
         assert_eq!(Email::parse(text).unwrap().as_str(), text);
     }
+
     // Empty quotes, a bare quote inside, an escaped closing quote, no closing
     // quote, a control character, a quoted control character, and a control
     // character outside ASCII.
@@ -193,6 +201,7 @@ fn characters_outside_ascii_are_accepted_unless_invisible() {
     ] {
         assert_eq!(Email::parse(text).unwrap().as_str(), text);
     }
+
     // A format character, a control, private use, and a noncharacter in the
     // local part, and a format character in the domain.
     for text in [
@@ -235,6 +244,7 @@ fn a_domain_is_labels_of_letters_digits_and_hyphens() {
             "{text}"
         );
     }
+
     // Hyphens inside, letters outside ASCII, punycode, a single label, and
     // digits.
     for text in [
@@ -262,6 +272,7 @@ fn a_bracketed_domain_is_an_ip_address() {
     ] {
         assert_eq!(Email::parse(text).unwrap().as_str(), text);
     }
+
     // An impossible IPv4 address, IPv6 without its tag, an IPv4 address behind
     // it, a name, and unbalanced brackets.
     for text in [
@@ -285,23 +296,29 @@ fn a_bracketed_domain_is_an_ip_address() {
 #[test]
 fn an_email_fits_the_smtp_length_limits() {
     let address = |local_part: &str, domain: &str| format!("{local_part}@{domain}");
+
     // A local part of 64 octets, but not 65.
     assert!(Email::parse(&address(&"a".repeat(64), "example.com")).is_ok());
     assert!(Email::parse(&address(&"a".repeat(65), "example.com")).is_err());
+
     // A label of 63 octets, but not 64.
     assert!(Email::parse(&address("ana", &format!("{}.com", "b".repeat(63)))).is_ok());
     assert!(Email::parse(&address("ana", &format!("{}.com", "b".repeat(64)))).is_err());
+
     // An address of 254 octets, but not 255.
     let domain =
         |last: usize| format!("{}.{}.{}", "b".repeat(63), "c".repeat(63), "d".repeat(last));
     let longest = address(&"a".repeat(64), &domain(61));
+
     assert_eq!(longest.len(), 254);
     assert!(Email::parse(&longest).is_ok());
     assert!(Email::parse(&address(&"a".repeat(64), &domain(62))).is_err());
+
     // A label outside ASCII counts in the ASCII form a name server holds:
     // these letters take 90 octets of UTF-8 but 48 of ASCII, and as many of
     // others 63 octets of UTF-8 but more than 63 of ASCII.
     assert!(Email::parse("ana@โรงพยาบาลจุฬาลงกรณ์สภากาชาดไทย.com").is_ok());
+
     let scattered: String = ('一'..='鿿')
         .step_by(997)
         .chain(('가'..='힣').step_by(1_009))
@@ -309,6 +326,7 @@ fn an_email_fits_the_smtp_length_limits() {
         .collect();
     assert_eq!(scattered.len(), 63);
     assert!(Email::parse(&address("ana", &format!("{scattered}.com"))).is_err());
+
     // The limits count octets: 32 two-octet letters fill a local part.
     assert!(Email::parse(&address(&"ä".repeat(32), "example.com")).is_ok());
     assert!(Email::parse(&address(&"ä".repeat(33), "example.com")).is_err());
@@ -322,6 +340,7 @@ fn surrounding_whitespace_is_trimmed_from_an_email() {
     let email = Email::parse(" \tana@example.com\n").unwrap();
     assert_eq!(email.as_str(), "ana@example.com");
     assert_eq!(email, Email::parse("ana@example.com").unwrap());
+
     // Display shows the stored form.
     assert_eq!(email.to_string(), "ana@example.com");
 }
@@ -344,10 +363,12 @@ fn phone_separators_are_dropped() {
             "{text}"
         );
     }
+
     // Display shows the international form, and `e164` the stored one.
     let phone = PhoneNumber::parse("+40 712 345 678").unwrap();
     assert_eq!(phone.to_string(), "+40 712 345 678");
     assert_eq!(phone.e164(), "+40712345678");
+
     // `FromStr` parses the same way.
     assert_eq!(
         "+40 712 345 678".parse::<PhoneNumber>(),
@@ -367,6 +388,7 @@ fn a_phone_number_needs_a_leading_plus() {
             "{text}"
         );
     }
+
     // A sign alone, a sign inside the number, a full-width sign, and a `tel:`
     // URI.
     for text in ["+", "+40+712345678", "＋40712345678", "tel:+40-721-234-567"] {
@@ -376,6 +398,7 @@ fn a_phone_number_needs_a_leading_plus() {
             "{text}"
         );
     }
+
     // A doubled leading sign is read as one.
     assert_eq!(
         PhoneNumber::parse("++40712345678").unwrap().e164(),
@@ -431,6 +454,7 @@ fn a_phone_number_must_be_valid_in_its_countrys_plan() {
     ] {
         assert_eq!(PhoneNumber::parse(text).unwrap().e164(), stored, "{text}");
     }
+
     // Lengths no plan uses, a Romanian range that does not exist, numbers too
     // short or too long for Romania, an unassigned country code, the United
     // Kingdom's drama range, an unassigned area code, and a number too long
@@ -469,6 +493,7 @@ fn letters_extensions_and_other_symbols_are_rejected_in_a_phone_number() {
             "{text}"
         );
     }
+
     // Extensions in their written forms, which E.164 cannot hold.
     for text in [
         "+40 712 345 678 ext 9",
@@ -485,6 +510,7 @@ fn letters_extensions_and_other_symbols_are_rejected_in_a_phone_number() {
             "{text}"
         );
     }
+
     // Other symbols, and whitespace other than spaces inside the number.
     for text in ["+40_712_345_678", "+40\t712345678"] {
         assert_eq!(
@@ -508,6 +534,7 @@ fn other_digit_forms_are_read_as_digits() {
         PhoneNumber::parse("+٤٠ ٧٢١ ٢٣٤ ٥٦٧").unwrap().e164(),
         "+40721234567"
     );
+
     // A full-width sign.
     assert_eq!(
         PhoneNumber::parse("＋４０ ７２１ ２３４ ５６７"),
@@ -562,14 +589,19 @@ fn every_regions_example_numbers_are_accepted() {
         .get_supported_global_network_calling_codes()
         .filter_map(|code| plans.get_example_number_for_non_geo_entity(code).ok());
     let mut checked = 0;
+
     for example in regional.chain(global) {
         let stored = plans.format(&example, PhoneNumberFormat::E164).into_owned();
         let phone = PhoneNumber::parse(&stored).unwrap();
+
         assert_eq!(phone.e164(), stored);
+
         // Formatting compiles the country's other patterns.
         assert!(phone.international().starts_with('+'), "{stored}");
+
         checked += 1;
     }
+
     // At least one number per region.
     assert!(checked >= plans.get_supported_regions().len(), "{checked}");
 }
@@ -626,6 +658,7 @@ fn the_international_form_groups_the_digits() {
     ] {
         let phone = PhoneNumber::parse(stored).unwrap();
         assert_eq!(phone.international(), grouped, "{stored}");
+
         // The stored form stays E.164.
         assert_eq!(phone.e164(), stored);
     }
@@ -657,6 +690,7 @@ fn contact_details_serialise_as_their_text_form() {
     );
     assert!(serde_json::from_str::<Email>("\"ana.example.com\"").is_err());
     assert!(serde_json::from_str::<Email>("\"ana..popescu@example.com\"").is_err());
+
     // Phone round trip, normalised on the way in.
     let phone = PhoneNumber::parse("+40712345678").unwrap();
     assert_eq!(serde_json::to_string(&phone).unwrap(), "\"+40712345678\"");
@@ -666,6 +700,7 @@ fn contact_details_serialise_as_their_text_form() {
     );
     assert!(serde_json::from_str::<PhoneNumber>("\"0712345678\"").is_err());
     assert!(serde_json::from_str::<PhoneNumber>("\"+40612345678\"").is_err());
+
     // A loaded number groups like a parsed one.
     let loaded = serde_json::from_str::<PhoneNumber>("\"+40712345678\"").unwrap();
     assert_eq!(loaded.international(), "+40 712 345 678");

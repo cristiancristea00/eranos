@@ -6,8 +6,9 @@
 
 use std::collections::HashSet;
 
-use super::*;
 use eranos::CurrencyCode;
+
+use super::*;
 
 /// The message every error of the table holds.
 const DETAIL: &str = "the library's message";
@@ -1101,9 +1102,11 @@ fn flattenings() -> Vec<Flattening> {
 fn every_error_flattens_to_its_kind_its_failure_and_what_it_holds() {
     let flattenings = flattenings();
     assert_eq!(flattenings.len(), 72);
+
     for Flattening { error, flat } in &flattenings {
         assert_eq!(&FlatError::from(error), flat);
     }
+
     let kinds: HashSet<ErrorKind> = flattenings
         .iter()
         .map(|flattening| flattening.flat.kind)
@@ -1116,6 +1119,7 @@ fn every_error_flattens_to_its_kind_its_failure_and_what_it_holds() {
         .iter()
         .filter_map(|flattening| flattening.flat.payload.reason)
         .collect();
+
     assert_eq!(kinds.len(), 16);
     assert_eq!(failures.len(), 64);
     assert_eq!(reasons.len(), 6);

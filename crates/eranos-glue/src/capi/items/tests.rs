@@ -3,7 +3,7 @@
 //! read without its mark, a field without its name, or a second trait of
 //! calls would write a bridge of other types than the core's.
 
-use quote::ToTokens;
+use quote::ToTokens as _;
 
 use super::*;
 use crate::capi::tests::{CALLS, RECORDS, sources};
@@ -36,6 +36,7 @@ fn the_core_is_its_marked_items_and_its_one_trait_of_calls() {
             "Summary",
         ]
     );
+
     assert_eq!(core.calls.calls.len(), 16);
     assert!(core.item("Expense").is_some());
     assert!(core.item("Handle").is_none());
@@ -85,7 +86,9 @@ fn an_item_reads_as_its_fields_or_its_variants() {
     ])
     .unwrap();
     let share = core.item("Share").unwrap();
+
     assert_eq!(share.doc, "A share, in `Money`, of a member.");
+
     let Shape::Record(fields) = &share.shape else {
         panic!("a record");
     };
@@ -105,10 +108,12 @@ fn an_item_reads_as_its_fields_or_its_variants() {
     );
     assert_eq!(share.fields().len(), 2);
     assert!(!share.is_plain_enum());
+
     let choice = core.item("Choice").unwrap();
     let Shape::Choice(variants) = &choice.shape else {
         panic!("an enum");
     };
+
     assert_eq!(
         variants
             .iter()
@@ -125,6 +130,7 @@ fn an_item_reads_as_its_fields_or_its_variants() {
     );
     assert_eq!(choice.fields().len(), 1);
     assert!(!choice.is_plain_enum());
+
     assert!(core.item("Plain").unwrap().is_plain_enum());
     assert!(core.item("Unit").unwrap().fields().is_empty());
 }
@@ -144,6 +150,7 @@ fn a_core_the_rules_refuse_is_refused() {
         .err()
         .map_or_default(|error| error.to_string())
     };
+
     assert_eq!(
         refusal(&[RECORDS]),
         "the core holds one trait of group calls, marked `#[calls]`"
@@ -153,6 +160,7 @@ fn a_core_the_rules_refuse_is_refused() {
         "the core holds one trait of group calls, marked `#[calls]`"
     );
     assert_ne!(refusal(&["fn ("]), "");
+
     for refused in [
         "#[mirrored] pub struct Pair(i32, i32);",
         "#[mirrored] pub enum Pair { Both(i32, i32) }",
@@ -162,6 +170,7 @@ fn a_core_the_rules_refuse_is_refused() {
             "a mirrored item names its fields"
         );
     }
+
     for refused in [
         "#[doc = 1] #[mirrored] pub struct Pair { pub left: i32 }",
         "#[mirrored] pub struct Pair { #[doc = 1] pub left: i32 }",
@@ -169,6 +178,7 @@ fn a_core_the_rules_refuse_is_refused() {
     ] {
         assert_eq!(refusal(&[refused, CALLS]), "documentation is text");
     }
+
     assert_ne!(
         refusal(&[
             RECORDS,
@@ -176,4 +186,25 @@ fn a_core_the_rules_refuse_is_refused() {
         ]),
         ""
     );
+}
+
+/// A derive that names no traits would leave unknown whether the core's type
+/// is copied, and the bridge would clone one that needs no clone.
+#[test]
+fn a_derive_that_lists_no_paths_is_refused() {
+    let core = Core::parse(&[
+        "
+        /// A share.
+        #[eranos_glue_macros::mirrored]
+        #[derive(1)]
+        pub struct Share {
+            /// The member.
+            pub member: String,
+        }
+        "
+        .to_owned(),
+        CALLS.to_owned(),
+    ]);
+
+    assert!(core.is_err());
 }

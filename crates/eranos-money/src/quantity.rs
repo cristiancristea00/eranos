@@ -55,6 +55,7 @@ impl Quantity {
         if 0 == ten_thousandths || MAX < ten_thousandths {
             return Err(MoneyError::InvalidQuantity);
         }
+
         Ok(Self(ten_thousandths))
     }
 
@@ -82,6 +83,7 @@ impl Quantity {
     pub fn parse(text: &str) -> Result<Self, MoneyError> {
         let ten_thousandths =
             decimal::parse_fixed(text.trim(), PLACES).map_err(|_| MoneyError::InvalidQuantity)?;
+
         Self::from_ten_thousandths(ten_thousandths)
     }
 
@@ -112,6 +114,7 @@ impl Quantity {
     /// ```
     pub fn from_f64(value: f64) -> Result<Self, MoneyError> {
         let text = decimal::rounded(value, PLACES).ok_or(MoneyError::NotFinite)?;
+
         Self::parse(&text)
     }
 
@@ -134,6 +137,7 @@ impl fmt::Display for Quantity {
         // A quantity holds at most `i64::MAX` ten-thousandths, so the
         // fallback never applies.
         let ten_thousandths = i64::try_from(self.0).unwrap_or(i64::MAX);
+
         fmt::Display::fmt(&format_ten_thousandths(ten_thousandths), formatter)
     }
 }

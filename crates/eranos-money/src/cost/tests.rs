@@ -54,6 +54,7 @@ fn at_converts_an_amount_at_its_rate() {
 fn a_conversion_at_one_is_not_a_local_cost() {
     let bermudian_dollars = Money::from_minor_units(5_000, CurrencyCode::BMD);
     let pegged = bermudian_dollars.at(ExchangeRate::ONE);
+
     assert_ne!(pegged, Cost::from(bermudian_dollars));
     assert_eq!(pegged.exchange_rate(), ExchangeRate::ONE);
     assert_eq!(pegged.conversion(), Some(ExchangeRate::ONE));
@@ -63,12 +64,11 @@ fn a_conversion_at_one_is_not_a_local_cost() {
 /// one.
 #[test]
 fn with_amount_keeps_the_kind_of_cost() {
-    // Local.
     assert_eq!(
         Cost::from(euros(2_000)).with_amount(euros(2_500)),
         Cost::from(euros(2_500))
     );
-    // Converted.
+
     assert_eq!(
         lei(40_000).at(rate("0.2")).with_amount(lei(45_000)),
         lei(45_000).at(rate("0.2"))
@@ -93,14 +93,16 @@ fn from_parts_reads_a_missing_rate_as_a_local_cost() {
 #[cfg(feature = "serde")]
 #[test]
 fn costs_serialise_by_kind() {
-    // Local.
     let local = Cost::from(euros(2_000));
     let json = serde_json::to_string(&local).unwrap();
+
     assert_eq!(json, r#"{"local":{"minor_units":2000,"currency":"EUR"}}"#);
     assert_eq!(serde_json::from_str::<Cost>(&json).unwrap(), local);
+
     // Converted, with the rate as text.
     let converted = lei(40_000).at(rate("0.2"));
     let converted_json = serde_json::to_string(&converted).unwrap();
+
     assert_eq!(
         converted_json,
         r#"{"converted":{"amount":{"minor_units":40000,"currency":"RON"},"rate":"0.2"}}"#
@@ -134,6 +136,7 @@ impl FromCost for ConvertedCost {
 fn a_cost_converts_through_the_method_of_its_variant() {
     let rate = ExchangeRate::parse("0.2").unwrap();
     let lei = Money::from_minor_units(5_000, CurrencyCode::RON);
+
     assert_eq!(
         ConvertedCost::from_cost(lei.at(rate)),
         ConvertedCost::Converted { amount: lei, rate }

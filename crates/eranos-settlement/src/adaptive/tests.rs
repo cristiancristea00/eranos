@@ -5,7 +5,6 @@
 //! one would ask for payments the exact plan saves, and a misnamed plan
 //! would tell the app it is the fewest when it is not.
 
-use std::future::Future;
 use std::pin::pin;
 use std::task::{Context, Waker};
 
@@ -36,22 +35,25 @@ fn balances(nets: &[i64]) -> Vec<OpenBalance> {
 fn unpaired(count: i64) -> Vec<i64> {
     let mut nets: Vec<i64> = (1..count).collect();
     nets.push(-nets.iter().sum::<i64>());
+
     nets
 }
 
 /// Runs one of the strategy's computations to its end.
-fn completed<F: Future>(future: F) -> F::Output {
+fn completed<Computation: Future>(future: Computation) -> Computation::Output {
     Cooperative::new(future).complete()
 }
 
 /// How many polls of `future` pend before it is ready.
-fn pending_polls<F: Future>(future: F) -> usize {
+fn pending_polls<Computation: Future>(future: Computation) -> usize {
     let mut future = pin!(future);
     let mut context = Context::from_waker(Waker::noop());
     let mut pending = 0;
+
     while future.as_mut().poll(&mut context).is_pending() {
         pending += 1;
     }
+
     pending
 }
 
@@ -68,6 +70,7 @@ fn twenty_open_balances_after_pairing_take_the_exact_path() {
     nets.extend([300, -300]);
     let open = balances(&nets);
     let plan = completed(settle(&open));
+
     assert_eq!(plan.strategy, SettlementStrategy::MinimumTransfers);
     assert_eq!(plan.flows, exact(&open));
 }
@@ -78,6 +81,7 @@ fn twenty_open_balances_after_pairing_take_the_exact_path() {
 fn twenty_one_open_balances_fall_back_to_greedy() {
     let open = balances(&unpaired(21));
     let plan = completed(settle(&open));
+
     assert_eq!(plan.strategy, SettlementStrategy::Greedy);
     assert_eq!(plan.flows, greedy::settle(&open));
 }
@@ -90,6 +94,7 @@ fn a_table_that_cannot_be_allocated_falls_back_to_greedy() {
     for count in [63, 64] {
         let open = balances(&unpaired(count));
         let plan = completed(settle_within(&open, 64));
+
         assert_eq!(plan.strategy, SettlementStrategy::Greedy);
         assert_eq!(plan.flows, greedy::settle(&open));
     }
@@ -114,7 +119,9 @@ fn small_nets(count: usize) -> impl Strategy<Value = Vec<i64>> {
             .map(|(amount, positive)| if positive { amount } else { -amount })
             .collect();
         let sum: i64 = nets.iter().sum();
+
         nets.push(-sum);
+
         nets
     })
 }
@@ -129,6 +136,7 @@ proptest! {
     ) {
         let open = balances(&nets);
         let plan = completed(settle_within(&open, limit));
+
         if pair_opposites(&open).rest.len() <= limit {
             prop_assert_eq!(plan.strategy, SettlementStrategy::MinimumTransfers);
             prop_assert_eq!(plan.flows, exact(&open));

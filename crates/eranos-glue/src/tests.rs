@@ -18,6 +18,7 @@ fn every_entry_point_refuses_what_it_does_not_take() {
             fn name(group: &ExpenseGroup) -> String {}
         }
     };
+
     assert!(calls(quote!(), item.clone()).is_ok());
     assert_eq!(
         calls(quote!(verbose), item.clone())
@@ -34,12 +35,15 @@ fn every_entry_point_refuses_what_it_does_not_take() {
         )
         .is_err()
     );
+
     assert!(uniffi_objects(item).is_ok());
+
     let refused = quote! {
         trait ExpenseGroupCalls {
             const LIMIT: usize;
         }
     };
+
     assert!(calls(quote!(), refused.clone()).is_err());
     assert!(uniffi_objects(refused).is_err());
     assert!(

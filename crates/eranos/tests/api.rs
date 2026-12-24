@@ -7,20 +7,20 @@
 
 /// Compiles only when `T` can move to another thread and be shared between
 /// threads.
-const fn assert_send_and_sync<T: Send + Sync>() {}
+const fn assert_send_and_sync<Type: Send + Sync>() {}
 
 /// An app could not hand a group, an entry, or an error to another thread
 /// if a public type lost `Send` or `Sync`.
 #[test]
 fn every_public_type_is_send_and_sync() {
     const {
-        // Calendar values and categories.
         assert_send_and_sync::<eranos::calendar::CalendarDate>();
         assert_send_and_sync::<eranos::calendar::TimeOfDay>();
         assert_send_and_sync::<eranos::category::Category>();
+
         // Cooperative futures, around a future that is itself both.
         assert_send_and_sync::<eranos::cooperative::Cooperative<std::future::Ready<()>>>();
-        // Errors.
+
         assert_send_and_sync::<eranos::error::PaymentAccountError>();
         assert_send_and_sync::<eranos::error::CalendarError>();
         assert_send_and_sync::<eranos::error::CategoryError>();
@@ -34,7 +34,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<eranos::error::MoneyError>();
         assert_send_and_sync::<eranos::error::SettlementError>();
         assert_send_and_sync::<eranos::error::TransferError>();
-        // Expenses and how they divide.
+
         assert_send_and_sync::<eranos::expense::Discount>();
         assert_send_and_sync::<eranos::expense::DiscountScope>();
         assert_send_and_sync::<eranos::expense::DiscountValue>();
@@ -50,7 +50,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<eranos::expense::TipRule>();
         assert_send_and_sync::<eranos::expense::TipDistribution>();
         assert_send_and_sync::<eranos::expense::TipValue>();
-        // Groups, and how they are built and loaded.
+
         assert_send_and_sync::<eranos::expense_group::ExpenseGroup>();
         assert_send_and_sync::<eranos::expense_group::ExpenseGroupBuilder>();
         assert_send_and_sync::<eranos::expense_group::Language>();
@@ -59,20 +59,20 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<eranos::expense_group::ExpenseGroupReadGuard>();
         assert_send_and_sync::<eranos::expense_group::ExpenseGroupWriteGuard>();
         assert_send_and_sync::<eranos::expense_group::SharedExpenseGroup>();
-        // Identifiers.
+
         assert_send_and_sync::<eranos::id::CategoryId>();
         assert_send_and_sync::<eranos::id::ExpenseId>();
         assert_send_and_sync::<eranos::id::ExpenseGroupId>();
         assert_send_and_sync::<eranos::id::MemberId>();
         assert_send_and_sync::<eranos::id::TransferId>();
-        // Totals.
+
         assert_send_and_sync::<eranos::ledger::Balance>();
         assert_send_and_sync::<eranos::ledger::CategoryTotal>();
         assert_send_and_sync::<eranos::ledger::ExpenseShares>();
         assert_send_and_sync::<eranos::ledger::MemberShare>();
         assert_send_and_sync::<eranos::ledger::MemberSummary>();
         assert_send_and_sync::<eranos::ledger::Summary>();
-        // Members, their contact details, and their accounts.
+
         assert_send_and_sync::<eranos::member::PaymentAccount>();
         assert_send_and_sync::<eranos::member::PaymentAccountDetails>();
         assert_send_and_sync::<eranos::member::PaymentAccountKind>();
@@ -82,7 +82,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<eranos::member::MemberBuilder>();
         assert_send_and_sync::<eranos::member::PhoneNumber>();
         assert_send_and_sync::<eranos::member::Username>();
-        // Money.
+
         assert_send_and_sync::<eranos::money::Cost>();
         assert_send_and_sync::<eranos::money::CurrencyCode>();
         assert_send_and_sync::<eranos::money::CurrencyRate>();
@@ -91,7 +91,7 @@ fn every_public_type_is_send_and_sync() {
         assert_send_and_sync::<eranos::money::Parts>();
         assert_send_and_sync::<eranos::money::Percentage>();
         assert_send_and_sync::<eranos::money::Quantity>();
-        // Settlements and transfers.
+
         assert_send_and_sync::<eranos::settlement::Payment>();
         assert_send_and_sync::<eranos::settlement::SettlementPlan>();
         assert_send_and_sync::<eranos::settlement::SettlementStrategy>();

@@ -9,8 +9,8 @@ include!("../../../eranos-core/src/error/conversions.rs");
 
 conversion_test! {
     /// A conversion that called another variant's method, or dropped what the
-    /// variant holds or its message, would show the apps another failure than the
-    /// library's.
+    /// variant holds or its message, would show the apps another failure than
+    /// the library's.
     fn every_failure_of_expense_error_converts_through_the_method_of_its_variant: ExpenseError => ConvertedExpenseError through FromExpenseError::from_expense_error(&) {
         methods {
             empty_name() => String::new();

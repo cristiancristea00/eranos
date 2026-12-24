@@ -7,7 +7,7 @@ use eranos_expense::{
     FromDiscountScope, FromDiscountValue, FromExpenseSplit, FromSplit, FromTipDistribution,
     FromTipValue,
 };
-use eranos_money::FromCost;
+use eranos_money::FromCost as _;
 
 use crate::calendar::{CalendarDate, TimeOfDay};
 use crate::money::{Cost, Money, parts, percentage, quantity, ten_thousandths};
@@ -199,7 +199,7 @@ pub struct ExpenseItem {
 
 impl ExpenseItem {
     /// The record of `item`.
-    pub(crate) fn from_library(item: &library::ExpenseItem) -> Self {
+    fn from_library(item: &library::ExpenseItem) -> Self {
         Self {
             name: item.name().into(),
             unit_price: Money::from_library(item.unit_price()),
@@ -215,8 +215,8 @@ impl ExpenseItem {
     ///
     /// The errors of [`Split::to_library`] and [`Discount::to_library`],
     /// [`MoneyFailure::InvalidQuantity`](crate::MoneyFailure::InvalidQuantity)
-    /// for a quantity that is not positive, and those of the library's
-    /// checks of an item:
+    /// for a quantity that is not positive, and those of the library's checks
+    /// of an item:
     /// [`ExpenseFailure::EmptyItemName`](crate::ExpenseFailure::EmptyItemName)
     /// for a blank name,
     /// [`ExpenseFailure::NonPositiveAmount`](crate::ExpenseFailure::NonPositiveAmount)
@@ -236,6 +236,7 @@ impl ExpenseItem {
             self.split.to_library()?,
         );
         let discount = self.discount.map(Discount::to_library).transpose()?;
+
         Ok(builder
             .quantity(quantity(self.quantity)?)
             .discount(discount)
@@ -286,7 +287,7 @@ pub enum DiscountScope {
 
 impl DiscountScope {
     /// The library's scope.
-    pub(crate) const fn to_library(self) -> library::DiscountScope {
+    const fn to_library(self) -> library::DiscountScope {
         match self {
             Self::Line => library::DiscountScope::Line,
             Self::Unit => library::DiscountScope::Unit,
@@ -316,7 +317,7 @@ pub struct Discount {
 
 impl Discount {
     /// The record of `discount`.
-    pub(crate) fn from_library(discount: library::Discount) -> Self {
+    fn from_library(discount: library::Discount) -> Self {
         Self {
             value: DiscountValue::from_discount_value(discount.value()),
             scope: DiscountScope::from_discount_scope(discount.scope()),
@@ -329,13 +330,14 @@ impl Discount {
     ///
     /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
     /// for a negative percentage.
-    pub(crate) fn to_library(self) -> Result<library::Discount, EranosError> {
+    fn to_library(self) -> Result<library::Discount, EranosError> {
         let discount = match self.value {
             DiscountValue::Percentage { basis_points } => {
                 library::Discount::percentage(percentage(basis_points)?)
             }
             DiscountValue::Fixed { amount } => library::Discount::fixed(amount.to_library()),
         };
+
         Ok(discount.scoped(self.scope.to_library()))
     }
 }
@@ -412,7 +414,7 @@ pub enum TipDistribution {
 
 impl TipDistribution {
     /// The library's distribution.
-    pub(crate) const fn to_library(self) -> library::TipDistribution {
+    const fn to_library(self) -> library::TipDistribution {
         match self {
             Self::Proportional => library::TipDistribution::Proportional,
             Self::Equal => library::TipDistribution::Equal,
@@ -462,6 +464,7 @@ impl TipRule {
             }
             TipValue::Fixed { amount } => library::TipRule::fixed(amount.to_library()),
         };
+
         Ok(tip.distributed(self.distribution.to_library()))
     }
 }
@@ -528,12 +531,15 @@ impl Expense {
             self.payers.to_library()?,
             self.date.to_library()?,
         );
+
         let split = match &self.split {
             ExpenseSplit::Whole { split } => library::ExpenseSplit::Whole(split.to_library()?),
             ExpenseSplit::Itemised { items } => library::ExpenseSplit::Itemised(items_of(items)?),
         };
+
         let builder =
             library::Expense::builder_with_id(id, self.name.clone(), cost, payers, split, date);
+
         Ok(self.with_other_fields(builder)?.build()?)
     }
 
@@ -558,6 +564,7 @@ impl Expense {
             ExpenseSplit::Whole { split } => builder.split(split.to_library()?),
             ExpenseSplit::Itemised { items } => builder.items(items_of(items)?),
         };
+
         Ok(self.with_other_fields(builder)?.build()?)
     }
 
@@ -570,7 +577,9 @@ impl Expense {
         let tip = self.tip.to_library()?;
         let time = self.time.map(TimeOfDay::to_library).transpose()?;
         let category = identifier(&self.category)?;
+
         let builder = builder.tip(tip).time(time).category(category);
+
         Ok(match &self.note {
             Some(note) => builder.note(note.as_str()),
             None => builder.clear_note(),

@@ -25,8 +25,10 @@ fn all_matches_every_iso4217_static_code_with_a_minor_unit() {
         .filter(|iso| iso.minor_unit().is_some())
         .map(|iso| iso.as_str())
         .collect();
+
     // Codes the crate has and the list lacks, named for iso4217.rs.
     let missing: Vec<&&str> = in_crate.difference(&listed).collect();
+
     assert!(missing.is_empty(), "add to iso4217.rs: {missing:?}");
     assert_eq!(listed, in_crate);
 }
@@ -38,10 +40,12 @@ fn all_matches_every_iso4217_static_code_with_a_minor_unit() {
 fn lookup_finds_only_exact_codes_with_a_minor_unit() {
     // An exact code with a minor unit.
     assert_eq!(CurrencyCode::lookup("EUR"), Some(CurrencyCode::EUR));
+
     // Codes without a minor unit.
     for code in ["XAU", "XDR", "XTS", "XXX"] {
         assert_eq!(CurrencyCode::lookup(code), None, "{code}");
     }
+
     // Text that is not an exact code; `from_code` trims and uppercases first.
     for code in ["XYZ", "eur", " EUR", "EURO", "€"] {
         assert_eq!(CurrencyCode::lookup(code), None, "{code:?}");
@@ -63,7 +67,6 @@ fn every_code_is_three_uppercase_ascii_letters() {
 /// conversions multiply by 10^4 at most without an overflow check.
 #[test]
 fn every_currency_has_at_most_4_decimal_places() {
-    // Decimal places of every currency.
     for &currency in CurrencyCode::all() {
         assert!(4 >= currency.decimal_places(), "{currency}");
     }
@@ -72,7 +75,6 @@ fn every_currency_has_at_most_4_decimal_places() {
 /// Codes typed in lowercase or with stray spaces would be refused.
 #[test]
 fn lookup_ignores_case_and_surrounding_whitespace() {
-    // Letter case.
     for code in ["EUR", "eur", "Eur", "eUr"] {
         assert_eq!(
             CurrencyCode::from_code(code),
@@ -80,9 +82,10 @@ fn lookup_ignores_case_and_surrounding_whitespace() {
             "{code}"
         );
     }
-    // Surrounding whitespace.
+
     assert_eq!(CurrencyCode::from_code(" RON "), Ok(CurrencyCode::RON));
     assert_eq!(CurrencyCode::from_code("\tusd\n"), Ok(CurrencyCode::USD));
+
     // The first and the last code of the table.
     assert_eq!(CurrencyCode::from_code("aed"), Ok(CurrencyCode::AED));
     assert_eq!(CurrencyCode::from_code("zwg"), Ok(CurrencyCode::ZWG));
@@ -100,6 +103,7 @@ fn unknown_codes_are_rejected() {
             "{code}"
         );
     }
+
     // Three bytes that are not three letters.
     for code in ["€", "E1R", "E R", "12A"] {
         assert_eq!(
@@ -113,7 +117,6 @@ fn unknown_codes_are_rejected() {
 /// A truncated or padded code would be read as some currency.
 #[test]
 fn short_and_long_codes_are_rejected() {
-    // Too short.
     for code in ["", "   ", "E", "EU"] {
         assert_eq!(
             CurrencyCode::from_code(code),
@@ -121,7 +124,7 @@ fn short_and_long_codes_are_rejected() {
             "{code:?}"
         );
     }
-    // Too long.
+
     for code in ["EURO", "EUR EUR", "E UR", "ＥＵＲ"] {
         assert_eq!(
             CurrencyCode::from_code(code),
@@ -148,6 +151,7 @@ fn decimal_places_follow_iso_4217() {
     ];
     let three = ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"];
     let four = ["CLF", "UYW"];
+
     // No, three, and four decimals.
     let tables = [
         DecimalPlaces {
@@ -163,6 +167,7 @@ fn decimal_places_follow_iso_4217() {
             places: 4,
         },
     ];
+
     for DecimalPlaces { codes, places } in tables {
         for code in codes {
             assert_eq!(
@@ -172,17 +177,21 @@ fn decimal_places_follow_iso_4217() {
             );
         }
     }
+
     // Every other currency has two.
     let others: Vec<&CurrencyCode> = CurrencyCode::all()
         .iter()
         .filter(|currency| {
             let code = currency.code();
+
             !none.contains(&code) && !three.contains(&code) && !four.contains(&code)
         })
         .collect();
+
     for currency in &others {
         assert_eq!(currency.decimal_places(), 2, "{currency}");
     }
+
     assert_eq!(
         others.len(),
         CURRENCY_COUNT - none.len() - three.len() - four.len()
@@ -194,18 +203,17 @@ fn decimal_places_follow_iso_4217() {
 #[test]
 fn all_lists_every_currency_in_code_order() {
     let every_currency = CurrencyCode::all();
+
     // One entry per currency, strictly increasing by code and by ordering.
     assert_eq!(every_currency.len(), CURRENCY_COUNT);
-    assert!(
-        every_currency
-            .windows(2)
-            .all(|pair| pair[0].code() < pair[1].code())
-    );
-    assert!(every_currency.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(every_currency.is_sorted_by(|before, after| before.code() < after.code()));
+    assert!(every_currency.is_sorted_by(|before, after| before < after));
+
     // Ordering is by code: 978 and 840 in numeric order would put USD first.
     assert!(CurrencyCode::AED < CurrencyCode::EUR && CurrencyCode::EUR < CurrencyCode::ZWG);
     assert!(CurrencyCode::EUR < CurrencyCode::USD);
     assert_eq!(CurrencyCode::EUR.cmp(&CurrencyCode::EUR), Ordering::Equal);
+
     // Every code looks up its own currency.
     for &currency in every_currency {
         assert_eq!(CurrencyCode::from_code(currency.code()), Ok(currency));
@@ -220,6 +228,7 @@ fn the_constant_all_is_the_albanian_lek() {
     assert_eq!(CurrencyCode::ALL.code(), "ALL");
     assert_eq!(CurrencyCode::ALL.decimal_places(), 2);
     assert_eq!(CurrencyCode::from_code("all"), Ok(CurrencyCode::ALL));
+
     // `all()` lists the lek once, among the other currencies.
     let leks = CurrencyCode::all()
         .iter()
@@ -231,9 +240,8 @@ fn the_constant_all_is_the_albanian_lek() {
 /// Logs and saved amounts would print an index instead of the code.
 #[test]
 fn debug_and_display_print_the_code() {
-    // Display.
     assert_eq!(CurrencyCode::EUR.to_string(), "EUR");
-    // Debug.
+
     assert_eq!(format!("{:?}", CurrencyCode::JPY), "JPY");
     assert_eq!(format!("{:?}", Some(CurrencyCode::BHD)), "Some(BHD)");
 }
@@ -273,8 +281,10 @@ fn names_are_the_trimmed_iso_4217_names() {
     ] {
         assert_eq!(currency.name(), name, "{currency}");
     }
+
     // Two codes can share a name.
     assert_eq!(CurrencyCode::VED.name(), CurrencyCode::VES.name());
+
     // Every name is present and trimmed.
     for currency in CurrencyCode::all() {
         let name = currency.name();
@@ -314,6 +324,7 @@ fn numeric_codes_are_the_iso_4217_numbers() {
     ] {
         assert_eq!(currency.numeric_code(), number, "{currency}");
     }
+
     // Every number has at most three digits and leads back to its code.
     for &currency in CurrencyCode::all() {
         let number = currency.numeric_code();
@@ -330,7 +341,6 @@ fn numeric_codes_are_the_iso_4217_numbers() {
 /// `from_code`.
 #[test]
 fn from_str_parses_like_from_code() {
-    // Known and unknown codes.
     assert_eq!(" chf ".parse::<CurrencyCode>(), Ok(CurrencyCode::CHF));
     assert_eq!(
         "XYZ".parse::<CurrencyCode>(),
@@ -342,7 +352,6 @@ fn from_str_parses_like_from_code() {
 #[cfg(feature = "serde")]
 #[test]
 fn currencies_serialise_as_their_code() {
-    // Round trip.
     assert_eq!(
         serde_json::to_string(&CurrencyCode::EUR).unwrap(),
         "\"EUR\""
@@ -351,12 +360,14 @@ fn currencies_serialise_as_their_code() {
         serde_json::from_str::<CurrencyCode>("\"EUR\"").unwrap(),
         CurrencyCode::EUR
     );
+
     // Deserialising looks the code up like parsing.
     assert_eq!(
         serde_json::from_str::<CurrencyCode>("\"ron\"").unwrap(),
         CurrencyCode::RON
     );
     assert!(serde_json::from_str::<CurrencyCode>("\"XYZ\"").is_err());
+
     // Only strings are codes.
     assert!(serde_json::from_str::<CurrencyCode>("978").is_err());
 }

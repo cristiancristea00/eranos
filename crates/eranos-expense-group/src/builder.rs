@@ -6,7 +6,7 @@ use eranos_money::CurrencyCode;
 use crate::error::ExpenseGroupError;
 use crate::{ExpenseGroup, Language};
 
-/// Builds a [`ExpenseGroup`]; created by [`ExpenseGroup::builder`] or
+/// Builds an [`ExpenseGroup`]; created by [`ExpenseGroup::builder`] or
 /// [`ExpenseGroup::builder_with_id`].
 #[derive(Debug, Clone)]
 #[must_use = "a builder does nothing until `build` is called"]
@@ -32,6 +32,7 @@ impl ExpenseGroupBuilder {
     /// Replaces the identifier.
     pub const fn id(mut self, id: ExpenseGroupId) -> Self {
         self.id = id;
+
         self
     }
 
@@ -39,13 +40,14 @@ impl ExpenseGroupBuilder {
     /// [`clear_note`](Self::clear_note) does.
     pub fn note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
+
         self
     }
 
-    /// Clears the note, which [`note`](Self::note)
-    /// sets.
+    /// Clears the note, which [`note`](Self::note) sets.
     pub fn clear_note(mut self) -> Self {
         self.note = None;
+
         self
     }
 
@@ -53,6 +55,7 @@ impl ExpenseGroupBuilder {
     /// `None`.
     pub fn language(mut self, language: impl Into<Option<Language>>) -> Self {
         self.language = language.into();
+
         self
     }
 
@@ -65,6 +68,7 @@ impl ExpenseGroupBuilder {
     /// [`ExpenseGroupError::EmptyName`] when the name is blank.
     pub fn build(self) -> Result<ExpenseGroup, ExpenseGroupError> {
         let name = text::required(self.name, ExpenseGroupError::EmptyName)?;
+
         Ok(ExpenseGroup::new(
             self.id,
             name,

@@ -4,6 +4,8 @@
 //! library's, so every variant of every error of the library is converted
 //! here, and every case's message is read.
 
+use std::assert_matches;
+
 use eranos::error::{
     CalendarError, CategoryError, ContactError, ExpenseError, ExpenseGroupError, IbanError,
     IdError, LanguageError, MemberError, MoneyError, PaymentAccountError, SettlementError,
@@ -30,6 +32,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = IdError::Empty;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Id {
@@ -41,6 +44,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = IdError::TooLong;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Id {
@@ -52,6 +56,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = IdError::ControlCharacter;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Id {
@@ -63,6 +68,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = IdError::SurroundingWhitespace;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Id {
@@ -74,6 +80,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = CalendarError::InvalidDate;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Calendar {
@@ -85,6 +92,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = CalendarError::InvalidTime;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Calendar {
@@ -99,6 +107,7 @@ fn conversions() -> Vec<Conversion> {
                 right: CurrencyCode::GBP,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -113,6 +122,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::InvalidAmount;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -124,6 +134,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::InvalidExchangeRate;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -135,6 +146,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::InvalidParts;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -146,6 +158,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::InvalidPercentage;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -157,6 +170,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::InvalidQuantity;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -168,6 +182,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::NotFinite;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -179,6 +194,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::Overflow;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -193,6 +209,7 @@ fn conversions() -> Vec<Conversion> {
                 allowed: 3,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -207,6 +224,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MoneyError::UnknownCurrency;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Money {
@@ -218,6 +236,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = PaymentAccountError::EmptyName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::PaymentAccount {
@@ -229,6 +248,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = PaymentAccountError::EmptyUsername;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::PaymentAccount {
@@ -240,6 +260,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = PaymentAccountError::InvalidIban(IbanError::InvalidChecksum);
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::PaymentAccount {
@@ -253,6 +274,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ContactError::InvalidEmail;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Contact {
@@ -264,6 +286,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ContactError::InvalidPhoneNumber;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Contact {
@@ -275,6 +298,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = MemberError::EmptyFirstName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Member {
@@ -286,6 +310,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = CategoryError::EmptyName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Category {
@@ -300,6 +325,7 @@ fn conversions() -> Vec<Conversion> {
                 actual: eranos::Money::from_minor_units(6, CurrencyCode::EUR),
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -323,6 +349,7 @@ fn conversions() -> Vec<Conversion> {
                 found: CurrencyCode::RON,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -337,6 +364,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::DiscountAboveHundredPercent;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -348,6 +376,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::DiscountAbovePrice;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -361,6 +390,7 @@ fn conversions() -> Vec<Conversion> {
                 member: MemberId::new("member-10").unwrap(),
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -374,6 +404,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::EmptyItemName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -385,6 +416,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::EmptyName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -396,6 +428,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::EmptySplit;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -410,6 +443,7 @@ fn conversions() -> Vec<Conversion> {
                 actual: eranos::Money::from_minor_units(11, CurrencyCode::EUR),
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -430,6 +464,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::NegativeDiscount;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -441,6 +476,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::NegativeTip;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -452,6 +488,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::NoItems;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -463,6 +500,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::NonPositiveAmount;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -476,6 +514,7 @@ fn conversions() -> Vec<Conversion> {
                 member: MemberId::new("member-13").unwrap(),
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -489,6 +528,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseError::Overflow;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -502,6 +542,7 @@ fn conversions() -> Vec<Conversion> {
                 total_basis_points: 14,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Expense {
@@ -515,6 +556,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = SettlementError::OutOfMemory { balances: 15 };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Settlement {
@@ -526,6 +568,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = TransferError::NonPositiveAmount;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Transfer {
@@ -537,6 +580,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = TransferError::SameMember;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Transfer {
@@ -548,6 +592,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = LanguageError::InvalidLanguage;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::Language {
@@ -559,6 +604,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::ArchivedMember(MemberId::new("member-16").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -572,6 +618,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::BuiltInCategory;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -583,6 +630,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::Busy;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -595,6 +643,7 @@ fn conversions() -> Vec<Conversion> {
             let error =
                 ExpenseGroupError::DuplicateCategory(CategoryId::new("category-17").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -610,6 +659,7 @@ fn conversions() -> Vec<Conversion> {
                 existing: CategoryId::new("category-18").unwrap(),
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -625,6 +675,7 @@ fn conversions() -> Vec<Conversion> {
                 currency: CurrencyCode::USD,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -638,6 +689,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::DuplicateExpense(ExpenseId::new("expense-20").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -651,6 +703,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::DuplicateMember(MemberId::new("member-21").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -665,6 +718,7 @@ fn conversions() -> Vec<Conversion> {
             let error =
                 ExpenseGroupError::DuplicateTransfer(TransferId::new("transfer-22").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -678,6 +732,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::EmptyName;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -693,6 +748,7 @@ fn conversions() -> Vec<Conversion> {
                 transfers: vec![TransferId::new("transfer-25").unwrap()],
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -710,6 +766,7 @@ fn conversions() -> Vec<Conversion> {
                 currency: CurrencyCode::GBP,
             };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -723,6 +780,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::Overflow;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -734,6 +792,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnexpectedExchangeRate;
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -745,6 +804,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnknownCategory(CategoryId::new("category-27").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -758,6 +818,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnknownExpense(ExpenseId::new("expense-28").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -771,6 +832,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnknownMember(MemberId::new("member-29").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -784,6 +846,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnknownTransfer(TransferId::new("transfer-30").unwrap());
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -797,6 +860,7 @@ fn conversions() -> Vec<Conversion> {
         {
             let error = ExpenseGroupError::UnsupportedFormat { format: 31 };
             let message = error.to_string();
+
             Conversion {
                 converted: EranosError::from(error),
                 expected: EranosError::ExpenseGroup {
@@ -816,6 +880,7 @@ fn conversions() -> Vec<Conversion> {
 fn every_failure_of_the_library_converts_to_its_case() {
     let conversions = conversions();
     assert_eq!(conversions.len(), 62);
+
     for Conversion {
         converted,
         expected,
@@ -834,6 +899,7 @@ fn every_failure_of_the_library_converts_to_its_case() {
 fn the_bindings_own_cases_carry_their_messages() {
     assert_eq!(EranosError::cancelled().detail(), "the call was cancelled");
     assert_eq!(EranosError::released().detail(), "the handle was released");
+
     let fields = [
         (
             MismatchedField::IbanCountryCode,
@@ -844,13 +910,14 @@ fn the_bindings_own_cases_carry_their_messages() {
             "the phone number's international form is not the one the library writes for it",
         ),
     ];
+
     for (field, message) in fields {
         let error = EranosError::mismatched_record(field);
         assert_eq!(error.detail(), message);
-        assert!(matches!(
+        assert_matches!(
             error,
             EranosError::MismatchedRecord { field: named, .. } if named == field
-        ));
+        );
     }
 }
 
@@ -897,6 +964,7 @@ fn every_reason_of_a_refused_iban_converts() {
             },
         },
     ];
+
     for ReasonConversion { error, reason } in reasons {
         assert_eq!(IbanReason::from_iban_error(&error), reason);
     }
@@ -909,6 +977,7 @@ fn a_refused_saved_group_names_the_fault_and_its_place() {
     let refusal = |text: &str| {
         let error =
             serde_json::from_str::<eranos::expense_group::SavedExpenseGroup>(text).unwrap_err();
+
         EranosError::invalid_json(&error)
     };
     assert_eq!(
@@ -927,6 +996,7 @@ fn a_refused_saved_group_names_the_fault_and_its_place() {
             detail: "the saved group ends early, at line 1, column 12".to_owned(),
         }
     );
+
     let secret = refusal("{\"format\": \"RO49AAAA1B31007593840000\"}");
     assert_eq!(
         secret.detail(),

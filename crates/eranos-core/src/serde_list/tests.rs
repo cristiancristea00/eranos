@@ -22,6 +22,7 @@ fn a_list_of_any_length_is_read_whole_at_its_size() {
     for length in (0..20).chain([1_000]) {
         let written: Vec<u16> = (0..length).collect();
         let list = read(&serde_json::to_string(&written).unwrap()).unwrap();
+
         assert_eq!(list, written);
         assert_eq!(list.capacity(), list.len());
     }
@@ -34,5 +35,6 @@ fn a_damaged_list_is_refused() {
     for json in ["[-1]", "[1, -1]", "[1, 2, -1]", "[1, 2, 3"] {
         assert!(read(json).is_err(), "{json}");
     }
+
     assert!(read("7").unwrap_err().contains("expected a list"));
 }

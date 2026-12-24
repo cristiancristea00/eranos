@@ -17,7 +17,7 @@
 //! `Result`, as every other form does.
 
 use proc_macro2::{Punct, Spacing, TokenStream};
-use quote::{ToTokens, format_ident, quote, quote_spanned};
+use quote::{ToTokens as _, format_ident, quote, quote_spanned};
 use syn::ItemTrait;
 
 use crate::calls::{Access, Call, Calls, Parameter};
@@ -29,15 +29,19 @@ pub(crate) fn expand(calls: &Calls, item: &ItemTrait) -> TokenStream {
     let forms = calls.calls.iter().map(|call| {
         let synchronous = synchronous(call);
         let asynchronous = asynchronous(call);
+
         quote! { #synchronous #asynchronous }
     });
+
     let reads = calls
         .calls
         .iter()
         .filter(|call| Access::Read == call.access)
         .map(reader);
     let writes = calls.calls.iter().map(writer);
+
     let table = table(calls, item);
+
     quote! {
         #(#functions)*
 
@@ -62,6 +66,7 @@ pub(crate) fn expand(calls: &Calls, item: &ItemTrait) -> TokenStream {
 fn operation(call: &Call, arguments: &[TokenStream]) -> TokenStream {
     let name = &call.name;
     let run = quote_spanned! { call.span => #name(group #(, #arguments)*) };
+
     if !call.infallible {
         run
     } else if call.answers_nothing() {
@@ -77,10 +82,12 @@ fn operation(call: &Call, arguments: &[TokenStream]) -> TokenStream {
 /// tries the lock and answers a `Result`.
 fn synchronous(call: &Call) -> TokenStream {
     let doc = call.docs.synchronous(call.access, call.infallible);
+
     let lock = match call.access {
         Access::Read => quote!(reading),
         Access::Write => quote!(writing),
     };
+
     let arguments: Vec<TokenStream> = call
         .parameters
         .iter()
@@ -88,6 +95,7 @@ fn synchronous(call: &Call) -> TokenStream {
         .collect();
     let operation = operation(call, &arguments);
     let signature = signature(call);
+
     if !call.infallible {
         return quote_spanned! { call.span =>
             #[doc = #doc]
@@ -96,19 +104,24 @@ fn synchronous(call: &Call) -> TokenStream {
             }
         };
     }
+
     let unfailing_doc = call.docs.unfailing();
+
     let unfailing_lock = match call.access {
         Access::Read => quote!(reading_unfailing),
         Access::Write => quote!(writing_unfailing),
     };
+
     let unfailing_signature = unfailing_signature(call);
     let name = &call.name;
     let must_use = (!call.answers_nothing()).then(|| quote!(#[must_use]));
+
     let unfailing_operation = if call.parameters.is_empty() {
         quote_spanned! { call.span => #name }
     } else {
         quote_spanned! { call.span => |group| #name(group #(, #arguments)*) }
     };
+
     quote_spanned! { call.span =>
         #[doc = #unfailing_doc]
         #must_use
@@ -134,6 +147,7 @@ fn asynchronous(call: &Call) -> TokenStream {
     let parameters = call.parameters.iter().map(|parameter| {
         let name = &parameter.name;
         let owned = parameter.owned();
+
         quote!(#name: #owned)
     });
     let body = call.asynchronous.as_ref().map_or_else(
@@ -141,15 +155,18 @@ fn asynchronous(call: &Call) -> TokenStream {
             let borrowed: Vec<TokenStream> =
                 call.parameters.iter().map(Parameter::borrowed).collect();
             let operation = operation(call, &borrowed);
+
             let lock = match call.access {
                 Access::Read => quote!(reading_async),
                 Access::Write => quote!(writing_async),
             };
+
             let capture = if call.parameters.is_empty() {
                 quote!()
             } else {
                 quote!(move)
             };
+
             quote_spanned! { call.span => self.#lock(cancellation, #capture |group| #operation) }
         },
         |path| {
@@ -158,6 +175,7 @@ fn asynchronous(call: &Call) -> TokenStream {
         },
     );
     let answer = &call.answer;
+
     quote_spanned! { call.span =>
         #[doc = #doc]
         pub fn #method(
@@ -183,6 +201,7 @@ fn reader(call: &Call) -> TokenStream {
         .collect();
     let operation = operation(call, &arguments);
     let signature = signature(call);
+
     quote_spanned! { call.span =>
         #[doc = #doc]
         #signature {
@@ -202,6 +221,7 @@ fn writer(call: &Call) -> TokenStream {
         .collect();
     let operation = operation(call, &arguments);
     let signature = signature(call);
+
     quote_spanned! { call.span =>
         #[doc = #doc]
         #signature {
@@ -217,8 +237,10 @@ fn unfailing_signature(call: &Call) -> TokenStream {
     let parameters = call.parameters.iter().map(|parameter| {
         let name = &parameter.name;
         let written = &parameter.written;
+
         quote!(#name: #written)
     });
+
     if call.answers_nothing() {
         quote_spanned! { call.span => pub fn #method(&self #(, #parameters)*) }
     } else {
@@ -234,9 +256,11 @@ fn signature(call: &Call) -> TokenStream {
     let parameters = call.parameters.iter().map(|parameter| {
         let name = &parameter.name;
         let written = &parameter.written;
+
         quote!(#name: #written)
     });
     let answer = &call.answer;
+
     quote_spanned! { call.span =>
         pub fn #method(&self #(, #parameters)*) -> ::std::result::Result<#answer, EranosError>
     }
@@ -254,6 +278,7 @@ fn table(calls: &Calls, item: &ItemTrait) -> TokenStream {
         trait = calls.name,
     );
     let dollar = Punct::new('$', Spacing::Alone);
+
     quote! {
         #[doc = #doc]
         #[macro_export]

@@ -49,9 +49,9 @@ pub(crate) struct Parsed {
     /// value's text fills.
     pub(crate) fills: &'static str,
     /// The kind of the error of text the helper refuses.
-    pub(crate) kind: &'static str,
+    kind: &'static str,
     /// The text the helper refuses.
-    pub(crate) refused: &'static str,
+    refused: &'static str,
 }
 
 impl Parsed {
@@ -69,7 +69,7 @@ impl Parsed {
 /// object that its `parse` makes; a record's setter of a field that holds
 /// one takes the value's text, and a variant named after one, which holds
 /// its fields, is made from that text.
-pub(crate) const PARSED: [Parsed; 2] = [
+const PARSED: [Parsed; 2] = [
     Parsed {
         record: "Iban",
         helper: "iban_parse",
@@ -119,7 +119,7 @@ impl Crossing {
     ///
     /// For a type that is not text, an `i32`, an `i64`, a currency, a
     /// mirrored record or enum, or a list of text or of records.
-    pub(crate) fn of(written: &Type, core: &Core) -> syn::Result<Self> {
+    fn of(written: &Type, core: &Core) -> syn::Result<Self> {
         if let Some(element) = argument(written, "Vec") {
             return match Self::of(element, core)? {
                 Self::Object(name) => Ok(Self::List(name)),
@@ -131,11 +131,14 @@ impl Crossing {
                 | Self::TextList => Err(unsupported(written)),
             };
         }
+
         let Type::Path(path) = written else {
             return Err(unsupported(written));
         };
+
         let name = path.path.get_ident().ok_or_else(|| unsupported(written))?;
         let text = name.to_string();
+
         if TEXTS.contains(&text.as_str()) {
             Ok(Self::Text)
         } else if INTEGERS.contains(&text.as_str()) {
@@ -146,6 +149,7 @@ impl Crossing {
             Ok(Self::Object(name.clone()))
         } else {
             let item = core.item(&text).ok_or_else(|| unsupported(written))?;
+
             if item.is_plain_enum() {
                 Ok(Self::Choice(name.clone()))
             } else {
@@ -200,13 +204,13 @@ impl Crossing {
 /// Whether the core's record or enum `name` is `Copy`.
 pub(crate) fn copied(name: &Ident, core: &Core) -> bool {
     let text = name.to_string();
+
     WRITTEN.contains(&text.as_str()) || core.item(&text).is_some_and(|item| item.copied)
 }
 
 /// A value of a field: how it crosses, and whether it may be absent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Value {
-    /// How it crosses.
     pub(crate) crossing: Crossing,
     /// Whether it is an `Option`.
     pub(crate) optional: bool,
@@ -227,12 +231,14 @@ impl Value {
             });
         };
         let crossing = Crossing::of(inner, core)?;
+
         if let Crossing::List(_) | Crossing::TextList = crossing {
             return Err(syn::Error::new_spanned(
                 written,
                 "the C bridge carries no optional list: an empty list says the same",
             ));
         }
+
         Ok(Self {
             crossing,
             optional: true,
@@ -275,13 +281,17 @@ impl Answer {
         {
             return Ok(Self::Nothing);
         }
+
         if flag(written) {
             return Ok(Self::Flag);
         }
+
         if argument(written, "Option").is_some_and(flag) {
             return Ok(Self::FoundFlag);
         }
+
         let Value { crossing, optional } = Value::of(written, core)?;
+
         match (crossing, optional) {
             (Crossing::List(element), false) => Ok(Self::List(element)),
             (Crossing::Object(name), false) => Ok(Self::Record(name)),
@@ -336,6 +346,7 @@ pub(crate) fn parameter_crossing(kind: &Kind, core: &Core) -> syn::Result<Crossi
         Kind::OptionalText | Kind::Text => Ok(Crossing::Text),
         Kind::Record(record) => {
             let crossing = Crossing::of(record, core)?;
+
             if let Crossing::Object(_) = crossing {
                 Ok(crossing)
             } else {
@@ -347,6 +358,7 @@ pub(crate) fn parameter_crossing(kind: &Kind, core: &Core) -> syn::Result<Crossi
         }
         Kind::Value(value) => {
             let crossing = Crossing::of(value, core)?;
+
             if let Crossing::Object(_) | Crossing::List(_) | Crossing::TextList = crossing {
                 Err(syn::Error::new_spanned(
                     value,
@@ -384,21 +396,26 @@ impl Plan {
     /// carry.
     pub(crate) fn of(core: &Core) -> syn::Result<Self> {
         let mut plan = Self::default();
+
         for call in &core.calls.calls {
             for parameter in &call.parameters {
                 plan.reach(&parameter_crossing(&parameter.kind, core)?, true, core)?;
             }
+
             if let Some(crossing) = Answer::of(&call.answer, core)?.crossing() {
                 plan.reach(&crossing, false, core)?;
             }
         }
+
         for name in CONSTRUCTED {
             plan.reach(&Crossing::Object(format_ident!("{name}")), true, core)?;
         }
+
         for parsed in &PARSED {
             let record = format_ident!("{}", parsed.record);
             plan.reach(&Crossing::Object(record), false, core)?;
         }
+
         Ok(plan)
     }
 
@@ -422,6 +439,7 @@ impl Plan {
             }
             Crossing::List(element) => {
                 mark(&mut self.lists, element, taken);
+
                 let record = Crossing::Object(element.clone());
                 self.lend(&record);
                 self.reach(&record, taken, core)
@@ -429,19 +447,23 @@ impl Plan {
             Crossing::Object(name) => {
                 let text = name.to_string();
                 let taken = taken && parsed(&text).is_none();
+
                 if WRITTEN.contains(&text.as_str()) || !mark(&mut self.objects, name, taken) {
                     return Ok(());
                 }
+
                 // `Crossing::of` made an object only of an item the core
                 // holds, and the constructor names one.
                 let Some(item) = core.item(&text) else {
                     return Err(syn::Error::new_spanned(name, "the core holds no such item"));
                 };
+
                 for field in item.fields() {
                     let held = Value::of(&field.written, core)?.crossing;
                     self.lend(&held);
                     self.reach(&held, taken, core)?;
                 }
+
                 Ok(())
             }
             Crossing::Integer(_) | Crossing::Plain(_) | Crossing::Text | Crossing::TextList => {

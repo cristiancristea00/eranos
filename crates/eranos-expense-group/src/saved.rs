@@ -10,8 +10,6 @@
 //! an expense may reference a member who was archived after it was added.
 
 use std::collections::BTreeMap;
-use std::future::Future;
-use std::iter;
 
 use eranos_category::Category;
 use eranos_core::cooperative::{Cooperative, Pacer};
@@ -50,17 +48,19 @@ struct ExpenseGroupView<'group> {
 /// A saved group, read but not yet loaded: its details and entries, before
 /// the group checks them against each other.
 ///
-/// Deserialising a [`ExpenseGroup`] loads it in one step and reports a refused file
-/// as the deserialiser's error, which holds only the refusal's message.
-/// Deserialising a `SavedExpenseGroup` and calling [`into_expense_group`](Self::into_expense_group)
-/// reports the refusal as a [`ExpenseGroupError`] instead, so an app can tell a
-/// file from a newer release ([`ExpenseGroupError::UnsupportedFormat`]) from a
-/// damaged one: the reader stops at a `format` that is not this version's, so
-/// a newer file reports its format whatever the shape of the keys after it.
-/// Every version writes `format` first; in a file whose keys were reordered, a
-/// key before it that has another shape fails the read itself. Each entry is checked on its own as it is read, since every
-/// entity deserialises through its validating constructor: an entry that
-/// could never have been built fails the read itself.
+/// Deserialising an [`ExpenseGroup`] loads it in one step and reports a
+/// refused file as the deserialiser's error, which holds only the refusal's
+/// message. Deserialising a `SavedExpenseGroup` and calling
+/// [`into_expense_group`](Self::into_expense_group) reports the refusal as an
+/// [`ExpenseGroupError`] instead, so an app can tell a file from a newer
+/// release ([`ExpenseGroupError::UnsupportedFormat`]) from a damaged one: the
+/// reader stops at a `format` that is not this version's, so a newer file
+/// reports its format whatever the shape of the keys after it. Every version
+/// writes `format` first; in a file whose keys were reordered, a key before it
+/// that has another shape fails the read itself. Each entry is checked on its
+/// own as it is read, since every entity deserialises through its validating
+/// constructor: an entry that could never have been built fails the read
+/// itself.
 ///
 /// # Examples
 ///
@@ -137,15 +137,17 @@ enum Key {
 }
 
 /// Sets `slot` to `value`, or refuses a key the file repeats.
-fn once<T, E: serde::de::Error>(
-    slot: &mut Option<T>,
+fn once<Value, Failure: serde::de::Error>(
+    slot: &mut Option<Value>,
     key: &'static str,
-    value: T,
-) -> Result<(), E> {
+    value: Value,
+) -> Result<(), Failure> {
     if slot.is_some() {
-        return Err(E::duplicate_field(key));
+        return Err(Failure::duplicate_field(key));
     }
+
     *slot = Some(value);
+
     Ok(())
 }
 
@@ -162,7 +164,10 @@ impl<'de> serde::de::Visitor<'de> for SavedVisitor {
         formatter.write_str("a saved group")
     }
 
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+    fn visit_map<Entries: serde::de::MapAccess<'de>>(
+        self,
+        mut map: Entries,
+    ) -> Result<Self::Value, Entries::Error> {
         let mut format = None;
         let mut id = None;
         let mut name = None;
@@ -174,13 +179,16 @@ impl<'de> serde::de::Visitor<'de> for SavedVisitor {
         let mut categories = None;
         let mut expenses = None;
         let mut transfers = None;
+
         while let Some(key) = map.next_key::<Key>()? {
             match key {
                 Key::Format => {
                     let value = map.next_value::<u32>()?;
                     once(&mut format, "format", value)?;
+
                     if FORMAT != value {
                         while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+
                         return Ok(SavedExpenseGroup {
                             format: value,
                             contents: None,
@@ -202,12 +210,13 @@ impl<'de> serde::de::Visitor<'de> for SavedVisitor {
                 }
             }
         }
+
         Ok(SavedExpenseGroup {
-            format: format.ok_or_else(|| A::Error::missing_field("format"))?,
+            format: format.ok_or_else(|| Entries::Error::missing_field("format"))?,
             contents: Some(SavedContents {
-                id: id.ok_or_else(|| A::Error::missing_field("id"))?,
-                name: name.ok_or_else(|| A::Error::missing_field("name"))?,
-                currency: currency.ok_or_else(|| A::Error::missing_field("currency"))?,
+                id: id.ok_or_else(|| Entries::Error::missing_field("id"))?,
+                name: name.ok_or_else(|| Entries::Error::missing_field("name"))?,
+                currency: currency.ok_or_else(|| Entries::Error::missing_field("currency"))?,
                 note: note.unwrap_or_default(),
                 language: language.unwrap_or_default(),
                 members: members.unwrap_or_default(),
@@ -221,13 +230,18 @@ impl<'de> serde::de::Visitor<'de> for SavedVisitor {
 }
 
 impl<'de> Deserialize<'de> for SavedExpenseGroup {
-    fn deserialize<D: Deserializer<'de>>(deserialiser: D) -> Result<Self, D::Error> {
+    fn deserialize<Deserialiser: Deserializer<'de>>(
+        deserialiser: Deserialiser,
+    ) -> Result<Self, Deserialiser::Error> {
         deserialiser.deserialize_map(SavedVisitor)
     }
 }
 
 impl Serialize for ExpenseGroup {
-    fn serialize<S: Serializer>(&self, serialiser: S) -> Result<S::Ok, S::Error> {
+    fn serialize<Serialiser: Serializer>(
+        &self,
+        serialiser: Serialiser,
+    ) -> Result<Serialiser::Ok, Serialiser::Error> {
         ExpenseGroupView {
             format: FORMAT,
             id: self.id,
@@ -256,15 +270,18 @@ impl Serialize for ExpenseGroup {
 }
 
 impl<'de> Deserialize<'de> for ExpenseGroup {
-    fn deserialize<D: Deserializer<'de>>(deserialiser: D) -> Result<Self, D::Error> {
+    fn deserialize<Deserialiser: Deserializer<'de>>(
+        deserialiser: Deserialiser,
+    ) -> Result<Self, Deserialiser::Error> {
         SavedExpenseGroup::deserialize(deserialiser)?
             .into_expense_group()
-            .map_err(D::Error::custom)
+            .map_err(Deserialiser::Error::custom)
     }
 }
 
 impl SavedExpenseGroup {
-    /// Loads the group, checking its entries as the `add_*` methods do and
+    /// Loads the group, checking its entries as the `add_*` methods do, then
+    /// that no two expenses and no two transfers share an identifier, and
     /// range-checking the totals once, after the last.
     ///
     /// # Errors
@@ -272,24 +289,25 @@ impl SavedExpenseGroup {
     /// - [`ExpenseGroupError::UnsupportedFormat`] when the file names another
     ///   format than the one this version writes.
     /// - [`ExpenseGroupError::EmptyName`] when the name is blank.
-    /// - The errors of [`ExpenseGroup::add_member`], [`ExpenseGroup::add_category`],
-    ///   [`ExpenseGroup::add_expense`], [`ExpenseGroup::add_transfer`], and
-    ///   [`ExpenseGroup::archive_member`] for an entry that does not fit the
-    ///   others: a repeated identifier or category name, an unknown or
-    ///   archived member, an unknown category, or a missing exchange rate.
+    /// - The errors of [`ExpenseGroup::add_member`],
+    ///   [`ExpenseGroup::add_category`], [`ExpenseGroup::add_expense`],
+    ///   [`ExpenseGroup::add_transfer`], and [`ExpenseGroup::archive_member`]
+    ///   for an entry that does not fit the others: a repeated identifier or
+    ///   category name, an unknown or archived member, an unknown category, or
+    ///   a missing exchange rate.
     /// - [`ExpenseGroupError::Overflow`] when the totals of every entry
     ///   together would leave the range of an amount.
     pub fn into_expense_group(self) -> Result<ExpenseGroup, ExpenseGroupError> {
         self.into_expense_group_async().complete()
     }
 
-    /// Loads the group as [`into_expense_group`](Self::into_expense_group) does, yielding
-    /// while it replays the entries.
+    /// Loads the group as [`into_expense_group`](Self::into_expense_group)
+    /// does, yielding while it replays the entries.
     ///
     /// It yields once per 1 024 replayed steps: a member, a category, an
-    /// expense, a transfer, or an archiving. The call owns the saved form,
-    /// so it can move to another task or thread, and a call dropped before
-    /// it completes leaves nothing behind; a copy of the `SavedExpenseGroup` can
+    /// expense, a transfer, or an archiving. The call owns the saved form, so
+    /// it can move to another task or thread, and a call dropped before it
+    /// completes leaves nothing behind; a copy of the `SavedExpenseGroup` can
     /// start the load again.
     ///
     /// # Errors
@@ -319,7 +337,8 @@ impl SavedExpenseGroup {
         Cooperative::new(self.into_expense_group_paced())
     }
 
-    /// The computation of [`into_expense_group_async`](Self::into_expense_group_async).
+    /// The computation of
+    /// [`into_expense_group_async`](Self::into_expense_group_async).
     async fn into_expense_group_paced(self) -> Result<ExpenseGroup, ExpenseGroupError> {
         let Some(contents) = self.contents else {
             return Err(ExpenseGroupError::UnsupportedFormat {
@@ -328,19 +347,24 @@ impl SavedExpenseGroup {
         };
         let mut builder =
             ExpenseGroup::builder_with_id(contents.id, contents.name, contents.currency);
+
         if let Some(note) = contents.note {
             builder = builder.note(note);
         }
+
         let mut group = builder.language(contents.language).build()?;
         let mut pacer = Pacer::new(ENTRIES_PER_YIELD);
+
         for member in contents.members {
             group.add_member(member)?;
             pacer.advance(1).await;
         }
+
         for category in contents.categories {
             group.add_category(category)?;
             pacer.advance(1).await;
         }
+
         let mut tally = Tally::new(group.currency);
 
         for expense in &contents.expenses {
@@ -363,10 +387,12 @@ impl SavedExpenseGroup {
         group.ledger = tally
             .into_ledger()
             .map_err(|_| ExpenseGroupError::Overflow)?;
+
         for member in contents.archived {
             group.archive_member(member)?;
             pacer.advance(1).await;
         }
+
         Ok(group)
     }
 }
@@ -387,10 +413,11 @@ fn by_identifier<Id: Copy + Ord, Entry>(
 ) -> Result<BTreeMap<Id, Box<Entry>>, Id> {
     if !entries.is_sorted_by(|before, after| id_of(before) < id_of(after)) {
         entries.sort_unstable_by_key(|entry| id_of(entry));
-        let repeated = iter::zip(&entries, entries.iter().skip(1))
-            .find(|(before, after)| id_of(before) == id_of(after));
+        let repeated = entries
+            .array_windows()
+            .find(|[before, after]| id_of(before) == id_of(after));
 
-        if let Some((entry, _)) = repeated {
+        if let Some([entry, _]) = repeated {
             return Err(id_of(entry));
         }
     }

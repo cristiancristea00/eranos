@@ -46,6 +46,7 @@ trait ExpenseGroupCalls {
     /// The category with the identifier `id`.
     fn category(group: &ExpenseGroup, id: &str) -> Result<Option<Category>, EranosError> {
         let id: CategoryId = identifier(id)?;
+
         Ok(group.category(id).map(Category::from_library))
     }
 
@@ -65,6 +66,7 @@ trait ExpenseGroupCalls {
             .category(id)
             .ok_or(ExpenseGroupError::UnknownCategory(id))?;
         let replacement = category.replacing(existing)?;
+
         Ok(Category::from_library(
             &group.replace_category(replacement)?,
         ))
@@ -74,6 +76,7 @@ trait ExpenseGroupCalls {
     /// expenses move to the built-in one.
     fn remove_category(group: &mut ExpenseGroup, id: &str) -> Result<Category, EranosError> {
         let id: CategoryId = identifier(id)?;
+
         Ok(Category::from_library(&group.remove_category(id)?))
     }
 
@@ -93,6 +96,7 @@ trait ExpenseGroupCalls {
         rates: &[CurrencyRate],
     ) -> Result<(), EranosError> {
         let change = CurrencyChange::new(currency, rates)?;
+
         Ok(group.change_currency(change.currency, &change.rates)?)
     }
 
@@ -107,6 +111,7 @@ trait ExpenseGroupCalls {
     /// The expense with the identifier `id`.
     fn expense(group: &ExpenseGroup, id: &str) -> Result<Option<Expense>, EranosError> {
         let id: ExpenseId = identifier(id)?;
+
         Ok(group.expense(id).map(Expense::from_library))
     }
 
@@ -116,6 +121,7 @@ trait ExpenseGroupCalls {
         id: &str,
     ) -> Result<Option<ExpenseShares>, EranosError> {
         let id: ExpenseId = identifier(id)?;
+
         Ok(group
             .expense_shares(id)
             .as_ref()
@@ -138,12 +144,14 @@ trait ExpenseGroupCalls {
             .expense(id)
             .ok_or(ExpenseGroupError::UnknownExpense(id))?;
         let replacement = expense.replacing(existing)?;
+
         Ok(Expense::from_library(&group.replace_expense(replacement)?))
     }
 
     /// Removes the expense with the identifier `id` and returns it.
     fn remove_expense(group: &mut ExpenseGroup, id: &str) -> Result<Expense, EranosError> {
         let id: ExpenseId = identifier(id)?;
+
         Ok(Expense::from_library(&group.remove_expense(id)?))
     }
 
@@ -165,12 +173,14 @@ trait ExpenseGroupCalls {
     /// The member with the identifier `id`.
     fn member(group: &ExpenseGroup, id: &str) -> Result<Option<Member>, EranosError> {
         let id: MemberId = identifier(id)?;
+
         Ok(group.member(id).map(Member::from_library))
     }
 
     /// Whether the member with the identifier `id` is archived.
     fn is_archived(group: &ExpenseGroup, id: &str) -> Result<Option<bool>, EranosError> {
         let id: MemberId = identifier(id)?;
+
         Ok(group.is_archived(id))
     }
 
@@ -181,6 +191,7 @@ trait ExpenseGroupCalls {
     /// [`EranosError::MismatchedRecord`].
     fn add_member(group: &mut ExpenseGroup, member: &Member) -> Result<String, EranosError> {
         let member = member.to_new()?;
+
         group
             .add_member(member)
             .map(|id| id.to_string())
@@ -199,6 +210,7 @@ trait ExpenseGroupCalls {
             .member(id)
             .ok_or(ExpenseGroupError::UnknownMember(id))?;
         let replacement = member.replacing(existing)?;
+
         // The group refuses a replacement only for a member it does not hold,
         // which the lookup above rules out.
         group
@@ -210,12 +222,14 @@ trait ExpenseGroupCalls {
     /// Archives the member with the identifier `id`.
     fn archive_member(group: &mut ExpenseGroup, id: &str) -> Result<(), EranosError> {
         let id: MemberId = identifier(id)?;
+
         Ok(group.archive_member(id)?)
     }
 
     /// Unarchives the member with the identifier `id`.
     fn unarchive_member(group: &mut ExpenseGroup, id: &str) -> Result<(), EranosError> {
         let id: MemberId = identifier(id)?;
+
         Ok(group.unarchive_member(id)?)
     }
 
@@ -223,6 +237,7 @@ trait ExpenseGroupCalls {
     /// and returns them.
     fn remove_member(group: &mut ExpenseGroup, id: &str) -> Result<Member, EranosError> {
         let id: MemberId = identifier(id)?;
+
         Ok(Member::from_library(&group.remove_member(id)?))
     }
 
@@ -262,6 +277,7 @@ trait ExpenseGroupCalls {
     /// The transfer with the identifier `id`.
     fn transfer(group: &ExpenseGroup, id: &str) -> Result<Option<Transfer>, EranosError> {
         let id: TransferId = identifier(id)?;
+
         Ok(group.transfer(id).map(Transfer::from_library))
     }
 
@@ -269,6 +285,7 @@ trait ExpenseGroupCalls {
     /// `id`.
     fn transfer_amount(group: &ExpenseGroup, id: &str) -> Result<Option<Money>, EranosError> {
         let id: TransferId = identifier(id)?;
+
         Ok(group.transfer_amount(id).map(Money::from_library))
     }
 
@@ -288,6 +305,7 @@ trait ExpenseGroupCalls {
             .transfer(id)
             .ok_or(ExpenseGroupError::UnknownTransfer(id))?;
         let replacement = transfer.replacing(existing)?;
+
         Ok(Transfer::from_library(
             &group.replace_transfer(replacement)?,
         ))
@@ -296,6 +314,7 @@ trait ExpenseGroupCalls {
     /// Removes the transfer with the identifier `id` and returns it.
     fn remove_transfer(group: &mut ExpenseGroup, id: &str) -> Result<Transfer, EranosError> {
         let id: TransferId = identifier(id)?;
+
         Ok(Transfer::from_library(&group.remove_transfer(id)?))
     }
 
@@ -328,6 +347,7 @@ trait ExpenseGroupCalls {
     /// or the text is blank.
     fn set_language(group: &mut ExpenseGroup, language: Option<&str>) -> Result<(), EranosError> {
         group.set_language(parsed_language(language)?);
+
         Ok(())
     }
 

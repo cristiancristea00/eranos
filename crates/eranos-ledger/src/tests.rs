@@ -57,19 +57,23 @@ const fn category_total(category: CategoryId, total: i64) -> CategoryTotal {
 fn expense(total: i64, payer: MemberId, participants: &[Share]) -> ResolvedExpense {
     let unpaid = |member| unpaid_share(member, 0, CurrencyCode::EUR);
     let mut members: BTreeMap<MemberId, MemberShare> = BTreeMap::new();
+
     set_paid(members.entry(payer).or_insert_with(|| unpaid(payer)), total);
+
     for &Share { member, amount } in participants {
         set_share(
             members.entry(member).or_insert_with(|| unpaid(member)),
             amount,
         );
     }
+
     let position = |member| members.keys().position(|&key| member == key).unwrap();
     let debts = participants
         .iter()
         .filter(|participant| participant.member != payer)
         .map(|debtor| Debt::new(position(debtor.member), position(payer), debtor.amount))
         .collect();
+
     ResolvedExpense::new(members.into_values().collect(), eur(total), eur(0), debts)
 }
 
@@ -86,9 +90,11 @@ const fn transfer(members: MemberPair, amount: i64) -> Posting<'static> {
 /// The ledger of `postings`, added one by one.
 fn ledger_of(postings: &[Posting<'_>]) -> Ledger {
     let mut ledger = Ledger::new(CurrencyCode::EUR);
+
     for &posting in postings {
         ledger.apply(&Change::Add(posting)).unwrap();
     }
+
     ledger
 }
 
@@ -102,7 +108,9 @@ fn netted(ledger: &Ledger) -> Vec<PairDebt> {
             amount: debt.amount(),
         })
         .collect();
+
     debts.sort_by_key(|debt| debt.members);
+
     debts
 }
 
@@ -124,16 +132,20 @@ fn an_expense_moves_every_total_by_its_shares() {
     let ledger = ledger_of(&[filed(&dinner, food)]);
 
     let summary = ledger.summary();
+
     assert_eq!(summary.total_spent(), eur(3000));
+
     // Ana paid 30.00 and consumed 10.00; Bob consumed 20.00.
     assert_eq!(summary.member(ana).paid(), eur(3000));
     assert_eq!(summary.member(ana).share(), eur(1000));
     assert_eq!(summary.member(ana).net(), eur(2000));
     assert_eq!(summary.member(bob).net(), eur(-2000));
+
     // Categories count the whole total; per member they count the share.
     assert_eq!(summary.category_total(food), eur(3000));
     assert_eq!(summary.category_total(CategoryId::UNCATEGORISED), eur(0));
     assert_eq!(summary.member_category_total(bob, food), eur(2000));
+
     // Bob owes Ana his share, pairwise.
     assert_eq!(netted(&ledger), [debt(bob, ana, 2000)]);
 }
@@ -151,6 +163,7 @@ fn removing_an_entry_restores_the_ledger_exactly() {
     let second = expense(900, bob, &[share(ana, 450), share(bob, 450)]);
     let second = filed(&second, category(2));
     let repayment = transfer(pair(bob, ana), 700);
+
     for change in &[
         Change::Add(second),
         Change::Add(repayment),
@@ -159,10 +172,12 @@ fn removing_an_entry_restores_the_ledger_exactly() {
     ] {
         ledger.apply(change).unwrap();
     }
+
     assert_eq!(ledger, before);
 
     // Removing the first as well empties every table.
     ledger.apply(&Change::Remove(first)).unwrap();
+
     assert_eq!(ledger, Ledger::new(CurrencyCode::EUR));
     assert_eq!(ledger.summary().members().len(), 0);
     assert_eq!(ledger.summary().category_totals().len(), 0);
@@ -181,9 +196,11 @@ fn a_transfer_moves_balances_but_not_spending() {
     ]);
 
     let summary = ledger.summary();
+
     assert_eq!(summary.total_spent(), eur(2000));
     assert_eq!(summary.member(bob).sent(), eur(1000));
     assert_eq!(summary.member(ana).received(), eur(1000));
+
     // Bob's repayment settles both of them, pairwise too.
     assert_eq!(summary.member(ana).balance(), Balance::Settled);
     assert_eq!(summary.member(bob).balance(), Balance::Settled);
@@ -198,6 +215,7 @@ fn an_entry_that_converts_to_nothing_leaves_no_row() {
     let (ana, bob) = (member(1), member(2));
     let free = expense(0, ana, &[share(ana, 0), share(bob, 0)]);
     let mut ledger = Ledger::new(CurrencyCode::EUR);
+
     for posting in [filed(&free, category(1)), transfer(pair(ana, bob), 0)] {
         assert_eq!(ledger.apply(&Change::Add(posting)), Ok(false));
         assert_eq!(ledger, Ledger::new(CurrencyCode::EUR));
@@ -215,13 +233,19 @@ fn moving_a_category_equals_filing_its_expenses_there_from_the_start() {
     let lunch = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
     let taxi = expense(600, bob, &[share(ana, 600)]);
     let mut moved = ledger_of(&[filed(&lunch, food), filed(&taxi, fuel)]);
+
     moved.move_category(food, fuel);
+
     assert_eq!(moved, ledger_of(&[filed(&lunch, fuel), filed(&taxi, fuel)]));
+
     // A category without totals moves nothing.
     moved.move_category(food, rent);
+
     assert_eq!(moved, ledger_of(&[filed(&lunch, fuel), filed(&taxi, fuel)]));
+
     // One that had no totals of its own takes them.
     moved.move_category(fuel, rent);
+
     assert_eq!(moved, ledger_of(&[filed(&lunch, rent), filed(&taxi, rent)]));
 }
 
@@ -232,7 +256,6 @@ fn member_pairs_order_by_the_first_member_then_the_second() {
     assert!(pair(ana, carol) < pair(bob, ana));
     assert!(pair(ana, bob) < pair(ana, carol));
     assert_eq!(pair(ana, bob).cmp(&pair(ana, bob)), Ordering::Equal);
-    assert_eq!(pair(ana, bob).reversed(), pair(bob, ana));
 }
 
 /// A regression witness: with one map keyed by member and category, a
@@ -245,7 +268,9 @@ fn a_category_that_sorts_before_uncategorised_keeps_its_rows_and_its_place() {
     let (ana, bob) = (member(1), member(2));
     let food = CategoryId::new("-food").unwrap();
     let fuel = category(1);
+
     assert!(CategoryId::UNCATEGORISED > food);
+
     let lunch = expense(1000, ana, &[share(ana, 400), share(bob, 600)]);
     let taxi = expense(300, bob, &[share(ana, 300)]);
     let snack = expense(200, ana, &[share(ana, 200)]);
@@ -256,6 +281,7 @@ fn a_category_that_sorts_before_uncategorised_keeps_its_rows_and_its_place() {
     ]);
 
     let summary = ledger.summary();
+
     assert_eq!(
         summary.member_category_totals(ana).collect::<Vec<_>>(),
         [
@@ -277,8 +303,10 @@ fn a_category_that_sorts_before_uncategorised_keeps_its_rows_and_its_place() {
             category_total(fuel, 300),
         ]
     );
+
     // Removing the category moves its rows to Uncategorised.
     ledger.move_category(food, CategoryId::UNCATEGORISED);
+
     assert_eq!(
         ledger
             .summary()
@@ -297,9 +325,11 @@ fn a_category_without_a_members_spending_leaves_them_no_row() {
     let lunch = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
     let taxi = expense(600, ana, &[share(ana, 300), share(bob, 300)]);
     let mut ledger = ledger_of(&[filed(&lunch, category(1)), filed(&taxi, category(2))]);
+
     ledger
         .apply(&Change::Remove(filed(&lunch, category(1))))
         .unwrap();
+
     assert_eq!(ledger, ledger_of(&[filed(&taxi, category(2))]));
     assert_eq!(ledger.summary().member_category_totals(ana).count(), 1);
     assert_eq!(
@@ -313,13 +343,17 @@ fn a_category_without_a_members_spending_leaves_them_no_row() {
 #[test]
 fn pair_debts_net_in_both_directions() {
     let (ana, bob) = (member(1), member(2));
+
     // Bob owes Ana 5.00, and Ana owes Bob 3.00.
     let mut ledger = ledger_of(&[transfer(pair(ana, bob), 500), transfer(pair(bob, ana), 300)]);
+
     assert_eq!(netted(&ledger), [debt(bob, ana, 200)]);
+
     // Another 4.00 turns the debt round.
     ledger
         .apply(&Change::Add(transfer(pair(bob, ana), 400)))
         .unwrap();
+
     assert_eq!(netted(&ledger), [debt(ana, bob, 200)]);
 }
 
@@ -330,12 +364,14 @@ fn a_change_says_whether_a_debt_moved() {
     let (ana, bob) = (member(1), member(2));
     let lunch = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
     let dearer = expense(1200, ana, &[share(ana, 600), share(bob, 600)]);
+
     // Ana's own share grows, and Bob owes what he owed.
     let own = expense(1100, ana, &[share(ana, 600), share(bob, 500)]);
     let alone = expense(700, ana, &[share(ana, 700)]);
     let (food, fuel) = (category(1), category(2));
     let mut ledger = Ledger::new(CurrencyCode::EUR);
     let mut moves = |change| ledger.apply(&change).unwrap();
+
     assert!(moves(Change::Add(filed(&lunch, food))));
     assert!(!moves(Change::Replace {
         previous: filed(&lunch, food),
@@ -350,11 +386,14 @@ fn a_change_says_whether_a_debt_moved() {
         replacement: filed(&dearer, fuel),
     }));
     assert!(moves(Change::Remove(filed(&dearer, fuel))));
+
     // An expense its payer shares with nobody leaves no debt.
     assert!(!moves(Change::Add(filed(&alone, food))));
+
     // A transfer moves a debt unless it stays as it was.
     let (sent, larger) = (transfer(pair(ana, bob), 100), transfer(pair(ana, bob), 200));
     assert!(moves(Change::Add(sent)));
+
     for (replacement, moved) in [(sent, false), (larger, true)] {
         assert_eq!(
             moves(Change::Replace {
@@ -380,26 +419,33 @@ fn an_overflowing_change_is_refused_whole() {
     // a category the ledger does not hold.
     let small = expense(1, bob, &[share(ana, 1), share(carol, 0)]);
     let small = filed(&small, category(1));
+
     assert_eq!(ledger.apply(&Change::Add(small)), Err(MoneyError::Overflow));
     assert_eq!(ledger, before);
+
     // So would a larger version of an entry; it fits once the big one goes.
     ledger.apply(&Change::Remove(big)).unwrap();
     ledger.apply(&Change::Add(small)).unwrap();
+
     let with_small = ledger.clone();
     let other = expense(i64::MAX, ana, &[share(carol, i64::MAX)]);
+
     ledger
         .apply(&Change::Replace {
             previous: small,
             replacement: filed(&other, category(2)),
         })
         .unwrap();
+
     assert_eq!(ledger.apply(&Change::Add(small)), Err(MoneyError::Overflow));
+
     ledger
         .apply(&Change::Replace {
             previous: filed(&other, category(2)),
             replacement: small,
         })
         .unwrap();
+
     assert_eq!(ledger, with_small);
 }
 
@@ -411,6 +457,7 @@ fn a_change_is_checked_by_the_totals_it_leads_to() {
     let (ana, bob) = (member(1), member(2));
     let sent = |amount| transfer(pair(ana, bob), amount);
     let lunch = expense(3, bob, &[share(ana, 3)]);
+
     // Ana received the most an amount holds and consumed 0.03; the 0.05 she
     // sent keep her balance in range.
     let mut ledger = ledger_of(&[
@@ -423,13 +470,16 @@ fn a_change_is_checked_by_the_totals_it_leads_to() {
         previous: sent(5),
         replacement: sent(amount),
     };
+
     // Without what she sent, or with 0.02, she would owe too much.
     for change in &[Change::Remove(sent(5)), replaced(2)] {
         assert_eq!(ledger.apply(change), Err(MoneyError::Overflow));
         assert_eq!(ledger, before);
     }
+
     // With 0.03 she owes exactly the most.
     ledger.apply(&replaced(3)).unwrap();
+
     assert_eq!(ledger.summary().member(ana).net(), eur(-i64::MAX));
     assert_eq!(netted(&ledger), [debt(ana, bob, i64::MAX)]);
 }
@@ -445,7 +495,9 @@ fn every_value_is_range_checked() {
     let valid = Tally {
         ledger: ledger_of(&[filed(&lunch, category(1))]),
     };
+
     assert!(valid.clone().into_ledger().is_ok());
+
     let breaks: [fn(&mut Ledger, i128); 8] = [
         |ledger, value| ledger.summary.total_spent = value,
         |ledger, value| ledger.summary.categories.iter_mut().next().unwrap().row = value,
@@ -456,10 +508,12 @@ fn every_value_is_range_checked() {
         |ledger, value| first_member(ledger).categories[0].total = value,
         |ledger, value| *ledger.pairs.values_mut().next().unwrap() = value,
     ];
+
     for (position, set) in breaks.into_iter().enumerate() {
         for value in [beyond, -beyond, i128::from(i64::MIN)] {
             let mut tally = valid.clone();
             set(&mut tally.ledger, value);
+
             assert_eq!(
                 tally.into_ledger(),
                 Err(MoneyError::Overflow),
@@ -467,11 +521,14 @@ fn every_value_is_range_checked() {
             );
         }
     }
+
     // The net, of totals in range.
     let mut tally = valid;
     let totals = &mut first_member(&mut tally.ledger).totals;
+
     totals.paid = i128::from(i64::MAX);
     totals.sent = i128::from(i64::MAX);
+
     assert_eq!(tally.into_ledger(), Err(MoneyError::Overflow));
 }
 
@@ -490,17 +547,23 @@ fn a_tally_is_checked_after_its_last_entry() {
     let back = transfer(pair(bob, ana), i64::MAX);
     let lunch = expense(1000, bob, &[share(ana, 1000)]);
     let lunch = filed(&lunch, CategoryId::UNCATEGORISED);
+
     // Bob received the most and paid 10.00; in another order, what Ana
     // consumed takes her balance out of range until the transfer back.
     let mut tally = Tally::new(CurrencyCode::EUR);
+
     for posting in [lunch, back, most] {
         tally.add(posting);
     }
+
     assert_eq!(tally.into_ledger(), Ok(ledger_of(&[most, back, lunch])));
+
     let mut beyond = Tally::new(CurrencyCode::EUR);
+
     for posting in [most, transfer(pair(ana, bob), 1), back] {
         beyond.add(posting);
     }
+
     assert_eq!(beyond.into_ledger(), Err(MoneyError::Overflow));
 }
 
@@ -513,11 +576,14 @@ fn a_balance_reads_the_sign_of_the_net() {
     let ledger = ledger_of(&[filed(&taxi, CategoryId::UNCATEGORISED)]);
 
     let summary = ledger.summary();
+
     assert_eq!(summary.member(ana).balance(), Balance::GetsBack(eur(1200)));
     assert_eq!(summary.member(bob).balance(), Balance::Owes(eur(1200)));
+
     // A member without entries is settled, with zero totals.
     assert_eq!(summary.member(carol).balance(), Balance::Settled);
     assert_eq!(summary.member(carol).paid(), eur(0));
+
     // The text form the apps may show as is.
     assert_eq!(
         summary.member(ana).balance().to_string(),
@@ -536,6 +602,7 @@ fn member_category_totals_list_only_that_member() {
     let lunch = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
     let taxi = expense(600, bob, &[share(ana, 600)]);
     let snack = expense(300, ana, &[share(ana, 300)]);
+
     // The later categories come first, so the order of the rows is not the
     // order the entries came in.
     let ledger = ledger_of(&[
@@ -545,6 +612,7 @@ fn member_category_totals_list_only_that_member() {
     ]);
 
     let summary = ledger.summary();
+
     assert_eq!(
         summary.member_category_totals(ana).collect::<Vec<_>>(),
         [
@@ -583,6 +651,7 @@ fn member_category_totals_list_a_member_between_others_whole() {
     ]);
 
     let summary = ledger.summary();
+
     assert_eq!(
         summary.member_category_totals(bob).collect::<Vec<_>>(),
         [
@@ -591,6 +660,7 @@ fn member_category_totals_list_a_member_between_others_whole() {
             category_total(fuel, 200),
         ]
     );
+
     // The members before and after keep their own rows.
     for neighbour in [ana, carol] {
         assert_eq!(
@@ -611,6 +681,7 @@ fn member_category_totals_list_a_member_between_others_whole() {
 fn expense_shares_look_up_members() {
     let (ana, bob, carol) = (member(1), member(2), member(3));
     let shares = expense(1000, ana, &[share(ana, 400), share(bob, 600)]).shares;
+
     assert_eq!(shares.member(bob).map(MemberShare::share), Some(eur(600)));
     assert_eq!(shares.member(ana).map(MemberShare::paid), Some(eur(1000)));
     assert_eq!(shares.member(ana).map(MemberShare::member), Some(ana));
@@ -635,6 +706,7 @@ fn a_member_summary_names_its_member() {
     let shares = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
     let ledger = ledger_of(&[filed(&shares, CategoryId::UNCATEGORISED)]);
     let summary = ledger.summary();
+
     // Every member with totals, in member order.
     assert_eq!(
         summary
@@ -655,9 +727,72 @@ fn a_member_summary_names_its_member() {
             },
         ]
     );
+
     // One member looked up, with totals or without.
     assert_eq!(summary.member(bob).member(), bob);
     assert_eq!(summary.member(carol).member(), carol);
+}
+
+/// Summaries that compared equal while a total differs would let a group's
+/// totals drift from its entries unseen: the tests that hold them to a full
+/// rebuild rest on this comparison, and so may an app's.
+#[test]
+fn summaries_that_differ_in_one_total_are_not_equal() {
+    let (ana, bob) = (member(1), member(2));
+    let (food, fuel) = (category(1), category(2));
+    let whole = |payer, eater| expense(1000, payer, &[share(eater, 1000)]);
+    let halves = expense(1000, ana, &[share(ana, 500), share(bob, 500)]);
+    let (hers, his) = (whole(ana, ana), whole(ana, bob));
+    let summary = |postings: &[Posting<'_>]| ledger_of(postings).summary().clone();
+    let base = summary(&[filed(&halves, food)]);
+
+    assert_eq!(base, summary(&[filed(&halves, food)]));
+    assert_ne!(base, *Ledger::new(CurrencyCode::EUR).summary());
+
+    // The currency alone.
+    assert_ne!(
+        Ledger::new(CurrencyCode::EUR).summary(),
+        Ledger::new(CurrencyCode::USD).summary()
+    );
+
+    // The members alone: the same spending in the same category.
+    assert_ne!(base, summary(&[filed(&hers, food)]));
+
+    // The categories, and with them each member's.
+    assert_ne!(base, summary(&[filed(&halves, fuel)]));
+
+    // What each member spent in each category alone.
+    let crossed = [filed(&hers, food), filed(&his, fuel)];
+    let straight = [filed(&his, food), filed(&hers, fuel)];
+    assert_ne!(summary(&crossed), summary(&straight));
+
+    // The total alone, which no entries leave apart from the categories.
+    let mut spent = base.clone();
+    spent.total_spent += 1;
+    assert_ne!(base, spent);
+}
+
+/// Ledgers that compared equal while the debts between members differ would
+/// hide that the direct settlement no longer follows the entries.
+#[test]
+fn ledgers_with_the_same_totals_and_other_debts_are_not_equal() {
+    let (ana, bob, carol) = (member(1), member(2), member(3));
+    let around = |members: [MemberId; 3]| {
+        let [first, second, third] = members;
+
+        ledger_of(&[
+            transfer(pair(first, second), 100),
+            transfer(pair(second, third), 100),
+            transfer(pair(third, first), 100),
+        ])
+    };
+    let clockwise = around([ana, bob, carol]);
+    let the_other_way = around([carol, bob, ana]);
+
+    assert_eq!(clockwise.summary(), the_other_way.summary());
+    assert_ne!(clockwise, the_other_way);
+    assert_eq!(clockwise, around([bob, carol, ana]));
+    assert_ne!(clockwise, ledger_of(&[transfer(pair(ana, bob), 100)]));
 }
 
 /// A balance as a crate outside this one converts it.
@@ -784,7 +919,7 @@ struct Resolved {
 enum Step {
     Add(RandomEntry),
     Remove(usize),
-    Replace(usize, RandomEntry),
+    Replace { position: usize, entry: RandomEntry },
     MoveCategory { from: u8, to: u8 },
 }
 
@@ -794,7 +929,7 @@ impl Step {
             4 => RandomEntry::any().prop_map(Self::Add),
             3 => any::<usize>().prop_map(Self::Remove),
             2 => (any::<usize>(), RandomEntry::any())
-                .prop_map(|(position, entry)| Self::Replace(position, entry)),
+                .prop_map(|(position, entry)| Self::Replace { position, entry }),
             1 => (0..4_u8, 0..4_u8).prop_map(|(from, to)| Self::MoveCategory { from, to }),
         ]
     }
@@ -819,14 +954,18 @@ impl Model {
     /// The totals of `entries`.
     fn of(entries: &[RandomEntry]) -> Self {
         let mut model = Self::default();
+
         for entry in entries {
             let resolved = entry.resolved();
+
             match entry.posting(resolved.as_ref()) {
                 Posting::Expense { resolved, category } => {
                     let category = CategoryKey::new(category);
                     let total = resolved.shares.total.minor_units();
+
                     model.total_spent += total;
                     *model.categories.entry(category).or_default() += total;
+
                     for share in &resolved.shares.members {
                         let consumed = share.share;
                         *model.paid.entry(share.member).or_default() += share.paid;
@@ -838,6 +977,7 @@ impl Model {
                             .entry(category)
                             .or_default() += consumed;
                     }
+
                     for debt in resolved.debts() {
                         *model.debts.entry(debt.members).or_default() += debt.amount;
                     }
@@ -845,17 +985,28 @@ impl Model {
                 Posting::Transfer { members, amount } => {
                     *model.sent.entry(members.from).or_default() += amount;
                     *model.received.entry(members.to).or_default() += amount;
-                    *model.debts.entry(members.reversed()).or_default() += amount;
+                    *model
+                        .debts
+                        .entry(pair(members.to, members.from))
+                        .or_default() += amount;
                 }
             }
         }
+
         let gross = mem::take(&mut model.debts);
+
         for (&members, &amount) in &gross {
-            let net = amount - gross.get(&members.reversed()).copied().unwrap_or(0);
+            let net = amount
+                - gross
+                    .get(&pair(members.to, members.from))
+                    .copied()
+                    .unwrap_or(0);
+
             if 0 < net {
                 model.debts.insert(members, net);
             }
         }
+
         for totals in [
             &mut model.paid,
             &mut model.share,
@@ -864,13 +1015,17 @@ impl Model {
         ] {
             totals.retain(|_, total| 0 != *total);
         }
+
         model.categories.retain(|_, total| 0 != *total);
+
         for categories in model.member_categories.values_mut() {
             categories.retain(|_, total| 0 != *total);
         }
+
         model
             .member_categories
             .retain(|_, categories| !categories.is_empty());
+
         model
     }
 
@@ -894,6 +1049,7 @@ impl Model {
                 })
                 .collect::<BTreeMap<_, _>>()
         };
+
         Self {
             total_spent: summary.total_spent().minor_units(),
             paid: column(MemberSummary::paid),
@@ -905,6 +1061,7 @@ impl Model {
                 .members()
                 .map(|totals| {
                     let member = totals.member();
+
                     (
                         member,
                         by_category(&mut summary.member_category_totals(member)),
@@ -930,6 +1087,7 @@ proptest! {
     fn a_ledger_equals_the_sum_over_its_entries(steps in vec(Step::any(), 1..60)) {
         let mut ledger = Ledger::new(CurrencyCode::EUR);
         let mut entries: Vec<RandomEntry> = Vec::new();
+
         for step in steps {
             match step {
                 Step::Add(entry) => {
@@ -940,20 +1098,23 @@ proptest! {
                 Step::Remove(position) if !entries.is_empty() => {
                     let entry = entries.remove(position % entries.len());
                     let resolved = entry.resolved();
+
                     ledger.apply(&Change::Remove(entry.posting(resolved.as_ref()))).unwrap();
                 }
-                Step::Replace(position, entry) if !entries.is_empty() => {
+                Step::Replace { position, entry } if !entries.is_empty() => {
                     let position = position % entries.len();
                     let previous = mem::replace(&mut entries[position], entry);
                     let (resolved, next) = (previous.resolved(), entries[position].resolved());
+
                     ledger.apply(&Change::Replace {
                         previous: previous.posting(resolved.as_ref()),
                         replacement: entries[position].posting(next.as_ref()),
                     }).unwrap();
                 }
-                Step::Remove(_) | Step::Replace(..) => {}
+                Step::Remove(_) | Step::Replace { .. } => {}
                 Step::MoveCategory { from, to } => {
                     ledger.move_category(category(from), category(to));
+
                     for entry in &mut entries {
                         if let RandomEntry::Expense { category, .. } = entry && from == *category {
                             *category = to;
@@ -961,14 +1122,18 @@ proptest! {
                     }
                 }
             }
+
             prop_assert_eq!(Model::shown(&ledger), Model::of(&entries));
         }
+
         // The same entries, summed in one tally, give an equal ledger, whose
         // slots differ.
         let mut tally = Tally::new(CurrencyCode::EUR);
+
         for entry in entries.iter().rev() {
             tally.add(entry.posting(entry.resolved().as_ref()));
         }
+
         prop_assert_eq!(tally.into_ledger().unwrap(), ledger);
     }
 }

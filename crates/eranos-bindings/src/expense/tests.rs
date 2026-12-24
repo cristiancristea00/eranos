@@ -4,6 +4,8 @@
 //! for its field, would reach the library; and an entry to add would lose
 //! the identifier its app gives it.
 
+use std::assert_matches;
+
 use eranos::{CategoryId, CurrencyCode, ExpenseId};
 
 use super::*;
@@ -395,6 +397,7 @@ fn every_split_converts_both_ways() {
         );
         assert_eq!(Split::from_split(&converted), split);
     }
+
     let listed = equal(&[bob(), ana()]).to_library().unwrap();
     assert_eq!(
         Split::members_of(&listed),
@@ -466,6 +469,7 @@ fn a_split_refuses_what_does_not_convert() {
             is_expected: surrounding_whitespace,
         },
     ];
+
     for refusal in refusals {
         let error = refusal.record.to_library().unwrap_err();
         assert!((refusal.is_expected)(&error), "{error:?}");
@@ -496,6 +500,7 @@ fn an_item_converts_both_ways_and_refuses_bad_lines() {
             Ok(item)
         );
     }
+
     let refusals = [
         Refusal {
             record: ExpenseItem {
@@ -533,6 +538,7 @@ fn an_item_converts_both_ways_and_refuses_bad_lines() {
             is_expected: surrounding_whitespace,
         },
     ];
+
     for refusal in refusals {
         let error = refusal.record.to_library().unwrap_err();
         assert!((refusal.is_expected)(&error), "{error:?}");
@@ -563,6 +569,7 @@ fn an_item_keeps_its_discount_and_refuses_one_its_line_cannot_take() {
             Ok(item)
         );
     }
+
     let refusals = [
         // 25.01 off a fare of 25.00, and 50.01 off a line of 50.00.
         Refusal {
@@ -596,6 +603,7 @@ fn an_item_keeps_its_discount_and_refuses_one_its_line_cannot_take() {
             is_expected: discount_above_hundred_percent,
         },
     ];
+
     for refusal in refusals {
         let error = refusal.record.to_library().unwrap_err();
         assert!((refusal.is_expected)(&error), "{error:?}");
@@ -618,12 +626,14 @@ fn discounts_convert_both_ways_and_refuse_what_does_not_convert() {
             scope: DiscountScope::Line,
         },
     ];
+
     for discount in discounts {
         assert_eq!(
             discount.to_library().map(Discount::from_library),
             Ok(discount)
         );
     }
+
     let negative = Discount {
         value: DiscountValue::Percentage { basis_points: -1 },
         scope: DiscountScope::Line,
@@ -647,9 +657,11 @@ fn tips_convert_both_ways_and_refuse_what_does_not_convert() {
             distribution: TipDistribution::Proportional,
         },
     ];
+
     for tip in tips {
         assert_eq!(tip.to_library().map(TipRule::from_library), Ok(tip));
     }
+
     let negative = TipRule {
         value: TipValue::Percentage { basis_points: -1 },
         distribution: TipDistribution::Equal,
@@ -683,6 +695,7 @@ fn an_expense_reads_back_no_tip_and_the_built_in_category_by_name() {
     .build()
     .unwrap();
     let record = Expense::from_library(&expense);
+
     assert_eq!(
         record.tip,
         TipRule {
@@ -708,8 +721,10 @@ fn a_zero_tip_reads_back_as_set() {
         ..taxi()
     };
     let stored = proportional.to_new().unwrap();
+
     assert_eq!(stored.tip(), library::TipRule::NONE);
     assert_eq!(Expense::from_library(&stored).tip, tip_rule_none());
+
     let equal = Expense {
         tip: TipRule {
             value: TipValue::Percentage { basis_points: 0 },
@@ -718,29 +733,34 @@ fn a_zero_tip_reads_back_as_set() {
         ..taxi()
     };
     let read = Expense::from_library(&equal.to_new().unwrap());
+
     assert_ne!(read.tip, tip_rule_none());
     assert_eq!(read, equal);
 }
 
-/// An expense to add or a replacement whose note is absent or blank
-/// would read back with an empty note instead of none, a
-/// replacement would keep the stored one, or a note would keep stray
-/// whitespace.
+/// An expense to add or a replacement whose note is absent or blank would read
+/// back with an empty note instead of none, a replacement would keep the
+/// stored one, or a note would keep stray whitespace.
 #[test]
 fn an_absent_or_blank_description_reads_back_absent() {
     let stored = dinner().to_new().unwrap();
+
     for note in [None, Some(" ".into())] {
         let record = Expense { note, ..dinner() };
         let added = Expense::from_library(&record.to_new().unwrap());
+
         assert_eq!(added.note, None);
+
         let replaced = Expense::from_library(&record.replacing(&stored).unwrap());
         assert_eq!(replaced.note, None);
     }
+
     let padded = Expense {
         note: Some(" A birthday\n".into()),
         ..taxi()
     };
     let added = Expense::from_library(&padded.to_new().unwrap());
+
     assert_eq!(added.note.as_deref(), Some("A birthday"));
 }
 
@@ -754,21 +774,24 @@ fn an_expense_to_add_keeps_the_identifier_it_carries() {
         ..dinner()
     };
     let expense = named.to_new().unwrap();
+
     assert_eq!(expense.id(), id);
     assert_eq!(Expense::from_library(&expense), named);
+
     let generated = dinner();
     assert_eq!(generated.to_new().unwrap().id().as_str(), &*generated.id);
+
     let padded = Expense {
         id: " x".into(),
         ..dinner()
     };
-    assert!(matches!(
+    assert_matches!(
         padded.to_new(),
         Err(EranosError::Id {
             failure: IdFailure::SurroundingWhitespace,
             ..
         })
-    ));
+    );
 }
 
 /// A replacement would lose the stored expense's identifier, or keep a
@@ -776,6 +799,7 @@ fn an_expense_to_add_keeps_the_identifier_it_carries() {
 #[test]
 fn a_replacement_keeps_the_identifier_and_takes_every_field() {
     let stored = dinner().to_new().unwrap();
+
     for record in [taxi(), dinner()] {
         let replacement = record.replacing(&stored).unwrap();
         assert_eq!(
@@ -793,11 +817,13 @@ fn a_replacement_keeps_the_identifier_and_takes_every_field() {
 #[test]
 fn an_expense_refuses_every_field_that_does_not_convert() {
     let stored = dinner().to_new().unwrap();
+
     for refusal in refused_expenses() {
         let errors = [
             refusal.record.to_new().unwrap_err(),
             refusal.record.replacing(&stored).unwrap_err(),
         ];
+
         for error in errors {
             assert!((refusal.is_expected)(&error), "{error:?}");
         }

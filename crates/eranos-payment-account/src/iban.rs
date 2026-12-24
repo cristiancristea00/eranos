@@ -29,6 +29,7 @@ mod registry;
 ///
 /// // One mistyped digit fails the check digits.
 /// assert!(Iban::parse("DE89 3704 0044 0532 0130 01").is_err());
+///
 /// // A letter O typed for a zero passes them, but not Germany's format.
 /// assert!(Iban::parse("DE46 37O4 0044 0532 0130 00").is_err());
 /// # Ok::<(), eranos::error::PaymentAccountError>(())
@@ -56,6 +57,7 @@ impl Iban {
 
     fn validate(text: &str) -> Result<Self, IbanError> {
         let mut normalised = String::with_capacity(text.len());
+
         for character in text.chars() {
             match character {
                 'a'..='z' | 'A'..='Z' | '0'..='9' => {
@@ -65,6 +67,7 @@ impl Iban {
                 _ => return Err(IbanError::InvalidCharacter),
             }
         }
+
         let bytes = normalised.as_bytes();
         let valid_prefix = bytes
             .get(..2)
@@ -82,20 +85,24 @@ impl Iban {
             .and_then(|position| registry::COUNTRIES.get(position))
             .ok_or(IbanError::UnknownCountry)?;
         let expected = usize::from(country.length);
+
         if bytes.len() != expected {
             return Err(IbanError::WrongLength {
                 expected,
                 found: bytes.len(),
             });
         }
+
         if !follows_structure(bytes, country.structure) {
             return Err(IbanError::InvalidStructure);
         }
+
         // ISO 13616 issues check digits 02 to 98; 00, 01, and 99 pass mod 97
         // whenever 97, 98, and 02 do, so they can only be typos.
         if matches!(bytes.get(2..4), Some(b"00" | b"01" | b"99")) || 1 != mod_97(bytes) {
             return Err(IbanError::InvalidChecksum);
         }
+
         Ok(Self(normalised))
     }
 
@@ -123,6 +130,7 @@ impl Iban {
 fn follows_structure(number: &[u8], structure: &str) -> bool {
     let mut characters = number.iter().skip(4);
     let mut length = 0;
+
     for symbol in structure.bytes() {
         let belongs: fn(&u8) -> bool = match symbol {
             digit @ b'0'..=b'9' => {
@@ -135,11 +143,14 @@ fn follows_structure(number: &[u8], structure: &str) -> bool {
             // The `!` between a length and its class.
             _ => continue,
         };
+
         if !characters.by_ref().take(length).all(belongs) {
             return false;
         }
+
         length = 0;
     }
+
     true
 }
 
@@ -149,6 +160,7 @@ fn follows_structure(number: &[u8], structure: &str) -> bool {
 fn mod_97(bytes: &[u8]) -> u32 {
     // Parsing checked the length first, so there are always four to move.
     let (head, tail) = bytes.split_at_checked(4).unwrap_or((bytes, &[]));
+
     tail.iter()
         .chain(head)
         .fold(0_u32, |remainder, &byte| match byte {

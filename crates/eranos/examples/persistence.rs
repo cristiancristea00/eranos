@@ -44,6 +44,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut group = ExpenseGroup::builder("Road trip", CurrencyCode::EUR).build()?;
     let ana = group.add_member(Member::builder("Ana").build()?)?;
     let bob = group.add_member(Member::builder("Bob").build()?)?;
+
     group.add_expense(
         Expense::builder(
             "Fuel",
@@ -76,6 +77,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
 
     section("1. The saved form");
+
     // Account details would be in clear text: store this in the platform's
     // secure storage (Keychain, Keystore, or an encrypted database).
     let saved = serde_json::to_string_pretty(&group)?;
@@ -101,6 +103,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         after: loaded.summary().member(member).balance(),
     });
     print_table(rows, 1);
+
     let plan = loaded.settlement(SettlementStrategy::Greedy)?;
     println!(
         "Payments needed to settle the loaded group: {}.",
@@ -114,11 +117,13 @@ fn main() -> Result<(), Box<dyn Error>> {
          with into_expense_group replays every entry through the same checks as adding it,\n\
          and refuses the file instead of producing balances that do not add up:"
     );
+
     // Ana's own entry is the first to name her: the members come before the
     // expenses in the saved form, so the fuel she paid is left naming an
     // identifier no member has.
     let corrupted = saved.replacen(&ana.to_string(), "0199a000-0000-7000-8000-00000000ffff", 1);
     let refused = serde_json::from_str::<SavedExpenseGroup>(&corrupted)?.into_expense_group();
+
     println!(
         "  error: {}",
         refused.err().ok_or("the file must be refused")?
@@ -127,5 +132,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     assert_eq!(loaded, group);
     assert_eq!(loaded.summary(), group.summary());
     assert_eq!(plan.len(), 1);
+
     Ok(())
 }

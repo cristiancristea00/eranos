@@ -14,17 +14,14 @@ use super::*;
 
 // Three members, in identifier order.
 
-/// Ana, a member.
 fn ana() -> MemberId {
     MemberId::new("ana").unwrap()
 }
 
-/// Bob, a member.
 fn bob() -> MemberId {
     MemberId::new("bob").unwrap()
 }
 
-/// Carol, a member.
 fn carol() -> MemberId {
     MemberId::new("carol").unwrap()
 }
@@ -55,14 +52,15 @@ fn member_at(index: usize) -> MemberId {
 /// app reading a split back would show another member's share.
 #[test]
 fn shares_keep_their_member_and_value() {
-    // Parts.
     let share = MemberParts::new(bob(), parts("1.5"));
     assert_eq!(share.member(), bob());
     assert_eq!(share.parts(), parts("1.5"));
+
     // A percentage.
     let percentage = MemberPercentage::new(carol(), per_cent("70"));
     assert_eq!(percentage.member(), carol());
     assert_eq!(percentage.percentage(), per_cent("70"));
+
     // An exact amount.
     let amount = MemberAmount::new(ana(), euros(1_250));
     assert_eq!(amount.member(), ana());
@@ -76,8 +74,10 @@ fn shares_keep_their_member_and_value() {
 #[test]
 fn every_share_serialises_as_a_member_and_value_array() {
     let member = "ana";
+
     // Each kind of share, and back.
     let share = MemberParts::new(ana(), parts("1.5"));
+
     assert_eq!(
         serde_json::to_value(share).unwrap(),
         serde_json::json!([member, 150])
@@ -86,6 +86,7 @@ fn every_share_serialises_as_a_member_and_value_array() {
         serde_json::from_value::<MemberParts>(serde_json::json!([member, 150])).unwrap(),
         share
     );
+
     let percentage = MemberPercentage::new(ana(), per_cent("70"));
     assert_eq!(
         serde_json::to_value(percentage).unwrap(),
@@ -95,18 +96,22 @@ fn every_share_serialises_as_a_member_and_value_array() {
         serde_json::from_value::<MemberPercentage>(serde_json::json!([member, 7000])).unwrap(),
         percentage
     );
+
     let amount = MemberAmount::new(ana(), euros(1_250));
     let amount_json = serde_json::json!([member, {"currency": "EUR", "minor_units": 1250}]);
+
     assert_eq!(serde_json::to_value(amount).unwrap(), amount_json);
     assert_eq!(
         serde_json::from_value::<MemberAmount>(amount_json).unwrap(),
         amount
     );
+
     // Inside a split.
     assert_eq!(
         serde_json::to_value(Split::parts([share])).unwrap(),
         serde_json::json!({"parts": [[member, 150]]})
     );
+
     // Zero parts and a malformed pair are refused.
     assert!(serde_json::from_value::<MemberParts>(serde_json::json!([member, 0])).is_err());
     assert!(
@@ -122,22 +127,23 @@ fn every_share_serialises_as_a_member_and_value_array() {
 #[test]
 fn members_are_listed_in_the_order_given() {
     let order = [carol(), ana(), bob()];
-    // Equal splits.
+
     assert_eq!(Split::equal(order).members().collect::<Vec<_>>(), order);
-    // Parts.
+
     let parts_split = Split::parts([
         MemberParts::new(carol(), Parts::ONE),
         MemberParts::new(ana(), Parts::ONE),
         MemberParts::new(bob(), Parts::ONE),
     ]);
     assert_eq!(parts_split.members().collect::<Vec<_>>(), order);
-    // Percentages.
+
     let split = Split::percentages([
         MemberPercentage::new(carol(), per_cent("20")),
         MemberPercentage::new(ana(), per_cent("30")),
         MemberPercentage::new(bob(), per_cent("50")),
     ]);
     assert_eq!(split.members().collect::<Vec<_>>(), order);
+
     // Amounts.
     let amounts_split = Split::amounts([
         MemberAmount::new(carol(), euros(1)),
@@ -162,7 +168,6 @@ fn a_member_an_array_and_a_vector_convert_to_an_equal_split() {
 /// Split forms would show the wrong number of participants.
 #[test]
 fn len_counts_the_listed_members() {
-    // One of every form.
     assert_eq!(Split::equal([ana(), bob(), carol()]).len(), 3);
     assert_eq!(
         Split::parts([
@@ -180,8 +185,10 @@ fn len_counts_the_listed_members() {
         Split::amounts([MemberAmount::new(ana(), euros(1))]).len(),
         1
     );
+
     // Only a split without members is empty.
     assert!(!Split::equal([ana()]).is_empty());
+
     for split in [
         Split::equal([]),
         Split::parts([]),
@@ -220,6 +227,7 @@ fn a_member_listed_twice_is_rejected() {
         Split::equal([ana(), bob(), bob(), ana()]).validate(euros(1_000)),
         Err(ExpenseError::DuplicateMember { member: bob() })
     );
+
     // Parts, percentages, and amounts.
     let parts_twice = Split::parts([
         MemberParts::new(carol(), Parts::ONE),
@@ -233,6 +241,7 @@ fn a_member_listed_twice_is_rejected() {
         MemberAmount::new(ana(), euros(500)),
         MemberAmount::new(ana(), euros(500)),
     ]);
+
     assert_eq!(
         parts_twice.validate(euros(1_000)),
         Err(ExpenseError::DuplicateMember { member: carol() })
@@ -253,8 +262,11 @@ fn a_member_listed_twice_is_rejected() {
 fn a_long_split_out_of_order_names_the_first_repeated_member() {
     let member = |number: usize| MemberId::new(&format!("member-{number:03}")).unwrap();
     let mut members: Vec<MemberId> = (0..2 * FEW_MEMBERS).rev().map(member).collect();
+
     assert_eq!(Split::equal(members.clone()).validate(euros(1_000)), Ok(()));
+
     members.extend([member(3), member(1)]);
+
     assert_eq!(
         Split::equal(members).validate(euros(1_000)),
         Err(ExpenseError::DuplicateMember { member: member(3) })
@@ -264,9 +276,8 @@ fn a_long_split_out_of_order_names_the_first_repeated_member() {
 /// Equal and parts splits of a valid amount would be refused.
 #[test]
 fn equal_and_parts_splits_fit_any_total() {
-    // Equal splits.
     assert_eq!(Split::equal([ana(), bob()]).validate(euros(1)), Ok(()));
-    // Parts.
+
     let split = Split::parts([
         MemberParts::new(ana(), parts("2")),
         MemberParts::new(bob(), parts("0.5")),
@@ -299,9 +310,11 @@ fn percentages_must_add_up_to_exactly_100() {
         MemberPercentage::new(bob(), per_cent("30")),
     ]);
     assert_eq!(split.validate(euros(1_000)), Ok(()));
+
     let single_member_split =
         Split::percentages([MemberPercentage::new(ana(), Percentage::HUNDRED)]);
     assert_eq!(single_member_split.validate(euros(1_000)), Ok(()));
+
     // One basis point short or over.
     let short = Split::percentages([
         MemberPercentage::new(ana(), per_cent("50")),
@@ -311,6 +324,7 @@ fn percentages_must_add_up_to_exactly_100() {
         MemberPercentage::new(ana(), per_cent("50")),
         MemberPercentage::new(bob(), per_cent("50.01")),
     ]);
+
     assert_eq!(
         short.validate(euros(1_000)),
         Err(ExpenseError::PercentagesDoNotAddUp {
@@ -323,6 +337,7 @@ fn percentages_must_add_up_to_exactly_100() {
             total_basis_points: 10_001
         })
     );
+
     // Totals beyond 32 bits are reported exactly.
     let huge = Percentage::MAX;
     assert_eq!(
@@ -347,6 +362,7 @@ fn amounts_in_another_currency_are_rejected() {
         MemberAmount::new(ana(), euros(500)),
         MemberAmount::new(bob(), dollars),
     ]);
+
     assert_eq!(
         split.validate(euros(1_000)),
         Err(ExpenseError::CurrencyMismatch {
@@ -360,7 +376,6 @@ fn amounts_in_another_currency_are_rejected() {
 /// others pay for, would be accepted.
 #[test]
 fn zero_or_negative_amounts_are_rejected() {
-    // Zero.
     let split = Split::amounts([
         MemberAmount::new(ana(), euros(0)),
         MemberAmount::new(bob(), euros(1_000)),
@@ -369,7 +384,7 @@ fn zero_or_negative_amounts_are_rejected() {
         split.validate(euros(1_000)),
         Err(ExpenseError::NonPositiveShare { member: ana() })
     );
-    // Negative.
+
     let negative_share_split = Split::amounts([
         MemberAmount::new(ana(), euros(1_500)),
         MemberAmount::new(bob(), euros(-500)),
@@ -390,6 +405,7 @@ fn amounts_must_add_up_to_the_total() {
         MemberAmount::new(bob(), euros(500)),
     ]);
     assert_eq!(split.validate(euros(1_000)), Ok(()));
+
     // One cent short or over.
     let short = Split::amounts([
         MemberAmount::new(ana(), euros(500)),
@@ -399,6 +415,7 @@ fn amounts_must_add_up_to_the_total() {
         MemberAmount::new(ana(), euros(500)),
         MemberAmount::new(bob(), euros(501)),
     ]);
+
     assert_eq!(
         short.validate(euros(1_000)),
         Err(ExpenseError::AmountsDoNotAddUp {
@@ -425,6 +442,7 @@ fn amounts_summing_past_the_range_report_overflow() {
         MemberAmount::new(bob(), euros(i64::MAX)),
     ]);
     assert_eq!(split.validate(euros(1)), Err(ExpenseError::Overflow));
+
     // One minor unit past the range.
     let barely_overflowing_split = Split::amounts([
         MemberAmount::new(ana(), euros(i64::MAX)),
@@ -459,7 +477,9 @@ fn an_equal_split_hands_out_the_leftover_cent() {
     // 10.00 among three: two shares of 3.33 and one of 3.34.
     let shares = Split::equal([ana(), bob(), carol()]).divide(1_000, 7);
     let mut amounts: Vec<i64> = shares.iter().map(|share| share.amount).collect();
+
     amounts.sort_unstable();
+
     assert_eq!(amounts, [333, 333, 334]);
 }
 
@@ -468,6 +488,7 @@ fn an_equal_split_hands_out_the_leftover_cent() {
 #[test]
 fn the_rotation_decides_who_gets_the_leftover_cent() {
     let split = Split::equal([ana(), bob(), carol()]);
+
     // Each rotation starts at the next member in ID order.
     assert_eq!(
         split.divide(1_000, 0),
@@ -481,9 +502,11 @@ fn the_rotation_decides_who_gets_the_leftover_cent() {
         split.divide(1_000, 2),
         vec![share(ana(), 333), share(bob(), 333), share(carol(), 334)]
     );
+
     // The rotation wraps around.
     assert_eq!(split.divide(1_000, 3), split.divide(1_000, 0));
     assert_eq!(split.divide(1_000, u64::MAX), split.divide(1_000, 0));
+
     // Positions count in ID order, not in listing order.
     assert_eq!(
         Split::equal([carol(), bob(), ana()]).divide(1_000, 1),
@@ -503,6 +526,7 @@ fn parts_divide_in_proportion() {
         split.divide(3_000, 0),
         vec![share(ana(), 2_000), share(bob(), 1_000)]
     );
+
     // Fractional parts.
     let fractional_parts_split = Split::parts([
         MemberParts::new(ana(), parts("0.5")),
@@ -531,6 +555,7 @@ fn percentages_divide_in_proportion() {
         split.divide(10_000, 0),
         vec![share(ana(), 7_000), share(bob(), 3_000)]
     );
+
     // The leftover cent goes to the largest remainder, whatever the
     // rotation.
     let uneven_thirds_split = Split::percentages([
@@ -538,6 +563,7 @@ fn percentages_divide_in_proportion() {
         MemberPercentage::new(bob(), per_cent("33.33")),
         MemberPercentage::new(carol(), per_cent("33.34")),
     ]);
+
     for rotation in 0..3 {
         assert_eq!(
             uneven_thirds_split.divide(100, rotation),
@@ -554,6 +580,7 @@ fn amounts_are_returned_exactly() {
         MemberAmount::new(bob(), euros(750)),
         MemberAmount::new(ana(), euros(1_250)),
     ]);
+
     for rotation in 0..4 {
         assert_eq!(
             split.divide(2_000, rotation),
@@ -570,6 +597,7 @@ fn a_zero_total_gives_every_member_zero() {
         Split::equal([ana(), bob(), carol()]).divide(0, 1),
         vec![share(ana(), 0), share(bob(), 0), share(carol(), 0)]
     );
+
     let split = Split::parts([
         MemberParts::new(ana(), parts("2")),
         MemberParts::new(bob(), Parts::ONE),
@@ -612,15 +640,20 @@ proptest! {
             MemberParts::new(member_at(index), Parts::from_hundredths(weight).unwrap())
         }));
         let shares = split.divide(total, rotation);
+
         prop_assert_eq!(shares.len(), hundredths.len());
+
         // Exact: the shares add up to the total.
         let sum: i128 = shares.iter().map(|share| i128::from(share.amount)).sum();
         prop_assert_eq!(sum, i128::from(total));
+
         // Fair: |share − total × weight / Σ weights| < 1.
         let weight_sum: i128 = hundredths.iter().map(|&weight| i128::from(weight)).sum();
+
         for (index, &weight) in hundredths.iter().enumerate() {
             let Share { member, amount } = shares[index];
             prop_assert_eq!(member, member_at(index));
+
             let deviation =
                 i128::from(amount) * weight_sum - i128::from(total) * i128::from(weight);
             prop_assert!(deviation.abs() < weight_sum);
@@ -643,6 +676,7 @@ proptest! {
             })
             .collect();
         let reversed: Vec<MemberParts> = listed.iter().rev().copied().collect();
+
         prop_assert_eq!(
             Split::parts(listed).divide(total, rotation),
             Split::parts(reversed).divide(total, rotation)
@@ -693,6 +727,7 @@ fn a_split_converts_through_the_method_of_its_variant() {
         MemberAmount::new(ana(), euros(700)),
         MemberAmount::new(bob(), euros(300)),
     ];
+
     assert_eq!(
         ConvertedSplit::from_split(&Split::equal([ana(), carol()])),
         ConvertedSplit::Equal(vec![ana(), carol()])

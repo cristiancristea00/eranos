@@ -3,7 +3,6 @@
 //! sorted the same way on every device, a kept plan must last exactly until
 //! it is cleared, and a strategy converts through its own method.
 
-use std::future::IntoFuture;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -11,6 +10,14 @@ use eranos_ledger::{Change, Posting};
 use eranos_money::CurrencyCode;
 
 use super::*;
+
+/// The plan of `ledger` by `strategy`, from a cache of its own.
+fn settle(
+    strategy: SettlementStrategy,
+    ledger: &Ledger,
+) -> Result<SettlementPlan, SettlementError> {
+    Settlements::default().get(strategy, ledger).cloned()
+}
 
 /// The member `number`; members sort by number.
 fn member(number: u8) -> MemberId {
@@ -21,16 +28,19 @@ fn member(number: u8) -> MemberId {
 /// `from`.
 fn ledger_of(transfers: impl IntoIterator<Item = Flow>, currency: CurrencyCode) -> Ledger {
     let mut ledger = Ledger::new(currency);
+
     for Flow { members, amount } in transfers {
         let number = |position| member(u8::try_from(position).unwrap());
         let members = MemberPair {
             from: number(members.from),
             to: number(members.to),
         };
+
         ledger
             .apply(&Change::Add(Posting::Transfer { members, amount }))
             .unwrap();
     }
+
     ledger
 }
 
@@ -72,6 +82,7 @@ fn every_strategy_pays_in_the_group_currency_in_order() {
         } else {
             strategy
         };
+
         assert_eq!(settlement.strategy(), computed_by);
         assert_eq!(settlement.len(), 2);
         assert!(!settlement.is_empty());
@@ -114,6 +125,7 @@ fn a_direct_plan_is_sorted_and_names_members_with_no_balance() {
         },
         amount: Money::from_minor_units(200, CurrencyCode::EUR),
     };
+
     assert_eq!(settlement.payments(), [paid(2, 3), paid(3, 1)]);
 }
 
@@ -123,15 +135,19 @@ fn a_direct_plan_is_sorted_and_names_members_with_no_balance() {
 fn a_kept_settlement_lasts_until_it_is_cleared() {
     let mut kept = Settlements::default();
     let empty = Ledger::new(CurrencyCode::RON);
+
     for &strategy in SettlementStrategy::all() {
         // The first request computes the plan; later ones return it.
         let first = kept.get(strategy, &ledger()).unwrap();
         let second = kept.get(strategy, &empty).unwrap();
+
         assert!(std::ptr::eq(first, second));
         assert_eq!(second.len(), 2);
     }
+
     // Cleared, every plan is computed again.
     kept.clear();
+
     for &strategy in SettlementStrategy::all() {
         assert!(kept.get(strategy, &empty).unwrap().is_empty());
     }
@@ -146,16 +162,20 @@ fn a_kept_settlement_lasts_until_it_is_cleared() {
 fn a_dropped_request_keeps_no_plan() {
     let ledger = owed_by_a_hub(16);
     let mut context = Context::from_waker(Waker::noop());
+
     for strategy in [
         SettlementStrategy::Adaptive,
         SettlementStrategy::MinimumTransfers,
     ] {
         let kept = Settlements::default();
+
         {
             let request = kept.get_async(strategy, &ledger);
             let mut request = pin!(request.into_future());
+
             assert!(request.as_mut().poll(&mut context).is_pending());
         }
+
         assert!(kept.slot(strategy).get().is_none());
         assert_eq!(kept.get(strategy, &ledger).map(SettlementPlan::len), Ok(16));
     }
@@ -172,14 +192,17 @@ fn requests_computing_at_once_keep_the_first_plan() {
     let second = kept.get_async(SettlementStrategy::MinimumTransfers, &ledger);
     let mut first = pin!(first.into_future());
     let mut second = pin!(second.into_future());
+
     assert!(first.as_mut().poll(&mut context).is_pending());
     assert!(second.as_mut().poll(&mut context).is_pending());
+
     let Poll::Ready(Ok(winner)) = first.as_mut().poll(&mut context) else {
         panic!("the first request did not complete after its one yield");
     };
     let Poll::Ready(Ok(other)) = second.as_mut().poll(&mut context) else {
         panic!("the second request did not complete after its one yield");
     };
+
     assert!(std::ptr::eq(winner, other));
 }
 
@@ -219,6 +242,7 @@ fn an_exact_plan_too_large_to_compute_is_an_error() {
         settle(SettlementStrategy::MinimumTransfers, &ledger),
         Err(SettlementError::OutOfMemory { balances: 64 })
     );
+
     for strategy in [SettlementStrategy::Greedy, SettlementStrategy::Direct] {
         assert_eq!(settle(strategy, &ledger).unwrap().len(), 63);
     }
@@ -231,6 +255,7 @@ fn an_exact_plan_too_large_to_compute_is_an_error() {
 fn a_refused_settlement_is_not_kept() {
     let settlements = Settlements::default();
     let ledger = owed_by_a_hub(63);
+
     assert_eq!(
         settlements.get(SettlementStrategy::MinimumTransfers, &ledger),
         Err(SettlementError::OutOfMemory { balances: 64 })
@@ -260,6 +285,7 @@ fn the_adaptive_strategy_settles_what_the_exact_solver_cannot() {
 fn a_kept_adaptive_plan_names_the_strategy_that_computed_it() {
     let kept = Settlements::default();
     let plan = kept.get(SettlementStrategy::Adaptive, &ledger()).unwrap();
+
     assert_eq!(plan.strategy(), SettlementStrategy::MinimumTransfers);
     assert!(std::ptr::eq(
         plan,

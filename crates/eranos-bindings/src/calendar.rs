@@ -36,6 +36,7 @@ impl CalendarDate {
     /// included.
     pub(crate) fn to_library(self) -> Result<library::CalendarDate, EranosError> {
         let invalid = |_| CalendarError::InvalidDate;
+
         Ok(library::CalendarDate::new(
             u16::try_from(self.year).map_err(invalid)?,
             u8::try_from(self.month).map_err(invalid)?,
@@ -71,6 +72,7 @@ impl TimeOfDay {
     /// for an hour or a minute out of range.
     pub(crate) fn to_library(self) -> Result<library::TimeOfDay, EranosError> {
         let invalid = |_| CalendarError::InvalidTime;
+
         Ok(library::TimeOfDay::new(
             u8::try_from(self.hour).map_err(invalid)?,
             u8::try_from(self.minute).map_err(invalid)?,

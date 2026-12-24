@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use proc_macro2::TokenStream;
-use quote::{ToTokens, quote};
+use quote::quote;
 use syn::{ImplItem, Item};
 
 use super::*;
@@ -16,6 +16,7 @@ use crate::capi::tests::{CALLS, RECORDS, sources};
 /// The fixture's items, by name.
 fn named() -> BTreeMap<String, TokenStream> {
     let core = Core::parse(&sources()).unwrap();
+
     items(&core, &Plan::of(&core).unwrap())
         .unwrap()
         .into_iter()
@@ -34,7 +35,6 @@ struct Method {
     code: String,
     /// Its documentation, its paragraphs a blank line apart.
     docs: String,
-    /// Its name.
     name: String,
 }
 
@@ -57,9 +57,11 @@ fn methods(tokens: &TokenStream) -> Vec<Method> {
             let docs = crate::docs::Docs::lines(&function.attrs)
                 .unwrap()
                 .join("\n\n");
+
             function
                 .attrs
                 .retain(|attribute| !attribute.path().is_ident("doc"));
+
             Method {
                 code: function.to_token_stream().to_string(),
                 docs,
@@ -111,7 +113,9 @@ fn names(methods: &[Method]) -> Vec<&str> {
 fn a_taken_record_has_every_accessor_in_field_order() {
     let named = named();
     let expense = &named["EranosExpense"];
+
     assert!(expense.to_string().contains("# [diplomat :: opaque_mut]"));
+
     let methods = methods(expense);
     assert_eq!(
         names(&methods),
@@ -157,6 +161,7 @@ fn a_taken_record_has_every_accessor_in_field_order() {
             "participants",
         ]
     );
+
     assert_eq!(
         docs(&methods, "create"),
         "A new `EranosExpense` from its required fields; every other field starts absent, empty, or at its default.\n\n# Errors\n\n[`EranosError`] of the kind `InvalidText` for text that is not UTF-8."
@@ -407,6 +412,7 @@ fn a_taken_record_lends_its_records_and_lists_and_copies_what_it_is_given() {
 fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
     let named = named();
     let tip = methods(&named["EranosTipRule"]);
+
     assert_eq!(
         names(&tip),
         [
@@ -419,6 +425,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
             "none"
         ]
     );
+
     assert_written(
         &tip,
         &[quote! {
@@ -428,6 +435,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
             }
         }],
     );
+
     assert_eq!(
         code(&tip, "create"),
         syn::parse2::<syn::ImplItemFn>(quote! {
@@ -443,9 +451,11 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
         .to_token_stream()
         .to_string()
     );
+
     let item = methods(&named["EranosExpenseItem"]);
     assert!(code(&item, "create").contains("quantity : 10000"));
     assert!(!code(&item, "create").contains("quantity : &"));
+
     // An item's totals come from the core, after the accessors, in the
     // library's order.
     let item_names = names(&item);
@@ -459,6 +469,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
             ][..]
         )
     );
+
     assert_written(
         &item,
         &[
@@ -493,6 +504,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
 fn an_answered_record_has_no_constructor_or_setter() {
     let named = named();
     let summary = &named["EranosSummary"];
+
     assert!(summary.to_string().contains("# [diplomat :: opaque]"));
     assert_eq!(
         names(&methods(summary)),
@@ -514,6 +526,7 @@ fn an_answered_record_has_no_constructor_or_setter() {
 fn an_enum_with_data_has_constructors_a_kind_and_getters() {
     let named = named();
     let balance = methods(&named["EranosBalance"]);
+
     assert_eq!(
         names(&balance),
         [
@@ -531,6 +544,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
             "format",
         ]
     );
+
     assert_written(
         &balance,
         &[
@@ -576,6 +590,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
             },
         ],
     );
+
     assert_eq!(
         docs(&balance, "kind"),
         "Which kind of `EranosBalance` it is."
@@ -589,6 +604,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
 fn a_getter_is_absent_in_the_variants_without_its_field() {
     let named = named();
     let balance = methods(&named["EranosBalance"]);
+
     assert_written(
         &balance,
         &[
@@ -636,6 +652,7 @@ fn a_getter_is_absent_in_the_variants_without_its_field() {
             },
         ],
     );
+
     assert_eq!(
         docs(&balance, "amount"),
         "In `GetsBack`, what the member gets back; in `Owes`, what the member owes; in `Waiting`, what the member waits for. Present in the kinds `GetsBack`, `Owes`, and `Waiting` alone."
@@ -657,6 +674,7 @@ fn a_getter_is_absent_in_the_variants_without_its_field() {
 fn a_getter_of_a_field_every_variant_holds_is_always_there() {
     let named = named();
     let cost = methods(&named["EranosCost"]);
+
     assert_written(
         &cost,
         &[
@@ -697,6 +715,7 @@ fn a_getter_of_a_field_every_variant_holds_is_always_there() {
             },
         ],
     );
+
     assert_eq!(docs(&cost, "rate"), "The rate.");
 }
 
@@ -707,6 +726,7 @@ fn a_getter_of_a_field_every_variant_holds_is_always_there() {
 fn a_field_name_of_two_types_gives_a_getter_per_variant() {
     let named = named();
     let split = methods(&named["EranosSplit"]);
+
     assert_eq!(
         names(&split),
         [
@@ -724,6 +744,7 @@ fn a_field_name_of_two_types_gives_a_getter_per_variant() {
     assert!(
         code(&split, "amounts_shares").contains("EranosMoneyList :: transparent_convert (shares)")
     );
+
     let kinds = parsed(&named["EranosBalanceKind"]);
     assert_eq!(
         kinds.first().unwrap().to_token_stream().to_string(),
@@ -773,11 +794,13 @@ fn an_enum_without_data_is_a_c_like_enum() {
 fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
     let named = named();
     let items = &named["EranosExpenseItemList"];
+
     assert!(items.to_string().contains("# [diplomat :: opaque_mut]"));
     assert_eq!(
         names(&methods(items)),
         ["create", "push", "copy", "len", "is_empty", "get"]
     );
+
     let expenses = &named["EranosExpenseList"];
     assert!(expenses.to_string().contains("# [diplomat :: opaque]"));
     assert_eq!(names(&methods(expenses)), ["len", "is_empty", "get"]);
@@ -796,10 +819,12 @@ fn a_lent_type_converts_and_copies_and_an_answered_one_does_not() {
             .contains("# [diplomat :: transparent_convert]")
     };
     let items = methods(&named["EranosExpenseItemList"]);
+
     assert!(converts("EranosExpenseItemList"));
     assert!(converts("EranosCost"));
     assert!(!converts("EranosExpenseList"));
     assert!(!converts("EranosSummary"));
+
     assert_written(
         &items,
         &[
@@ -829,8 +854,10 @@ fn a_copied_value_has_an_object_that_is_copied() {
             .to_string()
             .contains("# [derive (Debug , Clone , Copy)]")
     };
+
     assert!(derives("EranosTipRule"));
     assert!(!derives("EranosExpense"));
+
     assert_written(
         &methods(&named["EranosTipRule"]),
         &[quote! {
@@ -850,9 +877,12 @@ fn a_copied_value_has_an_object_that_is_copied() {
 fn a_parsed_record_is_read_only_and_made_by_parse() {
     let named = named();
     let phone = &named["EranosPhoneNumber"];
+
     assert!(phone.to_string().contains("# [diplomat :: opaque]"));
+
     let number = methods(phone);
     assert_eq!(names(&number), ["parse", "copy", "e164", "international"]);
+
     assert_written(
         &number,
         &[quote! {
@@ -863,10 +893,12 @@ fn a_parsed_record_is_read_only_and_made_by_parse() {
             }
         }],
     );
+
     assert_eq!(
         docs(&number, "parse"),
         "The phone number written `text`, in E.164 form and in international form.\n\n# Errors\n\n[`EranosError`] of the kind `Contact` for text that is not a phone number, and of the kind `InvalidText` for text that is not UTF-8."
     );
+
     let iban = methods(&named["EranosIban"]);
     assert_eq!(names(&iban), ["parse", "iban", "country_code"]);
     assert!(code(&iban, "parse").contains("eranos_bindings :: iban_parse"));
@@ -879,6 +911,7 @@ fn a_parsed_record_is_read_only_and_made_by_parse() {
 fn a_field_of_a_parsed_record_is_set_from_its_text() {
     let named = named();
     let item = methods(&named["EranosExpenseItem"]);
+
     assert_written(
         &item,
         &[
@@ -904,6 +937,7 @@ fn a_field_of_a_parsed_record_is_set_from_its_text() {
             },
         ],
     );
+
     assert_eq!(
         docs(&item, "set_phone"),
         "Sets whom to call.\n\nThe library parses the number, which it writes in E.164 form, and fills its international form.\n\n# Errors\n\n[`EranosError`] of the kind `Contact` for text that is not a phone number, and of the kind `InvalidText` for text that is not UTF-8."
@@ -917,6 +951,7 @@ fn a_field_of_a_parsed_record_is_set_from_its_text() {
 fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
     let named = named();
     let account = methods(&named["EranosAccount"]);
+
     assert_eq!(
         names(&account),
         [
@@ -929,6 +964,7 @@ fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
             "username"
         ]
     );
+
     assert_written(
         &account,
         &[quote! {
@@ -941,6 +977,7 @@ fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
             }
         }],
     );
+
     assert_eq!(
         docs(&account, "create_iban"),
         "A bank account.\n\nThe library parses the IBAN, which it writes without spaces and in capitals, and fills its country code.\n\n# Errors\n\n[`EranosError`] of the kind `PaymentAccount` for text that is not an IBAN, and of the kind `InvalidText` for text that is not UTF-8."
@@ -955,6 +992,7 @@ fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
 fn items_write_what_the_plan_names_and_refuse_what_they_cannot_carry() {
     let core = Core::parse(&sources()).unwrap();
     assert!(items(&core, &Plan::default()).unwrap().is_empty());
+
     let broken = Core::parse(&[
         "
         /// A record.
@@ -1007,6 +1045,7 @@ fn items_write_what_the_plan_names_and_refuse_what_they_cannot_carry() {
         CALLS.to_owned(),
     ])
     .unwrap();
+
     for name in ["Record", "Choice", "Optional", "Account"] {
         let plan = Plan {
             objects: [(name.to_owned(), true)].into(),
@@ -1014,5 +1053,6 @@ fn items_write_what_the_plan_names_and_refuse_what_they_cannot_carry() {
         };
         assert!(items(&broken, &plan).is_err(), "{name}");
     }
+
     assert!(RECORDS.contains("pub struct Handle"));
 }

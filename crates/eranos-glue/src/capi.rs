@@ -1,16 +1,16 @@
 //! The C glue's bridge, written from the binding core: an opaque object for
 //! every record and enum with data that the group calls reach, and for every
 //! record the library parses, with their lists and C-like enums, and the
-//! group, its read handle, the cancellation, and the outcomes of the
-//! asynchronous calls.
+//! group, its read and write handles, the cancellation, and the outcomes of
+//! the asynchronous calls.
 //!
 //! `diplomat-tool` reads the C glue's source files, not what its macros
 //! expand to, so the bridge is code in files: `cargo xtask generate` writes
 //! them and rustfmt lays them out, and a test of xtask fails while a
 //! committed file holds other code than the generator writes. What the core
 //! cannot say, the generator holds as templates: the group's constructors
-//! and read handle, the cancellation, and the few methods of a record that
-//! are not a field's.
+//! and the calls that take its handles, the cancellation, and the few methods
+//! of a record that are not a field's.
 
 mod compare;
 mod crossing;
@@ -46,7 +46,6 @@ const INVALID_TEXT: &str = "[`EranosError`] of the kind `InvalidText` for text t
 pub struct Generated {
     /// Where it goes, from the C glue's `src` directory.
     path: &'static str,
-    /// Its code.
     file: syn::File,
 }
 
@@ -68,7 +67,8 @@ impl Generated {
     }
 
     /// The file's text before rustfmt lays it out: its documentation as doc
-    /// comments wrapped to rustfmt's width, and a blank line between items.
+    /// comments wrapped to rustfmt's width, and a blank line between items and
+    /// between the steps of a function.
     #[must_use]
     pub fn text(&self) -> String {
         render::text(&self.file)
@@ -95,9 +95,11 @@ impl Generated {
 pub(crate) fn bridge(sources: &[String]) -> syn::Result<Vec<Generated>> {
     let core = Core::parse(sources)?;
     let plan = Plan::of(&core)?;
+
     let records = records::items(&core, &plan)?;
     let written = records.iter().map(|named| named.name.clone()).collect();
     let group = expense_group::items(&core)?;
+
     [
         module("generated/expense_group.rs", group, &written),
         module("generated/records.rs", records, &BTreeSet::new()),
@@ -108,11 +110,11 @@ pub(crate) fn bridge(sources: &[String]) -> syn::Result<Vec<Generated>> {
 
 /// An item of a bridge module, and the items it comes with, such as its
 /// `impl`, under the name that orders them.
-pub(crate) struct Named {
+struct Named {
     /// The name of the item's type.
-    pub(crate) name: String,
+    name: String,
     /// The code of the item and of the items it comes with.
-    pub(crate) tokens: TokenStream,
+    tokens: TokenStream,
 }
 
 /// The `use` declaration of a bridge module for the names it takes from one
@@ -120,7 +122,6 @@ pub(crate) struct Named {
 struct Import {
     /// The names it imports, none when the module uses none of them.
     names: Vec<Ident>,
-    /// The module's path.
     path: TokenStream,
 }
 
@@ -144,10 +145,13 @@ fn module(
         .map(|named| named.name.clone())
         .collect::<BTreeSet<_>>();
     let mut used = BTreeSet::new();
+
     for named in &items {
         names(&named.tokens, &mut used);
     }
+
     let values = VALUES.map(str::to_owned).into_iter().collect();
+
     let imported = |names: &BTreeSet<String>| {
         names
             .iter()
@@ -155,6 +159,7 @@ fn module(
             .map(|name| format_ident!("{name}"))
             .collect::<Vec<_>>()
     };
+
     let imports = [
         Import {
             names: imported(&["EranosError".to_owned()].into()),
@@ -195,7 +200,9 @@ fn module(
             _ => Some(quote!(use #origin::{#(#names),*};)),
         },
     );
+
     let items = items.iter().map(|named| &named.tokens);
+
     // Only a getter that lends writes the conversion, and its lifetimes.
     let lifetimes = used.contains("transparent_convert").then(|| {
         quote! {
@@ -205,6 +212,7 @@ fn module(
             )]
         }
     });
+
     syn::parse2(quote! {
         #[doc = "The types and functions of the C and C++ APIs; C names each type as it is here, and C++ puts it in the namespace `eranos::detail`."]
         #[expect(
@@ -225,8 +233,8 @@ fn module(
 /// Adds to `into` every identifier of `tokens`, those inside groups too.
 fn names(tokens: &TokenStream, into: &mut BTreeSet<String>) {
     for tree in tokens.clone() {
-        if let TokenTree::Ident(ident) = &tree {
-            into.insert(ident.to_string());
+        if let TokenTree::Ident(name) = &tree {
+            into.insert(name.to_string());
         } else if let TokenTree::Group(group) = &tree {
             names(&group.stream(), into);
         }
@@ -248,6 +256,7 @@ fn list(element: &Ident) -> Ident {
 /// `text` as it starts a sentence: its first letter in upper case.
 fn capitalised(text: &str) -> String {
     let mut characters = text.chars();
+
     characters
         .next()
         .map_or_default(|first| first.to_uppercase().chain(characters).collect())
@@ -257,6 +266,7 @@ fn capitalised(text: &str) -> String {
 /// unless its first word is an initialism, such as "ISO" or "IBAN".
 fn inside(text: &str) -> String {
     let mut characters = text.chars();
+
     match (characters.next(), characters.next()) {
         (Some(first), Some(second)) if !second.is_uppercase() => {
             first.to_lowercase().chain(text.chars().skip(1)).collect()
@@ -283,11 +293,13 @@ fn lending(lent: bool, copied: bool) -> Lending {
     if !lent {
         return Lending::default();
     }
+
     let copy = if copied {
         quote!(object?.0)
     } else {
         quote!(object?.0.clone())
     };
+
     Lending {
         attribute: quote!(#[diplomat::transparent_convert]),
         copy: quote! {
@@ -303,6 +315,7 @@ fn lending(lent: bool, copied: bool) -> Lending {
 /// The documentation attribute of `paragraphs`.
 fn doc(paragraphs: &[&str]) -> TokenStream {
     let text = paragraphs.join("\n\n");
+
     quote!(#[doc = #text])
 }
 

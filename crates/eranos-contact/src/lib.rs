@@ -66,6 +66,7 @@ impl Email {
     /// invisible character.
     pub fn parse(text: &str) -> Result<Self, ContactError> {
         let text = text.trim();
+
         if is_address(text) {
             Ok(Self(text.to_owned()))
         } else {
@@ -130,8 +131,7 @@ fn is_address(text: &str) -> bool {
 fn is_local_part(local_part: &str) -> bool {
     MAX_LOCAL_PART_OCTETS >= local_part.len()
         && local_part
-            .strip_prefix('"')
-            .and_then(|quoted| quoted.strip_suffix('"'))
+            .strip_circumfix('"', '"')
             .map_or_else(|| is_dot_atom(local_part), is_quoted_content)
 }
 
@@ -179,6 +179,7 @@ const fn is_atom_text(character: char) -> bool {
 /// holds only qtext and quoted pairs (RFC 5322 § 3.2.4).
 fn is_quoted_content(content: &str) -> bool {
     let mut characters = content.chars();
+
     while let Some(character) = characters.next() {
         // A backslash quotes the next character, which must be printable
         // ASCII.
@@ -189,10 +190,12 @@ fn is_quoted_content(content: &str) -> bool {
         } else {
             is_quoted_text(character)
         };
+
         if !valid {
             return false;
         }
     }
+
     !content.is_empty()
 }
 
@@ -212,8 +215,7 @@ fn is_printable_non_ascii(character: char) -> bool {
 /// brackets.
 fn is_domain(domain: &str) -> bool {
     domain
-        .strip_prefix('[')
-        .and_then(|literal| literal.strip_suffix(']'))
+        .strip_circumfix('[', ']')
         .map_or_else(|| domain.split('.').all(is_label), is_address_literal)
 }
 
@@ -288,12 +290,14 @@ impl PhoneNumber {
     /// another number.
     pub fn parse(text: &str) -> Result<Self, ContactError> {
         let text = text.trim();
+
         // Letters are refused before libphonenumber sees them: it reads three
         // or more as a vanity number, and would store `+1 800 FLOWERS` as
         // `+18003569377`.
         if !text.starts_with('+') || text.chars().any(char::is_alphabetic) {
             return Err(ContactError::InvalidPhoneNumber);
         }
+
         // `PHONE_NUMBER_UTIL` decodes the metadata of the pinned
         // rlibphonenumber on first use, and a country's patterns compile the
         // first time one of its numbers is checked; either panics only if that
@@ -311,6 +315,7 @@ impl PhoneNumber {
             .extension
             .as_deref()
             .is_some_and(|extension| !extension.is_empty());
+
         if has_extension || !plans.is_valid_number(&number) {
             return Err(ContactError::InvalidPhoneNumber);
         }
@@ -338,8 +343,9 @@ impl PhoneNumber {
     }
 
     /// The number grouped the way its country writes it for callers abroad,
-    /// such as `+40 712 345 678`: the text form, which [`Display`](fmt::Display)
-    /// writes; [`e164`](Self::e164) is the form to dial and store.
+    /// such as `+40 712 345 678`: the text form, which
+    /// [`Display`](fmt::Display) writes; [`e164`](Self::e164) is the form to
+    /// dial and store.
     ///
     /// # Panics
     ///
@@ -365,6 +371,7 @@ impl PhoneNumber {
             reason = "the stored number came from `parse` with the same pinned metadata, so it parses again"
         )]
         let number = plans.parse(&self.0, None).expect("a stored number parses");
+
         plans
             .format(&number, PhoneNumberFormat::International)
             .into_owned()

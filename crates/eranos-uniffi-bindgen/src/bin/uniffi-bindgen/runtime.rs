@@ -32,7 +32,6 @@ struct Block {
     next: &'static str,
     /// The [`fingerprint`] of the template's block.
     fingerprint: u64,
-    /// The code that takes its place.
     replacement: &'static str,
 }
 
@@ -87,6 +86,7 @@ pub(crate) fn install(arguments: impl Iterator<Item = String>) -> Result<(), Box
             let file = directory.join(language.file);
             let generated = fs::read_to_string(&file)
                 .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
+
             fs::write(&file, language.installed(generated)?)?;
         }
     }
@@ -144,6 +144,7 @@ impl Options {
                 Some((option, value)) => (option, Some(value.to_owned())),
                 None => (argument.as_str(), None),
             };
+
             match option {
                 "--language" | "-l" => options.languages.extend(value.or_else(|| arguments.next())),
                 "--out-dir" | "-o" => {

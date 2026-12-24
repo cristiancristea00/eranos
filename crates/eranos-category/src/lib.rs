@@ -152,6 +152,7 @@ impl Category {
         let normaliser = DecomposingNormalizerBorrowed::new_nfd();
         let decomposed = normaliser.normalize(&self.name);
         let folded = CaseMapper::new().fold_string(&decomposed);
+
         normaliser.normalize(&folded).into_owned()
     }
 }

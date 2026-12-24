@@ -1,7 +1,6 @@
 //! A group shared between tasks and threads, behind a read-write lock.
 
 use std::fmt;
-use std::future::Future;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
@@ -54,6 +53,7 @@ use crate::{ExpenseGroup, ExpenseGroupError};
 /// let ana = block_on(shared.write()).add_member(Member::builder("Ana").build()?)?;
 /// let group = block_on(other.read());
 /// let member = group.member(ana).ok_or("Ana is a member")?;
+///
 /// assert_eq!(member.first_name(), "Ana");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -75,6 +75,7 @@ impl SharedExpenseGroup {
     /// until it is dropped.
     pub fn read(&self) -> impl Future<Output = ExpenseGroupReadGuard> + Send + 'static {
         let group = Arc::clone(&self.group);
+
         async move { ExpenseGroupReadGuard(group.read_arc().await) }
     }
 
@@ -82,6 +83,7 @@ impl SharedExpenseGroup {
     /// guard until it is dropped.
     pub fn write(&self) -> impl Future<Output = ExpenseGroupWriteGuard> + Send + 'static {
         let group = Arc::clone(&self.group);
+
         async move { ExpenseGroupWriteGuard(group.write_arc().await) }
     }
 
@@ -89,7 +91,8 @@ impl SharedExpenseGroup {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupError::Busy`] when a change holds the lock or waits for it.
+    /// [`ExpenseGroupError::Busy`] when a change holds the lock or waits for
+    /// it.
     pub fn try_read(&self) -> Result<ExpenseGroupReadGuard, ExpenseGroupError> {
         self.group
             .try_read_arc()
@@ -150,8 +153,8 @@ impl fmt::Debug for SharedExpenseGroup {
     }
 }
 
-/// Reads a [`SharedExpenseGroup`] under its shared lock, which it holds until it is
-/// dropped; it dereferences to the [`ExpenseGroup`].
+/// Reads a [`SharedExpenseGroup`] under its shared lock, which it holds until
+/// it is dropped; it dereferences to the [`ExpenseGroup`].
 ///
 /// It borrows nothing, so it can be kept across an await or moved to
 /// another thread.
@@ -167,8 +170,8 @@ impl Deref for ExpenseGroupReadGuard {
     }
 }
 
-/// Changes a [`SharedExpenseGroup`] under its exclusive lock, which it holds until
-/// it is dropped; it dereferences to the [`ExpenseGroup`].
+/// Changes a [`SharedExpenseGroup`] under its exclusive lock, which it holds
+/// until it is dropped; it dereferences to the [`ExpenseGroup`].
 ///
 /// It borrows nothing, so it can be kept across an await or moved to
 /// another thread.

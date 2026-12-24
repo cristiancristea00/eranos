@@ -15,7 +15,6 @@ use crate::docs::{Docs, foreign};
 pub(crate) struct Field {
     /// Its documentation, one line.
     pub(crate) doc: String,
-    /// Its name.
     pub(crate) name: Ident,
     /// Its type, as the core declares it.
     pub(crate) written: Type,
@@ -27,7 +26,6 @@ pub(crate) struct Variant {
     pub(crate) doc: String,
     /// Its fields, none for a unit variant.
     pub(crate) fields: Vec<Field>,
-    /// Its name.
     pub(crate) name: Ident,
 }
 
@@ -46,7 +44,6 @@ pub(crate) struct Mirrored {
     pub(crate) copied: bool,
     /// Its documentation, one line.
     pub(crate) doc: String,
-    /// Its name.
     pub(crate) name: Ident,
     /// Its fields or variants.
     pub(crate) shape: Shape,
@@ -91,6 +88,7 @@ impl Core {
     pub(crate) fn parse(sources: &[String]) -> syn::Result<Self> {
         let mut items = Vec::new();
         let mut traits = Vec::new();
+
         for source in sources {
             for item in syn::parse_file(source)?.items {
                 if let Item::Trait(trait_item) = &item
@@ -102,12 +100,14 @@ impl Core {
                 }
             }
         }
+
         let [trait_item]: [ItemTrait; 1] = traits.try_into().map_err(|_| {
             syn::Error::new(
                 proc_macro2::Span::call_site(),
                 "the core holds one trait of group calls, marked `#[calls]`",
             )
         })?;
+
         Ok(Self {
             calls: Calls::parse(&trait_item)?,
             items,
@@ -142,11 +142,13 @@ fn derives_copy(attributes: &[Attribute]) -> syn::Result<bool> {
         if attribute.path().is_ident("derive") {
             let derived =
                 attribute.parse_args_with(Punctuated::<Path, Token![,]>::parse_terminated)?;
+
             if derived.iter().any(|path| path.is_ident("Copy")) {
                 return Ok(true);
             }
         }
     }
+
     Ok(false)
 }
 
@@ -183,6 +185,7 @@ fn mirrored(item: &Item) -> syn::Result<Option<Mirrored>> {
     } else {
         return Ok(None);
     };
+
     Ok(Some(Mirrored {
         copied: derives_copy(attributes)?,
         doc: line(attributes)?,

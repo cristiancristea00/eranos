@@ -62,6 +62,7 @@ fn sorted(mut payments: Vec<ExpectedPayment>) -> Vec<ExpectedPayment> {
             .cmp(&right.sender)
             .then_with(|| left.receiver.cmp(&right.receiver))
     });
+
     payments
 }
 
@@ -85,6 +86,7 @@ fn weekend() -> Weekend {
     let bob = group.add_member(member("Bob")).unwrap();
     let carol = group.add_member(member("Carol")).unwrap();
     let dan = group.add_member(member("Dan")).unwrap();
+
     let lodging = group
         .add_category(Category::new("Lodging").unwrap())
         .unwrap();
@@ -141,9 +143,11 @@ fn weekend() -> Weekend {
         .tip(TipRule::percentage(Percentage::parse("10").unwrap()))
         .category(food),
     ];
+
     for expense in expenses {
         group.add_expense(expense.build().unwrap()).unwrap();
     }
+
     Weekend {
         group,
         ana,
@@ -174,6 +178,7 @@ fn a_weekend_trip_adds_up_by_hand() {
 
     // 400 + 90 + 60 + 110 spent.
     assert_eq!(summary.total_spent(), eur("660.00"));
+
     // Consumed: Ana 100 + 30 + 10 + 44, Bob and Carol 100 + 30 + 10 + 22,
     // Dan 100 + 30 + 22.
     assert_eq!(summary.member(ana).share(), eur("184.00"));
@@ -181,6 +186,7 @@ fn a_weekend_trip_adds_up_by_hand() {
     assert_eq!(summary.member(carol).share(), eur("162.00"));
     assert_eq!(summary.member(dan).share(), eur("152.00"));
     assert_eq!(summary.member(dan).paid(), eur("110.00"));
+
     // Paid minus consumed.
     assert_eq!(
         summary.member(ana).balance(),
@@ -192,6 +198,7 @@ fn a_weekend_trip_adds_up_by_hand() {
         Balance::Owes(eur("102.00"))
     );
     assert_eq!(summary.member(dan).balance(), Balance::Owes(eur("42.00")));
+
     // Per category, and per member per category.
     assert_eq!(summary.category_total(lodging), eur("400.00"));
     assert_eq!(summary.category_total(transport), eur("90.00"));
@@ -231,6 +238,7 @@ fn every_strategy_settles_the_weekend_its_own_way() {
             amount: eur("42.00"),
         },
     ]);
+
     assert_eq!(
         payments(&group, SettlementStrategy::MinimumTransfers),
         direct_to_ana
@@ -240,6 +248,7 @@ fn every_strategy_settles_the_weekend_its_own_way() {
         payments(&group, SettlementStrategy::Adaptive),
         direct_to_ana
     );
+
     // Unsimplified, every pair nets its own debts: Bob owes Ana 100 − 30,
     // Carol owes Ana 100 − 10 and Bob 30 − 10, Dan owes Ana 100 − 44 and
     // Carol 30 − 22, and Bob owes Dan 22.
@@ -294,16 +303,21 @@ fn recording_a_settlement_settles_everyone() -> TestResult {
             ..
         } = weekend();
         let plan = group.settlement(strategy)?.clone();
+
         for payment in plan.payments() {
             group.add_transfer(Transfer::builder_from_payment(payment, day(21)).build()?)?;
         }
+
         for member in [ana, bob, carol, dan] {
             assert_eq!(group.summary().member(member).balance(), Balance::Settled);
         }
+
         assert!(group.settlement(strategy)?.is_empty());
+
         // Transfers are not spending.
         assert_eq!(group.summary().total_spent(), eur("660.00"));
     }
+
     Ok(())
 }
 
@@ -338,6 +352,7 @@ fn an_itemised_bill_charges_each_member_for_their_items() -> TestResult {
             .build()?,
         ])
     };
+
     // 30 + 15 + 4.50 + 10.50 = 60.00: Ana 31.50, Bob 20.00, Carol 8.50.
     let bill = |distribution| -> Result<Expense, eranos::error::ExpenseError> {
         Expense::builder("Bill", eur("60.00"), carol, items()?, day(23))
@@ -351,6 +366,7 @@ fn an_itemised_bill_charges_each_member_for_their_items() -> TestResult {
         .expense_shares(proportional)
         .expect("the expense was added");
     let consumed = |member| shares.member(member).map(MemberShare::share);
+
     assert_eq!(consumed(ana), Some(eur("34.65")));
     assert_eq!(consumed(bob), Some(eur("22.00")));
     assert_eq!(consumed(carol), Some(eur("9.35")));
@@ -360,6 +376,7 @@ fn an_itemised_bill_charges_each_member_for_their_items() -> TestResult {
     let equal = group.add_expense(bill(TipDistribution::Equal)?)?;
     let even = group.expense_shares(equal).expect("the expense was added");
     let consumed_evenly = |member| even.member(member).map(MemberShare::share);
+
     assert_eq!(consumed_evenly(ana), Some(eur("33.50")));
     assert_eq!(consumed_evenly(bob), Some(eur("22.00")));
     assert_eq!(consumed_evenly(carol), Some(eur("10.50")));
@@ -367,6 +384,7 @@ fn an_itemised_bill_charges_each_member_for_their_items() -> TestResult {
     // Items that do not add up to the amount are refused.
     let short = Expense::builder("Bill", eur("61.00"), carol, items()?, day(23)).build();
     assert!(short.is_err());
+
     Ok(())
 }
 
@@ -388,7 +406,9 @@ fn a_multi_currency_trip_totals_in_the_group_currency() -> TestResult {
         day(22),
     )
     .build()?;
+
     group.add_expense(hostel)?;
+
     // A 40.00 EUR train in the group currency needs no rate.
     group.add_expense(
         Expense::builder(
@@ -400,6 +420,7 @@ fn a_multi_currency_trip_totals_in_the_group_currency() -> TestResult {
         )
         .build()?,
     )?;
+
     assert_eq!(group.summary().total_spent(), eur("140.00"));
     assert_eq!(
         group.summary().member(bob).balance(),
@@ -415,6 +436,7 @@ fn a_multi_currency_trip_totals_in_the_group_currency() -> TestResult {
     )
     .build()?;
     group.add_transfer(cash)?;
+
     assert_eq!(group.summary().member(bob).balance(), Balance::Settled);
 
     // A rate is required for foreign entries and refused for local ones.
@@ -435,8 +457,10 @@ fn a_multi_currency_trip_totals_in_the_group_currency() -> TestResult {
             ExchangeRate::parse("5")?,
         )],
     )?;
+
     assert_eq!(group.summary().total_spent(), ron("700.00")?);
     assert_eq!(group.summary().member(ana).balance(), Balance::Settled);
+
     Ok(())
 }
 
@@ -460,11 +484,13 @@ fn a_flatmate_moves_out() -> TestResult {
     )?;
     let deposit =
         group.add_transfer(Transfer::builder(bob, ana, eur("600.00"), day(2)).build()?)?;
+
     group.archive_member(bob)?;
 
     // Bob's history and settled balance stay.
     assert_eq!(group.summary().member(bob).share(), eur("600.00"));
     assert_eq!(group.summary().member(bob).balance(), Balance::Settled);
+
     // He cannot join new expenses, nor be removed while referenced.
     let utilities = Expense::builder(
         "Utilities",
@@ -486,6 +512,7 @@ fn a_flatmate_moves_out() -> TestResult {
             transfers: vec![deposit],
         })
     );
+
     // Correcting the old rent may keep him.
     let corrected = group
         .expense(rent)
@@ -494,9 +521,11 @@ fn a_flatmate_moves_out() -> TestResult {
         .cost(eur("1100.00"))
         .build()?;
     group.replace_expense(corrected)?;
+
     assert_eq!(
         group.summary().member(bob).balance(),
         Balance::GetsBack(eur("50.00"))
     );
+
     Ok(())
 }

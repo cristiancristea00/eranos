@@ -22,6 +22,7 @@ fn docs(summary: &str) -> crate::docs::Docs {
     let Some(syn::TraitItem::Fn(function)) = item.items.first() else {
         panic!("one call");
     };
+
     crate::docs::Docs::parse(&function.attrs, &function.sig.ident).unwrap()
 }
 
@@ -68,14 +69,19 @@ fn expected_group_objects() -> TokenStream {
         docs("Sets the language."),
         docs("The group's name."),
     );
+
     let category_doc = foreign(&category.synchronous(Access::Read, false));
     let category_future = foreign(&category.asynchronous(false));
+
     let language_doc = foreign(&language.synchronous(Access::Write, false));
     let language_future = foreign(&language.asynchronous(false));
+
     let name_unfailing_doc = foreign(&name.unfailing());
     let name_doc = foreign(&name.synchronous(Access::Read, true));
     let name_future = foreign(&name.asynchronous(true));
+
     assert!(!category_doc.contains("]("));
+
     quote! {
         #[::uniffi::export]
         impl ExpenseGroup {
@@ -136,7 +142,6 @@ fn expected_group_objects() -> TokenStream {
                 self.handle.name()
             }
         }
-
     }
 }
 
@@ -148,13 +153,16 @@ fn expected_handle_objects() -> TokenStream {
         docs("Sets the language."),
         docs("The group's name."),
     );
+
     let category_read = foreign(&category.reader(false));
     let name_read = foreign(&name.reader(true));
+
     let (category_written, language_written, name_written) = (
         foreign(&category.writer(false)),
         foreign(&language.writer(false)),
         foreign(&name.writer(true)),
     );
+
     quote! {
         #[::uniffi::export]
         impl ExpenseGroupReader {
@@ -207,6 +215,7 @@ fn a_mirror_becomes_the_remote_copy_of_its_kind() {
         mirror(quote!(Record #item)).unwrap().to_string(),
         quote!(#[::uniffi::remote(Record)] #item).to_string()
     );
+
     for kind in ["Enum", "Error"] {
         let kind = Ident::new(kind, proc_macro2::Span::call_site());
         let choice = quote!(
@@ -214,11 +223,13 @@ fn a_mirror_becomes_the_remote_copy_of_its_kind() {
                 Settled,
             }
         );
+
         assert_eq!(
             mirror(quote!(#kind #choice)).unwrap().to_string(),
             quote!(#[::uniffi::remote(#kind)] #choice).to_string()
         );
     }
+
     assert_eq!(
         mirror(quote!(Object #item)).unwrap_err().to_string(),
         "a mirror is a `Record`, an `Enum`, or an `Error`"

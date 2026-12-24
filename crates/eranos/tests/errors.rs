@@ -454,6 +454,7 @@ fn every_message() -> Vec<&'static str> {
     every.extend(messages(transfer_errors()));
     every.extend(messages(group_errors()));
     every.extend(messages(settlement_errors()));
+
     every
 }
 
@@ -461,6 +462,7 @@ fn every_message() -> Vec<&'static str> {
 /// `EUR`, which is uppercase by nature.
 fn starts_in_lowercase_or_with_a_code(message: &str) -> bool {
     let first_word = message.split(' ').next().unwrap_or_default();
+
     first_word.starts_with(char::is_lowercase)
         || first_word
             .chars()
@@ -471,6 +473,7 @@ fn starts_in_lowercase_or_with_a_code(message: &str) -> bool {
 /// message of `error`.
 fn assert_not_echoed(input: &str, error: &impl Display) {
     let message = error.to_string();
+
     for word in input.split_whitespace().filter(|word| 3 <= word.len()) {
         assert!(!message.contains(word), "{message:?} repeats {word:?}");
     }
@@ -494,6 +497,7 @@ fn every_message_is_pinned() {
     assert_messages(transfer_errors());
     assert_messages(group_errors());
     assert_messages(settlement_errors());
+
     // The IBAN reason is appended to the account failure's prefix.
     assert_eq!(
         PaymentAccountError::InvalidIban(IbanError::WrongLength {
@@ -514,10 +518,12 @@ fn no_message_starts_like_a_sentence_or_ends_with_a_period() {
         assert_ne!(message, "");
         assert!(starts_in_lowercase_or_with_a_code(message), "{message:?}");
     }
+
     // No trailing full stop.
     for message in every_message() {
         assert!(!message.ends_with('.'), "{message:?}");
     }
+
     // The helper itself tells a sentence start from a code.
     assert!(!starts_in_lowercase_or_with_a_code("Invalid amount"));
     assert!(starts_in_lowercase_or_with_a_code("EUR amounts"));
@@ -537,13 +543,16 @@ fn rejected_input_never_appears_in_a_message() {
     ] {
         assert_not_echoed(input, &Iban::parse(input).unwrap_err());
     }
+
     // Contact details.
     for email in ["ana.popescu@@example.com", "ana..popescu@example.com"] {
         assert_not_echoed(email, &Email::parse(email).unwrap_err());
     }
+
     for phone in ["+40 712 345 67x", "+40 612 345 678", "+1 800 FLOWERS"] {
         assert_not_echoed(phone, &PhoneNumber::parse(phone).unwrap_err());
     }
+
     // Amounts, ratios, and rates.
     assert_not_echoed(
         "12,345",
@@ -556,6 +565,7 @@ fn rejected_input_never_appears_in_a_message() {
     assert_not_echoed("33.333", &Percentage::parse("33.333").unwrap_err());
     assert_not_echoed("0.001", &Parts::parse("0.001").unwrap_err());
     assert_not_echoed("4,9765", &ExchangeRate::parse("4,9765").unwrap_err());
+
     // Codes, dates, identifiers, and tags.
     assert_not_echoed("XYZ", &CurrencyCode::from_code("XYZ").unwrap_err());
     assert_not_echoed(
@@ -563,9 +573,11 @@ fn rejected_input_never_appears_in_a_message() {
         &CalendarDate::parse("2026-02-30").unwrap_err(),
     );
     assert_not_echoed("24:60", &TimeOfDay::parse("24:60").unwrap_err());
+
     for identifier in [" popescu", "popescu\tmarin"] {
         assert_not_echoed(identifier, &identifier.parse::<MemberId>().unwrap_err());
     }
+
     assert_not_echoed("ro_RO", &Language::parse("ro_RO").unwrap_err());
     assert_not_echoed("en-US-US", &Language::parse("en-US-US").unwrap_err());
 }

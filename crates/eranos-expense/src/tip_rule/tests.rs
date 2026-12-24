@@ -33,14 +33,14 @@ fn the_default_tip_is_none_at_all() {
 /// charging light eaters as much as heavy ones.
 #[test]
 fn tips_are_shared_proportionally_by_default() {
-    // Percentage tips.
     let percentage = TipRule::percentage(per_cent("10"));
     assert_eq!(percentage.value(), TipValue::Percentage(per_cent("10")));
     assert_eq!(percentage.distribution(), TipDistribution::Proportional);
-    // Fixed tips.
+
     let fixed = TipRule::fixed(euros(500));
     assert_eq!(fixed.value(), TipValue::Fixed(euros(500)));
     assert_eq!(fixed.distribution(), TipDistribution::Proportional);
+
     // The distribution's own default.
     assert_eq!(TipDistribution::default(), TipDistribution::Proportional);
 }
@@ -53,7 +53,7 @@ fn distributed_changes_only_the_distribution() {
         .distributed(TipDistribution::Equal)
         .distributed(TipDistribution::Proportional);
     assert_eq!(percentage, TipRule::percentage(per_cent("10")));
-    // Fixed tips.
+
     let fixed = TipRule::fixed(euros(500)).distributed(TipDistribution::Equal);
     assert_eq!(fixed.value(), TipValue::Fixed(euros(500)));
     assert_eq!(fixed.distribution(), TipDistribution::Equal);
@@ -67,11 +67,13 @@ fn a_percentage_tip_is_that_share_of_the_amount() {
         TipRule::percentage(per_cent("10")).amount_on(euros(9_000)),
         Ok(euros(900))
     );
+
     // Tips above 100 % are allowed.
     assert_eq!(
         TipRule::percentage(per_cent("150")).amount_on(euros(1_000)),
         Ok(euros(1_500))
     );
+
     // Currencies without decimals: 10 % of 1234 JPY is 123.4, so 123.
     let yen = Money::from_minor_units(1_234, CurrencyCode::JPY);
     assert_eq!(
@@ -88,16 +90,19 @@ fn percentage_tips_round_to_the_nearest_minor_unit() {
         TipRule::percentage(per_cent("12.5")).amount_on(euros(99)),
         Ok(euros(12))
     );
+
     // 15 % of 0.10 is 1.5 cents, so 2.
     assert_eq!(
         TipRule::percentage(per_cent("15")).amount_on(euros(10)),
         Ok(euros(2))
     );
+
     // 12.5 % of 1.00 is 12.5 cents, so 13.
     assert_eq!(
         TipRule::percentage(per_cent("12.5")).amount_on(euros(100)),
         Ok(euros(13))
     );
+
     // 0.01 % of 0.49 is 0.0049 cents, so 0.
     assert_eq!(
         TipRule::percentage(per_cent("0.01")).amount_on(euros(49)),
@@ -145,6 +150,7 @@ fn a_fixed_tip_in_another_currency_is_rejected() {
             found: CurrencyCode::USD
         })
     );
+
     // The currency is checked before the sign.
     let negative_dollars = Money::from_minor_units(-500, CurrencyCode::USD);
     assert_eq!(
@@ -175,11 +181,13 @@ fn a_tip_out_of_range_is_rejected() {
         TipRule::percentage(per_cent("200")).amount_on(euros(i64::MAX)),
         Err(ExpenseError::Overflow)
     );
+
     // The largest percentage of the largest amount.
     assert_eq!(
         TipRule::percentage(Percentage::MAX).amount_on(euros(i64::MAX)),
         Err(ExpenseError::Overflow)
     );
+
     // 100 % of the largest amount fits.
     assert_eq!(
         TipRule::percentage(Percentage::HUNDRED).amount_on(euros(i64::MAX)),
@@ -191,14 +199,15 @@ fn a_tip_out_of_range_is_rejected() {
 #[cfg(feature = "serde")]
 #[test]
 fn tips_round_trip_through_serde() {
-    // Round trip.
     let tip = TipRule::percentage(per_cent("10")).distributed(TipDistribution::Equal);
     let json = serde_json::to_string(&tip).unwrap();
+
     assert_eq!(
         json,
         r#"{"value":{"percentage":1000},"distribution":"equal"}"#
     );
     assert_eq!(serde_json::from_str::<TipRule>(&json).unwrap(), tip);
+
     // A tip saved without a distribution is shared proportionally.
     let loaded: TipRule = serde_json::from_str(r#"{"value":{"percentage":1000}}"#).unwrap();
     assert_eq!(loaded, TipRule::percentage(per_cent("10")));

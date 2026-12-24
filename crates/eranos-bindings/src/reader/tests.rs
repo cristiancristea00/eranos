@@ -4,6 +4,7 @@
 //! or a change that ran while a handle was open would show the apps a report
 //! that no state of the group ever had.
 
+use std::assert_matches;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -28,6 +29,7 @@ fn flat() -> Flat {
     let mut group = ExpenseGroup::builder("Flat", CurrencyCode::EUR)
         .build()
         .unwrap();
+
     let ana = group
         .add_member(eranos::Member::builder("Ana").build().unwrap())
         .unwrap();
@@ -37,6 +39,7 @@ fn flat() -> Flat {
     let food = group
         .add_category(eranos::Category::new("Food").unwrap())
         .unwrap();
+
     let day = eranos::CalendarDate::new(2026, 9, 23).unwrap();
     let cost = eranos::Money::from_minor_units(3_000, CurrencyCode::EUR);
     let split = eranos::Split::equal([ana, bob]);
@@ -45,11 +48,13 @@ fn flat() -> Flat {
         .build()
         .unwrap();
     let dinner = group.add_expense(dinner).unwrap();
+
     let paid = eranos::Money::from_minor_units(1_000, CurrencyCode::EUR);
     let repayment = eranos::Transfer::builder(bob, ana, paid, day)
         .build()
         .unwrap();
     let repayment = group.add_transfer(repayment).unwrap();
+
     Flat {
         ana: ana.to_string(),
         bob: bob.to_string(),
@@ -67,8 +72,11 @@ fn flat() -> Flat {
 fn every_read_through_the_handle_answers_as_the_group_does() {
     let flat = flat();
     let (handle, ana, dinner) = (&flat.handle, &flat.ana, &flat.dinner);
+
     handle.archive_member(&flat.bob).unwrap();
+
     let reader = handle.read().unwrap();
+
     assert_eq!(reader.id(), Ok(handle.id()));
     assert_eq!(reader.categories(), Ok(handle.categories()));
     assert_eq!(reader.category(&flat.food), handle.category(&flat.food));
@@ -89,6 +97,7 @@ fn every_read_through_the_handle_answers_as_the_group_does() {
         [Ok(Some(false)), Ok(Some(true)), Ok(None)]
     );
     assert_eq!(reader.name(), Ok(handle.name()));
+
     for strategy in [
         SettlementStrategy::Adaptive,
         SettlementStrategy::Direct,
@@ -97,6 +106,7 @@ fn every_read_through_the_handle_answers_as_the_group_does() {
     ] {
         assert_eq!(reader.settlement(strategy), handle.settlement(strategy));
     }
+
     let repayment = &flat.repayment;
     assert_eq!(reader.transfers(), Ok(handle.transfers()));
     assert_eq!(reader.transfer(repayment), handle.transfer(repayment));
@@ -107,13 +117,15 @@ fn every_read_through_the_handle_answers_as_the_group_does() {
     assert_eq!(reader.note(), Ok(handle.note()));
     assert_eq!(reader.language(), Ok(handle.language()));
     assert_eq!(reader.save(), Ok(handle.save()));
-    assert!(matches!(
+
+    assert_matches!(
         reader.member(" nobody"),
         Err(EranosError::Id {
             failure: IdFailure::SurroundingWhitespace,
             ..
         })
-    ));
+    );
+
     drop(reader);
 }
 
@@ -123,15 +135,19 @@ fn every_read_through_the_handle_answers_as_the_group_does() {
 fn a_released_handle_reads_nothing_and_holds_no_lock() {
     let flat = flat();
     let reader = flat.handle.read().unwrap();
-    assert!(matches!(
+
+    assert_matches!(
         flat.handle.try_write_lock(),
         Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::Busy,
             ..
         })
-    ));
+    );
+
     reader.release();
+
     assert!(flat.handle.try_write_lock().is_ok());
+
     // Releasing again does nothing.
     reader.release();
 
@@ -157,6 +173,7 @@ fn a_released_handle_reads_nothing_and_holds_no_lock() {
         reader.save().err(),
     ];
     drop(reader);
+
     for error in released {
         assert_eq!(error, Some(EranosError::released()));
     }
@@ -175,10 +192,13 @@ fn a_change_waits_for_every_open_handle() {
     {
         let reader = handle.read().unwrap();
         let mut renaming = pin!(handle.set_name_async("Home".into(), None));
+
         assert!(renaming.as_mut().poll(&mut context).is_pending());
         assert_eq!(reader.name(), Ok("Flat".into()));
+
         // Released but not yet dropped, the handle holds the lock no more.
         reader.release();
+
         assert_eq!(renaming.as_mut().poll(&mut context), Poll::Ready(Ok(())));
         assert_eq!(reader.name(), Err(EranosError::released()));
     }
@@ -186,14 +206,17 @@ fn a_change_waits_for_every_open_handle() {
     let dropped = handle.read().unwrap();
     let carol = MemberId::new("member-9").unwrap().to_string();
     let mut archiving = pin!(handle.archive_member_async(carol, None));
+
     assert!(archiving.as_mut().poll(&mut context).is_pending());
+
     drop(dropped);
-    assert!(matches!(
+
+    assert_matches!(
         archiving.as_mut().poll(&mut context),
         Poll::Ready(Err(EranosError::ExpenseGroup {
             failure: ExpenseGroupFailure::UnknownMember { .. },
             ..
         }))
-    ));
+    );
     assert_eq!(handle.name(), "Home");
 }

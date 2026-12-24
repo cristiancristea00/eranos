@@ -15,7 +15,7 @@ const FEW_PARTS: usize = 16;
 /// weights` rounded towards zero, and the leftover units go one each to the
 /// parts with the largest remainders, so every amount is its exact share
 /// rounded down or up. Equal remainders are ordered from position `rotation %
-/// len` onwards, which spreads the leftover of even splits across callers
+/// count` onwards, which spreads the leftover of even splits across callers
 /// that vary the rotation. Weights that are all zero count as equal, so any
 /// parts carry the whole total; without parts nothing is assigned.
 ///
@@ -34,13 +34,13 @@ pub fn allocate<Part>(
     };
 
     // A usize is at most 64 bits wide on every target Rust supports.
-    let len = u64::try_from(parts.len()).unwrap_or(u64::MAX);
-    let start = rotation % len;
+    let count = u64::try_from(parts.len()).unwrap_or(u64::MAX);
+    let start = rotation % count;
     // Where `position` stands in the order the leftover units go round in.
     let turn = |position: u64| {
         position
             .checked_sub(start)
-            .unwrap_or_else(|| position + len - start)
+            .unwrap_or_else(|| position + count - start)
     };
     // Every amount is the magnitude's exact share rounded down, with the sign
     // of `total`, as a division that rounds towards zero gives it.
@@ -60,8 +60,8 @@ pub fn allocate<Part>(
     // amount, and the units left over go round from the rotation start.
     // All-zero weights say nothing about the split, so they count as equal.
     if parts.iter().all(|part| first == weight_of(part)) {
-        let quotient = magnitude / len;
-        let leftover = magnitude % len;
+        let quotient = magnitude / count;
+        let leftover = magnitude % count;
 
         for (position, part) in (0_u64..).zip(parts) {
             assign(
@@ -156,12 +156,15 @@ pub fn allocate<Part>(
 
     for claim in claims {
         let position = claim.position + start;
-        let index = usize::try_from(position.checked_sub(len).unwrap_or(position)).ok();
+        let index = position.checked_sub(count).unwrap_or(position);
         let unit = u64::from(last.is_some_and(|last| *claim <= last));
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "each claim holds the position of one part, turned by `start`, which this turns back"
+        )]
+        let part = &mut parts[usize::try_from(index).unwrap_or_default()];
 
-        if let Some(part) = index.and_then(|index| parts.get_mut(index)) {
-            assign(part, signed(claim.quotient + unit));
-        }
+        assign(part, signed(claim.quotient + unit));
     }
 }
 
@@ -171,7 +174,6 @@ pub fn allocate<Part>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct Claim {
     position: u64,
-    /// The share rounded down.
     quotient: u64,
     /// The share's remainder over the sum of the weights.
     remainder: u128,
@@ -240,6 +242,7 @@ impl Rotations {
 pub(crate) const fn divide_rounding_half_away(numerator: i128, denominator: i128) -> i128 {
     let quotient = numerator / denominator;
     let remainder = (numerator % denominator).unsigned_abs();
+
     // remainder < denominator ≤ i128::MAX, so doubling fits in u128.
     if remainder * 2 >= denominator.unsigned_abs() {
         quotient + numerator.signum()
@@ -269,6 +272,7 @@ pub fn apply_ten_thousandths(amount: i64, ten_thousandths: u64) -> Option<i64> {
     // |amount| ≤ 2^63 and ten_thousandths < 2^64, so the product fits in
     // i128.
     let product = i128::from(amount) * i128::from(ten_thousandths);
+
     i64::try_from(divide_rounding_half_away(product, 10_000)).ok()
 }
 

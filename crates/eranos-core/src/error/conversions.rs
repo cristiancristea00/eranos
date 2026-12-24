@@ -49,11 +49,14 @@ macro_rules! conversion_test {
         #[test]
         fn $test() {
             let convert = |error: $error| $converted::$from($($by)? error);
+
             $($setup)*
+
             $(
                 {
                     let error: $error = $case;
                     let message = error.to_string();
+
                     assert_eq!(
                         convert(error),
                         $converted {
@@ -101,7 +104,9 @@ macro_rules! conversion_test {
         #[test]
         fn $test() {
             let convert = |error: $error| $converted::$from($($by)? error);
+
             $($setup)*
+
             $(
                 {
                     let error: $error = $case;

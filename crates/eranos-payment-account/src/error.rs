@@ -15,7 +15,7 @@ pub enum PaymentAccountError {
     EmptyUsername,
 }
 
-/// Builds a value from an [`PaymentAccountError`], one method per failure, each
+/// Builds a value from a [`PaymentAccountError`], one method per failure, each
 /// given what its variant holds and the error's message.
 pub trait FromPaymentAccountError: Sized {
     /// The value for [`PaymentAccountError::EmptyName`].
@@ -32,6 +32,7 @@ pub trait FromPaymentAccountError: Sized {
     #[must_use]
     fn from_payment_account_error(error: &PaymentAccountError) -> Self {
         let message = error.to_string();
+
         match error {
             PaymentAccountError::EmptyName => Self::empty_name(message),
             PaymentAccountError::InvalidIban(reason) => Self::invalid_iban(*reason, message),

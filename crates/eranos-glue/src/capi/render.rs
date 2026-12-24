@@ -1,11 +1,12 @@
 //! The text of a generated file before rustfmt lays it out: every run of
 //! documentation attributes as doc comments, each paragraph wrapped to
-//! rustfmt's width at its depth, and a blank line between items. rustfmt
-//! keeps comments and blank lines as they are and lays out the code, so
-//! the file it writes reads as a hand-written one.
+//! rustfmt's width at its depth, and a blank line between items and between
+//! the steps of a function. rustfmt keeps comments and blank lines as they
+//! are and lays out the code, so the file it writes reads as a hand-written
+//! one.
 
-use quote::{ToTokens, quote};
-use syn::{Attribute, Expr, File, ImplItem, Item, Lit, Meta};
+use quote::{ToTokens as _, quote};
+use syn::{Attribute, Expr, File, ImplItem, ImplItemFn, Item, Lit, Meta, Stmt};
 
 use crate::docs::paragraphs;
 
@@ -21,13 +22,16 @@ const NOTICE: [&str; 2] = [
 /// The text of `file`.
 pub(crate) fn text(file: &File) -> String {
     let mut text = String::new();
+
     for line in NOTICE {
         text.push_str(line);
         text.push('\n');
     }
+
     text.push('\n');
     attributes(&file.attrs, 0, &mut text);
     items(&file.items, 0, &mut text);
+
     text
 }
 
@@ -35,12 +39,14 @@ pub(crate) fn text(file: &File) -> String {
 /// imports, which rustfmt sorts as one group.
 fn items(items: &[Item], depth: usize, text: &mut String) {
     let mut previous: Option<&Item> = None;
+
     for item in items {
         if let Some(previous) = previous
             && !(matches!(previous, Item::Use(_)) && matches!(item, Item::Use(_)))
         {
             text.push('\n');
         }
+
         item_text(item, depth, text);
         previous = Some(item);
     }
@@ -50,6 +56,7 @@ fn items(items: &[Item], depth: usize, text: &mut String) {
 /// an enum's variants each with their own doc comments.
 fn item_text(item: &Item, depth: usize, text: &mut String) {
     let indent = "    ".repeat(depth);
+
     if let Item::Mod(module) = item
         && let Some((_, content)) = &module.content
     {
@@ -68,19 +75,19 @@ fn item_text(item: &Item, depth: usize, text: &mut String) {
         let implemented = &implementation.self_ty;
         line(text, &indent, &quote!(impl #implemented).to_string(), " {");
         let inner = "    ".repeat(depth + 1);
+
         for (index, member) in implementation.items.iter().enumerate() {
             if 0 < index {
                 text.push('\n');
             }
+
             if let ImplItem::Fn(function) = member {
-                attributes(&function.attrs, depth + 1, text);
-                let mut bare = function.clone();
-                bare.attrs.clear();
-                line(text, &inner, &bare.to_token_stream().to_string(), "");
+                function_text(function, depth + 1, text);
             } else {
                 line(text, &inner, &member.to_token_stream().to_string(), "");
             }
         }
+
         line(text, &indent, "}", "");
     } else if let Item::Enum(choice) = item {
         attributes(&choice.attrs, depth, text);
@@ -92,12 +99,14 @@ fn item_text(item: &Item, depth: usize, text: &mut String) {
             " {",
         );
         let inner = "    ".repeat(depth + 1);
+
         for variant in &choice.variants {
             attributes(&variant.attrs, depth + 1, text);
             let mut bare = variant.clone();
             bare.attrs.clear();
             line(text, &inner, &bare.to_token_stream().to_string(), ",");
         }
+
         line(text, &indent, "}", "");
     } else if let Item::Struct(record) = item {
         attributes(&record.attrs, depth, text);
@@ -109,6 +118,40 @@ fn item_text(item: &Item, depth: usize, text: &mut String) {
     }
 }
 
+/// Writes `function` at `depth`: its attributes, its signature, and each
+/// statement of its body on a line of its own, which rustfmt lays out. A
+/// blank line stands after a group of bindings and before the value the
+/// function ends with.
+fn function_text(function: &ImplItemFn, depth: usize, text: &mut String) {
+    let (visibility, signature) = (&function.vis, &function.sig);
+    let indent = "    ".repeat(depth);
+    let inner = "    ".repeat(depth + 1);
+
+    attributes(&function.attrs, depth, text);
+    line(
+        text,
+        &indent,
+        &quote!(#visibility #signature).to_string(),
+        " {",
+    );
+
+    let mut bindings = 0;
+
+    for (index, statement) in function.block.stmts.iter().enumerate() {
+        let is_binding = matches!(statement, Stmt::Local(_));
+        let is_value = matches!(statement, Stmt::Expr(_, None));
+
+        if 0 < index && (is_value || (1 < bindings && !is_binding)) {
+            text.push('\n');
+        }
+
+        line(text, &inner, &statement.to_token_stream().to_string(), "");
+        bindings = if is_binding { bindings + 1 } else { 0 };
+    }
+
+    line(text, &indent, "}", "");
+}
+
 /// Writes `attributes` at `depth`, in their order: each run of
 /// documentation as doc comments, outer or inner as the attributes are,
 /// and every other attribute as it is.
@@ -116,6 +159,7 @@ fn attributes(attributes: &[Attribute], depth: usize, text: &mut String) {
     let indent = "    ".repeat(depth);
     let mut run = Vec::new();
     let mut inner = false;
+
     for attribute in attributes {
         if let Some(documentation) = doc_text(attribute) {
             inner = matches!(attribute.style, syn::AttrStyle::Inner(_));
@@ -126,6 +170,7 @@ fn attributes(attributes: &[Attribute], depth: usize, text: &mut String) {
             line(text, &indent, &attribute.to_token_stream().to_string(), "");
         }
     }
+
     comments(&run, &indent, inner, text);
 }
 
@@ -135,10 +180,12 @@ fn attributes(attributes: &[Attribute], depth: usize, text: &mut String) {
 fn comments(run: &[String], indent: &str, inner: bool, text: &mut String) {
     let marker = if inner { "//!" } else { "///" };
     let width = WIDTH.saturating_sub(indent.len() + marker.len() + 1);
+
     for (index, paragraph) in paragraphs(run).iter().enumerate() {
         if 0 < index {
             line(text, indent, marker, "");
         }
+
         for wrapped in wrap(paragraph, width) {
             text.push_str(indent);
             text.push_str(marker);
@@ -166,6 +213,7 @@ fn doc_text(attribute: &Attribute) -> Option<String> {
 /// longer than that, which has a line of its own.
 fn wrap(paragraph: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
+
     for word in paragraph.split_whitespace() {
         if let Some(last) = lines.last_mut()
             && last.chars().count() + 1 + word.chars().count() <= width
@@ -176,6 +224,7 @@ fn wrap(paragraph: &str, width: usize) -> Vec<String> {
             lines.push(word.to_owned());
         }
     }
+
     lines
 }
 

@@ -120,6 +120,7 @@ fn equally(group: &mut ExpenseGroup, family: &Family) -> Result<ExpenseId, Box<d
         .build()?,
     )?;
     report(group, taxi, &thirds(family));
+
     Ok(taxi)
 }
 
@@ -179,6 +180,7 @@ fn by_percentage(group: &mut ExpenseGroup, family: &Family) -> Result<ExpenseId,
             },
         ],
     );
+
     Ok(rent)
 }
 
@@ -221,6 +223,7 @@ fn by_parts(group: &mut ExpenseGroup, family: &Family) -> Result<ExpenseId, Box<
             },
         ],
     );
+
     Ok(food)
 }
 
@@ -263,6 +266,7 @@ fn by_amounts(group: &mut ExpenseGroup, family: &Family) -> Result<ExpenseId, Bo
             },
         ],
     );
+
     Ok(tickets)
 }
 
@@ -287,6 +291,7 @@ fn several_payers(group: &mut ExpenseGroup, family: &Family) -> Result<ExpenseId
         .build()?,
     )?;
     report(group, dinner, &thirds(family));
+
     Ok(dinner)
 }
 
@@ -308,6 +313,7 @@ fn mistakes(family: &Family) -> Result<(), Box<dyn Error>> {
         "  error: {}",
         invalid.err().ok_or("the split must be refused")?
     );
+
     Ok(())
 }
 
@@ -318,6 +324,7 @@ fn totals(group: &ExpenseGroup) {
     print_table(
         group.members().map(|member| {
             let member_totals = summary.member(member.id());
+
             TotalRow {
                 name: member.first_name().to_owned(),
                 paid: member_totals.paid(),
@@ -347,6 +354,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     equally(&mut group, &family)?;
     by_percentage(&mut group, &family)?;
+
     let food = by_parts(&mut group, &family)?;
     by_amounts(&mut group, &family)?;
     several_payers(&mut group, &family)?;
@@ -359,5 +367,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         shares.member(family.mia).map(MemberShare::share),
         Some(eur("25.00")?)
     );
+
     Ok(())
 }

@@ -19,9 +19,9 @@ type NumericCode = i32;
     unsafe_code,
     reason = "`uniffi` marks its conversion traits unsafe to implement, and offers no built-in type for another's metadata without them"
 )]
-// SAFETY: the converter hands every value to `i32`'s own, whose type and
-// metadata it names, so what crosses is what the generated code expects of
-// an `i32`.
+// SAFETY: the converter names `i32`'s own type and metadata, and every value
+// crosses as the `i32` of its number, so what crosses is what the generated
+// code expects of an `i32`.
 unsafe impl FfiConverter<UniFfiTag> for Currency {
     type FfiType = <NumericCode as FfiConverter<UniFfiTag>>::FfiType;
 
@@ -32,7 +32,7 @@ unsafe impl FfiConverter<UniFfiTag> for Currency {
     }
 
     fn try_lift(number: Self::FfiType) -> uniffi::Result<Self> {
-        let number = <NumericCode as FfiConverter<UniFfiTag>>::try_lift(number)?;
+        // An `i32` crosses as itself, so its own converter has nothing to do.
         Ok(Self::from_numeric_code(number)?)
     }
 
@@ -42,6 +42,7 @@ unsafe impl FfiConverter<UniFfiTag> for Currency {
 
     fn try_read(buffer: &mut &[u8]) -> uniffi::Result<Self> {
         let number = <NumericCode as FfiConverter<UniFfiTag>>::try_read(buffer)?;
+
         Ok(Self::from_numeric_code(number)?)
     }
 }
@@ -76,6 +77,7 @@ unsafe impl FfiConverter<UniFfiTag> for Text {
         // No text of the library is longer than an `i32` counts; one that was
         // would be refused by the reader, whose buffer would end early.
         let length = i32::try_from(bytes.len()).unwrap_or(i32::MAX);
+
         <i32 as FfiConverter<UniFfiTag>>::write(length, buffer);
         buffer.extend_from_slice(bytes);
     }
@@ -83,9 +85,11 @@ unsafe impl FfiConverter<UniFfiTag> for Text {
     fn try_read(buffer: &mut &[u8]) -> uniffi::Result<Self> {
         let length = <i32 as FfiConverter<UniFfiTag>>::try_read(buffer)?;
         let length = usize::try_from(length)?;
+
         uniffi::check_remaining(buffer, length)?;
         let (bytes, rest) = buffer.split_at(length);
         *buffer = rest;
+
         Ok(Self::from(str::from_utf8(bytes)?))
     }
 }

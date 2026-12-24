@@ -10,6 +10,7 @@
 //! the same text, on every run.
 #![forbid(unsafe_code)]
 
+use std::assert_matches;
 use std::error::Error;
 use std::fmt::Display;
 use std::pin::pin;
@@ -342,6 +343,7 @@ fn print_balances(group: &ExpenseGroup) {
     print_table(
         group.members().map(|member| {
             let totals = summary.member(member.id());
+
             BalanceRow {
                 name: member.first_name().to_owned(),
                 paid: totals.paid(),
@@ -400,6 +402,7 @@ fn print_entries(group: &ExpenseGroup, shown: impl Fn(CurrencyCode) -> bool) {
                 .transfer_amount(transfer.id())
                 .unwrap_or_else(|| Money::zero(group.currency())),
         });
+
     print_table(expenses.chain(transfers), 2);
 }
 
@@ -410,6 +413,7 @@ fn the_group() -> Result<ExpenseGroup, Box<dyn Error>> {
         .language(Language::parse("pt-pt")?)
         .build()?;
     let blank = group.set_name("   ");
+
     group.set_name("Lisbon and Porto")?;
     group.set_note("A week by the Atlantic, with a day in Porto");
     print_table(
@@ -448,6 +452,7 @@ fn the_group() -> Result<ExpenseGroup, Box<dyn Error>> {
     assert_eq!(blank, Err(ExpenseGroupError::EmptyName));
     assert_eq!(group.name(), "Lisbon and Porto");
     assert_eq!(group.language().map(Language::as_str), Some("pt-PT"));
+
     Ok(group)
 }
 
@@ -463,6 +468,7 @@ fn describe(account: &PaymentAccount) -> String {
         PaymentAccountDetails::Username(username) => username.as_str(),
         _ => "",
     };
+
     format!("{}, {kind} {details}", account.name())
 }
 
@@ -509,6 +515,7 @@ fn validation() {
             format!("{}, stored as {}", phone.international(), phone.e164())
         }),
     };
+
     print_table(
         [
             iban("ro49 aaaa 1b31 0075 9384 0000"),
@@ -554,6 +561,7 @@ fn members(group: &mut ExpenseGroup) -> Result<People, Box<dyn Error>> {
     };
     let (bob, carol, dan) = (add("Bob")?, add("Carol")?, add("Dan")?);
     let (eva, filip) = (add("Eva")?, add("Filip")?);
+
     // An edit starts from a copy of the member, which keeps its identifier.
     let edited = group
         .member(bob)
@@ -563,6 +571,7 @@ fn members(group: &mut ExpenseGroup) -> Result<People, Box<dyn Error>> {
         .email(Email::parse("bob@example.com")?)
         .build()?;
     let before = group.replace_member(edited)?;
+
     print_members(group);
     println!(
         "Only a first name is required. Ana gave every detail; Bob added his last name and\n\
@@ -580,6 +589,7 @@ fn members(group: &mut ExpenseGroup) -> Result<People, Box<dyn Error>> {
         group.member(ana).map(|member| member.accounts().len()),
         Some(2)
     );
+
     Ok(People {
         ana,
         bob,
@@ -593,6 +603,7 @@ fn members(group: &mut ExpenseGroup) -> Result<People, Box<dyn Error>> {
 fn categories(group: &mut ExpenseGroup) -> Result<Categories, Box<dyn Error>> {
     section("3. Categories");
     let food = group.add_category(Category::new("Food")?)?;
+
     // An app that keeps its categories elsewhere gives them its own keys.
     let lodging = group.add_category(Category::with_id(CategoryId::new("lodging")?, "Lodging")?)?;
     let transport = group.add_category(Category::new("Transport")?)?;
@@ -601,12 +612,15 @@ fn categories(group: &mut ExpenseGroup) -> Result<Categories, Box<dyn Error>> {
         .category(transport)
         .ok_or("Transport was added")?
         .renamed("Getting around")?;
+
     group.replace_category(renamed)?;
+
     let other = group
         .category(CategoryId::UNCATEGORISED)
         .ok_or("every group has the built-in category")?
         .renamed("Other")?;
     let built_in = group.replace_category(other);
+
     println!(
         "Every group has the built-in Uncategorised; this one adds Food, Lodging, under the\n\
          identifier lodging that the app gives it, and Transport, then renames Transport, which\n\
@@ -647,6 +661,7 @@ fn categories(group: &mut ExpenseGroup) -> Result<Categories, Box<dyn Error>> {
         group.categories().map(Category::id).collect::<Vec<_>>(),
         [CategoryId::UNCATEGORISED, food, transport, lodging]
     );
+
     Ok(Categories {
         food,
         lodging,
@@ -681,6 +696,7 @@ fn how(expense: &Expense) -> String {
             _ => ", a tip".to_owned(),
         }
     };
+
     format!("{split}{payers}{tip}")
 }
 
@@ -697,6 +713,7 @@ fn print_shares(group: &ExpenseGroup, expenses: &[ExpenseId]) {
                 share.paid().to_string()
             }
         };
+
         Some(ShareRow {
             expense: expense.name().to_owned(),
             how: how(expense),
@@ -744,6 +761,7 @@ fn fado_items(people: &People) -> Result<Vec<ExpenseItem>, Box<dyn Error>> {
         eva,
         ..
     } = *people;
+
     Ok(vec![
         ExpenseItem::builder("Vinho verde", eur("12.00")?, [ana, bob, dan])
             .quantity(Quantity::from_whole(2)?)
@@ -865,6 +883,7 @@ fn add_expenses(
     )
     .category(categories.transport)
     .tip(TipRule::fixed(eur("5.00")?).distributed(TipDistribution::Equal));
+
     let groceries = group.add_expense(groceries.build()?)?;
     let apartment = group.add_expense(apartment.build()?)?;
     let seafood = group.add_expense(seafood.build()?)?;
@@ -872,6 +891,7 @@ fn add_expenses(
     let museum = group.add_expense(museum.build()?)?;
     let fado = group.add_expense(fado.build()?)?;
     let tour = group.add_expense(tour.build()?)?;
+
     Ok(Expenses {
         apartment,
         fado,
@@ -927,6 +947,7 @@ fn expenses(
         TipDistribution::Equal => "equally",
         _ => "another way",
     };
+
     println!(
         "The groceries' 10.00 EUR did not divide into thirds, so one member consumed the\n\
          leftover cent; the expense's identifier picks which, so it moves from expense to\n\
@@ -948,6 +969,7 @@ fn expenses(
         .map(Money::minor_units)
         .collect();
     thirds.sort_unstable();
+
     assert_eq!(thirds, [333, 333, 334]);
     assert_eq!(
         consumed(group, apartment, people.carol),
@@ -955,6 +977,7 @@ fn expenses(
     );
     assert_eq!(consumed(group, seafood, people.eva), Some(eur("10.00")?));
     assert_eq!(consumed(group, train, people.eva), Some(eur("15.00")?));
+
     let museum_shares = group.expense_shares(museum).ok_or("the museum was added")?;
     assert_eq!(
         museum_shares.member(people.bob).map(MemberShare::paid),
@@ -970,6 +993,7 @@ fn expenses(
     assert_eq!(consumed(group, fado, people.carol), Some(eur("21.45")?));
     assert_eq!(consumed(group, fado, people.eva), Some(eur("6.60")?));
     assert_eq!(consumed(group, tour, people.eva), Some(eur("10.00")?));
+
     Ok(seafood)
 }
 
@@ -998,6 +1022,7 @@ fn another_currency(
             .time(TimeOfDay::new(7, 40)?)
             .build()?,
     )?;
+
     println!(
         "Back at the Bucharest airport, Ana paid the parking in RON and Bob paid her back in\n\
          cash. An entry in another currency carries the rate into the group currency, how\n\
@@ -1006,6 +1031,7 @@ fn another_currency(
     print_entries(group, |currency| CurrencyCode::EUR != currency);
     let transfer = group.transfer(cash).ok_or("the cash was recorded")?;
     let converted = ExchangeRate::parse("0.2011")?.convert(ron("250.00")?, CurrencyCode::EUR)?;
+
     println!(
         "Bob's transfer, at {} (\"{}\"), counts as {}.\n\
          A conversion rounds half away from zero: 250.00 RON at 0.2011 is 50.275 EUR,\n\
@@ -1025,7 +1051,8 @@ fn another_currency(
         Some(eur("50.00")?)
     );
     assert_eq!(group.transfer_amount(cash), Some(eur("20.00")?));
-    assert!(matches!(transfer.cost(), Cost::Converted { .. }));
+    assert_matches!(transfer.cost(), Cost::Converted { .. });
+
     Ok(())
 }
 
@@ -1044,6 +1071,7 @@ fn replace_and_remove(
         dan,
         ..
     } = *people;
+
     // The dinner's receipt said 99.00.
     let corrected = group
         .expense(seafood)
@@ -1053,6 +1081,7 @@ fn replace_and_remove(
         .note("Cervejaria Ramiro")
         .build()?;
     let previous = group.replace_expense(corrected)?;
+
     // Bob entered the coffee twice.
     let coffee = || -> Result<Expense, Box<dyn Error>> {
         Ok(Expense::builder(
@@ -1065,9 +1094,12 @@ fn replace_and_remove(
         .category(categories.food)
         .build()?)
     };
+
     group.add_expense(coffee()?)?;
+
     let copy = group.add_expense(coffee()?)?;
     let removed = group.remove_expense(copy)?;
+
     // Dan's part of the apartment was 120.00, not 100.00.
     let first =
         group.add_transfer(Transfer::builder(dan, ana, eur("100.00")?, october(5)?).build()?)?;
@@ -1079,6 +1111,7 @@ fn replace_and_remove(
         .note("Apartment")
         .build()?;
     let replaced = group.replace_transfer(fixed)?;
+
     // Carol sent 10.00 to the wrong member.
     let mistake =
         group.add_transfer(Transfer::builder(carol, bob, eur("10.00")?, october(5)?).build()?)?;
@@ -1088,6 +1121,7 @@ fn replace_and_remove(
     assert!(group.expense(copy).is_none());
     assert_eq!(group.transfer_amount(first), Some(eur("120.00")?));
     assert!(group.transfer(mistake).is_none());
+
     Ok(vec![
         EditRow {
             entry: previous.name().to_owned(),
@@ -1140,6 +1174,7 @@ fn edits(
     section("6. Edits");
     let People { ana, bob, .. } = *people;
     let changes = replace_and_remove(group, people, categories, seafood)?;
+
     println!(
         "Entries are values: an edit starts from a copy made with to_builder, keeps the\n\
          identifier, and replaces the entry; a removal takes it out with its totals."
@@ -1171,6 +1206,7 @@ fn edits(
         )
         .build()?,
     );
+
     println!("A change that does not fit is refused, and the group stays as it was:");
     print_table(
         [
@@ -1206,6 +1242,7 @@ fn edits(
         })
     );
     assert_eq!(group.summary(), &before);
+
     Ok(())
 }
 
@@ -1220,7 +1257,9 @@ fn comings_and_goings(group: &mut ExpenseGroup, people: &People) -> Result<(), B
         ..
     } = *people;
     let removed = group.remove_member(filip)?;
+
     group.archive_member(dan)?;
+
     let farewell = group.add_expense(
         Expense::builder(
             "Farewell dinner",
@@ -1232,6 +1271,7 @@ fn comings_and_goings(group: &mut ExpenseGroup, people: &People) -> Result<(), B
         .build()?,
     );
     let in_use = group.remove_member(dan);
+
     println!(
         "{} was never part of an entry, so removing him leaves no trace. Dan flew home\n\
          early and was archived: his history and his balance stay, but a new expense\n\
@@ -1270,8 +1310,9 @@ fn comings_and_goings(group: &mut ExpenseGroup, people: &People) -> Result<(), B
     assert_eq!(removed.first_name(), "Filip");
     assert!(group.member(filip).is_none());
     assert_eq!(farewell, Err(ExpenseGroupError::ArchivedMember(dan)));
-    assert!(matches!(in_use, Err(ExpenseGroupError::MemberInUse { .. })));
+    assert_matches!(in_use, Err(ExpenseGroupError::MemberInUse { .. }));
     assert_eq!(group.is_archived(dan), Some(false));
+
     Ok(())
 }
 
@@ -1294,6 +1335,7 @@ fn summary(
     print_table(
         group.members().map(|member| {
             let total = |category| summary.member_category_total(member.id(), category);
+
             MemberCategoryRow {
                 name: member.first_name().to_owned(),
                 food: total(categories.food),
@@ -1324,6 +1366,7 @@ fn summary(
         summary.category_total(CategoryId::UNCATEGORISED),
         eur("60.00")?
     );
+
     for member in summary.members() {
         let by_category = sum(
             CurrencyCode::EUR,
@@ -1333,6 +1376,7 @@ fn summary(
         )?;
         assert_eq!(by_category, member.share());
     }
+
     assert!(
         sum(
             CurrencyCode::EUR,
@@ -1340,6 +1384,7 @@ fn summary(
         )?
         .is_zero()
     );
+
     Ok(())
 }
 
@@ -1350,6 +1395,7 @@ fn removing_a_category(
     section("9. Removing a category");
     let removed = group.remove_category(categories.transport)?;
     let built_in = group.remove_category(CategoryId::UNCATEGORISED);
+
     println!(
         "Removing {} moves its expenses to Uncategorised and the category\n\
          totals with them; no balance changes. The built-in category cannot be removed:\n  \
@@ -1370,6 +1416,7 @@ fn removing_a_category(
             .expenses()
             .all(|expense| expense.category() != categories.transport)
     );
+
     Ok(())
 }
 
@@ -1414,6 +1461,7 @@ fn new_currency(group: &mut ExpenseGroup, people: &People) -> Result<(), Box<dyn
         group.summary().member(people.eva).balance(),
         Balance::Owes(ron("213.00")?)
     );
+
     Ok(())
 }
 
@@ -1431,8 +1479,10 @@ const fn strategy_name(strategy: SettlementStrategy) -> &'static str {
 fn settling_up(group: &mut ExpenseGroup) -> Result<(), Box<dyn Error>> {
     section("11. Settling up");
     let mut counts = Vec::new();
+
     for &strategy in SettlementStrategy::all() {
         let settlement = group.settlement(strategy)?;
+
         // The group's open balances are well within the adaptive strategy's
         // limit, so it settles them exactly.
         let computed_by = if SettlementStrategy::Adaptive == strategy {
@@ -1440,13 +1490,16 @@ fn settling_up(group: &mut ExpenseGroup) -> Result<(), Box<dyn Error>> {
         } else {
             strategy
         };
+
         assert_eq!(settlement.strategy(), computed_by);
+
         counts.push(StrategyRow {
             strategy: strategy_name(strategy),
             computed_by: strategy_name(settlement.strategy()),
             payments: settlement.len(),
         });
     }
+
     println!(
         "Each strategy turns the balances into payments: the direct one pays back every\n\
          pair's own debts, greedy pays the largest amounts first, the minimum one finds\n\
@@ -1466,28 +1519,34 @@ fn settling_up(group: &mut ExpenseGroup) -> Result<(), Box<dyn Error>> {
         }),
         2,
     );
+
     for payment in plan.payments() {
         group.add_transfer(Transfer::builder_from_payment(payment, october(7)?).build()?)?;
     }
+
     println!("Each payment, once made, is recorded as a transfer, and every balance is settled:");
     print_balances(group);
 
     let greedy = group.settlement(SettlementStrategy::Greedy)?;
     assert!(greedy.is_empty());
     assert_eq!(plan.len(), 4);
+
     for member in group.members() {
         assert_eq!(
             group.summary().member(member.id()).balance(),
             Balance::Settled
         );
     }
+
     Ok(())
 }
 
-/// What loading the saved form `text` refuses: the error of `into_expense_group`,
-/// which replays every entry through the checks of adding it.
+/// What loading the saved form `text` refuses: the error of
+/// `into_expense_group`, which replays every entry through the checks of
+/// adding it.
 fn refusal(text: &str) -> Result<ExpenseGroupError, Box<dyn Error>> {
     let saved: SavedExpenseGroup = serde_json::from_str(text)?;
+
     Ok(saved
         .into_expense_group()
         .err()
@@ -1507,6 +1566,7 @@ fn saving_and_loading(
         saved.len()
     );
     let ana = group.member(people.ana).ok_or("Ana is a member")?;
+
     for account in ana.accounts() {
         let details = match account.details() {
             PaymentAccountDetails::Iban(iban) => iban.as_str(),
@@ -1514,8 +1574,10 @@ fn saving_and_loading(
             _ => "",
         };
         assert!(saved.contains(details), "{details} is saved as it is");
+
         println!("  {}: {details}", account.name());
     }
+
     let loaded: ExpenseGroup = serde_json::from_str(&saved)?;
     println!(
         "Loading replays every entry through the same checks as adding it and rebuilds the\n\
@@ -1538,12 +1600,14 @@ fn saving_and_loading(
     ];
     let mut rows = Vec::new();
     let mut errors = Vec::new();
+
     for tampering in &tampered {
         assert_ne!(
             tampering.text, saved,
             "{} changes the file",
             tampering.change
         );
+
         let error = refusal(&tampering.text)?;
         rows.push(LoadRow {
             change: tampering.change,
@@ -1551,6 +1615,7 @@ fn saving_and_loading(
         });
         errors.push(error);
     }
+
     print_table(rows, 2);
 
     assert_eq!(&loaded, group);
@@ -1565,11 +1630,13 @@ fn saving_and_loading(
             },
         ]
     );
+
     Ok(())
 }
 
 fn currencies() -> Result<(), Box<dyn Error>> {
     let mut rows = Vec::new();
+
     for code in ["EUR", "RON", "JPY", "BHD"] {
         let currency = CurrencyCode::from_code(code)?;
         rows.push(CurrencyRow {
@@ -1579,6 +1646,7 @@ fn currencies() -> Result<(), Box<dyn Error>> {
             decimal_places: currency.decimal_places(),
         });
     }
+
     println!(
         "Currencies are the {} active ISO 4217 codes with a minor unit; an unknown code is\n\
          refused ({}):",
@@ -1586,7 +1654,9 @@ fn currencies() -> Result<(), Box<dyn Error>> {
         message(&CurrencyCode::from_code("XYZ"))
     );
     print_table(rows, 2);
+
     assert_eq!(CurrencyCode::from_code("BHD")?.decimal_places(), 3);
+
     Ok(())
 }
 
@@ -1598,10 +1668,12 @@ fn amounts() -> Result<(), Box<dyn Error>> {
     let dinars = Money::from_minor_units(1_234, CurrencyCode::BHD);
     let nothing = Money::zero(CurrencyCode::RON);
     let cost = eur("10.00")?.at(ExchangeRate::parse("4.9765")?);
+
     // The double nearest 1.005 lies just below it; its shortest form, 1.005,
     // is what rounds.
     let from_double = Money::from_f64(1.005, CurrencyCode::EUR)?;
     let not_a_number = Money::from_f64(f64::NAN, CurrencyCode::EUR);
+
     println!("Amounts are exact minor units in their currency:");
     print_table(
         [
@@ -1653,12 +1725,14 @@ fn amounts() -> Result<(), Box<dyn Error>> {
         ],
         2,
     );
+
     assert_eq!(total, eur("13.00")?);
     assert_eq!(change.minor_units(), -250);
     assert!(mixed.is_err());
     assert_eq!(from_double, eur("1.01")?);
     assert!(not_a_number.is_err());
     assert_eq!(dinars.to_string(), "1.234 BHD");
+
     Ok(())
 }
 
@@ -1666,8 +1740,10 @@ fn ratios() -> Result<(), Box<dyn Error>> {
     let percentage = Percentage::parse("12.5")?;
     let parts = Parts::parse("1.5")?;
     let rate = ExchangeRate::parse("4.97650")?;
+
     // 0.30000000000000004 as a double, which rounds to two decimal places.
     let sum = Percentage::from_f64(0.1 + 0.2)?;
+
     println!("Percentages, parts, and rates are exact decimals:");
     print_table(
         [
@@ -1714,25 +1790,30 @@ fn ratios() -> Result<(), Box<dyn Error>> {
         ],
         2,
     );
+
     assert_eq!(percentage.basis_points(), 1_250);
     assert_eq!(sum.basis_points(), 30);
     assert_eq!(parts.hundredths(), 150);
     assert_eq!(Parts::ONE.hundredths(), 100);
+
     // A rate keeps no trailing zero: 4.97650 is 49765 at scale 4.
     assert_eq!(rate.mantissa(), 49_765);
     assert_eq!(rate.scale(), 4);
     assert_eq!(ExchangeRate::from_decimal(2_011, 4)?.to_string(), "0.2011");
+
     Ok(())
 }
 
 fn quantities(people: &People) -> Result<(), Box<dyn Error>> {
     let weight = Quantity::parse("0.452")?;
+
     // 0.335 at 1.00 EUR is 33.5 cents, which rounds away from zero.
     let olives = ExpenseItem::builder("Olives", eur("1.00")?, [people.ana])
         .quantity(Quantity::parse("0.335")?)
         .build()?;
     let five_decimals = Quantity::parse("0.00005");
     let zero = Quantity::parse("0");
+
     println!("Quantities have four decimal places; line totals round half away from zero:");
     print_table(
         [
@@ -1755,10 +1836,12 @@ fn quantities(people: &People) -> Result<(), Box<dyn Error>> {
         ],
         2,
     );
+
     assert_eq!(weight.ten_thousandths(), 4_520);
     assert_eq!(five_decimals, Err(MoneyError::InvalidQuantity));
     assert_eq!(zero, Err(MoneyError::InvalidQuantity));
     assert_eq!(olives.line_total(), eur("0.34")?);
+
     Ok(())
 }
 
@@ -1768,6 +1851,7 @@ fn dates_and_identifiers(people: &People) -> Result<(), Box<dyn Error>> {
     let text = people.ana.to_string();
     let parsed: MemberId = text.parse()?;
     let language = Language::parse("pt-pt")?;
+
     println!("Dates, times, identifiers, and language tags read and print the ISO forms:");
     print_table(
         [
@@ -1826,6 +1910,7 @@ fn dates_and_identifiers(people: &People) -> Result<(), Box<dyn Error>> {
         ],
         2,
     );
+
     assert_eq!(date.day(), 1);
     assert_eq!(date.month(), 10);
     assert_eq!(date.year(), 2026);
@@ -1836,6 +1921,7 @@ fn dates_and_identifiers(people: &People) -> Result<(), Box<dyn Error>> {
     assert_eq!(MemberId::new(" ana"), Err(IdError::SurroundingWhitespace));
     assert_eq!(MemberId::new("a\tb"), Err(IdError::ControlCharacter));
     assert_eq!(MemberId::new(&"a".repeat(65)), Err(IdError::TooLong));
+
     Ok(())
 }
 
@@ -1845,12 +1931,14 @@ fn values(people: &People) -> Result<(), Box<dyn Error>> {
     amounts()?;
     ratios()?;
     quantities(people)?;
+
     dates_and_identifiers(people)
 }
 
 fn sharing(group: ExpenseGroup, people: &People) -> Result<(), Box<dyn Error>> {
     section("14. Sharing the group");
     let shared = SharedExpenseGroup::new(group);
+
     // Another handle on the same group, as another task or thread holds.
     let other = shared.clone();
     let everyone = [people.ana, people.bob, people.carol, people.dan, people.eva];
@@ -1862,6 +1950,7 @@ fn sharing(group: ExpenseGroup, people: &People) -> Result<(), Box<dyn Error>> {
         october(8)?,
     )
     .build()?;
+
     block_on(other.write()).add_expense(coffee)?;
     println!(
         "An app shares the group between its tasks and threads through a SharedExpenseGroup,\n\
@@ -1874,6 +1963,7 @@ fn sharing(group: ExpenseGroup, people: &People) -> Result<(), Box<dyn Error>> {
     let plan = reading
         .settlement(SettlementStrategy::MinimumTransfers)?
         .clone();
+
     print_table(
         plan.payments().iter().map(|payment| PaymentRow {
             sender: name(&reading, payment.sender()),
@@ -1903,10 +1993,12 @@ fn sharing(group: ExpenseGroup, people: &People) -> Result<(), Box<dyn Error>> {
             .as_mut()
             .poll(&mut Context::from_waker(Waker::noop()))
             .is_pending();
+
         (waited, report.summary().total_spent())
         // The block drops the waiting change, then the report's guard.
     };
     let after = block_on(shared.read()).summary().clone();
+
     println!(
         "While a report reads the group, a change of its currency to EUR waits for the\n\
          report. The app drops the waiting change, which cancels it: the group still\n\
@@ -1924,14 +2016,17 @@ fn sharing(group: ExpenseGroup, people: &People) -> Result<(), Box<dyn Error>> {
     );
 
     assert_eq!(plan.len(), 4);
+
     for payment in plan.payments() {
         assert_eq!(payment.receiver(), people.bob);
         assert_eq!(payment.amount(), ron("15.00")?);
     }
+
     assert!(waited);
     assert_eq!(after, before);
     assert_eq!(reported, after.total_spent());
     assert_eq!(returned.currency(), CurrencyCode::RON);
+
     Ok(())
 }
 
@@ -1947,6 +2042,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let people = members(&mut group)?;
     let categories = categories(&mut group)?;
     let seafood = expenses(&mut group, &people, categories)?;
+
     another_currency(&mut group, &people, categories)?;
     edits(&mut group, &people, categories, seafood)?;
     comings_and_goings(&mut group, &people)?;
@@ -1956,5 +2052,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     settling_up(&mut group)?;
     saving_and_loading(&group, &people, categories)?;
     values(&people)?;
+
     sharing(group, &people)
 }

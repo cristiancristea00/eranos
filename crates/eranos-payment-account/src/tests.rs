@@ -21,9 +21,9 @@ fn username() -> Username {
 /// it.
 #[test]
 fn the_account_name_is_trimmed() {
-    // Surrounding whitespace.
     let account = PaymentAccount::new("  ING \n", iban()).unwrap();
     assert_eq!(account.name(), "ING");
+
     // The details are kept as given.
     assert_eq!(account.details(), &PaymentAccountDetails::Iban(iban()));
 }
@@ -45,12 +45,11 @@ fn a_blank_account_name_is_rejected() {
 /// An IBAN or username would be stored as the wrong kind of details.
 #[test]
 fn ibans_and_usernames_convert_into_account_details() {
-    // IBANs.
     assert_eq!(
         PaymentAccountDetails::from(iban()),
         PaymentAccountDetails::Iban(iban())
     );
-    // Usernames.
+
     assert_eq!(
         PaymentAccountDetails::from(username()),
         PaymentAccountDetails::Username(username())
@@ -61,11 +60,10 @@ fn ibans_and_usernames_convert_into_account_details() {
 /// other way around.
 #[test]
 fn kind_reports_the_kind_of_details() {
-    // IBAN accounts.
     let bank = PaymentAccount::new("ING", iban()).unwrap();
     assert_eq!(bank.kind(), PaymentAccountKind::Iban);
     assert_eq!(bank.details().kind(), PaymentAccountKind::Iban);
-    // Username accounts.
+
     let app = PaymentAccount::new("Revolut", username()).unwrap();
     assert_eq!(app.kind(), PaymentAccountKind::Username);
     assert_eq!(app.details().kind(), PaymentAccountKind::Username);
@@ -74,8 +72,8 @@ fn kind_reports_the_kind_of_details() {
 /// Usernames typed with a stray space would not be found in the payment app.
 #[test]
 fn usernames_are_trimmed() {
-    // Surrounding whitespace.
     assert_eq!(Username::new(" \t@ana \n").unwrap().as_str(), "@ana");
+
     // `FromStr` parses the same way.
     assert_eq!("@ana".parse::<Username>(), Username::new("@ana"));
 }
@@ -109,6 +107,7 @@ fn usernames_print_as_entered_and_debug_prints_the_kind_alone() {
         format!("{:?}", PaymentAccountDetails::from(iban())),
         "Iban(..)"
     );
+
     let account = PaymentAccount::new("ING", iban()).unwrap();
     assert_eq!(
         format!("{account:?}"),
@@ -119,8 +118,8 @@ fn usernames_print_as_entered_and_debug_prints_the_kind_alone() {
 /// Payment screens would show a different username than the one entered.
 #[test]
 fn as_str_returns_the_username() {
-    // The stored text.
     assert_eq!(username().as_str(), USERNAME);
+
     // Equality compares the text.
     assert_eq!(username(), Username::new(USERNAME).unwrap());
     assert_ne!(username(), Username::new("@bob").unwrap());
@@ -131,19 +130,22 @@ fn as_str_returns_the_username() {
 #[cfg(feature = "serde")]
 #[test]
 fn accounts_round_trip_through_serde() {
-    // IBAN accounts.
     let bank = PaymentAccount::new("ING", iban()).unwrap();
     let json = serde_json::to_string(&bank).unwrap();
+
     assert_eq!(
         json,
         r#"{"name":"ING","details":{"iban":"RO49AAAA1B31007593840000"}}"#
     );
     assert_eq!(serde_json::from_str::<PaymentAccount>(&json).unwrap(), bank);
+
     // Username accounts, trimmed on the way in.
     let app = PaymentAccount::new("Revolut", Username::new("@ana").unwrap()).unwrap();
     let loaded: PaymentAccount =
         serde_json::from_str(r#"{"name":" Revolut ","details":{"username":" @ana "}}"#).unwrap();
+
     assert_eq!(loaded, app);
+
     // Blank labels and usernames are rejected.
     assert!(
         serde_json::from_str::<PaymentAccount>(r#"{"name":" ","details":{"username":"@ana"}}"#)
@@ -153,6 +155,7 @@ fn accounts_round_trip_through_serde() {
         serde_json::from_str::<PaymentAccount>(r#"{"name":"Revolut","details":{"username":" "}}"#)
             .is_err()
     );
+
     // The kind alone.
     assert_eq!(
         serde_json::to_string(&PaymentAccountKind::Username).unwrap(),

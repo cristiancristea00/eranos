@@ -130,6 +130,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.id = crate::text(id)?.into();
+
             Ok(())
         }
 
@@ -145,6 +146,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.name = crate::text(name)?.into();
+
             Ok(())
         }
     }
@@ -350,6 +352,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.currency = crate::text(currency)?.into();
+
             Ok(())
         }
 
@@ -365,6 +368,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_rate(&mut self, rate: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.rate = crate::text(rate)?.into();
+
             Ok(())
         }
     }
@@ -588,6 +592,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.id = crate::text(id)?.into();
+
             Ok(())
         }
 
@@ -603,6 +608,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.name = crate::text(name)?.into();
+
             Ok(())
         }
 
@@ -693,6 +699,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_category(&mut self, category: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.category = crate::text(category)?.into();
+
             Ok(())
         }
 
@@ -708,6 +715,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.note = Some(crate::text(note)?.into());
+
             Ok(())
         }
 
@@ -798,6 +806,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.name = crate::text(name)?.into();
+
             Ok(())
         }
 
@@ -1148,6 +1157,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.id = crate::text(id)?.into();
+
             Ok(())
         }
 
@@ -1163,6 +1173,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_first_name(&mut self, first_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.first_name = crate::text(first_name)?.into();
+
             Ok(())
         }
 
@@ -1178,6 +1189,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_last_name(&mut self, last_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.last_name = Some(crate::text(last_name)?.into());
+
             Ok(())
         }
 
@@ -1199,6 +1211,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_email(&mut self, email: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.email = Some(crate::text(email)?.into());
+
             Ok(())
         }
 
@@ -1229,6 +1242,7 @@ pub mod ffi {
             self.0.phone = Some(
                 eranos_bindings::phone_number_parse(crate::text(phone)?).map_err(crate::failed)?,
             );
+
             Ok(())
         }
 
@@ -1290,6 +1304,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.member = crate::text(member)?.into();
+
             Ok(())
         }
 
@@ -1480,6 +1495,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.member = crate::text(member)?.into();
+
             Ok(())
         }
 
@@ -1581,6 +1597,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.member = crate::text(member)?.into();
+
             Ok(())
         }
 
@@ -1836,6 +1853,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.id = crate::text(id)?.into();
+
             Ok(())
         }
 
@@ -1851,6 +1869,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.name = crate::text(name)?.into();
+
             Ok(())
         }
 
@@ -1866,6 +1885,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.currency = crate::text(currency)?.into();
+
             Ok(())
         }
 
@@ -1881,6 +1901,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.note = Some(crate::text(note)?.into());
+
             Ok(())
         }
 
@@ -1902,6 +1923,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_language(&mut self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.language = Some(crate::text(language)?.into());
+
             Ok(())
         }
 
@@ -1982,6 +2004,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.name = crate::text(name)?.into();
+
             Ok(())
         }
 
@@ -2640,6 +2663,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.id = crate::text(id)?.into();
+
             Ok(())
         }
 
@@ -2655,6 +2679,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_sender(&mut self, sender: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.sender = crate::text(sender)?.into();
+
             Ok(())
         }
 
@@ -2670,6 +2695,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_receiver(&mut self, receiver: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.receiver = crate::text(receiver)?.into();
+
             Ok(())
         }
 
@@ -2723,6 +2749,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.note = Some(crate::text(note)?.into());
+
             Ok(())
         }
 

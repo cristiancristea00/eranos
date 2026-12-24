@@ -10,7 +10,7 @@
 //! nothing.
 
 use proc_macro2::{Span, TokenStream};
-use quote::{ToTokens, quote};
+use quote::{ToTokens as _, quote};
 use syn::{
     Attribute, Expr, FnArg, FnModifiers, GenericArgument, Ident, ItemFn, ItemTrait, Pat, Path,
     PathArguments, ReturnType, Safety, TraitItem, TraitItemFn, Type, Visibility, parse_quote,
@@ -46,9 +46,7 @@ pub(crate) enum Kind {
 
 /// A parameter of a call.
 pub(crate) struct Parameter {
-    /// How the call takes it.
     pub(crate) kind: Kind,
-    /// Its name.
     pub(crate) name: Ident,
     /// Its type, as the call's synchronous form takes it.
     pub(crate) written: Type,
@@ -69,6 +67,7 @@ impl Parameter {
                     "a group call takes no parameter by mutable reference",
                 ));
             }
+
             if named(&reference.elem, "str") {
                 Kind::Text
             } else if let Type::Slice(slice) = &*reference.elem {
@@ -87,6 +86,7 @@ impl Parameter {
         } else {
             return Err(unsupported(&written));
         };
+
         Ok(Self {
             kind,
             name,
@@ -110,6 +110,7 @@ impl Parameter {
     /// The owned form lent as the synchronous form takes the parameter.
     pub(crate) fn borrowed(&self) -> TokenStream {
         let name = &self.name;
+
         match &self.kind {
             Kind::List(_) | Kind::Record(_) | Kind::Text => quote!(&#name),
             Kind::OptionalText => quote!(#name.as_deref()),
@@ -132,6 +133,7 @@ impl Parameter {
     /// parameter.
     pub(crate) fn lent(&self) -> TokenStream {
         let name = &self.name;
+
         match &self.kind {
             Kind::OptionalText => quote!(#name.as_deref()),
             Kind::List(_) | Kind::Record(_) | Kind::Text | Kind::Value(_) => quote!(#name),
@@ -189,7 +191,6 @@ pub(crate) struct Call {
     /// What it answers when it succeeds: its `Result`'s first type, or what
     /// it returns when it cannot fail.
     pub(crate) answer: Type,
-    /// Its documentation.
     pub(crate) docs: Docs,
     /// The function every form runs under the lock: the call as the trait
     /// writes it, with its documentation and body, private to the module
@@ -197,7 +198,6 @@ pub(crate) struct Call {
     pub(crate) function: ItemFn,
     /// Its name, which its function shares.
     pub(crate) name: Ident,
-    /// Its parameters, in order.
     pub(crate) parameters: Vec<Parameter>,
     /// Where the trait declares it, which the code written for it points at.
     pub(crate) span: Span,
@@ -219,6 +219,7 @@ impl Call {
     /// `Result` is not of an answer and `EranosError`.
     fn parse(function: &TraitItemFn) -> syn::Result<Self> {
         let mut asynchronous = None;
+
         for attribute in function
             .attrs
             .iter()
@@ -233,7 +234,9 @@ impl Call {
                 ));
             }
         }
+
         let signature = &function.sig;
+
         if signature.constness.is_some()
             || signature.asyncness.is_some()
             || signature.abi.is_some()
@@ -247,12 +250,14 @@ impl Call {
                 "a group call is a plain function",
             ));
         }
+
         let Some(block) = &function.default else {
             return Err(syn::Error::new_spanned(
                 signature,
                 "a group call has a body, which its forms run under the lock",
             ));
         };
+
         let mut inputs = signature.inputs.iter();
         let access = inputs.next().and_then(access).ok_or_else(|| {
             syn::Error::new_spanned(
@@ -260,14 +265,17 @@ impl Call {
                 "a group call takes the group first, as `&ExpenseGroup` to read it or `&mut ExpenseGroup` to change it",
             )
         })?;
+
         let parameters = inputs.map(parameter).collect::<syn::Result<Vec<_>>>()?;
         let Outcome { answer, infallible } = outcome(&signature.output)?;
+
         let documentation = function
             .attrs
             .iter()
             .filter(|attribute| attribute.path().is_ident("doc"))
             .cloned()
             .collect();
+
         Ok(Self {
             access,
             answer,
@@ -300,6 +308,7 @@ impl Call {
 /// For an attribute that does not name a path.
 fn asynchronous_body(attribute: &Attribute) -> syn::Result<Path> {
     let value = &attribute.meta.require_name_value()?.value;
+
     if let Expr::Path(path) = value {
         Ok(path.path.clone())
     } else {
@@ -342,26 +351,25 @@ fn parameter(input: &FnArg) -> syn::Result<Parameter> {
             "a group call takes no `self`",
         ));
     };
-    let Pat::Ident(pattern) = &*typed.pat else {
-        return Err(syn::Error::new_spanned(
+
+    if let Pat::Ident(pattern) = &*typed.pat
+        && pattern.by_ref.is_none()
+        && pattern.mutability.is_none()
+        && pattern.subpat.is_none()
+    {
+        Parameter::parse(pattern.ident.clone(), (*typed.ty).clone())
+    } else {
+        Err(syn::Error::new_spanned(
             &typed.pat,
             "a group call names each parameter plainly",
-        ));
-    };
-    if pattern.by_ref.is_some() || pattern.mutability.is_some() || pattern.subpat.is_some() {
-        return Err(syn::Error::new_spanned(
-            &typed.pat,
-            "a group call names each parameter plainly",
-        ));
+        ))
     }
-    Parameter::parse(pattern.ident.clone(), (*typed.ty).clone())
 }
 
 /// What a call answers with, and whether it can fail.
 struct Outcome {
     /// What it answers when it succeeds.
     answer: Type,
-    /// Whether it cannot fail.
     infallible: bool,
 }
 
@@ -379,29 +387,31 @@ fn outcome(output: &ReturnType) -> syn::Result<Outcome> {
             infallible: true,
         });
     };
-    let Type::Path(path) = &**written else {
+
+    let result = if let Type::Path(written) = &**written
+        && ends_in(&written.path, "Result")
+    {
+        &written.path
+    } else {
         return Ok(Outcome {
             answer: (**written).clone(),
             infallible: true,
         });
     };
-    if !ends_in(&path.path, "Result") {
-        return Ok(Outcome {
-            answer: (**written).clone(),
-            infallible: true,
-        });
-    }
+
     let refused = || {
         syn::Error::new_spanned(
             written,
             "a group call that can fail answers with a `Result` of its answer and `EranosError`",
         )
     };
+
     let Some(PathArguments::AngleBracketed(arguments)) =
-        path.path.segments.last().map(|segment| &segment.arguments)
+        result.segments.last().map(|segment| &segment.arguments)
     else {
         return Err(refused());
     };
+
     match arguments.args.iter().collect::<Vec<_>>().as_slice() {
         [
             GenericArgument::Type(answer),
@@ -416,7 +426,6 @@ fn outcome(output: &ReturnType) -> syn::Result<Outcome> {
 
 /// The calls of a trait, in its order.
 pub(crate) struct Calls {
-    /// The calls.
     pub(crate) calls: Vec<Call>,
     /// The trait's name, whose snake case names the table of its calls.
     pub(crate) name: Ident,
@@ -440,6 +449,7 @@ impl Calls {
                 "the group calls' trait is a plain trait of functions",
             ));
         }
+
         let calls = item
             .items
             .iter()
@@ -454,6 +464,7 @@ impl Calls {
                 }
             })
             .collect::<syn::Result<Vec<_>>>()?;
+
         Ok(Self {
             calls,
             name: item.ident.clone(),

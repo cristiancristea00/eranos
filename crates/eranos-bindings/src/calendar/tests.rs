@@ -2,6 +2,8 @@
 //! forth would change, or a number too large for its field would wrap into
 //! a date or time that exists instead of being refused.
 
+use std::assert_matches;
+
 use super::*;
 use crate::CalendarFailure;
 
@@ -15,6 +17,7 @@ fn dates_and_times_convert_both_ways_and_refuse_what_does_not_exist() {
         day: 29,
     };
     assert_eq!(date.to_library().map(CalendarDate::from_library), Ok(date));
+
     let time = TimeOfDay {
         hour: 23,
         minute: 59,
@@ -45,18 +48,18 @@ fn dates_and_times_convert_both_ways_and_refuse_what_does_not_exist() {
             day: 1,
         },
     ];
+
     for impossible in refused_dates {
-        assert!(
-            matches!(
-                impossible.to_library(),
-                Err(EranosError::Calendar {
-                    failure: CalendarFailure::InvalidDate,
-                    ..
-                })
-            ),
+        assert_matches!(
+            impossible.to_library(),
+            Err(EranosError::Calendar {
+                failure: CalendarFailure::InvalidDate,
+                ..
+            }),
             "{impossible:?}"
         );
     }
+
     let refused_times = [
         TimeOfDay {
             hour: 24,
@@ -71,15 +74,14 @@ fn dates_and_times_convert_both_ways_and_refuse_what_does_not_exist() {
             minute: -1,
         },
     ];
+
     for impossible in refused_times {
-        assert!(
-            matches!(
-                impossible.to_library(),
-                Err(EranosError::Calendar {
-                    failure: CalendarFailure::InvalidTime,
-                    ..
-                })
-            ),
+        assert_matches!(
+            impossible.to_library(),
+            Err(EranosError::Calendar {
+                failure: CalendarFailure::InvalidTime,
+                ..
+            }),
             "{impossible:?}"
         );
     }

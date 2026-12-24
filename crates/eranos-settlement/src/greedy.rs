@@ -49,12 +49,15 @@ pub(super) fn settle(balances: &[OpenBalance]) -> Vec<Flow> {
 /// `balances`.
 pub(super) fn settle_paired(balances: &[OpenBalance], pairing: Pairing<'_>) -> Vec<Flow> {
     let largest = largest_first(balances);
+
     if pairing.flows.is_empty() {
         // Nothing was paired, so the second plan would be the first.
         return largest;
     }
+
     let Pairing { mut flows, rest } = pairing;
     flows.extend(largest_first(&rest));
+
     if flows.len() < largest.len() {
         flows
     } else {
@@ -68,18 +71,22 @@ pub(super) fn settle_paired(balances: &[OpenBalance], pairing: Pairing<'_>) -> V
 fn largest_first(balances: &[OpenBalance]) -> Vec<Flow> {
     let mut creditors: BinaryHeap<Outstanding> = BinaryHeap::with_capacity(balances.len());
     let mut debtors: BinaryHeap<Outstanding> = BinaryHeap::with_capacity(balances.len());
+
     for &OpenBalance { member, net } in balances {
         let outstanding = Outstanding {
             member,
             amount: net.unsigned_abs(),
         };
+
         match net.signum() {
             1 => creditors.push(outstanding),
             -1 => debtors.push(outstanding),
             _ => {}
         }
     }
+
     let mut flows = Vec::with_capacity(balances.len().saturating_sub(1));
+
     while let (Some(creditor), Some(debtor)) = (creditors.pop(), debtors.pop()) {
         let amount = creditor.amount.min(debtor.amount);
         flows.push(Flow {
@@ -90,12 +97,14 @@ fn largest_first(balances: &[OpenBalance]) -> Vec<Flow> {
             // Balances are within ±i64::MAX, so every amount fits back in i64.
             amount: i64::try_from(amount).unwrap_or(i64::MAX),
         });
+
         if creditor.amount > amount {
             creditors.push(Outstanding {
                 member: creditor.member,
                 amount: creditor.amount - amount,
             });
         }
+
         if debtor.amount > amount {
             debtors.push(Outstanding {
                 member: debtor.member,
@@ -103,6 +112,7 @@ fn largest_first(balances: &[OpenBalance]) -> Vec<Flow> {
             });
         }
     }
+
     flows
 }
 

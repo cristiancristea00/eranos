@@ -17,6 +17,7 @@ fn docs(item: TokenStream) -> syn::Result<Docs> {
     let Some(TraitItem::Fn(function)) = item.items.first() else {
         panic!("one call");
     };
+
     Docs::parse(&function.attrs, &function.sig.ident)
 }
 
@@ -46,6 +47,7 @@ fn a_doc_comment_reads_as_its_paragraphs() {
             details: vec!["Its expenses keep it.".to_owned()],
         }
     );
+
     let attributes = docs(quote! {
         trait ExpenseGroupCalls {
             #[doc = "The first.\nstill the first."]
@@ -70,6 +72,7 @@ fn a_doc_comment_reads_as_its_paragraphs() {
 fn each_form_names_its_own_failures() {
     let docs = two_paragraphs();
     let paragraphs = "Renames the category that `category` names by its identifier, and returns it as it was.\n\nIts expenses keep it.";
+
     assert_eq!(
         docs.synchronous(Access::Write, false),
         format!(
@@ -119,6 +122,7 @@ fn a_call_is_documented_and_its_summary_ends_with_a_full_stop() {
         .unwrap_err()
         .to_string()
     };
+
     for attributes in [
         quote!(),
         quote!(#[doc = ""]),
@@ -130,6 +134,7 @@ fn a_call_is_documented_and_its_summary_ends_with_a_full_stop() {
             "{attributes}"
         );
     }
+
     for attributes in [quote!(#[doc = 1]), quote!(#[doc = concat!("The name.")])] {
         assert_eq!(
             refusal(attributes.clone()),
@@ -137,6 +142,7 @@ fn a_call_is_documented_and_its_summary_ends_with_a_full_stop() {
             "{attributes}"
         );
     }
+
     assert_ne!(refusal(quote!(#[doc(hidden)])), "");
     assert!(Docs::parse(&[], &format_ident!("call")).is_err());
 }

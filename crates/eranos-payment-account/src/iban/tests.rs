@@ -26,10 +26,12 @@ fn print_format(number: &str) -> String {
 fn every_registry_example_validates() {
     // One example per registry entry.
     assert_eq!(registry::EXAMPLES.len(), registry::COUNTRIES.len());
+
     // Each example has its country's code and length, and validates.
     for (example, country) in registry::EXAMPLES.iter().zip(registry::COUNTRIES) {
         assert!(example.starts_with(country.code), "{example}");
         assert_eq!(example.len(), usize::from(country.length), "{example}");
+
         let iban = Iban::parse(example).unwrap();
         assert_eq!(iban.as_str(), *example);
         assert_eq!(iban.country_code(), country.code);
@@ -41,14 +43,11 @@ fn every_registry_example_validates() {
 #[test]
 fn the_registry_is_sorted_and_unique() {
     // Strictly increasing country codes.
-    for pair in registry::COUNTRIES.windows(2) {
-        assert!(
-            pair[0].code < pair[1].code,
-            "{} before {}",
-            pair[0].code,
-            pair[1].code
-        );
+    for [before, after] in registry::COUNTRIES.array_windows() {
+        let (before, after) = (before.code, after.code);
+        assert!(before < after, "{before} before {after}");
     }
+
     // Two uppercase letters and an ISO 13616 length.
     for country in registry::COUNTRIES {
         let code = country.code;
@@ -65,13 +64,16 @@ fn every_structure_adds_up_to_the_country_length() {
     for country in registry::COUNTRIES {
         let code = country.code;
         let mut total = 0;
+
         // Segments of a length without leading zeros, `!`, and a class.
         for segment in country.structure.split_inclusive(['a', 'c', 'n']) {
             let (length, class) = segment.split_once('!').unwrap();
             assert!(["a", "c", "n"].contains(&class), "{code}: {segment}");
             assert!(!length.starts_with('0'), "{code}: {segment}");
+
             total += length.parse::<usize>().unwrap();
         }
+
         // The prefix of four plus every segment.
         assert_eq!(total + 4, usize::from(country.length), "{code}");
     }
@@ -97,6 +99,7 @@ fn a_character_of_the_wrong_kind_for_its_position_is_rejected() {
             "{text}"
         );
     }
+
     // Digits typed for letters: the British bank code and the Italian
     // check character are letters.
     for text in [
@@ -111,6 +114,7 @@ fn a_character_of_the_wrong_kind_for_its_position_is_rejected() {
             "{text}"
         );
     }
+
     // The class of each position ignores letter case, since parsing
     // uppercases first.
     assert!(Iban::parse("gb29 nwbk 6016 1331 9268 19").is_ok());
@@ -133,6 +137,7 @@ fn check_digits_outside_02_to_98_are_rejected() {
             "{text}"
         );
     }
+
     // The same numbers with the check digits a bank issues: 97, 98, and 02.
     for text in [
         "DE97370400440532000052",
@@ -141,6 +146,7 @@ fn check_digits_outside_02_to_98_are_rejected() {
     ] {
         assert!(Iban::parse(text).is_ok(), "{text}");
     }
+
     // The country and the length are checked first.
     assert_eq!(
         Iban::parse("AA00"),
@@ -162,11 +168,13 @@ fn print_format_and_lowercase_are_accepted() {
     // The German example.
     let iban = Iban::parse("de89 3704 0044 0532 0130 00").unwrap();
     assert_eq!(iban.as_str(), GERMAN);
+
     // Every example.
     for example in registry::EXAMPLES {
         let example_iban = Iban::parse(&print_format(example)).unwrap();
         assert_eq!(example_iban.as_str(), *example);
     }
+
     // Other whitespace between the groups.
     assert_eq!(
         Iban::parse("DE89\t3704\n0044\u{a0}0532 0130 00").unwrap(),
@@ -184,9 +192,11 @@ fn every_single_digit_typo_is_caught() {
             if !digit.is_ascii_digit() {
                 continue;
             }
+
             let mut typo = example.as_bytes().to_vec();
             typo[index] = b'0' + (digit - b'0' + 1) % 10;
             let typo = String::from_utf8(typo).unwrap();
+
             assert_eq!(
                 Iban::parse(&typo),
                 Err(PaymentAccountError::InvalidIban(IbanError::InvalidChecksum)),
@@ -194,6 +204,7 @@ fn every_single_digit_typo_is_caught() {
             );
         }
     }
+
     // Two swapped digits.
     assert_eq!(
         Iban::parse(&GERMAN.replace("0532", "0523")),
@@ -238,6 +249,7 @@ fn the_wrong_length_for_the_country_is_rejected() {
             found: 23
         }))
     );
+
     // Only the prefix.
     assert_eq!(
         Iban::parse("DE89"),
@@ -246,6 +258,7 @@ fn the_wrong_length_for_the_country_is_rejected() {
             found: 4
         }))
     );
+
     // Spaces do not count.
     assert_eq!(
         Iban::parse("DE89 3704 0044 0532 0130 0"),
@@ -294,6 +307,7 @@ fn a_malformed_prefix_is_rejected() {
             "{text}"
         );
     }
+
     // Too short to have a prefix.
     for text in ["", "   ", "DE", "DE8"] {
         assert_eq!(
@@ -327,6 +341,7 @@ fn display_shows_the_electronic_format_and_debug_hides_the_number() {
     let iban = Iban::parse("de89 3704 0044 0532 0130 00").unwrap();
     assert_eq!(format!("{iban:?}"), "Iban(..)");
     assert_eq!(iban.to_string(), GERMAN);
+
     // Every example.
     for example in registry::EXAMPLES {
         assert_eq!(Iban::parse(example).unwrap().to_string(), *example);
@@ -351,11 +366,13 @@ fn equality_compares_the_electronic_format() {
         Iban::parse("de89 3704 0044 0532 0130 00").unwrap(),
         Iban::parse(GERMAN).unwrap()
     );
+
     // Different numbers.
     assert_ne!(
         Iban::parse(GERMAN).unwrap(),
         Iban::parse("GB29NWBK60161331926819").unwrap()
     );
+
     // `FromStr` parses the same way.
     assert_eq!(GERMAN.parse::<Iban>(), Iban::parse(GERMAN));
 }
@@ -374,6 +391,7 @@ fn ibans_serialise_as_the_electronic_format() {
         serde_json::from_str::<Iban>("\"de89 3704 0044 0532 0130 00\"").unwrap(),
         iban
     );
+
     // Loading validates like parsing.
     assert!(serde_json::from_str::<Iban>("\"DE89370400440532013001\"").is_err());
     assert!(serde_json::from_str::<Iban>("\"DE00370400440532000052\"").is_err());

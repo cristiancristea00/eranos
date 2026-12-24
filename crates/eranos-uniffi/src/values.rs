@@ -43,8 +43,7 @@ pub(crate) fn category_id_uncategorised() -> Text {
 ///
 /// # Errors
 ///
-/// `MoneyFailure::UnknownCurrency`,
-/// `MoneyFailure::InvalidAmount`, and
+/// `MoneyFailure::UnknownCurrency`, `MoneyFailure::InvalidAmount`, and
 /// `MoneyFailure::TooManyDecimals`.
 #[uniffi::export]
 pub(crate) fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> {
@@ -60,10 +59,9 @@ pub(crate) fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> 
 ///
 /// # Errors
 ///
-/// `MoneyFailure::UnknownCurrency`,
-/// `MoneyFailure::NotFinite` for NaN and the infinities, and
-/// `MoneyFailure::Overflow` for an amount that does not fit in 64-bit minor
-/// units.
+/// `MoneyFailure::UnknownCurrency`, `MoneyFailure::NotFinite` for NaN and the
+/// infinities, and `MoneyFailure::Overflow` for an amount that does not fit in
+/// 64-bit minor units.
 #[uniffi::export]
 pub(crate) fn money_from_f64(value: f64, code: &str) -> Result<Money, EranosError> {
     eranos_bindings::money_from_f64(value, code)
@@ -185,8 +183,7 @@ pub(crate) fn percentage_format(basis_points: i32) -> String {
 ///
 /// # Errors
 ///
-/// `MoneyFailure::InvalidPercentage`
-/// for a negative number.
+/// `MoneyFailure::InvalidPercentage` for a negative number.
 #[uniffi::export]
 pub(crate) fn percentage_check(basis_points: i32) -> Result<(), EranosError> {
     eranos_bindings::percentage_check(basis_points)
@@ -233,8 +230,7 @@ pub(crate) fn parts_format(hundredths: i32) -> String {
 ///
 /// # Errors
 ///
-/// `MoneyFailure::InvalidParts` for a
-/// number that is not positive.
+/// `MoneyFailure::InvalidParts` for a number that is not positive.
 #[uniffi::export]
 pub(crate) fn parts_check(hundredths: i32) -> Result<(), EranosError> {
     eranos_bindings::parts_check(hundredths)
@@ -433,8 +429,7 @@ pub(crate) fn phone_number_parse(text: &str) -> Result<PhoneNumber, EranosError>
 ///
 /// # Errors
 ///
-/// `PaymentAccountFailure::InvalidIban`, with
-/// the reason.
+/// `PaymentAccountFailure::InvalidIban`, with the reason.
 #[uniffi::export]
 pub(crate) fn iban_parse(text: &str) -> Result<Iban, EranosError> {
     eranos_bindings::iban_parse(text)
@@ -475,8 +470,7 @@ pub(crate) fn expense_tip_amount(expense: &Expense) -> Result<Money, EranosError
 ///
 /// # Errors
 ///
-/// As for `expense_tip_amount`, and
-/// `MoneyFailure::Overflow`.
+/// As for `expense_tip_amount`, and `MoneyFailure::Overflow`.
 #[uniffi::export]
 pub(crate) fn expense_total(expense: &Expense) -> Result<Money, EranosError> {
     eranos_bindings::expense_total(expense)
@@ -522,14 +516,14 @@ pub(crate) fn expense_item_discount_amount(item: &ExpenseItem) -> Result<Money, 
 /// # Errors
 ///
 /// The errors of the item's conversion, among them
-/// `MoneyFailure::InvalidQuantity` for a
-/// quantity that is not positive, and `MoneyFailure::InvalidPercentage` for
-/// a percentage discount below zero, and those of the library's checks of an
-/// item, among them `ExpenseFailure::NegativeDiscount`,
+/// `MoneyFailure::InvalidQuantity` for a quantity that is not positive, and
+/// `MoneyFailure::InvalidPercentage` for a percentage discount below zero, and
+/// those of the library's checks of an item, among them
+/// `ExpenseFailure::NegativeDiscount`,
 /// `ExpenseFailure::DiscountAboveHundredPercent`, and
-/// `ExpenseFailure::DiscountAbovePrice` for a discount the line cannot
-/// take, `ExpenseFailure::AmountsDoNotAddUp` for a split of amounts that
-/// does not add up to the line total, a free line's included, and
+/// `ExpenseFailure::DiscountAbovePrice` for a discount the line cannot take,
+/// `ExpenseFailure::AmountsDoNotAddUp` for a split of amounts that does not
+/// add up to the line total, a free line's included, and
 /// `ExpenseFailure::Overflow` for a line total out of range.
 #[uniffi::export]
 pub(crate) fn expense_item_line_total(item: &ExpenseItem) -> Result<Money, EranosError> {

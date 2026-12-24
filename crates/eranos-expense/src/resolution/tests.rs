@@ -82,10 +82,12 @@ fn rows(resolved: &ResolvedExpense) -> Vec<Row> {
 /// What each member is owed minus what they owe, from the pairwise debts.
 fn debt_nets(resolved: &ResolvedExpense) -> BTreeMap<MemberId, i64> {
     let mut nets = BTreeMap::new();
+
     for debt in resolved.debts() {
         *nets.entry(debt.members.to).or_insert(0) += debt.amount;
         *nets.entry(debt.members.from).or_insert(0) -= debt.amount;
     }
+
     nets
 }
 
@@ -118,8 +120,10 @@ fn a_single_payer_is_owed_every_other_share() {
 
     // 10.00 among three is 3.34 + 3.33 + 3.33.
     let consumed: Vec<i64> = rows(&resolved).iter().map(|row| row.share).collect();
+
     assert_eq!(consumed.iter().sum::<i64>(), 1000);
     assert_eq!(consumed.iter().filter(|&&share| 334 == share).count(), 1);
+
     // Ana paid everything and is owed the other two shares.
     assert_eq!(rows(&resolved)[0].paid, 1000);
     assert_eq!(resolved.debts().count(), 2);
@@ -250,6 +254,7 @@ fn items_divide_by_their_own_splits() {
 #[test]
 fn a_fractional_item_divides_its_rounded_line_total() {
     let (ana, bob) = (member(1), member(2));
+
     // 0.335 kg at 1.00 a kilogram is 33.5 cents, a line of 0.34.
     let olives = ExpenseItem::builder("Olives", eur(100), [ana, bob])
         .quantity(Quantity::parse("0.335").unwrap())
@@ -273,6 +278,7 @@ fn a_fractional_item_divides_its_rounded_line_total() {
 #[test]
 fn a_free_line_divides_to_zeros() {
     let (ana, bob) = (member(1), member(2));
+
     // 0.4 of a cent rounds to zero.
     let mint = ExpenseItem::builder("Mint", eur(1), [ana, bob])
         .quantity(Quantity::parse("0.4").unwrap())
@@ -301,6 +307,7 @@ fn a_free_line_divides_to_zeros() {
 #[test]
 fn an_equal_tip_skips_a_member_who_shares_only_a_free_line() {
     let (ana, bob) = (member(1), member(2));
+
     // 0.4 of a cent rounds to zero.
     let mint = ExpenseItem::builder("Mint", eur(1), [ana, bob])
         .quantity(Quantity::parse("0.4").unwrap())
@@ -383,8 +390,10 @@ fn several_payers_are_each_owed_their_proportion() {
             debt(dan, bob, 1000),
         ]
     );
+
     // Every member's debts net to what they paid minus what they consumed.
     let nets = debt_nets(&resolved);
+
     for Row {
         member,
         paid,
@@ -416,6 +425,7 @@ fn a_foreign_expense_converts_its_total_once() {
         resolved.shares.total(),
         Money::from_minor_units(4977, CurrencyCode::RON)
     );
+
     let consumed: Vec<i64> = rows(&resolved).iter().map(|row| row.share).collect();
     assert_eq!(consumed.iter().sum::<i64>(), 4977);
     assert!(consumed.iter().all(|&share| 2488 == share || 2489 == share));
@@ -436,7 +446,9 @@ fn resolving_at_a_rate_resolves_the_expense_at_that_rate() {
         entry(1),
     );
     let mut converted = local.clone();
+
     rerate(&mut converted, Some(rate));
+
     assert_eq!(
         resolve_expense_at(&local, Some(rate), CurrencyCode::RON),
         resolve_expense(&converted, CurrencyCode::RON)
@@ -478,6 +490,7 @@ fn a_foreign_tip_is_part_of_the_converted_total() {
 fn a_conversion_at_one_converts_a_pegged_currency() {
     let ana = member(1);
     let bermudian_dollars = Money::from_minor_units(5_000, CurrencyCode::BMD);
+
     // At 1, the amount is taken as is.
     let pegged = Expense::builder(
         "Ferry",
@@ -489,6 +502,7 @@ fn a_conversion_at_one_converts_a_pegged_currency() {
     .build()
     .unwrap();
     let resolved = resolve_expense(&identified(&pegged, entry(1)), CurrencyCode::USD).unwrap();
+
     assert_eq!(
         resolved.shares.total(),
         Money::from_minor_units(5_000, CurrencyCode::USD)
@@ -510,6 +524,7 @@ fn a_conversion_out_of_range_is_an_overflow() {
     )
     .build()
     .unwrap();
+
     assert_eq!(
         resolve_expense(&identified(&huge, entry(1)), CurrencyCode::EUR),
         Err(MoneyError::Overflow)
@@ -521,6 +536,7 @@ fn a_conversion_out_of_range_is_an_overflow() {
 #[test]
 fn a_payer_converted_to_nothing_is_owed_nothing() {
     let (ana, bob) = (member(1), member(2));
+
     // 2 JPY paid 1 + 1 at 0.0061 EUR per JPY is 1 cent in total.
     let sweets = Expense::builder(
         "Sweets",
@@ -532,11 +548,15 @@ fn a_payer_converted_to_nothing_is_owed_nothing() {
     .build()
     .unwrap();
     let resolved = resolve_expense(&identified(&sweets, entry(1)), CurrencyCode::EUR).unwrap();
+
     assert_eq!(resolved.shares.total(), eur(1));
+
     let paid: Vec<i64> = rows(&resolved).iter().map(|row| row.paid).collect();
     assert_eq!(paid.iter().sum::<i64>(), 1);
     assert!(paid.contains(&0));
+
     let nets = debt_nets(&resolved);
+
     for Row {
         member,
         paid: payment,
@@ -558,6 +578,7 @@ fn the_leftover_cent_rotates_with_the_expense_id() {
         .unwrap();
     let carrier = |id: ExpenseId| {
         let resolved = resolve_expense(&identified(&expense, id), CurrencyCode::EUR).unwrap();
+
         rows(&resolved)
             .iter()
             .find(|row| 34 == row.share)
@@ -567,6 +588,7 @@ fn the_leftover_cent_rotates_with_the_expense_id() {
 
     // Deterministic for one ID.
     assert_eq!(carrier(entry(7)), carrier(entry(7)));
+
     // Different IDs hand the cent to different members.
     let carriers: BTreeSet<MemberId> = (0..32).map(|number| carrier(entry(number))).collect();
     assert_eq!(carriers.len(), 3);
@@ -599,6 +621,7 @@ fn random_expense(
         parts(participant_parts),
         day(),
     );
+
     if let Some(basis_points) = tip_basis_points {
         let distribution = if equal_tip {
             TipDistribution::Equal
@@ -610,6 +633,7 @@ fn random_expense(
                 .distributed(distribution),
         );
     }
+
     builder.build().unwrap()
 }
 
@@ -629,9 +653,11 @@ proptest! {
         let expense = random_expense(amount, &participant_parts, &payer_parts, tip_basis_points, equal_tip, foreign);
         let resolved = resolve_expense(&identified(&expense, ExpenseId::new(&id).unwrap()), CurrencyCode::EUR).unwrap();
         let total = resolved.shares.total().minor_units();
+
         prop_assert_eq!(rows(&resolved).iter().map(|row| row.paid).sum::<i64>(), total);
         prop_assert_eq!(rows(&resolved).iter().map(|row| row.share).sum::<i64>(), total);
         prop_assert!(resolved.shares.tip().minor_units() <= total);
+
         if foreign.is_none() {
             prop_assert_eq!(resolved.shares.total(), expense.total());
         }
@@ -652,9 +678,11 @@ proptest! {
         let expense = random_expense(amount, &participant_parts, &payer_parts, tip_basis_points, false, foreign);
         let resolved = resolve_expense(&identified(&expense, ExpenseId::new(&id).unwrap()), CurrencyCode::EUR).unwrap();
         let nets = debt_nets(&resolved);
+
         for Row { member, paid, share } in rows(&resolved) {
             prop_assert_eq!(nets.get(&member).copied().unwrap_or(0), paid - share);
         }
+
         prop_assert!(resolved.debts().all(|debt| 0 < debt.amount && debt.members.from != debt.members.to));
     }
 
@@ -677,6 +705,7 @@ proptest! {
         let tipped = rows(&resolve_expense(&expense, CurrencyCode::EUR).unwrap());
         let base = rows(&resolve_expense(&untipped, CurrencyCode::EUR).unwrap());
         let mut portions = Vec::new();
+
         for (with_tip, without_tip) in tipped.iter().zip(&base) {
             if 0 < without_tip.share {
                 portions.push(with_tip.share - without_tip.share);
@@ -684,11 +713,14 @@ proptest! {
                 prop_assert_eq!(with_tip.share, 0);
             }
         }
+
         // A positive amount leaves at least one participant a share.
         prop_assert!(!portions.is_empty());
         prop_assert_eq!(portions.iter().sum::<i64>(), expense.tip_amount().minor_units());
+
         let most = portions.iter().max().copied().unwrap_or_default();
         let least = portions.iter().min().copied().unwrap_or_default();
+
         prop_assert!(1 >= most - least);
     }
 }
@@ -699,6 +731,7 @@ proptest! {
 #[test]
 fn the_rotation_of_every_pass_is_pinned() {
     let (ana, bob, carol) = (member(1), member(2), member(3));
+
     // Three items with a leftover cent or two each, an equal tip of 2 cents
     // among three, and 3.03 paid by two: every pass has ties to break.
     let items = [100, 100, 101].map(|price| {
@@ -711,6 +744,7 @@ fn the_rotation_of_every_pass_is_pinned() {
         .build()
         .unwrap();
     let resolved = resolve_expense(&identified(&itemised, entry(1)), CurrencyCode::EUR).unwrap();
+
     // The items' leftover cents go to Ana, to Carol, and to Bob and Carol,
     // and the tip's to Ana and Bob, so each consumes 1.01; Bob pays the odd
     // cent of the 3.03.
@@ -718,6 +752,7 @@ fn the_rotation_of_every_pass_is_pinned() {
         rows(&resolved),
         vec![row(ana, 151, 101), row(bob, 152, 101), row(carol, 0, 101)]
     );
+
     // Ana's 1.51 over three shares of 1.01 gives Bob the leftover cent.
     assert_eq!(
         resolved.debts().collect::<Vec<_>>(),
@@ -740,6 +775,7 @@ fn the_rotation_of_every_pass_is_pinned() {
     .build()
     .unwrap();
     let converted = resolve_expense(&identified(&foreign, entry(2)), CurrencyCode::EUR).unwrap();
+
     // The leftover cent of the re-division goes to Carol.
     assert_eq!(
         rows(&converted),
@@ -762,6 +798,7 @@ fn the_rotation_of_every_pass_is_pinned() {
     )
     .build()
     .unwrap();
+
     assert_eq!(
         resolve_expense(&identified(&hotel, entry(3)), CurrencyCode::EUR)
             .unwrap()
@@ -786,6 +823,7 @@ fn the_rotation_of_every_pass_is_pinned() {
 #[test]
 fn a_zero_portion_is_no_debt() {
     let (ana, bob, carol, dan) = (member(1), member(2), member(3), member(4));
+
     // Ana's 99 cents cover all of Dan's single cent, so Bob's cent is
     // Carol's alone.
     let snack = Expense::builder(
@@ -804,8 +842,34 @@ fn a_zero_portion_is_no_debt() {
     .build()
     .unwrap();
     let resolved = resolve_expense(&identified(&snack, entry(1)), CurrencyCode::EUR).unwrap();
+
     assert_eq!(
         resolved.debts().collect::<Vec<_>>(),
         vec![debt(carol, ana, 98), debt(dan, ana, 1), debt(carol, bob, 1)]
+    );
+}
+
+/// Each line of a bill rotates its ties by its own position: with one
+/// rotation for them all, the same member would pay every leftover cent of a
+/// long bill, and a line counted the wrong way would move stored cents.
+#[test]
+fn every_line_of_a_bill_rotates_by_its_position() {
+    let (ana, bob, carol) = (member(1), member(2), member(3));
+    let lines = ["Soup", "Fish", "Cake", "Wine"].map(|name| {
+        ExpenseItem::builder(name, eur(100), [ana, bob, carol])
+            .build()
+            .unwrap()
+    });
+    let bill = Expense::builder("Bill", eur(400), ana, lines, day())
+        .build()
+        .unwrap();
+    let resolved = resolve_expense(&identified(&bill, entry(3)), CurrencyCode::EUR).unwrap();
+
+    // Of 1.00 among three, the leftover cent goes to Ana, Carol, Bob, and Ana
+    // again: FNV-1a of "expense-003" and 2^32 plus the position, modulo 3, is
+    // 0, 2, 1, and 0.
+    assert_eq!(
+        rows(&resolved),
+        vec![row(ana, 400, 134), row(bob, 0, 133), row(carol, 0, 133)]
     );
 }

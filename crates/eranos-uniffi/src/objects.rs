@@ -63,8 +63,7 @@ impl ExpenseGroup {
     ///
     /// # Errors
     ///
-    /// `ExpenseGroupFailure::Busy` on wasm while a change
-    /// holds the lock.
+    /// `ExpenseGroupFailure::Busy` on wasm while a change holds the lock.
     pub(crate) fn read(&self) -> Result<Arc<ExpenseGroupReader>, EranosError> {
         self.handle.read().map(ExpenseGroupReader::shared)
     }
@@ -188,9 +187,9 @@ impl ExpenseGroupWriter {
     }
 }
 
-// Every group call's synchronous and asynchronous forms on `ExpenseGroup`, every
-// read's form on `ExpenseGroupReader`, and every call's form on `ExpenseGroupWriter`,
-// written from the core's list of calls.
+// Every group call's synchronous and asynchronous forms on `ExpenseGroup`,
+// every read's form on `ExpenseGroupReader`, and every call's form on
+// `ExpenseGroupWriter`, written from the core's list of calls.
 eranos_bindings::expense_group_calls!(::eranos_glue_macros::uniffi_objects);
 
 /// Cancels the asynchronous calls it is given to: a call stops at its next
@@ -220,3 +219,8 @@ impl Cancellation {
 fn shared(cancellation: Option<Arc<Cancellation>>) -> Option<Arc<eranos_bindings::Cancellation>> {
     Some(Arc::clone(&cancellation?.shared))
 }
+
+// Named by its path, as the tests of `crossing.rs` are.
+#[cfg(test)]
+#[path = "objects/tests.rs"]
+mod tests;

@@ -14,18 +14,14 @@ use crate::capi::tests::{CALLS, RECORDS, sources};
 /// How a crossing takes a parameter named `value`, and the value it owns
 /// from it.
 struct Case {
-    /// The crossing.
     crossing: Crossing,
-    /// The value it owns.
     owned: TokenStream,
-    /// The parameter it takes.
     parameter: TokenStream,
 }
 
 /// A type the plan writes a list or an object of, by name, and whether a
 /// call takes it.
 struct Reached {
-    /// The type's name.
     name: &'static str,
     /// Whether a call takes it.
     taken: bool,
@@ -48,6 +44,7 @@ fn written(text: &str) -> Type {
 fn every_type_crosses_by_its_kind() {
     let core = core();
     let crossing = |text: &str| Crossing::of(&written(text), &core);
+
     assert_eq!(crossing("String").unwrap(), Crossing::Text);
     assert_eq!(crossing("Text").unwrap(), Crossing::Text);
     assert_eq!(
@@ -78,12 +75,14 @@ fn every_type_crosses_by_its_kind() {
         crossing("Cost").unwrap(),
         Crossing::Object(format_ident!("Cost"))
     );
+
     assert_eq!(crossing("Vec<String>").unwrap(), Crossing::TextList);
     assert_eq!(crossing("Vec<Text>").unwrap(), Crossing::TextList);
     assert_eq!(
         crossing("Vec<ExpenseItem>").unwrap(),
         Crossing::List(format_ident!("ExpenseItem"))
     );
+
     for refused in [
         "f64",
         "u8",
@@ -121,6 +120,7 @@ fn an_option_is_optional_but_a_list_never_is() {
             optional: false
         }
     );
+
     for refused in [
         "Option<Vec<String>>",
         "Option<Vec<ExpenseItem>>",
@@ -185,6 +185,7 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
             parameter: quote!(value: &EranosTextList),
         },
     ];
+
     for Case {
         crossing,
         owned,
@@ -202,6 +203,7 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
             "{crossing:?}"
         );
     }
+
     assert_eq!(Crossing::Text.opaque(), None);
     assert_eq!(
         Crossing::TextList.opaque(),
@@ -215,6 +217,7 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
 fn a_call_answers_one_of_eight_kinds() {
     let core = core();
     let answer = |text: &str| Answer::of(&written(text), &core);
+
     assert_eq!(answer("()").unwrap(), Answer::Nothing);
     assert_eq!(answer("bool").unwrap(), Answer::Flag);
     assert_eq!(answer("Option<bool>").unwrap(), Answer::FoundFlag);
@@ -232,6 +235,7 @@ fn a_call_answers_one_of_eight_kinds() {
         answer("Vec<Expense>").unwrap(),
         Answer::List(format_ident!("Expense"))
     );
+
     for refused in [
         "i32",
         "Option<i32>",
@@ -252,6 +256,7 @@ fn a_call_answers_one_of_eight_kinds() {
 fn a_call_takes_records_by_reference_and_values_by_value() {
     let core = core();
     let crossing = |kind: Kind| parameter_crossing(&kind, &core);
+
     assert_eq!(crossing(Kind::Text).unwrap(), Crossing::Text);
     assert_eq!(crossing(Kind::OptionalText).unwrap(), Crossing::Text);
     assert_eq!(
@@ -274,6 +279,7 @@ fn a_call_takes_records_by_reference_and_values_by_value() {
         crossing(Kind::Value(written("i32"))).unwrap(),
         Crossing::Integer(format_ident!("i32"))
     );
+
     for refused in [
         Kind::Record(written("String")),
         Kind::Record(written("f64")),
@@ -303,6 +309,7 @@ fn the_plan_holds_what_the_calls_reach() {
             .map(|reached| (reached.name.to_owned(), reached.taken))
             .collect::<BTreeMap<_, _>>()
     };
+
     assert_eq!(
         plan,
         Plan {
@@ -377,8 +384,8 @@ fn the_plan_holds_what_the_calls_reach() {
 }
 
 /// A getter lends what a field or a list holds, the hand-written currency,
-/// amount, and list of text too, and not what a call alone answers, which would leave
-/// that type with a conversion and a copy that nothing calls.
+/// amount, and list of text too, and not what a call alone answers, which
+/// would leave that type with a conversion and a copy that nothing calls.
 #[test]
 fn the_plan_lends_what_a_field_or_a_list_holds() {
     let plan = Plan::of(&core()).unwrap();
@@ -405,8 +412,8 @@ fn the_plan_lends_what_a_field_or_a_list_holds() {
     assert!(!plan.lends(&format_ident!("EranosSummary")));
 }
 
-/// A core without the records the constructor and the parsing helpers name gives no plan, and neither does a field the bridge
-/// cannot carry.
+/// A core without the records the constructor and the parsing helpers name
+/// gives no plan, and neither does a field the bridge cannot carry.
 #[test]
 fn a_core_without_the_named_records_gives_no_plan() {
     for records in [
@@ -415,11 +422,14 @@ fn a_core_without_the_named_records_gives_no_plan() {
         RECORDS.replace("pub iban: Text,", "pub iban: f64,"),
     ] {
         assert_ne!(records, RECORDS);
+
         let core = Core::parse(&[records, CALLS.to_owned()]).unwrap();
         assert!(Plan::of(&core).is_err());
     }
+
     let refused = CALLS.replace("items: &[ExpenseItem]", "items: &[f64]");
     let core = Core::parse(&[RECORDS.to_owned(), refused]).unwrap();
+
     assert!(Plan::of(&core).is_err());
 }
 
@@ -464,6 +474,7 @@ fn a_field_the_bridge_cannot_carry_is_refused_wherever_it_is_reached() {
             pub value: f64,
         }
     ";
+
     for calls in [
         "#[calls] trait ExpenseGroupCalls { #[doc = \"Takes it.\"] fn take(group: &mut ExpenseGroup, inner: &Inner) {} }",
         "#[calls] trait ExpenseGroupCalls { #[doc = \"Gives it.\"] fn give(group: &ExpenseGroup) -> Inner {} }",

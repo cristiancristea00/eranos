@@ -9,7 +9,6 @@
 )]
 
 use std::hint::black_box;
-use std::iter;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use eranos::{
@@ -28,6 +27,7 @@ fn parts(members: &[MemberId]) -> Split {
 
 fn expense(minor_units: i64, payer: MemberId, members: &[MemberId]) -> Expense {
     let day = CalendarDate::new(2026, 9, 23).unwrap_or_else(|error| panic!("{error}"));
+
     Expense::builder(
         "Expense",
         Money::from_minor_units(minor_units, CurrencyCode::EUR),
@@ -58,19 +58,19 @@ fn household() -> Household {
     let mut group = ExpenseGroup::builder("Benchmark", CurrencyCode::EUR)
         .build()
         .unwrap_or_else(|error| panic!("{error}"));
-    let members: Vec<MemberId> = iter::repeat_with(|| {
+    let members = Vec::from_fn(6, |_| {
         group
             .add_member(member())
             .unwrap_or_else(|error| panic!("{error}"))
-    })
-    .take(6)
-    .collect();
+    });
+
     for (index, &payer) in (0..EXISTING).zip(members.iter().cycle()) {
         let minor_units = 100 + (index % 9_973) * 7;
         group
             .add_expense(expense(minor_units, payer, &members))
             .unwrap_or_else(|error| panic!("{error}"));
     }
+
     Household { group, members }
 }
 
@@ -82,6 +82,7 @@ fn mutations(criterion: &mut Criterion) {
         panic!("the household has six members");
     };
     let added = expense(12_345, first, &members);
+
     // A new version of `added`, so it replaces `added` under its identifier.
     let replacement = added
         .to_builder()
@@ -90,6 +91,7 @@ fn mutations(criterion: &mut Criterion) {
         .split(parts(&[first, second, reader]))
         .build()
         .unwrap_or_else(|error| panic!("{error}"));
+
     // Computed once, so every mutation below also pays for dropping the
     // cached settlement.
     group

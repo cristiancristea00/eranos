@@ -38,12 +38,13 @@ impl ExpenseGroupWriter {
     }
 
     /// Runs `call` on the group, while the handle is open.
-    pub(crate) fn writing<T>(
+    pub(crate) fn writing<Answer>(
         &self,
-        call: impl FnOnce(&mut ExpenseGroup) -> Result<T, EranosError>,
-    ) -> Result<T, EranosError> {
+        call: impl FnOnce(&mut ExpenseGroup) -> Result<Answer, EranosError>,
+    ) -> Result<Answer, EranosError> {
         let mut guard = self.guard();
         let group = guard.as_mut().ok_or_else(EranosError::released)?;
+
         call(group)
     }
 

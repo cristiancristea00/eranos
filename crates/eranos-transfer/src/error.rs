@@ -26,6 +26,7 @@ pub trait FromTransferError: Sized {
     #[must_use]
     fn from_transfer_error(error: TransferError) -> Self {
         let message = error.to_string();
+
         match error {
             TransferError::SameMember => Self::same_member(message),
             TransferError::NonPositiveAmount => Self::non_positive_amount(message),

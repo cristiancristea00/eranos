@@ -4,6 +4,8 @@
 //! number too large for the bindings' integers would show the apps other
 //! values than the library holds.
 
+use std::assert_matches;
+
 use eranos::{CurrencyCode, MemberId, ledger};
 use eranos_ledger::FromBalance;
 
@@ -81,7 +83,7 @@ fn dinner() -> Expense {
     }
 }
 
-fn is_unknown_currency<T>(result: &Result<T, EranosError>) -> bool {
+fn is_unknown_currency<Value>(result: &Result<Value, EranosError>) -> bool {
     matches!(
         result,
         Err(EranosError::Money {
@@ -105,6 +107,7 @@ fn identifiers_parse_as_the_library_reads_them() {
     for text in ["-food", "!a", "zz", "Lisboa · 2026", &"é".repeat(32)] {
         assert_eq!(identifier_parse(text), Ok(text.to_owned()), "{text}");
     }
+
     // Each refusal names the first rule the text breaks.
     for IdentifierRefusal { text, failure } in [
         IdentifierRefusal {
@@ -124,11 +127,9 @@ fn identifiers_parse_as_the_library_reads_them() {
             failure: IdFailure::SurroundingWhitespace,
         },
     ] {
-        assert!(
-            matches!(
-                identifier_parse(&text),
-                Err(EranosError::Id { failure: refused, .. }) if refused == failure
-            ),
+        assert_matches!(
+            identifier_parse(&text),
+            Err(EranosError::Id { failure: refused, .. }) if refused == failure,
             "{text:?}"
         );
     }
@@ -139,10 +140,13 @@ fn identifiers_parse_as_the_library_reads_them() {
 #[test]
 fn generated_identifiers_are_distinct_and_valid() {
     let (first, second) = (identifier_generate(), identifier_generate());
+
     // Distinct, and in the order they were generated.
     assert!(first < second, "{first} and {second}");
+
     for generated in [first, second] {
         assert_eq!(identifier_parse(&generated), Ok(generated.clone()));
+
         // A UUID v7, as lowercase hyphenated text.
         assert_eq!(generated.len(), 36);
         assert_eq!(generated.chars().nth(14), Some('7'));
@@ -170,47 +174,50 @@ fn the_built_in_category_is_named_by_the_nil_uuid() {
 fn amounts_parse_format_and_add_as_the_library_does() {
     assert_eq!(money_parse("12.5", "EUR"), Ok(euros(1_250)));
     assert!(is_unknown_currency(&money_parse("1", "XYZ")));
-    assert!(matches!(
+    assert_matches!(
         money_parse("twelve", "EUR"),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidAmount,
             ..
         })
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         money_parse("1.234", "EUR"),
         Err(EranosError::Money {
             failure: MoneyFailure::TooManyDecimals { .. },
             ..
         })
-    ));
+    );
+
     assert_eq!(money_format(&euros(1_250)), "12.50 EUR");
 
     assert_eq!(money_add(&euros(1_250), &euros(50)), Ok(euros(1_300)));
     assert_eq!(money_subtract(&euros(1_250), &euros(50)), Ok(euros(1_200)));
+
     for helper in [money_add, money_subtract] {
-        assert!(matches!(
+        assert_matches!(
             helper(&euros(1), &lei(1)),
             Err(EranosError::Money {
                 failure: MoneyFailure::CurrencyMismatch { .. },
                 ..
             })
-        ));
+        );
     }
-    assert!(matches!(
+
+    assert_matches!(
         money_add(&euros(i64::MAX), &euros(1)),
         Err(EranosError::Money {
             failure: MoneyFailure::Overflow,
             ..
         })
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         money_subtract(&euros(i64::MIN), &euros(1)),
         Err(EranosError::Money {
             failure: MoneyFailure::Overflow,
             ..
         })
-    ));
+    );
 }
 
 /// A rate would be written another way than the library's, or a conversion
@@ -219,36 +226,39 @@ fn amounts_parse_format_and_add_as_the_library_does() {
 #[test]
 fn rates_parse_and_convert_as_the_library_does() {
     assert_eq!(exchange_rate_parse("4.970").as_deref(), Ok("4.97"));
-    assert!(matches!(
+    assert_matches!(
         exchange_rate_parse("0"),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidExchangeRate,
             ..
         })
-    ));
+    );
+
     // 0.05 lei at 0.2 is one euro cent: 0.01 exactly.
     assert_eq!(exchange_rate_convert("0.2", &lei(5), "EUR"), Ok(euros(1)));
+
     // 0.02 lei at 0.25 is half a euro cent, which rounds away from zero.
     assert_eq!(exchange_rate_convert("0.25", &lei(2), "EUR"), Ok(euros(1)));
-    assert!(matches!(
+
+    assert_matches!(
         exchange_rate_convert("rate", &lei(1), "EUR"),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidExchangeRate,
             ..
         })
-    ));
+    );
     assert!(is_unknown_currency(&exchange_rate_convert(
         "1",
         &lei(1),
         "XYZ"
     )));
-    assert!(matches!(
+    assert_matches!(
         exchange_rate_convert("2", &lei(i64::MAX), "EUR"),
         Err(EranosError::Money {
             failure: MoneyFailure::Overflow,
             ..
         })
-    ));
+    );
 }
 
 /// Percentages and parts would be read or written another way than the
@@ -257,32 +267,28 @@ fn rates_parse_and_convert_as_the_library_does() {
 fn percentages_and_parts_parse_and_format_as_the_library_does() {
     assert_eq!(percentage_parse("12.5 %"), Ok(1_250));
     assert_eq!(percentage_format(1_250), "12.5%");
-    // Above 21 474 836.47 %, the basis points no longer fit an i32.
+
+    // Above 21 474 836.47 %, the basis points do not fit an i32.
     for refused in [percentage_parse("half"), percentage_parse("30000000")] {
-        assert!(
-            matches!(
-                refused,
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidPercentage,
-                    ..
-                })
-            ),
-            "{refused:?}"
+        assert_matches!(
+            refused,
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidPercentage,
+                ..
+            })
         );
     }
 
     assert_eq!(parts_parse("0.5"), Ok(50));
     assert_eq!(parts_format(50), "0.5");
+
     for refused in [parts_parse("half"), parts_parse("30000000")] {
-        assert!(
-            matches!(
-                refused,
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidParts,
-                    ..
-                })
-            ),
-            "{refused:?}"
+        assert_matches!(
+            refused,
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidParts,
+                ..
+            })
         );
     }
 }
@@ -325,7 +331,8 @@ fn rates_and_ratios_convert_from_doubles_as_the_library_converts_them() {
         ))
     );
     assert_eq!(percentage_from_f64(12.345), Ok(1_235));
-    // Above 21 474 836.47 %, the basis points no longer fit an i32.
+
+    // Above 21 474 836.47 %, the basis points do not fit an i32.
     assert_eq!(
         percentage_from_f64(30_000_000.0),
         Err(money_failure(
@@ -371,6 +378,7 @@ fn percentages_and_parts_format_any_number_as_the_library_writes_them() {
                 .unwrap()
                 .to_string()
         );
+
         if 0 < number {
             assert_eq!(
                 parts_format(number),
@@ -380,12 +388,14 @@ fn percentages_and_parts_format_any_number_as_the_library_writes_them() {
             );
         }
     }
+
     // Zero parts and negative numbers, which the library refuses, written
     // the same way.
     assert_eq!(parts_format(0), "0");
     assert_eq!(percentage_format(-1), "-0.01%");
     assert_eq!(percentage_format(-1_250), "-12.5%");
     assert_eq!(percentage_format(i32::MIN), "-21474836.48%");
+
     assert_eq!(parts_format(-50), "-0.5");
     assert_eq!(parts_format(i32::MIN), "-21474836.48");
 }
@@ -397,30 +407,29 @@ fn percentages_and_parts_check_as_the_library_does() {
     for accepted in [0, 1, 1_250, i32::MAX] {
         assert_eq!(percentage_check(accepted), Ok(()));
     }
+
     for refused in [-1, i32::MIN] {
-        assert!(
-            matches!(
-                percentage_check(refused),
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidPercentage,
-                    ..
-                })
-            ),
+        assert_matches!(
+            percentage_check(refused),
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidPercentage,
+                ..
+            }),
             "{refused}"
         );
     }
+
     for accepted in [1, 50, i32::MAX] {
         assert_eq!(parts_check(accepted), Ok(()));
     }
+
     for refused in [0, -1, i32::MIN] {
-        assert!(
-            matches!(
-                parts_check(refused),
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidParts,
-                    ..
-                })
-            ),
+        assert_matches!(
+            parts_check(refused),
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidParts,
+                ..
+            }),
             "{refused}"
         );
     }
@@ -438,6 +447,7 @@ fn quantities_parse_and_convert_as_the_library_does() {
     assert_eq!(quantity_parse("922337203685477.5808"), Err(invalid.clone()));
 
     assert_eq!(quantity_from_whole(3), Ok(30_000));
+
     for units in [-1, 922_337_203_685_478] {
         assert_eq!(quantity_from_whole(units), Err(invalid.clone()), "{units}");
     }
@@ -462,12 +472,15 @@ fn quantities_format_any_number_and_check_as_the_library_does() {
         );
         assert_eq!(quantity_check(number), Ok(()));
     }
+
     // Zero and negative numbers, which the library refuses, written the
     // same way.
     assert_eq!(quantity_format(0), "0");
     assert_eq!(quantity_format(-4_520), "-0.452");
     assert_eq!(quantity_format(i64::MIN), "-922337203685477.5808");
+
     let invalid = money_failure(MoneyFailure::InvalidQuantity, MoneyError::InvalidQuantity);
+
     for refused in [0, -1, i64::MIN] {
         assert_eq!(quantity_check(refused), Err(invalid.clone()), "{refused}");
     }
@@ -483,38 +496,40 @@ fn dates_times_and_languages_parse_and_format_as_the_library_does() {
         month: 9,
         day: 23,
     };
+
     assert_eq!(calendar_date_parse("2026-09-23"), Ok(date));
     assert_eq!(calendar_date_format(date), "2026-09-23");
-    assert!(matches!(
+    assert_matches!(
         calendar_date_parse("2026-02-30"),
         Err(EranosError::Calendar {
             failure: CalendarFailure::InvalidDate,
             ..
         })
-    ));
+    );
 
     let time = TimeOfDay {
         hour: 18,
         minute: 30,
     };
+
     assert_eq!(time_of_day_parse("18:30"), Ok(time));
     assert_eq!(time_of_day_format(time), "18:30");
-    assert!(matches!(
+    assert_matches!(
         time_of_day_parse("25:00"),
         Err(EranosError::Calendar {
             failure: CalendarFailure::InvalidTime,
             ..
         })
-    ));
+    );
 
     assert_eq!(language_parse("pt-pt").as_deref(), Ok("pt-PT"));
-    assert!(matches!(
+    assert_matches!(
         language_parse("not a tag"),
         Err(EranosError::Language {
             failure: LanguageFailure::InvalidLanguage,
             ..
         })
-    ));
+    );
 }
 
 /// A binding would show a date or a time otherwise than the library writes
@@ -530,12 +545,14 @@ fn dates_and_times_format_any_fields_as_the_library_writes_them() {
             calendar::CalendarDate::new(1, 1, 1).unwrap(),
             calendar::CalendarDate::new(9999, 12, 31).unwrap(),
         ]);
+
     for day in days {
         assert_eq!(
             calendar_date_format(CalendarDate::from_library(day)),
             day.to_string()
         );
     }
+
     // Every minute of the day, as the library writes it.
     for hour in 0..=23 {
         for minute in 0..=59 {
@@ -546,6 +563,7 @@ fn dates_and_times_format_any_fields_as_the_library_writes_them() {
             );
         }
     }
+
     // Fields the library refuses, written the same way.
     assert_eq!(
         calendar_date_format(CalendarDate {
@@ -571,6 +589,7 @@ fn dates_and_times_format_any_fields_as_the_library_writes_them() {
         }),
         "-001-100--5"
     );
+
     assert_eq!(
         time_of_day_format(TimeOfDay {
             hour: 24,
@@ -610,6 +629,7 @@ fn dates_and_times_check_as_the_library_does() {
     ] {
         assert_eq!(calendar_date_check(accepted), Ok(()));
     }
+
     // A day the month lacks, a year outside 1 to 9999, and numbers too large
     // for the library's fields.
     for refused in [
@@ -639,17 +659,16 @@ fn dates_and_times_check_as_the_library_does() {
             day: 1,
         },
     ] {
-        assert!(
-            matches!(
-                calendar_date_check(refused),
-                Err(EranosError::Calendar {
-                    failure: CalendarFailure::InvalidDate,
-                    ..
-                })
-            ),
+        assert_matches!(
+            calendar_date_check(refused),
+            Err(EranosError::Calendar {
+                failure: CalendarFailure::InvalidDate,
+                ..
+            }),
             "{refused:?}"
         );
     }
+
     for accepted in [
         TimeOfDay { hour: 0, minute: 0 },
         TimeOfDay {
@@ -659,6 +678,7 @@ fn dates_and_times_check_as_the_library_does() {
     ] {
         assert_eq!(time_of_day_check(accepted), Ok(()));
     }
+
     for refused in [
         TimeOfDay {
             hour: 24,
@@ -677,14 +697,12 @@ fn dates_and_times_check_as_the_library_does() {
             minute: 256,
         },
     ] {
-        assert!(
-            matches!(
-                time_of_day_check(refused),
-                Err(EranosError::Calendar {
-                    failure: CalendarFailure::InvalidTime,
-                    ..
-                })
-            ),
+        assert_matches!(
+            time_of_day_check(refused),
+            Err(EranosError::Calendar {
+                failure: CalendarFailure::InvalidTime,
+                ..
+            }),
             "{refused:?}"
         );
     }
@@ -708,9 +726,10 @@ fn balances_and_currencies_read_as_the_library_writes_them() {
 
     assert_eq!(currency_parse("eur"), Ok(Currency::from(CurrencyCode::EUR)));
     assert!(is_unknown_currency(&currency_parse("XYZ")));
+
     let all = currencies();
     assert_eq!(all.len(), CurrencyCode::all().len());
-    assert!(all.windows(2).all(|pair| pair[0].code < pair[1].code));
+    assert!(all.is_sorted_by(|left, right| left.code < right.code));
 }
 
 /// The text the bindings write for an amount or a balance would drift from
@@ -719,12 +738,16 @@ fn balances_and_currencies_read_as_the_library_writes_them() {
 #[test]
 fn amounts_and_balances_format_as_the_library_writes_them() {
     let mut decimal_places = BTreeSet::new();
+
     for &currency in CurrencyCode::all() {
         decimal_places.insert(currency.decimal_places());
+
         for minor_units in [0, 1, -1, 5, -5, 1_234, -1_234, i64::MIN, i64::MAX] {
             let amount = library::Money::from_minor_units(minor_units, currency);
             let record = Money::from_library(amount);
+
             assert_eq!(money_format(&record), amount.to_string());
+
             for balance in [
                 ledger::Balance::Owes(amount),
                 ledger::Balance::Settled,
@@ -737,6 +760,7 @@ fn amounts_and_balances_format_as_the_library_writes_them() {
             }
         }
     }
+
     // The currencies cover every number of decimal places ISO 4217 gives.
     assert_eq!(decimal_places, BTreeSet::from([0, 2, 3, 4]));
 }
@@ -749,13 +773,14 @@ fn contact_and_account_details_parse_as_the_library_does() {
         email_parse(" ana@example.com ").as_deref(),
         Ok("ana@example.com")
     );
-    assert!(matches!(
+    assert_matches!(
         email_parse("ana"),
         Err(EranosError::Contact {
             failure: ContactFailure::InvalidEmail,
             ..
         })
-    ));
+    );
+
     assert_eq!(
         phone_number_parse("+40 712 345 678"),
         Ok(PhoneNumber {
@@ -763,13 +788,14 @@ fn contact_and_account_details_parse_as_the_library_does() {
             international: "+40 712 345 678".into(),
         })
     );
-    assert!(matches!(
+    assert_matches!(
         phone_number_parse("0712345678"),
         Err(EranosError::Contact {
             failure: ContactFailure::InvalidPhoneNumber,
             ..
         })
-    ));
+    );
+
     assert_eq!(
         iban_parse("ro49 aaaa 1b31 0075 9384 0000"),
         Ok(Iban {
@@ -777,26 +803,25 @@ fn contact_and_account_details_parse_as_the_library_does() {
             country_code: "RO".into(),
         })
     );
+
     for refused in [iban_parse("RO49AAAA1B31007593840001"), iban_parse("RO49")] {
-        assert!(
-            matches!(
-                refused,
-                Err(EranosError::PaymentAccount {
-                    failure: PaymentAccountFailure::InvalidIban { .. },
-                    ..
-                })
-            ),
-            "{refused:?}"
+        assert_matches!(
+            refused,
+            Err(EranosError::PaymentAccount {
+                failure: PaymentAccountFailure::InvalidIban { .. },
+                ..
+            })
         );
     }
+
     assert_eq!(username_parse(" ana.pays ").as_deref(), Ok("ana.pays"));
-    assert!(matches!(
+    assert_matches!(
         username_parse(" "),
         Err(EranosError::PaymentAccount {
             failure: PaymentAccountFailure::EmptyUsername,
             ..
         })
-    ));
+    );
 }
 
 /// An app that left an expense without a tip would give it a tip, or one
@@ -820,6 +845,7 @@ fn the_no_tip_rule_is_zero_per_cent_shared_proportionally() {
 fn an_expense_derives_its_tip_and_total_as_the_group_does() {
     assert_eq!(expense_tip_amount(&dinner()), Ok(euros(300)));
     assert_eq!(expense_total(&dinner()), Ok(euros(3_300)));
+
     let untipped = Expense {
         tip: tip_rule_none(),
         ..dinner()
@@ -834,15 +860,17 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
         },
         ..dinner()
     };
+
     for refused in [expense_tip_amount(&unreadable), expense_total(&unreadable)] {
-        assert!(matches!(
+        assert_matches!(
             refused,
             Err(EranosError::Money {
                 failure: MoneyFailure::InvalidExchangeRate,
                 ..
             })
-        ));
+        );
     }
+
     let negative = Expense {
         tip: TipRule {
             value: TipValue::Percentage { basis_points: -1 },
@@ -850,18 +878,17 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
         },
         ..dinner()
     };
+
     for refused in [expense_tip_amount(&negative), expense_total(&negative)] {
-        assert!(
-            matches!(
-                refused,
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidPercentage,
-                    ..
-                })
-            ),
-            "{refused:?}"
+        assert_matches!(
+            refused,
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidPercentage,
+                ..
+            })
         );
     }
+
     let fixed_in_lei = Expense {
         tip: TipRule {
             value: TipValue::Fixed { amount: lei(100) },
@@ -869,13 +896,14 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
         },
         ..dinner()
     };
-    assert!(matches!(
+    assert_matches!(
         expense_tip_amount(&fixed_in_lei),
         Err(EranosError::Expense {
             failure: ExpenseFailure::CurrencyMismatch { .. },
             ..
         })
-    ));
+    );
+
     let past_the_range = Expense {
         cost: Cost::Local {
             amount: euros(i64::MAX),
@@ -886,13 +914,13 @@ fn an_expense_derives_its_tip_and_total_as_the_group_does() {
         },
         ..dinner()
     };
-    assert!(matches!(
+    assert_matches!(
         expense_total(&past_the_range),
         Err(EranosError::Money {
             failure: MoneyFailure::Overflow,
             ..
         })
-    ));
+    );
 }
 
 /// The line total the apps show for an item would differ from the one the
@@ -910,12 +938,14 @@ fn an_item_derives_its_line_total_as_the_library_does() {
         discount: None,
     };
     assert_eq!(expense_item_line_total(&olives), Ok(euros(34)));
+
     let cheese = ExpenseItem {
         unit_price: euros(4_200),
         quantity: 3_500,
         ..olives.clone()
     };
     assert_eq!(expense_item_line_total(&cheese), Ok(euros(1_470)));
+
     let two = ExpenseItem {
         quantity: 20_000,
         ..olives.clone()
@@ -986,14 +1016,17 @@ fn an_item_derives_its_discount_as_the_library_does() {
             scope,
         }),
     };
+
     // Off the line: 5.00 off 9.99.
     let off_the_line = lemonades(DiscountScope::Line);
+
     assert_eq!(
         expense_item_line_total_before_discount(&off_the_line),
         Ok(euros(999))
     );
     assert_eq!(expense_item_discount_amount(&off_the_line), Ok(euros(500)));
     assert_eq!(expense_item_line_total(&off_the_line), Ok(euros(499)));
+
     // Off each unit: 1.67 off each of three.
     let off_each_unit = lemonades(DiscountScope::Unit);
     assert_eq!(
@@ -1002,6 +1035,7 @@ fn an_item_derives_its_discount_as_the_library_does() {
     );
     assert_eq!(expense_item_discount_amount(&off_each_unit), Ok(euros(501)));
     assert_eq!(expense_item_line_total(&off_each_unit), Ok(euros(498)));
+
     // Without a discount nothing is taken off.
     let full_price = ExpenseItem {
         discount: None,
@@ -1026,6 +1060,7 @@ fn an_item_derives_its_discount_as_the_library_does() {
     let refused = Err(EranosError::from(
         eranos::error::ExpenseError::DiscountAbovePrice,
     ));
+
     assert_eq!(expense_item_line_total_before_discount(&above), refused);
     assert_eq!(expense_item_discount_amount(&above), refused);
     assert_eq!(expense_item_line_total(&above), refused);
@@ -1037,6 +1072,7 @@ fn an_item_derives_its_discount_as_the_library_does() {
 fn an_expense_and_a_split_list_their_members() {
     let everyone = [member(1), member(2), member(3)];
     assert_eq!(expense_members(&dinner()), Ok(everyone.to_vec()));
+
     let itemised = Expense {
         split: ExpenseSplit::Itemised {
             items: vec![
@@ -1059,8 +1095,10 @@ fn an_expense_and_a_split_list_their_members() {
         ..dinner()
     };
     assert_eq!(expense_members(&itemised), Ok(everyone.to_vec()));
+
     let listed = equal(&[member(3), member(2)]);
     assert_eq!(split_members(&listed), Ok(vec![member(3), member(2)]));
+
     let sharing = Ok(vec![member(2), member(3)]);
     assert_eq!(expense_split_participants(&dinner().split), sharing);
     assert_eq!(expense_split_participants(&itemised.split), sharing);
@@ -1080,18 +1118,17 @@ fn an_expense_and_a_split_list_their_members() {
         split_members(&unreadable),
         expense_split_participants(&ExpenseSplit::Whole { split: unreadable }),
     ];
+
     for result in refused {
-        assert!(
-            matches!(
-                result,
-                Err(EranosError::Id {
-                    failure: IdFailure::SurroundingWhitespace,
-                    ..
-                })
-            ),
-            "{result:?}"
+        assert_matches!(
+            result,
+            Err(EranosError::Id {
+                failure: IdFailure::SurroundingWhitespace,
+                ..
+            })
         );
     }
+
     let bad_item = Expense {
         split: ExpenseSplit::Itemised {
             items: vec![ExpenseItem {
@@ -1104,19 +1141,17 @@ fn an_expense_and_a_split_list_their_members() {
         },
         ..dinner()
     };
+
     for result in [
         expense_members(&bad_item),
         expense_split_participants(&bad_item.split),
     ] {
-        assert!(
-            matches!(
-                result,
-                Err(EranosError::Money {
-                    failure: MoneyFailure::InvalidQuantity,
-                    ..
-                })
-            ),
-            "{result:?}"
+        assert_matches!(
+            result,
+            Err(EranosError::Money {
+                failure: MoneyFailure::InvalidQuantity,
+                ..
+            })
         );
     }
 }

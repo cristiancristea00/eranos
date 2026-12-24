@@ -1,7 +1,7 @@
 //! Transfers between members, as the bindings carry them.
 
 use eranos::transfer as library;
-use eranos_money::FromCost;
+use eranos_money::FromCost as _;
 
 use crate::calendar::{CalendarDate, TimeOfDay};
 use crate::money::Cost;
@@ -58,6 +58,7 @@ impl Transfer {
             self.cost.to_library()?,
             self.date.to_library()?,
         );
+
         Ok(self.with_optional_fields(builder)?.build()?)
     }
 
@@ -78,6 +79,7 @@ impl Transfer {
             .receiver(identifier(&self.receiver)?)
             .cost(self.cost.to_library()?)
             .date(self.date.to_library()?);
+
         Ok(self.with_optional_fields(builder)?.build()?)
     }
 
@@ -89,6 +91,7 @@ impl Transfer {
     ) -> Result<library::TransferBuilder, EranosError> {
         let time = self.time.map(TimeOfDay::to_library).transpose()?;
         let builder = builder.time(time);
+
         Ok(match &self.note {
             Some(note) => builder.note(note.as_str()),
             None => builder.clear_note(),

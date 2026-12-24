@@ -91,24 +91,24 @@ pub mod id {
     //! Identifiers for groups and their entries.
     //!
     //! An identifier is text, stored as it is given: at most 64 bytes of
-    //! UTF-8, not empty, without control characters, and without whitespace
-    //! at either end. Two identifiers are equal when their bytes are, so
-    //! case matters, and identifiers order by their bytes. A group and every
-    //! entry have an identifier from the moment their constructor is
-    //! called: the constructors with the plain name, such as
+    //! UTF-8, not empty, without control characters, and without whitespace at
+    //! either end. Two identifiers are equal when their bytes are, so case
+    //! matters, and identifiers order by their bytes. A group and every entry
+    //! have an identifier from the moment their constructor is called: the
+    //! constructors with the plain name, such as
     //! [`Member::builder`](crate::Member::builder) and
-    //! [`Category::new`](crate::Category::new), generate one, and their
-    //! twins, such as [`Member::builder_with_id`](crate::Member::builder_with_id)
-    //! and [`Category::with_id`](crate::Category::with_id), take the app's
-    //! own, such as the key of its store. A generated identifier is a UUID v7
-    //! written as lowercase hyphenated text: unique across devices, so
-    //! entries created offline on two phones never collide, and in creation
-    //! order. A saved group loads under the identifiers it saved, through the
-    //! twins, so loading generates none. With the
-    //! `sequential-ids` feature, the identifiers of a process count up from
-    //! one instead, so a program that generates its identifiers in the same
-    //! order gets the same ones on every run. The feature is for examples and
-    //! tests: two devices would generate the same identifiers.
+    //! [`Category::new`](crate::Category::new), generate one, and their twins,
+    //! such as [`Member::builder_with_id`](crate::Member::builder_with_id) and
+    //! [`Category::with_id`](crate::Category::with_id), take the app's own,
+    //! such as the key of its store. A generated identifier is a UUID v7
+    //! written as lowercase hyphenated text: unique across devices, so entries
+    //! created offline on two phones never collide, and in creation order. A
+    //! saved group loads under the identifiers it saved, through the twins, so
+    //! loading generates none. With the `sequential-ids` feature, the
+    //! identifiers of a process count up from one instead, so a program that
+    //! generates its identifiers in the same order gets the same ones on every
+    //! run. The feature is for examples and tests: two devices would generate
+    //! the same identifiers.
 
     #[doc(inline)]
     pub use eranos_core::{CategoryId, ExpenseGroupId, ExpenseId, MemberId, TransferId};

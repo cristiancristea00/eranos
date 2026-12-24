@@ -6,13 +6,13 @@
 //! moved against the range of an amount, and takes the change back, exactly,
 //! when one is outside it.
 //!
-//! An internal crate of eranos: depend on `eranos`, which re-exports the
-//! types callers use. [`Ledger`], [`Change`], [`Posting`], [`Tally`], the
-//! pair types, and the functions that make and fill a [`MemberShare`] are the
-//! machinery the group writes through, and the facade does not
-//! re-export them; nor does it re-export [`FromBalance`], through which a crate that
-//! tells every standing apart converts a balance without the wildcard arm a
-//! `match` outside this crate would need.
+//! An internal crate of eranos: depend on `eranos`, which re-exports the types
+//! callers use. [`Ledger`], [`Change`], [`Posting`], [`Tally`], the pair
+//! types, and the functions that make and fill a [`MemberShare`] are the
+//! machinery the group writes through, and the facade does not re-export them;
+//! nor does it re-export [`FromBalance`], through which a crate that tells
+//! every standing apart converts a balance without the wildcard arm a `match`
+//! outside this crate would need.
 #![forbid(unsafe_code)]
 #![doc(test(attr(deny(warnings))))]
 
@@ -79,7 +79,7 @@ impl Summary {
 
     /// The totals of every member with a non-zero total, ordered by member;
     /// each names its member.
-    pub fn members(&self) -> impl ExactSizeIterator<Item = MemberSummary> + '_ {
+    pub fn members(&self) -> impl ExactSizeIterator<Item = MemberSummary> {
         self.members
             .iter()
             .map(|member| self.member_summary(member.key, &member.row.totals))
@@ -87,6 +87,7 @@ impl Summary {
 
     /// The totals of one member; all zero for a member without entries.
     #[must_use]
+    #[inline]
     pub fn member(&self, member: MemberId) -> MemberSummary {
         self.members.get(&member).map_or_else(
             || self.member_summary(member, &Totals::default()),
@@ -96,7 +97,7 @@ impl Summary {
 
     /// The spending of every category with expenses: Uncategorised first,
     /// then the others in identifier order.
-    pub fn category_totals(&self) -> impl ExactSizeIterator<Item = CategoryTotal> + '_ {
+    pub fn category_totals(&self) -> impl ExactSizeIterator<Item = CategoryTotal> {
         self.categories.iter().map(|category| CategoryTotal {
             category: category.key.id(),
             total: self.money(category.row),
@@ -117,10 +118,7 @@ impl Summary {
     /// One member's share of the spending in every category they have
     /// expenses in: Uncategorised first, then the others in identifier
     /// order.
-    pub fn member_category_totals(
-        &self,
-        member: MemberId,
-    ) -> impl Iterator<Item = CategoryTotal> + '_ {
+    pub fn member_category_totals(&self, member: MemberId) -> impl Iterator<Item = CategoryTotal> {
         let mut filed = self
             .members
             .get(&member)
@@ -151,12 +149,18 @@ impl Summary {
         self.money(filed.map_or(0, |filed| filed.total))
     }
 
+    // The methods that turn one row into what callers read are inlined: they
+    // run once for every row of a list, and an app built without link-time
+    // optimisation would call into this crate for each.
+
     /// `minor_units` of the group currency.
+    #[inline]
     fn money(&self, minor_units: i128) -> Money {
         Money::from_minor_units(narrow(minor_units), self.currency)
     }
 
     /// The totals of `member` as callers read them.
+    #[inline]
     fn member_summary(&self, member: MemberId, totals: &Totals) -> MemberSummary {
         MemberSummary {
             member,
@@ -241,6 +245,7 @@ impl MemberSummary {
     #[must_use]
     pub const fn balance(&self) -> Balance {
         let net = self.net;
+
         match net.signum() {
             // The ledger keeps every value above i64::MIN, so negating fits.
             -1 => Balance::Owes(Money::from_minor_units(-net, self.currency)),
@@ -341,9 +346,9 @@ pub trait FromBalance: Sized {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpenseShares {
     /// Sorted by member.
-    pub(crate) members: Vec<MemberShare>,
-    pub(crate) total: Money,
-    pub(crate) tip: Money,
+    members: Vec<MemberShare>,
+    total: Money,
+    tip: Money,
 }
 
 impl ExpenseShares {
@@ -442,17 +447,6 @@ pub struct MemberPair {
     pub to: MemberId,
 }
 
-impl MemberPair {
-    /// The same two members the other way round.
-    #[must_use]
-    pub const fn reversed(self) -> Self {
-        Self {
-            from: self.to,
-            to: self.from,
-        }
-    }
-}
-
 /// An amount one member owes another.
 ///
 /// It names each by their position in a list of members, the
@@ -518,7 +512,6 @@ pub struct PairDebt {
 pub struct ResolvedExpense {
     /// What every involved member paid and consumed.
     pub shares: ExpenseShares,
-    /// What each participant owes each payer, for the direct settlement.
     debts: Debts,
 }
 
@@ -622,7 +615,6 @@ struct MemberRow {
 /// One member's spending in one category, in minor units.
 #[derive(Debug, Clone, Copy)]
 struct Filed {
-    /// The category's slot.
     category: Slot,
     total: i128,
 }
@@ -808,7 +800,7 @@ impl Ledger {
     /// The netted debt of every pair of members with one, in no particular
     /// order, each naming the two by their positions among the
     /// [`members`](Summary::members) of the summary.
-    pub fn debts(&self) -> impl ExactSizeIterator<Item = Debt> + '_ {
+    pub fn debts(&self) -> impl ExactSizeIterator<Item = Debt> {
         let positions = self.summary.members.positions();
 
         self.pairs.iter().map(move |(pair, &amount)| {
@@ -843,6 +835,7 @@ impl Ledger {
             categories,
             ..
         } = &mut self.summary;
+
         let Some(moved) = categories.find(&from, 0).map(|category| category.slot) else {
             return;
         };
@@ -890,13 +883,20 @@ impl Ledger {
 
         // The sums are exact, so the opposite postings restore every value.
         match *change {
-            Change::Add(posting) => self.post(posting, Sign::Minus),
-            Change::Remove(posting) => self.post(posting, Sign::Plus),
+            Change::Add(posting) => {
+                self.post(posting, Sign::Minus);
+            }
+            Change::Remove(posting) => {
+                self.post(posting, Sign::Plus);
+            }
             Change::Replace {
                 previous,
                 replacement,
-            } => self.post(replacement, Sign::Minus) & self.post(previous, Sign::Plus),
-        };
+            } => {
+                self.post(replacement, Sign::Minus);
+                self.post(previous, Sign::Plus);
+            }
+        }
 
         Err(MoneyError::Overflow)
     }
@@ -928,9 +928,11 @@ impl Ledger {
         } = &mut self.summary;
         let shares = &resolved.shares;
         let total = sign.of(shares.total.minor_units());
+
         *total_spent += total;
         let mut is_in_range = fits(*total_spent);
         let filed_under = categories.insert(category, 0);
+
         *filed_under.row += total;
         is_in_range &= fits(*filed_under.row);
         let category_is_empty = 0 == *filed_under.row;
@@ -946,6 +948,7 @@ impl Ledger {
         } else {
             few.as_mut_slice()
         };
+
         let mut has_zero_row = false;
         let mut expected = 0;
 
@@ -953,8 +956,10 @@ impl Ledger {
             let member = members.insert(share.member, expected);
             expected = member.position + 1;
             *slot = member.slot;
+
             let consumed = sign.of(share.share);
             let totals = &mut member.row.totals;
+
             totals.paid += sign.of(share.paid);
             totals.share += consumed;
             is_in_range &= totals.is_in_range();
@@ -1000,9 +1005,11 @@ impl Ledger {
         let members = &mut self.summary.members;
         let mut is_in_range = true;
         let mut has_zero_row = false;
+
         let mut moved = |member, change: fn(&mut Totals, i128)| {
             let member = members.insert(member, 0);
             let totals = &mut member.row.totals;
+
             change(totals, amount);
             is_in_range &= totals.is_in_range();
             has_zero_row |= totals.is_zero();
@@ -1013,6 +1020,7 @@ impl Ledger {
         let receiver = moved(pair.to, |totals, received| {
             totals.received += received;
         });
+
         // Pairwise, a transfer is a debt of the recipient to the sender.
         is_in_range &= add_debt(&mut self.pairs, receiver, sender, amount);
 
@@ -1187,6 +1195,7 @@ fn fits(value: i128) -> bool {
 }
 
 /// `value`, which [`fits`] holds for, in 64 bits.
+#[inline]
 fn narrow(value: i128) -> i64 {
     i64::try_from(value).unwrap_or_default()
 }

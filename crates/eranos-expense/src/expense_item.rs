@@ -177,12 +177,14 @@ impl ExpenseItemBuilder {
     /// Replaces the name.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = name.into();
+
         self
     }
 
     /// Replaces the unit price.
     pub const fn unit_price(mut self, unit_price: Money) -> Self {
         self.unit_price = unit_price;
+
         self
     }
 
@@ -190,24 +192,28 @@ impl ExpenseItemBuilder {
     /// `split(Split::equal(members))`.
     pub fn shared_by(mut self, members: impl IntoIterator<Item = MemberId>) -> Self {
         self.split = Split::equal(members);
+
         self
     }
 
     /// Replaces the split.
     pub fn split(mut self, split: Split) -> Self {
         self.split = split;
+
         self
     }
 
     /// Replaces the number of units.
     pub const fn quantity(mut self, quantity: Quantity) -> Self {
         self.quantity = quantity;
+
         self
     }
 
     /// Sets the discount, or clears it with `None`.
     pub fn discount(mut self, discount: impl Into<Option<Discount>>) -> Self {
         self.discount = discount.into();
+
         self
     }
 
@@ -232,15 +238,18 @@ impl ExpenseItemBuilder {
     ///   free line, whose total of zero no positive amounts add up to.
     pub fn build(self) -> Result<ExpenseItem, ExpenseError> {
         let name = text::required(self.name, ExpenseError::EmptyItemName)?;
+
         if !self.unit_price.is_positive() {
             return Err(ExpenseError::NonPositiveAmount);
         }
+
         // A positive price times a positive quantity is never negative, but
         // less than half a minor unit rounds to zero, and a discount may
         // take the whole price: a free line, which its split divides to
         // zeros.
         let totals = LineTotals::of(self.unit_price, self.quantity, self.discount)?;
         self.split.validate(totals.line_total)?;
+
         Ok(ExpenseItem {
             name,
             unit_price: self.unit_price,

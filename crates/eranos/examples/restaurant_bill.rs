@@ -125,6 +125,7 @@ fn second_round(
 ) -> Result<Vec<ExpenseItem>, Box<dyn Error>> {
     // The scale reports the weight as a double.
     let weight = Quantity::from_f64(0.35)?;
+
     Ok(vec![
         ExpenseItem::builder("Telemea", eur("42.00")?, [ana, bob])
             .quantity(weight)
@@ -145,6 +146,7 @@ fn second_round(
 fn preview(group: &ExpenseGroup, expense: Expense) -> Result<ExpenseShares, Box<dyn Error>> {
     let mut copy = group.clone();
     let id = copy.add_expense(expense)?;
+
     Ok(copy
         .expense_shares(id)
         .ok_or("the expense was just added")?)
@@ -185,6 +187,7 @@ fn weighed_lines_and_discounts(
     let refused = ExpenseItem::builder("Papanași", nine, [carol])
         .discount(Discount::fixed(ten))
         .build();
+
     println!(
         "The scale reports {weight} kg as a double just below it; the quantity reads its shortest\n\
          form, {weight}, so the telemea costs exactly {before} before its discount. Taking {ten}\n\
@@ -204,6 +207,7 @@ fn weighed_lines_and_discounts(
     assert_eq!(lemonade.line_total(), eur("6.00")?);
     assert_eq!(papanasi.discount_amount(), eur("9.00")?);
     assert_eq!(papanasi.line_total(), eur("0.00")?);
+
     Ok(())
 }
 
@@ -215,6 +219,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let day = CalendarDate::new(2026, 9, 23)?;
 
     let title = format!("{}: an itemised bill", group.name());
+
     println!("{title}\n{}", "═".repeat(title.chars().count()));
     println!(
         "Three friends share a Romanian dinner. Instead of splitting the whole bill evenly,\n\
@@ -254,16 +259,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         .expense_shares(proportional)
         .ok_or("the bill was added")?;
     let even = preview(&group, bill(TipDistribution::Equal)?)?;
+
     println!(
         "Ana paid the bill plus a 10 % tip ({}). A tip can be shared in proportion to what\n\
          each person ordered, or equally; both are shown:",
         by_consumption.tip()
     );
     let mut rows = Vec::new();
+
     for member in [ana, bob, carol] {
         let subtotal = consumed(&ordered, member)?;
         let proportional_total = consumed(&by_consumption, member)?;
         let equal_total = consumed(&even, member)?;
+
         rows.push(TipRow {
             name: names(&group, [member]),
             subtotal,
@@ -273,6 +281,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             equal_total,
         });
     }
+
     print_table(rows, 1);
     println!(
         "By consumption, Carol, who ordered the most, adds the largest part of the tip;\n\
@@ -298,5 +307,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     assert_eq!(consumed(&by_consumption, carol)?, eur("25.30")?);
     assert_eq!(consumed(&even, carol)?, eur("24.80")?);
     assert_eq!(even.total(), eur("59.40")?);
+
     Ok(())
 }

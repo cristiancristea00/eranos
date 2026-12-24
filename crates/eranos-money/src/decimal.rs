@@ -36,12 +36,15 @@ pub(crate) fn parse_fixed(text: &str, places: u8) -> Result<u64, FixedRefusal> {
         None => (text, ""),
     };
     let is_digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+
     if whole.is_empty() || !is_digits(whole) || !is_digits(fraction) {
         return Err(FixedRefusal::NotDecimal);
     }
+
     let padding = usize::from(places)
         .checked_sub(fraction.len())
         .ok_or(FixedRefusal::TooManyPlaces)?;
+
     whole
         .bytes()
         .chain(fraction.bytes())
@@ -71,16 +74,20 @@ pub(crate) fn write_fixed(
     let divisor = 10_u64.pow(u32::from(places));
     let whole = magnitude / divisor;
     let mut fraction = magnitude % divisor;
+
     if 0 == fraction {
         return write!(formatter, "{sign}{whole}{unit}");
     }
+
     // A fraction that is not zero and below `10^places` has at most
     // `places - 1` trailing zeros, so the width stays at least one.
     let mut width = usize::from(places);
+
     while fraction.is_multiple_of(10) {
         fraction /= 10;
         width -= 1;
     }
+
     write!(formatter, "{sign}{whole}.{fraction:0width$}{unit}")
 }
 
@@ -100,14 +107,14 @@ pub(crate) fn rounded(value: f64, places: u8) -> Option<String> {
     if !value.is_finite() {
         return None;
     }
+
     let text = value.to_string();
-    let (negative, magnitude) = text
-        .strip_prefix('-')
-        .map_or((false, text.as_str()), |rest| (true, rest));
+    let magnitude = text.trim_prefix('-');
     let (whole, fraction) = magnitude.split_once('.').unwrap_or((magnitude, ""));
     let places = usize::from(places);
     let kept = fraction.len().min(places);
     let mut digits: Vec<u8> = whole.bytes().chain(fraction.bytes().take(places)).collect();
+
     if fraction
         .as_bytes()
         .get(places)
@@ -115,20 +122,25 @@ pub(crate) fn rounded(value: f64, places: u8) -> Option<String> {
     {
         increment(&mut digits);
     }
+
     let is_zero = digits.iter().all(|&digit| b'0' == digit);
     // The digits hold the whole part's and the `kept` places', and the carry
     // only adds digits, so the point falls after the first digit or later.
     let point = digits.len() - kept;
     let mut written = String::with_capacity(digits.len() + 2);
-    if negative && !is_zero {
+
+    if text.starts_with('-') && !is_zero {
         written.push('-');
     }
+
     for (position, digit) in digits.into_iter().enumerate() {
         if position == point {
             written.push('.');
         }
+
         written.push(char::from(digit));
     }
+
     Some(written)
 }
 
@@ -141,9 +153,11 @@ fn increment(digits: &mut Vec<u8>) {
         } else {
             // An ASCII digit below 9, so the next one is a digit too.
             *digit += 1;
+
             return;
         }
     }
+
     digits.insert(0, b'1');
 }
 

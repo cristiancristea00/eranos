@@ -9,15 +9,14 @@ use crate::error::ExpenseError;
 /// fixed amount, taken off the line as a whole (the default) or off the
 /// price of each unit.
 ///
-/// Off the line, a percentage is taken of the line total before the
-/// discount, the unit price times the quantity, and rounded half away from
-/// zero to the minor unit. Off each unit, a percentage of the unit price is
-/// rounded to the minor unit first, and the reduced price is then
-/// multiplied by the quantity, so three units at 3.33 with 50 % off cost
-/// 4.98 with the discount off each unit and 4.99 with it off the line. A
-/// discount of the whole price, 100 % or
-/// a fixed amount equal to what it reduces, makes a free line, whose total
-/// is zero; a larger one is refused when the item is built.
+/// Off the line, a percentage is taken of the line total before the discount,
+/// the unit price times the quantity, and rounded half away from zero to the
+/// minor unit. Off each unit, a percentage of the unit price is rounded to the
+/// minor unit first, and the reduced price is then multiplied by the quantity,
+/// so three units at 3.33 with 50 % off cost 4.98 with the discount off each
+/// unit and 4.99 with it off the line. A discount of the whole price, 100 % or
+/// a fixed amount equal to what it reduces, makes a free line, whose total is
+/// zero; a larger one is refused when the item is built.
 ///
 /// # Examples
 ///
@@ -100,6 +99,7 @@ impl Discount {
                 if Percentage::HUNDRED < rate {
                     return Err(ExpenseError::DiscountAboveHundredPercent);
                 }
+
                 // At most 100 % of a price is at most the price, which
                 // fits, so the fallback never applies.
                 apply_basis_points(minor_units, rate.basis_points()).unwrap_or(minor_units)
@@ -111,15 +111,19 @@ impl Discount {
                         found: amount.currency(),
                     });
                 }
+
                 if amount.is_negative() {
                     return Err(ExpenseError::NegativeDiscount);
                 }
+
                 if minor_units < amount.minor_units() {
                     return Err(ExpenseError::DiscountAbovePrice);
                 }
+
                 amount.minor_units()
             }
         };
+
         // 0 ≤ discount ≤ price, so the difference is between zero and the
         // price.
         Ok(minor_units - discount)
@@ -232,12 +236,14 @@ impl LineTotals {
             multiplied(unit_price.minor_units()).ok_or(ExpenseError::Overflow)?,
             currency,
         );
+
         let Some(discount) = discount else {
             return Ok(Self {
                 before_discount,
                 line_total: before_discount,
             });
         };
+
         let minor_units = match discount.scope {
             DiscountScope::Line => discount.left_of(before_discount)?,
             // What is left of the unit price is between zero and the price,
@@ -248,6 +254,7 @@ impl LineTotals {
                 multiplied(discount.left_of(unit_price)?).unwrap_or(fallback)
             }
         };
+
         Ok(Self {
             before_discount,
             line_total: Money::from_minor_units(minor_units, currency),

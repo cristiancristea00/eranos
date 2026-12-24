@@ -26,14 +26,16 @@ pub trait FromLanguageError: Sized {
     #[must_use]
     fn from_language_error(error: LanguageError) -> Self {
         let message = error.to_string();
+
         match error {
             LanguageError::InvalidLanguage => Self::invalid_language(message),
         }
     }
 }
 
-/// A [`ExpenseGroup`](crate::ExpenseGroup) that could not be built, or an operation that
-/// would break its consistency; the group is unchanged when one is returned.
+/// An [`ExpenseGroup`](crate::ExpenseGroup) that could not be built, or an
+/// operation that would break its consistency; the group is unchanged when one
+/// is returned.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ExpenseGroupError {
@@ -122,7 +124,7 @@ pub enum ExpenseGroupError {
     Overflow,
 }
 
-/// Builds a value from a [`ExpenseGroupError`], one method per failure, each
+/// Builds a value from an [`ExpenseGroupError`], one method per failure, each
 /// given what its variant holds and the error's message.
 pub trait FromExpenseGroupError: Sized {
     /// The value for [`ExpenseGroupError::UnsupportedFormat`].
@@ -192,6 +194,7 @@ pub trait FromExpenseGroupError: Sized {
     #[must_use]
     fn from_expense_group_error(error: &ExpenseGroupError) -> Self {
         let message = error.to_string();
+
         match error {
             ExpenseGroupError::UnsupportedFormat { format } => {
                 Self::unsupported_format(*format, message)
@@ -243,8 +246,8 @@ fn count(number: usize, singular: &str, plural: &str) -> String {
     format!("{number} {}", if 1 == number { singular } else { plural })
 }
 
-/// What still references a member: "2 expenses and 1 transfer",
-/// "1 expense", or "3 transfers".
+/// What still references a member: "2 expenses and 1 transfer", "1 expense",
+/// or "3 transfers".
 fn usage(expenses: usize, transfers: usize) -> String {
     match (expenses, transfers) {
         (0, transfers) => count(transfers, "transfer", "transfers"),

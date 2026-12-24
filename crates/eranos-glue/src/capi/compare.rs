@@ -9,7 +9,7 @@
 //! doc comment cannot differ either.
 
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
-use quote::ToTokens;
+use quote::ToTokens as _;
 use syn::LitStr;
 
 use crate::docs::paragraphs;
@@ -40,6 +40,7 @@ enum Piece {
 /// For committed text that is not Rust.
 pub(crate) fn same(committed: &str, generated: &syn::File) -> syn::Result<bool> {
     let committed = syn::parse_file(committed)?;
+
     Ok(normalised(committed.into_token_stream()) == normalised(generated.to_token_stream()))
 }
 
@@ -48,6 +49,7 @@ pub(crate) fn same(committed: &str, generated: &syn::File) -> syn::Result<bool> 
 fn normalised(tokens: TokenStream) -> Vec<Piece> {
     let mut pieces = Vec::new();
     walk(tokens, &mut pieces);
+
     for piece in &mut pieces {
         if let Piece::Docs { texts, .. } = piece {
             *texts = paragraphs(texts)
@@ -56,6 +58,7 @@ fn normalised(tokens: TokenStream) -> Vec<Piece> {
                 .collect();
         }
     }
+
     pieces
 }
 
@@ -63,14 +66,17 @@ fn normalised(tokens: TokenStream) -> Vec<Piece> {
 fn walk(tokens: TokenStream, into: &mut Vec<Piece>) {
     let trees = tokens.into_iter().collect::<Vec<_>>();
     let mut index = 0;
+
     while let Some(tree) = trees.get(index) {
         index += 1;
-        if let TokenTree::Punct(punct) = tree
-            && '#' == punct.as_char()
+
+        if let TokenTree::Punct(mark) = tree
+            && '#' == mark.as_char()
         {
             let inner =
                 matches!(trees.get(index), Some(TokenTree::Punct(bang)) if '!' == bang.as_char());
             let at = if inner { index + 1 } else { index };
+
             if let Some(TokenTree::Group(group)) = trees.get(at)
                 && let Some(text) = doc_text(group)
             {
@@ -87,10 +93,12 @@ fn walk(tokens: TokenStream, into: &mut Vec<Piece>) {
                         texts: vec![text],
                     });
                 }
+
                 index = at + 1;
                 continue;
             }
         }
+
         match tree {
             TokenTree::Group(group) => {
                 if Delimiter::Brace == group.delimiter()
@@ -98,11 +106,13 @@ fn walk(tokens: TokenStream, into: &mut Vec<Piece>) {
                     && !has_statements(group)
                 {
                     walk(group.stream(), into);
+
                     if let Some(TokenTree::Punct(comma)) = trees.get(index)
                         && ',' == comma.as_char()
                     {
                         index += 1;
                     }
+
                     comma(trees.get(index), into);
                 } else {
                     into.push(Piece::Open(group.delimiter()));
@@ -110,7 +120,7 @@ fn walk(tokens: TokenStream, into: &mut Vec<Piece>) {
                     into.push(Piece::Close);
                 }
             }
-            TokenTree::Punct(punct) if ',' == punct.as_char() => comma(trees.get(index), into),
+            TokenTree::Punct(mark) if ',' == mark.as_char() => comma(trees.get(index), into),
             TokenTree::Ident(_) | TokenTree::Literal(_) | TokenTree::Punct(_) => {
                 into.push(Piece::Token(tree.to_string()));
             }
@@ -118,13 +128,14 @@ fn walk(tokens: TokenStream, into: &mut Vec<Piece>) {
     }
 }
 
-/// The text of the bracketed `group` of an attribute when it is
-/// `doc = "…"`.
+/// The text of the bracketed `group` of an attribute when it is `doc = "…"`.
 fn doc_text(group: &Group) -> Option<String> {
     if Delimiter::Bracket != group.delimiter() {
         return None;
     }
+
     let mut trees = group.stream().into_iter();
+
     match (trees.next(), trees.next(), trees.next(), trees.next()) {
         (
             Some(TokenTree::Ident(name)),
@@ -152,7 +163,7 @@ fn has_statements(group: &Group) -> bool {
     group
         .stream()
         .into_iter()
-        .any(|tree| matches!(&tree, TokenTree::Punct(punct) if ';' == punct.as_char()))
+        .any(|tree| matches!(&tree, TokenTree::Punct(mark) if ';' == mark.as_char()))
 }
 
 /// Adds a comma to `into`, unless it is a trailing one: the last of its
@@ -160,9 +171,10 @@ fn has_statements(group: &Group) -> bool {
 fn comma(next: Option<&TokenTree>, into: &mut Vec<Piece>) {
     let trailing = match next {
         None => true,
-        Some(TokenTree::Punct(punct)) => '>' == punct.as_char(),
+        Some(TokenTree::Punct(mark)) => '>' == mark.as_char(),
         Some(TokenTree::Group(_) | TokenTree::Ident(_) | TokenTree::Literal(_)) => false,
     };
+
     if !trailing {
         into.push(Piece::Token(",".to_owned()));
     }

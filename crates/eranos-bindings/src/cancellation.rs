@@ -2,7 +2,7 @@
 //! checks before each poll of its work.
 
 use std::collections::BTreeMap;
-use std::future::{IntoFuture, poll_fn};
+use std::future::poll_fn;
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -21,6 +21,12 @@ use crate::EranosError;
 /// holds any more does nothing.
 #[derive(Debug, Default)]
 pub struct Cancellation {
+    /// Whether the cancellation is cancelled. The lock of `waiting` orders it,
+    /// so every access is relaxed: `cancel` sets it before it takes the lock,
+    /// and a call reads it after it held the lock to leave its waker. A call
+    /// that has the lock after `cancel` sees it set; one that had the lock
+    /// first left a waker, which `cancel` finds and wakes, and the call's next
+    /// poll takes the lock again. The flag publishes nothing else.
     cancelled: AtomicBool,
     /// The key of the next call given the cancellation.
     next_call: AtomicU64,
@@ -41,10 +47,11 @@ impl Cancellation {
 
     /// Cancels every call that holds the cancellation.
     pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::SeqCst);
+        self.cancelled.store(true, Ordering::Relaxed);
         // Woken after the lock is released: a waker that polls its task at
         // once would otherwise find the lock taken by its own thread.
         let waiting = std::mem::take(&mut *self.waiting());
+
         for waker in waiting.into_values() {
             waker.wake();
         }
@@ -53,7 +60,7 @@ impl Cancellation {
     /// Whether [`cancel`](Self::cancel) was called.
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
-        self.cancelled.load(Ordering::SeqCst)
+        self.cancelled.load(Ordering::Relaxed)
     }
 
     /// The calls that wait; a panic while they were changed leaves a map
@@ -84,6 +91,7 @@ impl<'cancellation> Waiting<'cancellation> {
     /// the one the call was polled with before.
     fn register(&self, waker: &Waker) {
         let mut waiting = self.cancellation.waiting();
+
         if !waiting
             .get(&self.call)
             .is_some_and(|known| known.will_wake(waker))
@@ -111,15 +119,18 @@ pub(crate) async fn cancellable<Work: IntoFuture>(
 ) -> Result<Work::Output, EranosError> {
     let waiting = cancellation.as_deref().map(Waiting::new);
     let mut work = pin!(work.into_future());
+
     poll_fn(|context| {
         if let Some(waiting) = &waiting {
             // Registered before the check, so that a cancel between the two
             // still wakes this task.
             waiting.register(context.waker());
+
             if waiting.cancellation.is_cancelled() {
                 return Poll::Ready(Err(EranosError::cancelled()));
             }
         }
+
         work.as_mut().poll(context).map(Ok)
     })
     .await

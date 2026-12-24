@@ -64,6 +64,7 @@ impl CalendarDate {
         else {
             return Err(CalendarError::InvalidDate);
         };
+
         civil::Date::new(year, month, day)
             .ok()
             .and_then(Self::from_civil)
@@ -222,6 +223,7 @@ impl TimeOfDay {
         let (Ok(hour), Ok(minute)) = (i8::try_from(hour), i8::try_from(minute)) else {
             return Err(CalendarError::InvalidTime);
         };
+
         civil::Time::new(hour, minute, 0, 0)
             .ok()
             .map(|inner| Self { inner })
@@ -238,9 +240,9 @@ impl TimeOfDay {
     ///
     /// # Errors
     ///
-    /// [`CalendarError::InvalidTime`] when the text is not such a time, names one
-    /// that does not exist, has seconds or a fraction of a second, or carries
-    /// the `Z` of a UTC time.
+    /// [`CalendarError::InvalidTime`] when the text is not such a time, names
+    /// one that does not exist, has seconds or a fraction of a second, or
+    /// carries the `Z` of a UTC time.
     ///
     /// # Examples
     ///

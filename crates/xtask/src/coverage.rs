@@ -4,10 +4,10 @@
 //! cargo-llvm-cov's instrumentation, whose shared libraries the Swift tests
 //! (where the machine builds for Apple platforms), the Kotlin, Java, C, C++,
 //! and Python tests load, each writing the coverage of the glue it runs. The
-//! foreign tests alone measure the glue: it forwards every call to the
-//! binding core, which the Rust tests measure. eranos-web compiles the glue's sources again, for
-//! WebAssembly, which stable Rust cannot measure, so the report leaves it
-//! out.
+//! glue forwards every call to the binding core, which the Rust tests measure,
+//! so the foreign tests measure most of it. eranos-web compiles its sources
+//! again, for WebAssembly, which stable Rust cannot measure, so the report
+//! leaves it out.
 
 use std::path::PathBuf;
 
@@ -16,16 +16,17 @@ use crate::gates::{self, Metadata};
 use crate::process::{Runner, Step, Variable};
 use crate::{capi, java, kotlin, python, swift};
 
-/// The crates the Rust runs leave out: the glue, which the foreign tests
-/// measure, the generators, and the glue's proc macros, which run inside the
-/// compiler, only when a crate that invokes them compiles, so a cached
-/// build would leave them unrun; eranos-glue's tests measure what they
-/// call.
-const GLUE: [&str; 6] = [
+/// The crates the Rust runs leave out: the C glue, which the foreign tests
+/// measure, the two that compile eranos-uniffi's sources again, the
+/// generators, and the glue's proc macros, which run inside the compiler,
+/// only when a crate that invokes them compiles, so a cached build would
+/// leave them unrun; eranos-glue's tests measure what they call.
+/// eranos-uniffi stays, since its own tests run the conversions that no
+/// foreign call takes.
+const GLUE: [&str; 5] = [
     "eranos-capi",
     "eranos-glue-macros",
     "eranos-kmp",
-    "eranos-uniffi",
     "eranos-uniffi-bindgen",
     "eranos-web",
 ];

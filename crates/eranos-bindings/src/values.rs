@@ -45,9 +45,9 @@ pub fn identifier_generate() -> String {
 ///
 /// An [`EranosError::Id`] naming the first rule the text breaks:
 /// [`IdFailure::Empty`](crate::IdFailure::Empty),
-/// [`IdFailure::TooLong`](crate::IdFailure::TooLong) for more than 64 bytes
-/// of UTF-8,
-/// [`IdFailure::ControlCharacter`](crate::IdFailure::ControlCharacter), and
+/// [`IdFailure::TooLong`](crate::IdFailure::TooLong) for more than 64 bytes of
+/// UTF-8, [`IdFailure::ControlCharacter`](crate::IdFailure::ControlCharacter),
+/// and
 /// [`IdFailure::SurroundingWhitespace`](crate::IdFailure::SurroundingWhitespace).
 pub fn identifier_parse(text: &str) -> Result<String, EranosError> {
     // A member's identifier stands for every kind, whose rules are the same.
@@ -151,8 +151,8 @@ pub fn exchange_rate_parse(text: &str) -> Result<String, EranosError> {
 ///
 /// # Errors
 ///
-/// [`MoneyFailure::NotFinite`](crate::MoneyFailure::NotFinite) for NaN and
-/// the infinities, and
+/// [`MoneyFailure::NotFinite`](crate::MoneyFailure::NotFinite) for NaN and the
+/// infinities, and
 /// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate)
 /// for a value that is not positive at 18 decimal places or has more
 /// significant digits than fit in 64 bits.
@@ -166,8 +166,8 @@ pub fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> {
 /// # Errors
 ///
 /// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate),
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for a code the library does not list, and
+/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency) for
+/// a code the library does not list, and
 /// [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
 pub fn exchange_rate_convert(rate: &str, amount: &Money, code: &str) -> Result<Money, EranosError> {
     Ok(Money::from_library(
@@ -223,6 +223,7 @@ pub fn percentage_format(basis_points: i32) -> String {
 /// for a negative number.
 pub fn percentage_check(basis_points: i32) -> Result<(), EranosError> {
     percentage(basis_points)?;
+
     Ok(())
 }
 
@@ -271,6 +272,7 @@ pub fn parts_format(hundredths: i32) -> String {
 /// number that is not positive.
 pub fn parts_check(hundredths: i32) -> Result<(), EranosError> {
     parts(hundredths)?;
+
     Ok(())
 }
 
@@ -310,6 +312,7 @@ pub fn quantity_parse(text: &str) -> Result<i64, EranosError> {
 /// not fit an `i64`.
 pub fn quantity_from_whole(units: i64) -> Result<i64, EranosError> {
     let units = u64::try_from(units).map_err(|_| MoneyError::InvalidQuantity)?;
+
     Ok(ten_thousandths(library::Quantity::from_whole(units)?))
 }
 
@@ -349,6 +352,7 @@ pub fn quantity_format(ten_thousandths: i64) -> String {
 /// for a number that is not positive.
 pub fn quantity_check(ten_thousandths: i64) -> Result<(), EranosError> {
     quantity(ten_thousandths)?;
+
     Ok(())
 }
 
@@ -375,6 +379,7 @@ pub fn calendar_date_parse(text: &str) -> Result<CalendarDate, EranosError> {
 #[must_use]
 pub fn calendar_date_format(date: CalendarDate) -> String {
     let CalendarDate { year, month, day } = date;
+
     format_calendar_date(year, month, day).to_string()
 }
 
@@ -386,6 +391,7 @@ pub fn calendar_date_format(date: CalendarDate) -> String {
 /// [`CalendarFailure::InvalidDate`](crate::CalendarFailure::InvalidDate).
 pub fn calendar_date_check(date: CalendarDate) -> Result<(), EranosError> {
     date.to_library()?;
+
     Ok(())
 }
 
@@ -408,6 +414,7 @@ pub fn time_of_day_parse(text: &str) -> Result<TimeOfDay, EranosError> {
 #[must_use]
 pub fn time_of_day_format(time: TimeOfDay) -> String {
     let TimeOfDay { hour, minute } = time;
+
     format_time_of_day(hour, minute).to_string()
 }
 
@@ -419,6 +426,7 @@ pub fn time_of_day_format(time: TimeOfDay) -> String {
 /// [`CalendarFailure::InvalidTime`](crate::CalendarFailure::InvalidTime).
 pub fn time_of_day_check(time: TimeOfDay) -> Result<(), EranosError> {
     time.to_library()?;
+
     Ok(())
 }
 
@@ -514,8 +522,8 @@ pub fn phone_number_parse(text: &str) -> Result<PhoneNumber, EranosError> {
 ///
 /// # Errors
 ///
-/// [`PaymentAccountFailure::InvalidIban`](crate::PaymentAccountFailure::InvalidIban), with
-/// the reason.
+/// [`PaymentAccountFailure::InvalidIban`](crate::PaymentAccountFailure::InvalidIban),
+/// with the reason.
 pub fn iban_parse(text: &str) -> Result<Iban, EranosError> {
     Ok(Iban::from_library(&members::Iban::parse(text)?))
 }
@@ -560,6 +568,7 @@ pub fn expense_tip_amount(expense: &Expense) -> Result<Money, EranosError> {
 /// [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
 pub fn expense_total(expense: &Expense) -> Result<Money, EranosError> {
     let amount = expense.cost.to_library()?.amount();
+
     Ok(Money::from_library(
         amount.checked_add(tip_amount(expense)?)?,
     ))
@@ -602,13 +611,13 @@ pub fn expense_item_discount_amount(item: &ExpenseItem) -> Result<Money, EranosE
 ///
 /// # Errors
 ///
-/// The errors of the item's conversion: those of its split and discount,
-/// among them
-/// [`MoneyFailure::InvalidQuantity`](crate::MoneyFailure::InvalidQuantity)
-/// for a quantity that is not positive,
+/// The errors of the item's conversion: those of its split and discount, among
+/// them
+/// [`MoneyFailure::InvalidQuantity`](crate::MoneyFailure::InvalidQuantity) for
+/// a quantity that is not positive,
 /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
-/// for a percentage discount below zero, and the library's checks of an
-/// item, among them a discount the line cannot take
+/// for a percentage discount below zero, and the library's checks of an item,
+/// among them a discount the line cannot take
 /// ([`ExpenseFailure::NegativeDiscount`](crate::ExpenseFailure::NegativeDiscount),
 /// [`ExpenseFailure::DiscountAboveHundredPercent`](crate::ExpenseFailure::DiscountAboveHundredPercent),
 /// and
@@ -632,7 +641,9 @@ pub fn expense_members(expense: &Expense) -> Result<Vec<Text>, EranosError> {
     let payers = expense.payers.to_library()?;
     let split = library_split(&expense.split)?;
     let mut members: BTreeSet<MemberId> = payers.members().collect();
+
     members.extend(split.participants());
+
     Ok(members
         .iter()
         .map(|member| member.as_str().into())
@@ -647,6 +658,7 @@ pub fn expense_members(expense: &Expense) -> Result<Vec<Text>, EranosError> {
 /// As for [`expense_members`].
 pub fn expense_split_participants(split: &ExpenseSplit) -> Result<Vec<Text>, EranosError> {
     let participants = library_split(split)?.participants();
+
     Ok(participants
         .iter()
         .map(|member| member.as_str().into())
@@ -679,6 +691,7 @@ fn library_split(split: &ExpenseSplit) -> Result<expenses::ExpenseSplit, EranosE
 /// The tip of `expense`, in the library's money.
 fn tip_amount(expense: &Expense) -> Result<library::Money, EranosError> {
     let amount = expense.cost.to_library()?.amount();
+
     Ok(expense.tip.to_library()?.amount_on(amount)?)
 }
 

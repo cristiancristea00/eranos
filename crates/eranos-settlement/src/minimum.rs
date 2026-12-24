@@ -32,6 +32,7 @@ const UNITS_PER_YIELD: u64 = 1 << 21;
 pub(super) async fn settle(balances: &[OpenBalance]) -> Result<Vec<Flow>, SettlementError> {
     let Pairing { mut flows, rest } = pair_opposites(balances);
     flows.extend(settle_rest(&rest).await?);
+
     Ok(flows)
 }
 
@@ -44,9 +45,11 @@ pub(super) async fn settle(balances: &[OpenBalance]) -> Result<Vec<Flow>, Settle
 /// balances cannot be allocated.
 pub(super) async fn settle_rest(rest: &[OpenBalance]) -> Result<Vec<Flow>, SettlementError> {
     let mut flows = Vec::new();
+
     for group in zero_sum_groups(rest).await? {
         flows.extend(settle_group(&group));
     }
+
     Ok(flows)
 }
 
@@ -62,23 +65,28 @@ async fn zero_sum_groups(
     balances: &[OpenBalance],
 ) -> Result<Vec<Vec<OpenBalance>>, SettlementError> {
     let count = balances.len();
+
     if 0 == count {
         return Ok(Vec::new());
     }
+
     let out_of_memory = SettlementError::OutOfMemory { balances: count };
     let size = u32::try_from(count)
         .ok()
         .and_then(|bits| 1_usize.checked_shl(bits))
         .ok_or(out_of_memory)?;
     let mut table: Vec<u8> = Vec::new();
+
     table.try_reserve_exact(size).map_err(|_| out_of_memory)?;
 
     let sums = SubsetSums::new(balances);
+
     // Subsets in increasing order, one chunk at a time between the pacer's
     // checks.
     table.push(0);
     let mut pacer = Pacer::new(UNITS_PER_YIELD);
     let mut start = 1;
+
     while start < size {
         let end = start.saturating_add(SUBSETS_PER_CHECK).min(size);
         fill_subsets(&mut table, start..end, &sums);
@@ -100,11 +108,13 @@ async fn zero_sum_groups(
     let removable = |subset: usize| {
         let closes_group = u8::from(0 == sums.of(subset));
         let target = groups_in(&table, subset);
+
         members_of(subset)
             .find(|&position| groups_in(&table, subset & !(1 << position)) + closes_group == target)
     };
     let mut order = Vec::with_capacity(count);
     let mut subset = size - 1;
+
     while let Some(position) = removable(subset) {
         order.push(position);
         subset &= !(1 << position);
@@ -113,6 +123,7 @@ async fn zero_sum_groups(
     let mut groups = Vec::new();
     let mut group = Vec::new();
     let mut prefix = 0_i128;
+
     for &balance in order
         .iter()
         .rev()
@@ -120,10 +131,12 @@ async fn zero_sum_groups(
     {
         group.push(balance);
         prefix += i128::from(balance.net);
+
         if 0 == prefix {
             groups.push(std::mem::take(&mut group));
         }
     }
+
     Ok(groups)
 }
 
@@ -161,6 +174,7 @@ fn fill_subsets(table: &mut Vec<u8>, subsets: Range<usize>, sums: &SubsetSums) {
                 .max()
                 .unwrap_or_default()
         };
+
         table.push(groups);
     }
 }
@@ -236,9 +250,11 @@ fn members_of(mut subset: usize) -> impl Iterator<Item = usize> {
         if 0 == subset {
             return None;
         }
+
         // A bit position is below usize::BITS, so it always fits in usize.
         let position = usize::try_from(subset.trailing_zeros()).unwrap_or_default();
         subset &= subset - 1;
+
         Some(position)
     })
 }
@@ -261,12 +277,15 @@ fn settle_group(group: &[OpenBalance]) -> Vec<Flow> {
         .copied()
         .filter(|balance| 0 < balance.net)
         .collect();
+
     debtors.sort_unstable_by_key(|balance| balance.member);
     creditors.sort_unstable_by_key(|balance| balance.member);
+
     let mut flows = Vec::with_capacity(group.len().saturating_sub(1));
     let mut debtors = debtors.into_iter();
     let mut creditors = creditors.into_iter();
     let (mut debtor, mut creditor) = (debtors.next(), creditors.next());
+
     while let (Some(owing), Some(owed)) = (&mut debtor, &mut creditor) {
         // A debtor's net is negative and above i64::MIN, so negating fits.
         let amount = (-owing.net).min(owed.net);
@@ -279,13 +298,16 @@ fn settle_group(group: &[OpenBalance]) -> Vec<Flow> {
         });
         owing.net += amount;
         owed.net -= amount;
+
         if 0 == owing.net {
             debtor = debtors.next();
         }
+
         if 0 == owed.net {
             creditor = creditors.next();
         }
     }
+
     flows
 }
 

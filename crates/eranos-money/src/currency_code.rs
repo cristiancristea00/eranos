@@ -117,6 +117,7 @@ impl CurrencyCode {
         let Some(decimal_places) = iso.minor_unit() else {
             return None;
         };
+
         Some(Self {
             iso,
             decimal_places,

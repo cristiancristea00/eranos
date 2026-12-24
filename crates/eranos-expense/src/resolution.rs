@@ -15,17 +15,37 @@ use eranos_money::{CurrencyCode, ExchangeRate, Money, MoneyError};
 use crate::split::{Share, reallocate};
 use crate::{Expense, ExpenseSplit, TipDistribution, listed_participants};
 
-/// Allocation passes; each gets its own tie rotation.
-const PASS_SPLIT: u64 = 0;
-const PASS_TIP: u64 = 1;
-const PASS_PAYERS: u64 = 2;
-const PASS_CONVERTED_SHARES: u64 = 3;
-const PASS_CONVERTED_PAYERS: u64 = 4;
-const PASS_CONVERTED_TIP: u64 = 5;
-/// Plus the item's position.
-const PASS_ITEMS: u64 = 1 << 32;
-/// Plus the payer's position.
-const PASS_DEBTS: u64 = 2 << 32;
+/// An allocation pass over an expense.
+#[derive(Debug, Clone, Copy)]
+enum Pass {
+    Split,
+    Tip,
+    Payers,
+    ConvertedShares,
+    ConvertedPayers,
+    ConvertedTip,
+    /// The division of the item at this position.
+    Item(u64),
+    /// The division of what the payer at this position paid.
+    Debts(u64),
+}
+
+impl Pass {
+    /// The number that gives the pass a tie rotation of its own. The shares
+    /// depend on it, so a pass keeps its number.
+    const fn number(self) -> u64 {
+        match self {
+            Self::Split => 0,
+            Self::Tip => 1,
+            Self::Payers => 2,
+            Self::ConvertedShares => 3,
+            Self::ConvertedPayers => 4,
+            Self::ConvertedTip => 5,
+            Self::Item(position) => (1 << 32) + position,
+            Self::Debts(position) => (2 << 32) + position,
+        }
+    }
+}
 
 /// Divides one expense among its members in the group currency.
 ///
@@ -62,11 +82,12 @@ pub fn resolve_expense_at(
     currency: CurrencyCode,
 ) -> Result<ResolvedExpense, MoneyError> {
     let rotations = Rotations::of(expense.id().as_str());
-    let pass = |number: u64| rotations.pass(number);
+    let rotation = |pass: Pass| rotations.pass(pass.number());
     let amount = expense.amount().minor_units();
     let tip = expense.tip_amount().minor_units();
     let total = expense.total().minor_units();
-    let mut members = base_shares(expense, amount, currency, pass);
+
+    let mut members = base_shares(expense, amount, currency, rotation);
 
     if 0 < tip {
         // `build` refuses an amount that is not positive, and the base
@@ -83,7 +104,7 @@ pub fn resolve_expense_at(
             },
             // Shares and tips add up to the total, so no sum overflows.
             |share, portion| set_share(share, consumed(share) + portion),
-            pass(PASS_TIP),
+            rotation(Pass::Tip),
         );
     }
 
@@ -94,7 +115,7 @@ pub fn resolve_expense_at(
     let mut paid = if sole_payer.is_some() {
         Vec::new()
     } else {
-        payers.divide(total, pass(PASS_PAYERS))
+        payers.divide(total, rotation(Pass::Payers))
     };
 
     let (resolved_total, resolved_tip) =
@@ -106,11 +127,12 @@ pub fn resolve_expense_at(
                 &mut halves,
                 |half| half.unsigned_abs(),
                 |half, part| *half = part,
-                pass(PASS_CONVERTED_TIP),
+                rotation(Pass::ConvertedTip),
             );
+
             let [_, converted_tip] = halves;
-            divide_again(converted, &mut members, pass(PASS_CONVERTED_SHARES));
-            reallocate(converted, &mut paid, pass(PASS_CONVERTED_PAYERS));
+            divide_again(converted, &mut members, rotation(Pass::ConvertedShares));
+            reallocate(converted, &mut paid, rotation(Pass::ConvertedPayers));
 
             (converted, converted_tip)
         });
@@ -127,7 +149,7 @@ pub fn resolve_expense_at(
         )
     } else {
         let debts = debts(&mut members, &paid, currency, |position| {
-            pass(PASS_DEBTS + position)
+            rotation(Pass::Debts(position))
         });
 
         ResolvedExpense::new(members, money(resolved_total), money(resolved_tip), debts)
@@ -146,7 +168,7 @@ fn base_shares(
     expense: &Expense,
     amount: i64,
     currency: CurrencyCode,
-    pass: impl Fn(u64) -> u64,
+    rotation: impl Fn(Pass) -> u64,
 ) -> Vec<MemberShare> {
     let payers = expense.payers().len();
 
@@ -158,13 +180,14 @@ fn base_shares(
             split
                 .weigh(|weight| members.push(unpaid_share(weight.member, weight.amount, currency)));
             sort(&mut members);
-            divide_again(amount, &mut members, pass(PASS_SPLIT));
+            divide_again(amount, &mut members, rotation(Pass::Split));
 
             members
         }
         ExpenseSplit::Itemised(items) => {
             let listed = items.iter().map(|item| item.split().len()).sum::<usize>();
             let mut members = Vec::with_capacity(listed + payers);
+
             members.extend(
                 listed_participants(expense.split())
                     .map(|member| unpaid_share(member, 0, currency)),
@@ -178,7 +201,7 @@ fn base_shares(
                 item.split().divide_into(
                     &mut line,
                     item.line_total().minor_units(),
-                    pass(PASS_ITEMS + position),
+                    rotation(Pass::Item(position)),
                 );
                 // Both lists are sorted by member, and every member of the line
                 // is among `members`, so one walk finds every share.
@@ -246,6 +269,7 @@ fn involve(
 
     let position = members.partition_point(|share| share.member() < payer);
     let mut share = unpaid_share(payer, 0, currency);
+
     set_paid(&mut share, amount);
     members.insert(position, share);
 
@@ -318,7 +342,7 @@ fn debts(
                 &mut owed,
                 |part| part.left.unsigned_abs(),
                 |part, portion| {
-                    // A portion never exceeds what is left, so `left` stays ≥ 0.
+                    // No portion exceeds what is left, so `left` stays ≥ 0.
                     part.left -= portion;
                     part.portion = portion;
                 },

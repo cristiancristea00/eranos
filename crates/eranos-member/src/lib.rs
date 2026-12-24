@@ -10,10 +10,11 @@
 
 mod error;
 
+use std::fmt;
+
 use eranos_contact::{Email, PhoneNumber};
 use eranos_core::{MemberId, text};
 use eranos_payment_account::PaymentAccount;
-use std::fmt;
 
 pub use error::{FromMemberError, MemberError};
 
@@ -180,12 +181,14 @@ impl MemberBuilder {
     /// Replaces the identifier.
     pub const fn id(mut self, id: MemberId) -> Self {
         self.id = id;
+
         self
     }
 
     /// Replaces the first name.
     pub fn first_name(mut self, first_name: impl Into<String>) -> Self {
         self.first_name = first_name.into();
+
         self
     }
 
@@ -193,36 +196,42 @@ impl MemberBuilder {
     /// [`clear_last_name`](Self::clear_last_name) does.
     pub fn last_name(mut self, last_name: impl Into<String>) -> Self {
         self.last_name = Some(last_name.into());
+
         self
     }
 
     /// Clears the last name, which [`last_name`](Self::last_name) sets.
     pub fn clear_last_name(mut self) -> Self {
         self.last_name = None;
+
         self
     }
 
     /// Sets the email address, or clears it with `None`.
     pub fn email(mut self, email: impl Into<Option<Email>>) -> Self {
         self.email = email.into();
+
         self
     }
 
     /// Sets the phone number, or clears it with `None`.
     pub fn phone(mut self, phone: impl Into<Option<PhoneNumber>>) -> Self {
         self.phone = phone.into();
+
         self
     }
 
     /// Replaces every account.
     pub fn accounts(mut self, accounts: impl IntoIterator<Item = PaymentAccount>) -> Self {
         self.accounts = accounts.into_iter().collect();
+
         self
     }
 
     /// Appends an account.
     pub fn account(mut self, account: PaymentAccount) -> Self {
         self.accounts.push(account);
+
         self
     }
 
@@ -234,6 +243,7 @@ impl MemberBuilder {
     /// [`MemberError::EmptyFirstName`] when the first name is blank.
     pub fn build(self) -> Result<Member, MemberError> {
         let first_name = text::required(self.first_name, MemberError::EmptyFirstName)?;
+
         Ok(Member {
             id: self.id,
             first_name,
@@ -268,6 +278,7 @@ fn from_record(record: MemberRecord) -> Result<Member, MemberError> {
         .email(record.email)
         .phone(record.phone)
         .accounts(record.accounts);
+
     match record.last_name {
         Some(last_name) => builder.last_name(last_name).build(),
         None => builder.build(),

@@ -1,12 +1,12 @@
 //! The code the `uniffi` glue writes from the binding core's tables: the
-//! methods of its `ExpenseGroup`, `ExpenseGroupReader`, and `ExpenseGroupWriter`
-//! objects, which forward to the core's handles, and the `#[uniffi::remote]`
-//! copies of the core's records, enums, and error.
+//! methods of its `ExpenseGroup`, `ExpenseGroupReader`, and
+//! `ExpenseGroupWriter` objects, which forward to the core's handles, and the
+//! `#[uniffi::remote]` copies of the core's records, enums, and error.
 //!
 //! The code names `ExpenseGroup`, `ExpenseGroupReader`, `ExpenseGroupWriter`,
 //! `Cancellation`, `EranosError`, `shared`, and every type a call takes or
-//! answers as the module that invokes the table imports them, and `::uniffi` as the
-//! invoking crate's own release, so the three glue crates, each on its
+//! answers as the module that invokes the table imports them, and `::uniffi`
+//! as the invoking crate's own release, so the three glue crates, each on its
 //! release, share one source.
 
 use proc_macro2::{Ident, TokenStream};
@@ -18,9 +18,9 @@ use crate::calls::{Access, Call, Calls, Parameter};
 use crate::docs::foreign;
 
 /// The exported methods of the objects: each call's synchronous and
-/// asynchronous forms on `ExpenseGroup`, each read's form on `ExpenseGroupReader`,
-/// and each call's form on `ExpenseGroupWriter`, with the core's documentation
-/// in the form a foreign binding shows.
+/// asynchronous forms on `ExpenseGroup`, each read's form on
+/// `ExpenseGroupReader`, and each call's form on `ExpenseGroupWriter`, with
+/// the core's documentation in the form a foreign binding shows.
 ///
 /// The synchronous form of a call that cannot fail is exported twice, in a
 /// block of its own for each target, since `uniffi` reads an attribute on a
@@ -34,12 +34,15 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
         let asynchronous_doc = foreign(&call.docs.asynchronous(call.infallible));
         let parameters = foreign_parameters(call);
         let lent = call.parameters.iter().map(Parameter::lent);
+
         let owned = call.parameters.iter().map(|parameter| {
             let name = &parameter.name;
             let owned = parameter.owned();
+
             quote!(#name: #owned)
         });
         let names = call.parameters.iter().map(|parameter| &parameter.name);
+
         let synchronous = (!call.infallible).then(|| {
             quote! {
                 #[doc = #doc]
@@ -48,6 +51,7 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
                 }
             }
         });
+
         quote! {
             #synchronous
 
@@ -61,6 +65,7 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
             }
         }
     });
+
     let unfailing_blocks = unfailing_blocks(calls);
     let reads = calls
         .calls
@@ -71,6 +76,7 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
             let doc = foreign(&call.docs.reader(call.infallible));
             let parameters = foreign_parameters(call);
             let lent = call.parameters.iter().map(Parameter::lent);
+
             quote! {
                 #[doc = #doc]
                 pub(crate) fn #method(&self #(, #parameters)*) -> ::std::result::Result<#answer, EranosError> {
@@ -78,11 +84,13 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
                 }
             }
         });
+
     let writes = calls.calls.iter().map(|call| {
         let (method, answer) = (&call.name, &call.answer);
         let doc = foreign(&call.docs.writer(call.infallible));
         let parameters = foreign_parameters(call);
         let lent = call.parameters.iter().map(Parameter::lent);
+
         quote! {
             #[doc = #doc]
             pub(crate) fn #method(&self #(, #parameters)*) -> ::std::result::Result<#answer, EranosError> {
@@ -90,6 +98,7 @@ pub(crate) fn objects(calls: &Calls) -> TokenStream {
             }
         }
     });
+
     quote! {
         #[::uniffi::export]
         impl ExpenseGroup {
@@ -119,10 +128,13 @@ fn unfailing_blocks(calls: &Calls) -> Option<TokenStream> {
         let doc = foreign(&call.docs.unfailing());
         let parameters = foreign_parameters(call);
         let lent = call.parameters.iter().map(Parameter::lent);
+
         let answer = (!call.answers_nothing()).then(|| {
             let answer = &call.answer;
+
             quote!(-> #answer)
         });
+
         quote! {
             #[doc = #doc]
             pub(crate) fn #method(&self #(, #parameters)*) #answer {
@@ -135,6 +147,7 @@ fn unfailing_blocks(calls: &Calls) -> Option<TokenStream> {
         let doc = foreign(&call.docs.synchronous(call.access, call.infallible));
         let parameters = foreign_parameters(call);
         let lent = call.parameters.iter().map(Parameter::lent);
+
         quote! {
             #[doc = #doc]
             pub(crate) fn #method(&self #(, #parameters)*) -> ::std::result::Result<#answer, EranosError> {
@@ -142,6 +155,7 @@ fn unfailing_blocks(calls: &Calls) -> Option<TokenStream> {
             }
         }
     });
+
     (!unfailing.is_empty()).then(|| {
         quote! {
             #[cfg(not(target_family = "wasm"))]
@@ -166,6 +180,7 @@ fn foreign_parameters(call: &Call) -> Vec<TokenStream> {
         .map(|parameter| {
             let name = &parameter.name;
             let foreign = parameter.foreign();
+
             quote!(#name: #foreign)
         })
         .collect()
@@ -183,6 +198,7 @@ struct Mirror {
 impl Parse for Mirror {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let kind: Ident = input.parse()?;
+
         match kind.to_string().as_str() {
             "Enum" | "Error" | "Record" => Ok(Self {
                 kind,
@@ -204,6 +220,7 @@ impl Parse for Mirror {
 /// For input that is not a kind of mirror followed by an item.
 pub(crate) fn mirror(input: TokenStream) -> syn::Result<TokenStream> {
     let Mirror { kind, item } = syn::parse2(input)?;
+
     Ok(quote! {
         #[::uniffi::remote(#kind)]
         #item

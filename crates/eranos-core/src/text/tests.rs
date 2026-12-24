@@ -1,7 +1,7 @@
-//! Every name and note goes through these helpers: the tests
-//! keep stray whitespace out of stored text, keep blank optional fields
-//! absent rather than empty, and keep blank required fields rejected with the
-//! error of the field that was blank.
+//! Every name and note goes through these helpers: the tests keep stray
+//! whitespace out of stored text, keep blank optional fields absent rather
+//! than empty, and keep blank required fields rejected with the error of the
+//! field that was blank.
 
 use super::*;
 
@@ -13,13 +13,14 @@ struct Blank;
 /// Names typed with a stray space would be stored and shown with it.
 #[test]
 fn required_text_is_trimmed() {
-    // Spaces on both sides.
     assert_eq!(required("  Ana  ", Blank), Ok(String::from("Ana")));
+
     // Tabs, newlines, and non-breaking spaces.
     assert_eq!(
         required("\t\u{a0}Ana Maria\n", Blank),
         Ok(String::from("Ana Maria"))
     );
+
     // Text without surrounding whitespace.
     assert_eq!(required("Ana", Blank), Ok(String::from("Ana")));
 }
@@ -40,6 +41,7 @@ fn text_of_invisible_characters_is_blank() {
         assert_eq!(required(invisible, Blank), Err(Blank), "{invisible:?}");
         assert_eq!(optional(invisible), None, "{invisible:?}");
     }
+
     // Among visible characters they stay: a zero-width joiner shapes text.
     let family = "👨\u{200d}👩\u{200d}👧";
     assert_eq!(required(family, Blank), Ok(String::from(family)));
@@ -62,8 +64,8 @@ fn a_character_the_tables_do_not_know_is_visible() {
 /// A note typed with a stray space would be stored and shown with it.
 #[test]
 fn optional_text_is_trimmed() {
-    // Spaces on both sides.
     assert_eq!(optional("  Dinner  "), Some(String::from("Dinner")));
+
     // Inner whitespace stays.
     assert_eq!(
         optional("\nDinner at Ana's\t"),
@@ -75,9 +77,8 @@ fn optional_text_is_trimmed() {
 /// line.
 #[test]
 fn blank_optional_text_is_absent() {
-    // Empty text.
     assert_eq!(optional(""), None);
-    // Whitespace only.
+
     assert_eq!(optional(" \t\n\u{a0}"), None);
 }
 
@@ -85,14 +86,15 @@ fn blank_optional_text_is_absent() {
 /// every entry built from owned strings.
 #[test]
 fn trimmed_text_keeps_its_allocation() {
-    // Optional text.
     let text = String::from("Dinner");
     let pointer = text.as_ptr();
     let kept = optional(text).unwrap();
+
     assert_eq!(kept.as_ptr(), pointer);
-    // Required text.
+
     let first_name = String::from("Ana");
     let first_name_pointer = first_name.as_ptr();
     let kept_first_name = required(first_name, Blank).unwrap();
+
     assert_eq!(kept_first_name.as_ptr(), first_name_pointer);
 }

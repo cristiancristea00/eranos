@@ -20,6 +20,7 @@ pub trait FromCategoryError: Sized {
     #[must_use]
     fn from_category_error(error: CategoryError) -> Self {
         let message = error.to_string();
+
         match error {
             CategoryError::EmptyName => Self::empty_name(message),
         }

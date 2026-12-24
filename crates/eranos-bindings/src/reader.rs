@@ -34,12 +34,13 @@ impl ExpenseGroupReader {
     }
 
     /// Runs `read` on the group, while the handle is open.
-    pub(crate) fn reading<T>(
+    pub(crate) fn reading<Answer>(
         &self,
-        read: impl FnOnce(&ExpenseGroup) -> Result<T, EranosError>,
-    ) -> Result<T, EranosError> {
+        read: impl FnOnce(&ExpenseGroup) -> Result<Answer, EranosError>,
+    ) -> Result<Answer, EranosError> {
         let guard = self.guard();
         let group = guard.as_ref().ok_or_else(EranosError::released)?;
+
         read(group)
     }
 

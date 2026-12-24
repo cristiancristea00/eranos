@@ -13,11 +13,13 @@ fn well_formed_tags_are_accepted() {
     for text in ["en", "fil", "ro-RO", "zh-Hant-TW", "es-419", "sr-Latn-RS"] {
         assert_eq!(Language::parse(text).unwrap().as_str(), text);
     }
+
     // Variants at their length bounds: four characters starting with a
     // digit, and eight letters or digits.
     for text in ["de-1996", "en-abcdefgh", "en-12345678"] {
         assert_eq!(Language::parse(text).unwrap().as_str(), text);
     }
+
     // A Unicode extension and a private-use extension.
     for text in ["th-TH-u-nu-thai", "de-x-private"] {
         assert_eq!(Language::parse(text).unwrap().as_str(), text);
@@ -34,6 +36,7 @@ fn tags_are_stored_in_canonical_form() {
         Language::parse("zh-hant-tw").unwrap().as_str(),
         "zh-Hant-TW"
     );
+
     // Sorted variants and sorted `-u-` keywords.
     assert_eq!(
         Language::parse("sl-rozaj-biske-1994").unwrap().as_str(),
@@ -43,8 +46,10 @@ fn tags_are_stored_in_canonical_form() {
         Language::parse("en-u-nu-latn-ca-gregory").unwrap().as_str(),
         "en-u-ca-gregory-nu-latn"
     );
+
     // Aliases stay as typed: mapping `iw` to `he` is the apps' job.
     assert_eq!(Language::parse("iw").unwrap().as_str(), "iw");
+
     // Tags that differ only in case are equal.
     assert_eq!(Language::parse("EN-gb"), Language::parse("en-GB"));
 }
@@ -61,6 +66,7 @@ fn malformed_tags_are_rejected() {
             "{text}"
         );
     }
+
     // A first subtag that is too short, too long, or not letters. `x-private`
     // is a private-use tag in BCP 47, but UTS #35 requires a language first.
     for text in ["r", "x-private", "abcdefghi", "123", "e1", "é-FR"] {
@@ -70,6 +76,7 @@ fn malformed_tags_are_rejected() {
             "{text}"
         );
     }
+
     // Languages of 4 to 8 letters, none of which was ever registered.
     for text in ["abcd", "abcde", "abcdefgh", "root"] {
         assert_eq!(
@@ -78,6 +85,7 @@ fn malformed_tags_are_rejected() {
             "{text}"
         );
     }
+
     // Empty subtags.
     for text in ["en-", "-en", "en--US", "-"] {
         assert_eq!(
@@ -86,6 +94,7 @@ fn malformed_tags_are_rejected() {
             "{text}"
         );
     }
+
     // A later subtag that is too long or not alphanumeric.
     for text in ["en-abcdefghi", "en-U$", "en-ÜS"] {
         assert_eq!(
@@ -94,7 +103,7 @@ fn malformed_tags_are_rejected() {
             "{text}"
         );
     }
-    // Nothing at all.
+
     for text in ["", "   "] {
         assert_eq!(
             Language::parse(text),
@@ -116,6 +125,7 @@ fn misplaced_or_repeated_subtags_are_rejected() {
             "{text}"
         );
     }
+
     // A repeated region, a script after the region, a repeated variant, and
     // a repeated extension.
     for text in ["en-US-US", "en-US-Latn", "de-1901-1901", "en-a-bbb-a-ccc"] {
@@ -157,8 +167,10 @@ fn surrounding_whitespace_is_trimmed() {
     let language = Language::parse(" \tro-RO\n").unwrap();
     assert_eq!(language.as_str(), "ro-RO");
     assert_eq!(language, Language::parse("ro-RO").unwrap());
+
     // Display shows the stored form.
     assert_eq!(language.to_string(), "ro-RO");
+
     // `FromStr` parses the same way.
     assert_eq!(" ro-RO ".parse::<Language>(), Ok(language));
 }
@@ -168,13 +180,13 @@ fn surrounding_whitespace_is_trimmed() {
 #[cfg(feature = "serde")]
 #[test]
 fn tags_serialise_as_their_text_form() {
-    // Round trip.
     let language = Language::parse("ro-RO").unwrap();
     assert_eq!(serde_json::to_string(&language).unwrap(), "\"ro-RO\"");
     assert_eq!(
         serde_json::from_str::<Language>("\"ro-RO\"").unwrap(),
         language
     );
+
     // Loading validates like parsing and keeps the canonical form.
     assert_eq!(
         serde_json::from_str::<Language>("\"EN-gb\"")

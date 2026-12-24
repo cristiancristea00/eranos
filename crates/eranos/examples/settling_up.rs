@@ -121,6 +121,7 @@ fn spend(
     )
     .build()?;
     group.add_expense(expense)?;
+
     Ok(())
 }
 
@@ -129,6 +130,7 @@ fn print_balances(group: &ExpenseGroup) {
     print_table(
         group.members().map(|member| {
             let totals = summary.member(member.id());
+
             BalanceRow {
                 name: member.first_name().to_owned(),
                 paid: totals.paid(),
@@ -226,6 +228,7 @@ fn strategies(group: &ExpenseGroup) -> Result<Counts, Box<dyn Error>> {
         ],
         3,
     );
+
     Ok(Counts {
         adaptive: adaptive.len(),
         minimum: minimum.len(),
@@ -241,9 +244,11 @@ fn festival() -> Result<usize, Box<dyn Error>> {
     section("8. A larger group");
     let mut group = ExpenseGroup::builder("Festival", CurrencyCode::EUR).build()?;
     let mut friends = Vec::new();
+
     for number in 1..=21 {
         friends.push(group.add_member(Member::builder(format!("Friend {number}")).build()?)?);
     }
+
     // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i²
     // cents with nothing to round, and friend i's balance is 21·i² − 3311
     // cents: never zero, and never the opposite of another's.
@@ -258,6 +263,7 @@ fn festival() -> Result<usize, Box<dyn Error>> {
         .build()?;
         group.add_expense(expense)?;
     }
+
     let open = group
         .summary()
         .members()
@@ -265,6 +271,7 @@ fn festival() -> Result<usize, Box<dyn Error>> {
         .count();
     let adaptive = group.settlement(SettlementStrategy::Adaptive)?;
     let greedy = group.settlement(SettlementStrategy::Greedy)?;
+
     println!(
         "Twenty-one friends at a festival each bought one round for everyone, each round\n\
          at another price, so all {open} end with a balance and no two of them cancel out.\n\
@@ -273,9 +280,11 @@ fn festival() -> Result<usize, Box<dyn Error>> {
         strategy_name(adaptive.strategy()),
         adaptive.len()
     );
+
     assert_eq!(open, 21);
     assert_eq!(adaptive.strategy(), SettlementStrategy::Greedy);
     assert_eq!(adaptive.payments(), greedy.payments());
+
     Ok(adaptive.len())
 }
 
@@ -321,11 +330,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let plan = group
         .settlement(SettlementStrategy::MinimumTransfers)?
         .clone();
+
     for payment in plan.payments() {
         group.add_transfer(
             Transfer::builder_from_payment(payment, CalendarDate::new(2026, 9, 27)?).build()?,
         )?;
     }
+
     println!(
         "Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards\n\
          every balance is zero and a new settlement has nothing left to pay:"
@@ -351,10 +362,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             direct: 7,
         }
     );
+
     // Greedy settles the festival's 21 balances in 19 payments.
     assert_eq!(festival_payments, 19);
+
     for member in [ana, bob, carol, dan, eva, filip] {
         assert_eq!(group.summary().member(member).balance(), Balance::Settled);
     }
+
     Ok(())
 }

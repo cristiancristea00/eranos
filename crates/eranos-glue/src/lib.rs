@@ -3,16 +3,15 @@
 //! in the core.
 //!
 //! The core lists its group calls, each with its body, in one trait, which
-//! [`calls`] turns into the calls' functions, the group handle's
-//! synchronous and asynchronous forms, the read and write handles' forms,
-//! and a table macro that hands the trait to the glue crates; each record,
-//! enum, and error the bindings expose is marked with [`mirrored`], which
-//! adds a macro that imports it and hands over its fields. The `uniffi`
-//! glue crates write their objects' methods from the table with
-//! [`uniffi_objects`], and their `#[uniffi::remote]` copies from the mirrors
-//! with [`uniffi_mirror`]. The
-//! proc macros of eranos-glue-macros call these functions inside the
-//! compiler, where no coverage run reaches; this crate's tests measure them.
+//! [`calls`] turns into the calls' functions, the group handle's synchronous
+//! and asynchronous forms, the read and write handles' forms, and a table
+//! macro that hands the trait to the glue crates; each record, enum, and error
+//! the bindings expose is marked with [`mirrored`], which adds a macro that
+//! imports it and hands over its fields. The `uniffi` glue crates write their
+//! objects' methods from the table with [`uniffi_objects`], and their
+//! `#[uniffi::remote]` copies from the mirrors with [`uniffi_mirror`]. The
+//! proc macros of eranos-glue-macros call these functions inside the compiler,
+//! where no coverage run reaches; this crate's tests measure them.
 //!
 //! The C glue's bridge cannot come from a macro, since `diplomat-tool` reads
 //! its source files: [`capi_bridge`] writes it from the core's source files
@@ -54,7 +53,9 @@ pub fn calls(attribute: TokenStream, item: TokenStream) -> syn::Result<TokenStre
             "`#[calls]` takes no arguments",
         ));
     }
+
     let item: ItemTrait = syn::parse2(item)?;
+
     Ok(handle::expand(&Calls::parse(&item)?, &item))
 }
 
@@ -98,7 +99,7 @@ pub fn uniffi_mirror(input: TokenStream) -> syn::Result<TokenStream> {
 /// binding core's source files.
 ///
 /// The bridge holds every record, list, and enum the core's calls reach,
-/// and the group, its read handle, and the outcomes of its calls.
+/// and the group, its read and write handles, and the outcomes of its calls.
 ///
 /// # Errors
 ///
@@ -113,12 +114,15 @@ pub fn capi_bridge(sources: &[String]) -> syn::Result<Vec<Generated>> {
 /// `expense_group_calls`.
 fn snake_case(name: &str) -> String {
     let mut snake = String::with_capacity(name.len() * 2);
+
     for (index, character) in name.char_indices() {
         if character.is_uppercase() && 0 < index {
             snake.push('_');
         }
+
         snake.extend(character.to_lowercase());
     }
+
     snake
 }
 

@@ -25,6 +25,7 @@ pub trait FromSettlementError: Sized {
     #[must_use]
     fn from_settlement_error(error: &SettlementError) -> Self {
         let message = error.to_string();
+
         match error {
             SettlementError::OutOfMemory { balances } => Self::out_of_memory(*balances, message),
         }

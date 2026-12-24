@@ -70,7 +70,7 @@ impl<Key, Row> Table<Key, Row> {
     }
 
     /// The number of slots that rows have or had.
-    pub(crate) const fn slots(&self) -> usize {
+    const fn slots(&self) -> usize {
         self.rows.len() + self.free.len()
     }
 
@@ -190,6 +190,7 @@ impl<Key: Ord, Row> Table<Key, Row> {
     pub(crate) fn remove(&mut self, key: &Key, expected: usize) -> Option<Row> {
         let position = self.position(key, expected).ok()?;
         let Keyed { slot, row, .. } = self.rows.remove(position);
+
         self.free.push(slot);
 
         Some(row)

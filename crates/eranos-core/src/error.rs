@@ -38,6 +38,7 @@ pub trait FromIdError: Sized {
     #[must_use]
     fn from_id_error(error: IdError) -> Self {
         let message = error.to_string();
+
         match error {
             IdError::Empty => Self::empty(message),
             IdError::TooLong => Self::too_long(message),

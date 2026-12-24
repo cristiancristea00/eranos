@@ -31,11 +31,11 @@ struct Counter(AtomicUsize);
 
 impl Wake for Counter {
     fn wake(self: Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.fetch_add(1, Ordering::Relaxed);
     }
 
     fn wake_by_ref(self: &Arc<Self>) {
-        self.0.fetch_add(1, Ordering::SeqCst);
+        self.0.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -50,21 +50,24 @@ struct Completion<Output> {
 
 /// Polls `future` until it is ready; fails when a poll pends without waking
 /// the task first.
-fn run<F: Future>(future: F) -> Completion<F::Output> {
+fn run<Polled: Future>(future: Polled) -> Completion<Polled::Output> {
     let counter = Arc::new(Counter::default());
     let waker = Waker::from(Arc::clone(&counter));
     let mut context = Context::from_waker(&waker);
     let mut future = pin!(future);
     let mut pending = 0;
+
     loop {
-        let woken_before = counter.0.load(Ordering::SeqCst);
+        let woken_before = counter.0.load(Ordering::Relaxed);
+
         match future.as_mut().poll(&mut context) {
             Poll::Ready(output) => return Completion { output, pending },
             Poll::Pending => {
                 assert!(
-                    counter.0.load(Ordering::SeqCst) > woken_before,
+                    woken_before < counter.0.load(Ordering::Relaxed),
                     "a poll pended without waking its task"
                 );
+
                 pending += 1;
             }
         }
@@ -89,14 +92,18 @@ fn a_yield_wakes_its_task_and_pends_once() {
 #[test]
 fn a_pacer_yields_once_per_budget() {
     let mut pacer = Pacer::new(10);
+
     // Within the budget, no yield.
     assert_eq!(run(pacer.advance(3)).pending, 0);
     assert_eq!(run(pacer.advance(6)).pending, 0);
+
     // The unit that spends it yields, and the budget starts again in full.
     assert_eq!(run(pacer.advance(1)).pending, 1);
     assert_eq!(run(pacer.advance(9)).pending, 0);
+
     // More than the budget at once yields once.
     assert_eq!(run(pacer.advance(25)).pending, 1);
+
     // A budget of nothing yields at every advance.
     let mut eager = Pacer::new(0);
     assert_eq!(run(eager.advance(0)).pending, 1);
@@ -112,13 +119,17 @@ fn complete_polls_through_every_yield() {
         for _ in 0..3 {
             yield_now().await;
         }
+
         42
     });
     let counted = poll_fn(|context| {
         polls.set(polls.get() + 1);
+
         future.as_mut().poll(context)
     });
+
     assert_eq!(Cooperative::new(counted).complete(), 42);
+
     // Three yields, then the result.
     assert_eq!(polls.get(), 4);
 }
@@ -154,6 +165,7 @@ fn block_on_sleeps_until_its_future_is_woken() {
     let waiting = poll_fn(|context| {
         polls.set(polls.get() + 1);
         let mut state = shared.lock().unwrap();
+
         if state.done {
             Poll::Ready(42)
         } else {
@@ -165,16 +177,21 @@ fn block_on_sleeps_until_its_future_is_woken() {
         thread::sleep(Duration::from_millis(50));
         let mut state = signal.lock().unwrap();
         state.done = true;
+
         if let Some(waker) = state.waker.take() {
             waker.wake();
         }
     });
+
     assert_eq!(block_on(waiting), 42);
+
     other.join().unwrap();
+
     // A poll that wakes nothing, one to wait, and one to finish, with room for
     // a spurious wake-up; a driver that spun would have polled thousands of
     // times in 50 ms.
     assert!(4 >= polls.get(), "{} polls", polls.get());
+
     // A yield is over by the second poll, and its only wake went to the first,
     // so a driver that slept after that one would never return.
     assert_eq!(

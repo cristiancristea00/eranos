@@ -87,6 +87,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let ana = group.add_member(Member::builder("Ana").build()?)?;
     let bob = group.add_member(Member::builder("Bob").build()?)?;
     let carol = group.add_member(Member::builder("Carol").build()?)?;
+
     println!(
         "{} people joined the group: {}.",
         group.members().len(),
@@ -101,8 +102,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let friday = CalendarDate::new(2026, 9, 25)?;
     let eur = |text| Money::parse(text, CurrencyCode::EUR);
     let everyone = Split::equal([ana, bob, carol]);
+
     let cabin = Expense::builder("Cabin", eur("240.00")?, ana, everyone.clone(), friday);
     let groceries = Expense::builder("Groceries", eur("60.00")?, bob, everyone, friday);
+
     group.add_expense(cabin.build()?)?;
     group.add_expense(groceries.build()?)?;
     print_table(
@@ -125,6 +128,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     print_table(
         group.members().map(|member| {
             let totals = summary.member(member.id());
+
             MemberRow {
                 name: member.first_name().to_owned(),
                 paid: totals.paid(),
@@ -167,5 +171,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         Balance::GetsBack(Money::parse("140.00", CurrencyCode::EUR)?)
     );
     assert_eq!(settlement.len(), 2);
+
     Ok(())
 }

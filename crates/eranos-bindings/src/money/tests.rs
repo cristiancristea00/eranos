@@ -3,6 +3,8 @@
 //! currency, its minor units, or its rate, and an unknown currency or a bad
 //! rate would reach the library.
 
+use std::assert_matches;
+
 use super::*;
 use crate::MoneyFailure;
 
@@ -13,7 +15,7 @@ fn euros(minor_units: i64) -> Money {
     }
 }
 
-fn is_unknown_currency<T>(result: &Result<T, EranosError>) -> bool {
+fn is_unknown_currency<Value>(result: &Result<Value, EranosError>) -> bool {
     matches!(
         result,
         Err(EranosError::Money {
@@ -39,6 +41,7 @@ fn amounts_convert_both_ways() {
 #[test]
 fn every_currency_is_the_one_of_its_numeric_code() {
     let listed = Currency::all().map(CurrencyDetails::from);
+
     for (details, &currency) in listed.zip(library::CurrencyCode::all()) {
         assert_eq!(
             Currency::from_numeric_code(details.numeric_code),
@@ -49,6 +52,19 @@ fn every_currency_is_the_one_of_its_numeric_code() {
         assert_eq!(details.numeric_code, i32::from(currency.numeric_code()));
         assert_eq!(details.decimal_places, currency.decimal_places());
     }
+}
+
+/// The table is built when the crate is compiled, so no run of the library
+/// builds it; one built otherwise would file a currency under another number.
+#[test]
+fn the_table_of_numeric_codes_holds_each_currency_once() {
+    let table = by_numeric_code();
+
+    assert_eq!(table, BY_NUMERIC_CODE);
+    assert_eq!(
+        table.iter().flatten().count(),
+        library::CurrencyCode::all().len()
+    );
 }
 
 /// A number that names no currency would index past the table, or cross as
@@ -75,6 +91,7 @@ fn costs_convert_both_ways_and_refuse_bad_parts() {
         rate: "0.2".into(),
     };
     assert_eq!(converted.to_library().map(Cost::from_cost), Ok(converted));
+
     let local = Cost::Local { amount: euros(900) };
     assert_eq!(local.to_library().map(Cost::from_cost), Ok(local));
 
@@ -82,13 +99,13 @@ fn costs_convert_both_ways_and_refuse_bad_parts() {
         amount: euros(100),
         rate: "-1".into(),
     };
-    assert!(matches!(
+    assert_matches!(
         bad_rate.to_library(),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidExchangeRate,
             ..
         })
-    ));
+    );
 }
 
 /// A currency change's rate would reach the library for another currency
@@ -103,20 +120,22 @@ fn rates_convert() {
     .unwrap();
     assert_eq!(rate.currency().code(), "EUR");
     assert_eq!(rate.rate().to_string(), "4.97");
+
     let unknown_currency = CurrencyRate {
         currency: "XYZ".into(),
         rate: "1".into(),
     };
     assert!(is_unknown_currency(&unknown_currency.to_library()));
+
     let bad_rate = CurrencyRate {
         currency: "EUR".into(),
         rate: "zero".into(),
     };
-    assert!(matches!(
+    assert_matches!(
         bad_rate.to_library(),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidExchangeRate,
             ..
         })
-    ));
+    );
 }

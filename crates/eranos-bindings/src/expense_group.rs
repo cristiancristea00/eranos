@@ -1,7 +1,6 @@
 //! The group handle: every group call in a synchronous and an asynchronous
 //! form, over a group shared between tasks and threads.
 
-use std::future::Future;
 use std::sync::Arc;
 
 use eranos::error::ExpenseGroupError;
@@ -38,14 +37,14 @@ pub struct NewExpenseGroup {
 
 /// A group, shared between the tasks and threads of a binding.
 ///
-/// Every group call comes in two forms. The synchronous one locks the group for
-/// the call: it waits for the lock where a thread can sleep, and on wasm, whose
-/// one thread must not, it fails with
-/// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) instead when another call
-/// holds the lock; so a call that cannot fail answers its value itself
-/// outside wasm, and a `Result` on wasm. The asynchronous one, named with
-/// `_async`, returns a `Send + 'static` future that waits for the lock, runs
-/// the call, and stops with [`EranosError::Cancelled`] when its
+/// Every group call comes in two forms. The synchronous one locks the group
+/// for the call: it waits for the lock where a thread can sleep, and on wasm,
+/// whose one thread must not, it fails with
+/// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) instead
+/// when another call holds the lock; so a call that cannot fail answers its
+/// value itself outside wasm, and a `Result` on wasm. The asynchronous one,
+/// named with `_async`, returns a `Send + 'static` future that waits for the
+/// lock, runs the call, and stops with [`EranosError::Cancelled`] when its
 /// [`Cancellation`] is cancelled first. Reads share the lock and changes take
 /// it alone, as [`SharedExpenseGroup`] says.
 #[derive(Debug, Clone)]
@@ -61,18 +60,22 @@ impl ExpenseGroupHandle {
     ///
     /// An [`EranosError::Id`] for an identifier the rules refuse,
     /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency),
-    /// [`ExpenseGroupFailure::EmptyName`](crate::ExpenseGroupFailure::EmptyName), and
+    /// [`ExpenseGroupFailure::EmptyName`](crate::ExpenseGroupFailure::EmptyName),
+    /// and
     /// [`LanguageFailure::InvalidLanguage`](crate::LanguageFailure::InvalidLanguage).
     pub fn new(group: &NewExpenseGroup) -> Result<Self, EranosError> {
         let id: ExpenseGroupId = identifier(&group.id)?;
         let language = parsed_language(group.language.as_deref())?;
+
         let builder =
             ExpenseGroup::builder_with_id(id, group.name.clone(), currency(&group.currency)?)
                 .language(language);
+
         let builder = match &group.note {
             Some(note) => builder.note(note.as_str()),
             None => builder,
         };
+
         Ok(Self::from(builder.build()?))
     }
 
@@ -109,11 +112,13 @@ impl ExpenseGroupHandle {
 
         let saved = saved(&json)?;
         drop(json);
+
         let group = cancellable(saved.into_expense_group_async(), cancellation).await??;
+
         Ok(Self::from(group))
     }
 
-    // --- Reading under one lock ----------------------------------------------
+    // --- Reading and changing under one lock ---------------------------------
 
     /// A read handle, which holds the shared lock until it is released or
     /// dropped, so that its reads see no change in between.
@@ -126,8 +131,8 @@ impl ExpenseGroupHandle {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) on wasm while a change
-    /// holds the lock.
+    /// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) on wasm
+    /// while a change holds the lock.
     pub fn read(&self) -> Result<ExpenseGroupReader, EranosError> {
         self.read_lock().map(ExpenseGroupReader::new)
     }
@@ -142,6 +147,7 @@ impl ExpenseGroupHandle {
         cancellation: Option<Arc<Cancellation>>,
     ) -> impl Future<Output = Result<ExpenseGroupReader, EranosError>> + Send + 'static {
         let shared = self.shared.clone();
+
         async move {
             Ok(ExpenseGroupReader::new(
                 cancellable(shared.read(), cancellation).await?,
@@ -159,8 +165,8 @@ impl ExpenseGroupHandle {
     ///
     /// # Errors
     ///
-    /// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) on wasm while another
-    /// call holds the lock.
+    /// [`ExpenseGroupFailure::Busy`](crate::ExpenseGroupFailure::Busy) on wasm
+    /// while another call holds the lock.
     pub fn write(&self) -> Result<ExpenseGroupWriter, EranosError> {
         self.write_lock().map(ExpenseGroupWriter::new)
     }
@@ -175,6 +181,7 @@ impl ExpenseGroupHandle {
         cancellation: Option<Arc<Cancellation>>,
     ) -> impl Future<Output = Result<ExpenseGroupWriter, EranosError>> + Send + 'static {
         let shared = self.shared.clone();
+
         async move {
             Ok(ExpenseGroupWriter::new(
                 cancellable(shared.write(), cancellation).await?,
@@ -185,52 +192,60 @@ impl ExpenseGroupHandle {
     // --- Locking -------------------------------------------------------------
 
     /// Runs `read` under the shared lock of a synchronous call.
-    pub(crate) fn reading<T>(
+    pub(crate) fn reading<Answer>(
         &self,
-        read: impl FnOnce(&ExpenseGroup) -> Result<T, EranosError>,
-    ) -> Result<T, EranosError> {
+        read: impl FnOnce(&ExpenseGroup) -> Result<Answer, EranosError>,
+    ) -> Result<Answer, EranosError> {
         self.read_lock().and_then(|group| read(&group))
     }
 
     /// Runs `write` under the exclusive lock of a synchronous call.
-    pub(crate) fn writing<T>(
+    pub(crate) fn writing<Answer>(
         &self,
-        write: impl FnOnce(&mut ExpenseGroup) -> Result<T, EranosError>,
-    ) -> Result<T, EranosError> {
+        write: impl FnOnce(&mut ExpenseGroup) -> Result<Answer, EranosError>,
+    ) -> Result<Answer, EranosError> {
         self.write_lock().and_then(|mut group| write(&mut group))
     }
 
     /// Runs `read` under the shared lock of a synchronous call that cannot
     /// fail, waited for where a thread can sleep.
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn reading_unfailing<T>(&self, read: impl FnOnce(&ExpenseGroup) -> T) -> T {
+    pub(crate) fn reading_unfailing<Answer>(
+        &self,
+        read: impl FnOnce(&ExpenseGroup) -> Answer,
+    ) -> Answer {
         read(&self.shared.read_blocking())
     }
 
     /// Runs `write` under the exclusive lock of a synchronous call that
     /// cannot fail, waited for where a thread can sleep.
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn writing_unfailing<T>(&self, write: impl FnOnce(&mut ExpenseGroup) -> T) -> T {
+    pub(crate) fn writing_unfailing<Answer>(
+        &self,
+        write: impl FnOnce(&mut ExpenseGroup) -> Answer,
+    ) -> Answer {
         write(&mut self.shared.write_blocking())
     }
 
     /// A future that runs `read` under the shared lock once it has it.
-    pub(crate) fn reading_async<T: Send + 'static>(
+    pub(crate) fn reading_async<Answer: Send + 'static>(
         &self,
         cancellation: Option<Arc<Cancellation>>,
-        read: impl FnOnce(&ExpenseGroup) -> Result<T, EranosError> + Send + 'static,
-    ) -> impl Future<Output = Result<T, EranosError>> + Send + 'static {
+        read: impl FnOnce(&ExpenseGroup) -> Result<Answer, EranosError> + Send + 'static,
+    ) -> impl Future<Output = Result<Answer, EranosError>> + Send + 'static {
         let shared = self.shared.clone();
+
         async move { read(&*cancellable(shared.read(), cancellation).await?) }
     }
 
     /// A future that runs `write` under the exclusive lock once it has it.
-    pub(crate) fn writing_async<T: Send + 'static>(
+    pub(crate) fn writing_async<Answer: Send + 'static>(
         &self,
         cancellation: Option<Arc<Cancellation>>,
-        write: impl FnOnce(&mut ExpenseGroup) -> Result<T, EranosError> + Send + 'static,
-    ) -> impl Future<Output = Result<T, EranosError>> + Send + 'static {
+        write: impl FnOnce(&mut ExpenseGroup) -> Result<Answer, EranosError> + Send + 'static,
+    ) -> impl Future<Output = Result<Answer, EranosError>> + Send + 'static {
         let shared = self.shared.clone();
+
         async move { write(&mut *cancellable(shared.write(), cancellation).await?) }
     }
 
@@ -300,10 +315,13 @@ pub(crate) async fn change_currency(
     cancellation: Option<Arc<Cancellation>>,
 ) -> Result<(), EranosError> {
     let mut group = cancellable(shared.write(), cancellation.clone()).await?;
+
     let change = CurrencyChange::new(&currency, &rates)?;
     let changing = group.change_currency_async(change.currency, &change.rates);
     let changed = cancellable(changing, cancellation).await?;
+
     drop(group);
+
     Ok(changed?)
 }
 
@@ -322,7 +340,9 @@ pub(crate) async fn settlement(
     let group = cancellable(shared.read(), cancellation.clone()).await?;
     let kept = cancellable(group.settlement_async(strategy.to_library()), cancellation).await??;
     let settlement = SettlementPlan::from_library(kept);
+
     drop(group);
+
     Ok(settlement)
 }
 
@@ -339,7 +359,8 @@ impl From<ExpenseGroup> for ExpenseGroupHandle {
 /// # Errors
 ///
 /// [`EranosError::InvalidJson`] for text that is not JSON of the saved form,
-/// and [`ExpenseGroupFailure::UnsupportedFormat`](crate::ExpenseGroupFailure::UnsupportedFormat)
+/// and
+/// [`ExpenseGroupFailure::UnsupportedFormat`](crate::ExpenseGroupFailure::UnsupportedFormat)
 /// for a saved group of another format.
 fn saved(json: &str) -> Result<SavedExpenseGroup, EranosError> {
     serde_json::from_str(json).map_err(|error| {

@@ -15,10 +15,10 @@ macro_rules! serde_text {
     ($name:ty, $expected:literal) => {
         #[cfg(feature = "serde")]
         impl ::serde::Serialize for $name {
-            fn serialize<S: ::serde::Serializer>(
+            fn serialize<Serialiser: ::serde::Serializer>(
                 &self,
-                serialiser: S,
-            ) -> ::core::result::Result<S::Ok, S::Error> {
+                serialiser: Serialiser,
+            ) -> ::core::result::Result<Serialiser::Ok, Serialiser::Error> {
                 serialiser.collect_str(self)
             }
         }
@@ -28,10 +28,10 @@ macro_rules! serde_text {
     ($name:ty, $text:ident, $expected:literal) => {
         #[cfg(feature = "serde")]
         impl ::serde::Serialize for $name {
-            fn serialize<S: ::serde::Serializer>(
+            fn serialize<Serialiser: ::serde::Serializer>(
                 &self,
-                serialiser: S,
-            ) -> ::core::result::Result<S::Ok, S::Error> {
+                serialiser: Serialiser,
+            ) -> ::core::result::Result<Serialiser::Ok, Serialiser::Error> {
                 serialiser.serialize_str(self.$text())
             }
         }
@@ -41,9 +41,9 @@ macro_rules! serde_text {
     (@deserialise $name:ty, $expected:literal) => {
         #[cfg(feature = "serde")]
         impl<'de> ::serde::Deserialize<'de> for $name {
-            fn deserialize<D: ::serde::Deserializer<'de>>(
-                deserialiser: D,
-            ) -> ::core::result::Result<Self, D::Error> {
+            fn deserialize<Deserialiser: ::serde::Deserializer<'de>>(
+                deserialiser: Deserialiser,
+            ) -> ::core::result::Result<Self, Deserialiser::Error> {
                 $crate::serde_text::deserialise(deserialiser, $expected)
             }
         }
@@ -65,10 +65,11 @@ macro_rules! deserialise_through {
     ($name:ty, $form:ty, $build:expr) => {
         #[cfg(feature = "serde")]
         impl<'de> ::serde::Deserialize<'de> for $name {
-            fn deserialize<D: ::serde::Deserializer<'de>>(
-                deserialiser: D,
-            ) -> ::core::result::Result<Self, D::Error> {
+            fn deserialize<Deserialiser: ::serde::Deserializer<'de>>(
+                deserialiser: Deserialiser,
+            ) -> ::core::result::Result<Self, Deserialiser::Error> {
                 let form = <$form as ::serde::Deserialize>::deserialize(deserialiser)?;
+
                 ($build)(form).map_err(::serde::de::Error::custom)
             }
         }

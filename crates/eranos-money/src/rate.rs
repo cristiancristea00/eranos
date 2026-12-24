@@ -57,11 +57,14 @@ impl ExchangeRate {
         if 0 == mantissa || MAX_SCALE < scale {
             return Err(MoneyError::InvalidExchangeRate);
         }
+
         let (mut mantissa, mut scale) = (mantissa, scale);
+
         while 0 < scale && 0 == mantissa % 10 {
             mantissa /= 10;
             scale -= 1;
         }
+
         Ok(Self { mantissa, scale })
     }
 
@@ -81,6 +84,7 @@ impl ExchangeRate {
         let scale = u8::try_from(places).map_err(|_| MoneyError::InvalidExchangeRate)?;
         let mantissa =
             decimal::parse_fixed(text, scale).map_err(|_| MoneyError::InvalidExchangeRate)?;
+
         Self::from_decimal(mantissa, scale)
     }
 
@@ -111,6 +115,7 @@ impl ExchangeRate {
     /// ```
     pub fn from_f64(value: f64) -> Result<Self, MoneyError> {
         let text = decimal::rounded(value, MAX_SCALE).ok_or(MoneyError::NotFinite)?;
+
         Self::parse(&text)
     }
 
@@ -139,11 +144,13 @@ impl ExchangeRate {
     pub fn convert(self, amount: Money, target: CurrencyCode) -> Result<Money, MoneyError> {
         let source_places = i32::from(amount.currency().decimal_places());
         let target_places = i32::from(target.decimal_places());
+
         // amount × mantissa × 10^(target − source) / 10^scale, with the
         // powers of ten moved to whichever side keeps them non-negative.
         let shift = target_places - source_places;
         let numerator_power = shift.max(0).unsigned_abs();
         let denominator_power = u32::from(self.scale) + (-shift).max(0).unsigned_abs();
+
         // |amount × mantissa| < 2^127 always fits in i128. A currency has at
         // most four decimal places and a rate at most 18, so the powers of
         // ten are at most 10^4 and 10^22.
@@ -153,6 +160,7 @@ impl ExchangeRate {
         let denominator = 10_i128.pow(denominator_power);
         let converted = divide_rounding_half_away(numerator, denominator);
         let minor_units = i64::try_from(converted).map_err(|_| MoneyError::Overflow)?;
+
         Ok(Money::from_minor_units(minor_units, target))
     }
 }
@@ -160,10 +168,13 @@ impl ExchangeRate {
 impl fmt::Display for ExchangeRate {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let scale = usize::from(self.scale);
+
         if 0 == scale {
             return write!(formatter, "{}", self.mantissa);
         }
+
         let divisor = 10_u64.pow(u32::from(self.scale));
+
         write!(
             formatter,
             "{}.{:0scale$}",
@@ -221,9 +232,7 @@ fn without_ending_zeros(text: &str) -> &str {
         return text;
     }
 
-    let shortened = text.trim_end_matches('0');
-
-    shortened.strip_suffix('.').unwrap_or(shortened)
+    text.trim_end_matches('0').trim_suffix('.')
 }
 
 #[cfg(test)]

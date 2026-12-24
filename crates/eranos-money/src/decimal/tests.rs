@@ -26,6 +26,7 @@ fn fixed_point_text_reads_as_units_of_its_places() {
     assert_eq!(parse_fixed("0.452", 4), Ok(4_520));
     assert_eq!(parse_fixed("12", 4), Ok(120_000));
     assert_eq!(parse_fixed("007", 0), Ok(7));
+
     // Text that is not digits, checked before the places.
     for text in [
         "1.", ".5", ".", "", "-1", "+1", "1e2", " 1", "1.2.3", "1.23x",
@@ -36,8 +37,10 @@ fn fixed_point_text_reads_as_units_of_its_places() {
             "{text:?}"
         );
     }
+
     // More decimals than the places.
     assert_eq!(parse_fixed("1.234", 2), Err(FixedRefusal::TooManyPlaces));
+
     // The largest value, and one more.
     assert_eq!(parse_fixed("18446744073709551615", 0), Ok(u64::MAX));
     assert_eq!(
@@ -68,6 +71,7 @@ fn a_double_rounds_from_its_shortest_decimal_form() {
     assert_eq!(rounded(1.005, 2).as_deref(), Some("1.01"));
     assert_eq!(rounded(2.675, 2).as_deref(), Some("2.68"));
     assert_eq!(rounded(-2.675, 2).as_deref(), Some("-2.68"));
+
     // `0.1 + 0.2` is 0.30000000000000004, and its third digit decides.
     assert_eq!(rounded(0.1 + 0.2, 2).as_deref(), Some("0.30"));
 }
@@ -79,6 +83,7 @@ fn halves_round_away_from_zero_and_the_first_dropped_digit_decides() {
     assert_eq!(rounded(0.125, 2).as_deref(), Some("0.13"));
     assert_eq!(rounded(-0.125, 2).as_deref(), Some("-0.13"));
     assert_eq!(rounded(0.135, 2).as_deref(), Some("0.14"));
+
     // Only the first dropped digit counts: 1.00499 does not round twice.
     assert_eq!(rounded(1.004_99, 2).as_deref(), Some("1.00"));
     assert_eq!(rounded(1.004, 2).as_deref(), Some("1.00"));
@@ -103,6 +108,7 @@ fn a_result_of_zero_has_no_sign() {
     assert_eq!(rounded(0.0, 2).as_deref(), Some("0"));
     assert_eq!(rounded(-0.004, 2).as_deref(), Some("0.00"));
     assert_eq!(rounded(-0.4, 0).as_deref(), Some("0"));
+
     // The smallest subnormal double is 0.000…0005, 323 zeros after the point.
     assert_eq!(rounded(5e-324, 2).as_deref(), Some("0.00"));
     assert_eq!(

@@ -11,9 +11,7 @@ use super::*;
 
 /// An item `#[mirrored]` is given, with the attribute's arguments.
 struct Marked {
-    /// The attribute's arguments.
     attribute: TokenStream,
-    /// The item.
     item: TokenStream,
 }
 
@@ -42,6 +40,7 @@ fn an_item_keeps_its_definition_and_its_mirror_its_fields() {
     let record_doc = "Imports [`Money`] where it is invoked, and hands its mirror to the macro whose path it is \
                       given: its kind, name, and fields, without its attributes and documentation, from which a \
                       glue crate writes its own copy, which names the item.";
+
     assert_eq!(
         mirror(quote!(), record.clone()).unwrap().to_string(),
         quote! {
@@ -58,6 +57,7 @@ fn an_item_keeps_its_definition_and_its_mirror_its_fields() {
         }
         .to_string()
     );
+
     let choice = quote! {
         /// A balance.
         #[non_exhaustive]
@@ -70,12 +70,14 @@ fn an_item_keeps_its_definition_and_its_mirror_its_fields() {
         }
     };
     let written = mirror(quote!(), choice.clone()).unwrap().to_string();
+
     assert!(written.starts_with(&choice.to_string()));
     assert!(written.contains(
         &quote!(Enum pub enum Balance { GetsBack { amount: Money }, Settled, }).to_string()
     ));
     assert!(written.contains(&quote!(macro_rules! mirror_balance).to_string()));
     assert!(written.contains(&quote!(use $crate::Balance;).to_string()));
+
     let error = quote! {
         #[derive(Debug)]
         pub enum EranosError {
@@ -105,6 +107,7 @@ fn only_records_enums_and_errors_without_generics_are_mirrored() {
         ),
         "a mirrored item is a record or an enum, or an error with `#[mirrored(error)]`"
     );
+
     for Marked { attribute, item } in [
         Marked {
             attribute: quote!(),
@@ -133,6 +136,7 @@ fn only_records_enums_and_errors_without_generics_are_mirrored() {
             "{item}"
         );
     }
+
     for item in [
         quote!(
             pub struct Pair<Value> {
@@ -151,6 +155,7 @@ fn only_records_enums_and_errors_without_generics_are_mirrored() {
             "{item}"
         );
     }
+
     for item in [
         quote!(
             pub enum Cost {
@@ -169,6 +174,7 @@ fn only_records_enums_and_errors_without_generics_are_mirrored() {
             "{item}"
         );
     }
+
     assert_eq!(
         refusal(
             quote!(),

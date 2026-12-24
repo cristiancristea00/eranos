@@ -37,7 +37,7 @@ pub mod values;
 /// A failure of a call: the library's, or text that is not UTF-8, which only
 /// C and C++ can pass.
 #[derive(Debug, Clone)]
-pub(crate) enum Failure {
+enum Failure {
     /// Text that is not UTF-8.
     InvalidText,
     /// The library's failure.
@@ -50,7 +50,7 @@ pub(crate) enum Failure {
 /// # Errors
 ///
 /// [`Failure::InvalidText`] for bytes that are not UTF-8.
-pub(crate) fn decoded(bytes: &DiplomatStr) -> Result<String, Failure> {
+fn decoded(bytes: &DiplomatStr) -> Result<String, Failure> {
     str::from_utf8(bytes)
         .map(str::to_owned)
         .map_err(|_| Failure::InvalidText)
@@ -61,42 +61,42 @@ pub(crate) fn decoded(bytes: &DiplomatStr) -> Result<String, Failure> {
 /// # Errors
 ///
 /// The error of the kind `InvalidText` for bytes that are not UTF-8.
-pub(crate) fn text(bytes: &DiplomatStr) -> Result<&str, Box<error::ffi::EranosError>> {
+fn text(bytes: &DiplomatStr) -> Result<&str, Box<error::ffi::EranosError>> {
     str::from_utf8(bytes).map_err(|_| Box::new(Failure::InvalidText.into()))
 }
 
 /// The error of the library's `error`, for a synchronous call.
-pub(crate) fn failed(error: eranos_bindings::EranosError) -> Box<error::ffi::EranosError> {
+fn failed(error: eranos_bindings::EranosError) -> Box<error::ffi::EranosError> {
     Box::new(Failure::Library(error).into())
 }
 
-/// The value of `result`, which the group handle's `read` and `write`
-/// return: the binding core's synchronous call waits for the lock, and is
-/// refused, as busy, only on wasm, where a call cannot wait. This crate is never built
-/// for wasm, since its worker thread drives the asynchronous calls with
+/// The value of `result`, which the group handle's `read` and `write` return:
+/// the binding core's synchronous call waits for the lock, and is refused, as
+/// busy, only on wasm, where a call cannot wait. This crate is never built for
+/// wasm, since its worker thread drives the asynchronous calls with
 /// `block_on`, which is not compiled for wasm.
 #[expect(
     clippy::expect_used,
     reason = "a call that cannot fail is refused only as busy, on wasm, for which this crate is never built"
 )]
-pub(crate) fn waited<Value>(result: Result<Value, eranos_bindings::EranosError>) -> Value {
+fn waited<Value>(result: Result<Value, eranos_bindings::EranosError>) -> Value {
     result.expect("a synchronous call waits for the lock outside wasm")
 }
 
 /// Writes `text` into `write`. A write that cannot grow records that it
 /// could not, which the caller reads, so its failure needs no other report.
-pub(crate) fn write_text(write: &mut DiplomatWrite, text: &str) {
+fn write_text(write: &mut DiplomatWrite, text: &str) {
     std::fmt::Write::write_str(write, text).unwrap_or_default();
 }
 
 /// Writes `text` into `write`, if present, and returns whether it is, as the
 /// optional text that Diplomat carries.
-pub(crate) fn write_optional(write: &mut DiplomatWrite, text: Option<&str>) -> Option<()> {
+fn write_optional(write: &mut DiplomatWrite, text: Option<&str>) -> Option<()> {
     text.map(|text| write_text(write, text))
 }
 
 /// A job for a group's worker thread.
-pub(crate) type Job = Box<dyn FnOnce() + Send>;
+type Job = Box<dyn FnOnce() + Send>;
 
 /// A completion callback, moved to the thread that calls it.
 struct Completion<Callback>(Callback);
@@ -125,6 +125,7 @@ fn worker() -> mpsc::Sender<Job> {
             guarded(job);
         }
     });
+
     sender
 }
 
@@ -140,7 +141,7 @@ fn guarded(job: impl FnOnce()) {
 /// Runs `future` on the worker thread of `jobs`, starting it on the first
 /// call, and then `callback` with the outcome that `outcome` makes of its
 /// result.
-pub(crate) fn spawn<Value: 'static, Outcome: 'static>(
+fn spawn<Value: 'static, Outcome: 'static>(
     jobs: &OnceLock<mpsc::Sender<Job>>,
     future: impl Future<Output = Result<Value, Failure>> + Send + 'static,
     callback: impl Fn(Box<Outcome>) + 'static,
@@ -152,6 +153,7 @@ pub(crate) fn spawn<Value: 'static, Outcome: 'static>(
         let completion = completion;
         (completion.0)(Box::new(outcome(eranos::cooperative::block_on(future))));
     });
+
     // The worker ends only when its group drops the sender, so it receives
     // every job sent while the group lives.
     jobs.get_or_init(worker).send(job).unwrap_or_default();
@@ -160,7 +162,7 @@ pub(crate) fn spawn<Value: 'static, Outcome: 'static>(
 /// Runs `future` on a thread of its own, and then `callback` with the outcome
 /// that `outcome` makes of its result. The process ends where the system has no
 /// thread to give, as for the worker's.
-pub(crate) fn run<Value: 'static, Outcome: 'static>(
+fn run<Value: 'static, Outcome: 'static>(
     future: impl Future<Output = Result<Value, Failure>> + Send + 'static,
     callback: impl Fn(Box<Outcome>) + 'static,
     outcome: fn(Result<Value, Failure>) -> Outcome,
@@ -186,7 +188,7 @@ impl From<eranos_bindings::ExpenseGroupHandle> for EranosExpenseGroup {
 
 impl EranosCancellation {
     /// The cancellation, for a call of the binding core.
-    pub(crate) fn shared(&self) -> Arc<eranos_bindings::Cancellation> {
+    fn shared(&self) -> Arc<eranos_bindings::Cancellation> {
         Arc::clone(&self.0)
     }
 }
