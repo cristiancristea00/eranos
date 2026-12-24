@@ -1,0 +1,136 @@
+# One binding package on one runner: every gate of it, or its release packages.
+# bindings.yml and release.yml call this workflow; it does not run by itself.
+name: Binding package
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: What `cargo xtask` runs for the package, `gates` or `package`
+        required: true
+        type: string
+      language:
+        description: The package, by its name for `cargo xtask`
+        required: true
+        type: string
+      runner:
+        description: The label of the runner
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  # Without debug information, which no gate reads: the builds for every
+  # target of a package are large, and a runner has 14 GB free.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: ${{ inputs.language }} on ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # Not for a release: whatever wrote the cache could change what it ships.
+      # The key names the package, since every package's job has this job's
+      # name, and the tools that the install step builds are cached with it.
+      - uses: Swatinem/rust-cache@v2.9.3
+        if: inputs.command == 'gates'
+        with:
+          shared-key: package-${{ inputs.language }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # JDK 25 becomes JAVA_HOME, which the three packages build and test with.
+      - uses: actions/setup-java@v6.3.0
+        if: contains(fromJSON('["java", "kmp", "kotlin"]'), inputs.language)
+        with:
+          distribution: temurin
+          java-version: 25
+      # The packages of docs/DEVELOPMENT.md § 1; the Linux image has them all.
+      - uses: android-actions/setup-android@v4.0.4
+        if: contains(fromJSON('["kmp", "kotlin"]'), inputs.language)
+        with:
+          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.1.0 ndk;30.0.16248370
+          log-accepted-android-sdk-licenses: false
+      # The image names another NDK, which cargo-ndk would take.
+      - name: Name the NDK
+        if: contains(fromJSON('["kmp", "kotlin"]'), inputs.language)
+        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >>"$GITHUB_ENV"
+      - uses: actions/setup-node@v7.2.0
+        if: inputs.language == 'web'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # uv installs the package's tools as uv.lock pins them, on the Python of
+      # .python-version; the release is the one that wrote uv.lock.
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: inputs.language == 'python'
+        with:
+          version: 0.14.0
+          enable-cache: ${{ inputs.command == 'gates' }}
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install the package's other tools
+        if: inputs.language != 'python'
+        uses: ./.github/actions/install-binding-tools
+        with:
+          tools: >-
+            ${{ fromJSON('{
+              "c": "llvm doxygen diplomat-tool",
+              "java": "ktlint",
+              "kmp": "ktlint",
+              "kotlin": "ktlint cargo-ndk",
+              "swift": "swiftlint",
+              "web": "uniffi-bindgen-react-native wasm-bindgen-cli"
+            }')[inputs.language] }}
+
+      - name: Run every gate of the package
+        if: inputs.command == 'gates'
+        env:
+          LANGUAGE: ${{ inputs.language }}
+        run: cargo xtask gates --language "$LANGUAGE"
+      # The gates build the C and C++ packages with clang, over libstdc++
+      # here and libc++ on macOS. GCC 14, which the image carries, compiles
+      # their tests too, so the headers keep to the C23 and the C++23 that GCC
+      # reads, over the Diplomat headers the gates generated.
+      - name: Compile the C tests with GCC
+        if: inputs.command == 'gates' && inputs.language == 'c'
+        working-directory: bindings/c
+        run: gcc-14 -std=c23 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.c
+      - name: Compile the C++ tests with GCC
+        if: inputs.command == 'gates' && inputs.language == 'c'
+        working-directory: bindings/cpp
+        run: g++-14 -std=c++23 -fno-exceptions -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.cpp
+
+      - name: Build the release packages
+        if: inputs.command == 'package'
+        env:
+          LANGUAGE: ${{ inputs.language }}
+          ARCHIVE: eranos-${{ inputs.language }}-${{ runner.os }}-${{ runner.arch }}.tar.gz
+        run: |
+          cargo xtask package "$LANGUAGE"
+          tar --create --gzip --file "$ARCHIVE" --directory target/packages "$LANGUAGE"
+      - uses: actions/upload-artifact@v7.0.2
+        if: inputs.command == 'package'
+        with:
+          name: eranos-${{ inputs.language }}-${{ runner.os }}-${{ runner.arch }}
+          path: eranos-*.tar.gz
+          # Compressed already.
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      # The room that is left, which a change that builds more must fit in.
+      - name: Show the free disk space
+        if: always()
+        run: df -h /

@@ -370,39 +370,44 @@ missed, so its total would still read 100 %.
 
 ## 6. Continuous integration
 
-`.github/workflows/ci.yml` runs on every branch push, on pull requests from
-forks, on the merge queue, and on a manual dispatch.
+The workflows in `.github/workflows` run on every branch push and on pull
+requests from forks. Each can be dispatched by hand.
 
-| Job | What it runs |
-| --- | --- |
-| Lint | formatting, clippy for both feature sets, rustdoc, and the check of async-lock's features |
-| Test | every suite for both feature sets, every example, and each benchmark once in test mode |
-| Mobile and wasm targets | the gates' target lints, with `--locked` |
-| Dependency audit | `cargo deny check advisories sources` |
-| Workflow lint | actionlint and zizmor |
-| Coverage | the Rust tests' coverage page, kept for 7 days |
-| Test (macOS, Windows) | the tests on both, on a manual dispatch |
-| Bindings on Linux | every gate, then the C and C++ tests compiled by GCC 14, which backs the packages' GCC floors, on a dispatch that asks for it |
-| Bindings on macOS | every gate, and `cargo xtask coverage`, on a dispatch that asks for it |
+| Workflow | What it runs | Besides pushes |
+| --- | --- | --- |
+| `ci.yml` | formatting, clippy, rustdoc, the check of async-lock's features, and the target lints; the tests on Linux, macOS, and Windows, for each feature set by itself; every example, and each benchmark once in test mode | |
+| `bindings.yml` | `cargo xtask gates --language` for each package that the change can break, and the C and C++ tests compiled by GCC 14, which backs the packages' GCC floors | every package, weekly |
+| `coverage.yml` | the Rust tests' coverage page, kept for 7 days | `cargo xtask coverage`, weekly |
+| `audit.yml` | `cargo deny check advisories sources`, when the crates or the rules change | daily, and on a pull request a review of the dependencies it adds |
+| `workflows.yml` | actionlint, shellcheck, zizmor, and the check of `actions.lock`, when `.github` changes | |
+| `beta.yml` | clippy and the tests on the next Rust release, weekly and not on a push | |
 
-The repository is private on the GitHub Free plan: 2,000 minutes a month, with
-a macOS minute counting about ten times and a Windows one about twice. A push
-costs about 7, a dispatch with macOS and Windows about 25, one with the
-bindings about 300, and one with the bindings on Linux alone about 70:
+`.github/scripts/select-packages.sh` picks the packages of a push. On a branch
+it compares with main, so a later push still checks what an earlier one
+changed. `package.yml` checks or builds one package on one runner, for
+`bindings.yml` and `release.yml`.
 
 ```sh
-gh workflow run ci.yml --ref main                                    # with macOS and Windows
-gh workflow run ci.yml --ref main -f bindings=true                   # with the bindings on both platforms
-gh workflow run ci.yml --ref main -f bindings=true -f platform=linux # with those on Linux alone
+gh workflow run bindings.yml --ref main -f language=web # one package's gates
+gh workflow run coverage.yml --ref main                 # with the binding glue
 ```
 
-The plan has no branch protection, so a failing run blocks nothing.
+No branch is protected, so a failing run blocks nothing.
 
-Dependabot opens security updates only, once its alerts and security updates
-are on under Settings, Advanced Security. Its commits carry no
-`Signed-off-by`, so squash-merge them with a signed-off message. Before you
-push a change to the workflow, run `actionlint` and `zizmor --offline
-.github/`.
+**The actions** are named by release tag, and `actions.lock` holds the commit
+of each, which the runner checks and runs. After a change to a `uses:`, run
+`gh actions-lock`, which `gh extension install github/gh-actions-lock`
+installs. Before you push a change to a workflow, run the VS Code task `lint
+the workflows`, or `actionlint`, `zizmor --offline .github/`, and `gh
+actions-lock --verify`.
+
+**Dependabot** updates the actions each month in one pull request, which moves
+`actions.lock` too, and opens security updates alone for the crates and the npm
+and Python packages. Its commits carry no `Signed-off-by`, so squash-merge them
+with a signed-off message.
+
+**An advisory without a fixed release** goes in `deny.toml` with the release it
+waits for. The audit fails once the entry is needless.
 
 ## 7. Troubleshooting
 

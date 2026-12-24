@@ -1,0 +1,39 @@
+# The next Rust release, six weeks before it is stable. rust-toolchain.toml
+# follows the stable channel and the gates refuse every warning, so a release
+# with a new lint would fail CI on the day it appears, whatever was pushed. This
+# run fails first, by itself, and holds nothing up.
+name: Rust beta
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # Goes before rust-toolchain.toml.
+  RUSTUP_TOOLCHAIN: beta
+
+jobs:
+  beta:
+    name: Lint and test on beta
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install beta --profile minimal --component clippy
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: cargo clippy --workspace --all-targets --no-default-features --locked -- -D warnings
+      - run: cargo test --workspace --all-features --locked
+      - run: cargo test --workspace --no-default-features --locked

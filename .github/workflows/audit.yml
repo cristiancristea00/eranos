@@ -1,0 +1,57 @@
+# Known problems in the dependencies: every day, because an advisory appears
+# without a commit, and when the crates or the rules change. Dependabot's alerts
+# cover the npm and Python packages.
+name: Audit
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - .github/workflows/audit.yml
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - deny.toml
+  pull_request:
+  schedule:
+    - cron: "37 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crates:
+    name: Crates
+    # A pull request whose branch lives in this repository was audited by the
+    # push of its head commit; pull requests from forks run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-deny reads the dependency graph through `cargo metadata`.
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@v2.91.3
+        with:
+          tool: cargo-deny@0.22.3
+      # Advisories (vulnerable, unmaintained, unsound, yanked) and sources
+      # only; deny.toml holds the rules.
+      - run: cargo deny --locked check advisories sources
+
+  changes:
+    name: Dependency review
+    # What a pull request adds, in every ecosystem of the repository.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5.0.1

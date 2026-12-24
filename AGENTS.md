@@ -93,9 +93,10 @@ holds the list to the code.
 A single commit passes every gate before it is made. A series runs `cargo
 xtask lint all` before each commit and every gate once after the last, and
 fixes what they find in a commit of its own. `cargo xtask gates --rust` runs
-gates up to the examples', gate 9, and `cargo xtask test`, `lint`, and
-`examples` one language's part. CI runs the Rust part on every push, and every
-gate on a dispatch that asks for the bindings
+gates up to the examples', gate 9, `cargo xtask gates --language <language>`
+every gate of one package, and `cargo xtask test`, `lint`, and `examples` one
+language's part. CI runs the Rust part on every push, with the gates of each
+package that the push can break
 ([docs/DEVELOPMENT.md § 6](docs/DEVELOPMENT.md#6-continuous-integration)).
 
 Clippy findings are fixed, not silenced. `[workspace.lints]` in `Cargo.toml`
