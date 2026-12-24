@@ -6,9 +6,24 @@
 all-features = true
 
 [advisories]
-# Vulnerabilities and unmaintained crates are errors by default; a yanked
-# version in Cargo.lock is one too.
+# A vulnerability is always an error, and so is a yanked version in
+# Cargo.lock.
 yanked = "deny"
+# An unmaintained or unsound crate is one wherever it is in the graph.
+# cargo-deny's default, which changed with 0.22, reports only the crates that
+# the workspace names itself.
+unmaintained = "all"
+unsound = "all"
+# An entry below that matches nothing is an error, so it goes with the release
+# that makes it needless.
+unused-ignored-advisory = "deny"
+# Two archived crates that the binding generators use at build time, and no
+# library reaches. Each entry waits for the release its reason names; `allow`
+# lists the one crate that may depend on the archived one until then.
+ignore = [
+    { id = "RUSTSEC-2024-0436", allow = ["uniffi-bindgen-java"], reason = "paste: waits for a release of uniffi-bindgen-java that drops it, which 0.6.1 does not" },
+    { id = "RUSTSEC-2026-0374", allow = ["askama_derive"], reason = "basic-toml: waits for the first askama after 0.16.1, whose main branch uses toml instead" },
+]
 
 [sources]
 # crates.io only: any other registry, or a git dependency, is an error.
