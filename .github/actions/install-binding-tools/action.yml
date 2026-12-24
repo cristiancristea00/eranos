@@ -1,0 +1,21 @@
+name: Install binding tools
+description: Installs the tools of the binding packages that no setup action provides, in the releases a developer's machine has
+
+# `run` steps alone: the lock file of the workflows' actions does not follow a
+# local action, so one that called another would run it unlocked.
+inputs:
+  tools:
+    description: >-
+      The tools, separated by spaces: cargo-ndk, diplomat-tool, doxygen,
+      ktlint, llvm, swiftlint, uniffi-bindgen-react-native, wasm-bindgen-cli
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        read -ra tools <<<"$TOOLS"
+        "$GITHUB_ACTION_PATH/install.sh" "${tools[@]}"

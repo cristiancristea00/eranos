@@ -93,9 +93,10 @@ holds the list to the code.
 A single commit passes every gate before it is made. A series runs `cargo
 xtask lint all` before each commit and every gate once after the last, and
 fixes what they find in a commit of its own. `cargo xtask gates --rust` runs
-gates up to the examples', gate 9, and `cargo xtask test`, `lint`, and
-`examples` one language's part. CI runs the Rust part on every push, and every
-gate on a dispatch that asks for the bindings
+gates up to the examples', gate 9, `cargo xtask gates --language <language>`
+every gate of one package, and `cargo xtask test`, `lint`, and `examples` one
+language's part. CI runs the Rust part on every push, with the gates of each
+package that the push can break
 ([docs/DEVELOPMENT.md § 6](docs/DEVELOPMENT.md#6-continuous-integration)).
 
 Clippy findings are fixed, not silenced. `[workspace.lints]` in `Cargo.toml`
@@ -225,7 +226,8 @@ and each `unsafe impl FfiConverter` that the three UniFFI crates share.
 - **British English with the Oxford comma**, in prose and in every identifier
   we own, with -ise: organise, serialise, licence, artefact. Names of other
   code keep theirs: `Serialize`, `actions/upload-artifact`.
-- **Tests are claims.** Unit tests live in `<module>/tests.rs`; every test
+- **Tests are claims.** Unit tests live in `<module>/tests.rs`, and those of
+  several subjects in `<module>/tests/<subject>.rs` below it; every test
   module has a `//!` doc and every test a `///` doc that says what breaks in
   production; names read as claims,
   `an_archived_member_keeps_history_but_joins_no_new_expense`, and start with

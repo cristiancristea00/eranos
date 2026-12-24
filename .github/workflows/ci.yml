@@ -1,8 +1,7 @@
-# The gates of AGENTS.md, plus compile checks for the mobile targets, a
-# dependency audit, a lint of the workflow files, and a coverage page; on a
-# manual dispatch, every gate with the bindings' toolchains, on Linux, on
-# macOS, or on both, and the coverage of the binding glue. Coverage is
-# reported, never enforced.
+# The Rust part of the gates of AGENTS.md, on every push. The other workflows:
+# bindings.yml checks the binding packages, coverage.yml measures, audit.yml and
+# codeql.yml look for vulnerabilities, workflows.yml lints these files, beta.yml
+# tries the next Rust release, and release.yml builds the packages.
 name: CI
 
 on:
@@ -11,27 +10,9 @@ on:
     # push has already tested. Quoted, because a bare `*` starts a YAML alias.
     branches: ["**"]
   pull_request:
-  # Sent only to repositories with a merge queue, which needs an
-  # organisation; a repository owned by a personal account never receives it.
-  merge_group:
-    types: [checks_requested]
   workflow_dispatch:
-    inputs:
-      bindings:
-        description: Also run every gate with the bindings' toolchains, on the platforms below
-        type: boolean
-        default: false
-      # A dispatch for one platform checks a fix to that platform's binding
-      # job without the other job's minutes, and skips the tests on macOS and
-      # Windows as well.
-      platform:
-        description: The platforms of the binding jobs; both also runs the tests on macOS and Windows
-        type: choice
-        options: [both, linux, macos]
-        default: both
 
 permissions:
-  # Cloning a private repository needs read access; no job writes.
   contents: read
 
 concurrency:
@@ -44,6 +25,14 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: "1"
+  # What a backtrace needs, without the types that only a debugger reads: the
+  # builds link faster, and their caches are smaller.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # A faster linker than Microsoft's, which comes with the toolchain and is the
+  # default on Linux. Here rather than in the one job on
+  # Windows, because rust-cache's key holds every variable of cargo's, and jobs
+  # that share a cache must have the same ones.
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
 
 defaults:
   run:
@@ -59,7 +48,7 @@ jobs:
     # repeat this condition through the alias, so this job stays first: an
     # alias must follow its anchor.
     if: &not-duplicate github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
@@ -71,7 +60,7 @@ jobs:
       # After the toolchain, because the cache key includes the rustc
       # version. Only main writes caches; other branches restore main's. The
       # action also sets CARGO_INCREMENTAL=0.
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
@@ -92,28 +81,53 @@ jobs:
           fi
 
   test:
+    # No matrix context in the name: GitHub appends the matrix values to a
+    # job it runs, but shows a skipped job's name unexpanded.
     name: Test
     if: *not-duplicate
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, windows-2025, xcode-27]
+        # Each compiles code that the other leaves out, so little is built
+        # twice.
+        features: [--all-features, --no-default-features]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # One cache for both feature sets, which build mostly the same crates of
+      # others: together the caches of all jobs must fit in 10 GB.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: test
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.features == '--all-features' }}
+      # The unit, integration, and doc tests (the README's included).
+      - run: cargo test --workspace ${{ matrix.features }} --locked
+
+  examples:
+    name: Examples and benchmarks
+    if: *not-duplicate
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Build the library
-        run: cargo build --workspace --all-features --locked
-      # Builds the test targets and the examples, then runs the unit,
-      # integration, and doc tests (the README's included).
-      - run: cargo test --workspace --all-features --locked
+          shared-key: test
+          save-if: false
       - name: Run every example
         # The examples assert their key numbers, so one that fails fails the
         # job. The list comes from the manifest, and stdin is closed so that
         # an example cannot read the rest of the list.
         run: |
+          cargo build --workspace --all-features --examples --locked
           examples="$(cargo metadata --locked --no-deps --format-version 1 |
             jq -r '.packages[] | .name as $package | .targets[] | select(.kind == ["example"]) | "\($package) \(.name)"')"
           test -n "$examples"
@@ -128,37 +142,11 @@ jobs:
         # profile's fat LTO. `--benches` would rerun the library's unit tests
         # too, because the library target has `bench = true`.
         run: cargo test --workspace --all-features --locked --bench '*'
-      - run: cargo test --workspace --no-default-features --locked
-
-  test-other-os:
-    # No matrix context in the name: GitHub appends the matrix values to a
-    # job it runs, but shows a skipped job's name unexpanded.
-    name: Test on other OS
-    # Dispatched by hand only, on both platforms: macOS minutes count about
-    # ten times and Windows minutes about twice against the 2,000 included
-    # each month.
-    if: github.event_name == 'workflow_dispatch' && inputs.platform == 'both'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, windows-2025]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --all-features --locked
-      - run: cargo test --workspace --no-default-features --locked
 
   mobile:
     name: Mobile and wasm targets
     if: *not-duplicate
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
@@ -178,7 +166,7 @@ jobs:
       # eranos-web alone. `cargo xtask gates` runs the same steps without
       # `--locked`, and its tests keep the two alike.
       - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android x86_64-linux-android wasm32-wasip1 wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2.9.2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: >-
@@ -207,315 +195,3 @@ jobs:
           cargo clippy --package eranos-web --lib --no-default-features --locked
           --target wasm32-unknown-unknown
           -- -D warnings
-
-  deny:
-    name: Dependency audit
-    if: *not-duplicate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      # cargo-deny reads the dependency graph through `cargo metadata`.
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@v2.87.19
-        with:
-          tool: cargo-deny@0.20.2
-      # Advisories (vulnerable, unmaintained, unsound, yanked) and sources
-      # only; deny.toml holds the rules.
-      - run: cargo deny --locked check advisories sources
-
-  workflows:
-    name: Workflow lint
-    if: *not-duplicate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      # The image bundles shellcheck, which checks every `run:` script.
-      - run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
-      # Reads .github/zizmor.yml.
-      - uses: zizmorcore/zizmor-action@v0.6.4
-        with:
-          # SARIF upload needs code scanning, which a private repository on
-          # the Free plan lacks; findings print to the log and fail the step.
-          advanced-security: false
-
-  coverage:
-    name: Coverage
-    if: *not-duplicate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@v2.87.19
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      # Unit and integration tests; the stable toolchain does not measure
-      # doctests. Each feature set compiles an identifier generator the
-      # other leaves out, so the report merges both runs. They leave out what
-      # `cargo xtask coverage` does: the C and C++ tests measure eranos-capi,
-      # eranos-kmp and eranos-web compile the sources of eranos-uniffi again,
-      # no app loads the generators, and the glue's proc macros run inside the
-      # compiler, only when a crate that invokes them compiles; eranos-glue's
-      # tests measure what they call.
-      - run: >-
-          cargo llvm-cov --no-report --workspace --all-features --locked
-          --exclude eranos-capi --exclude eranos-glue-macros
-          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
-          --exclude eranos-web
-      - run: >-
-          cargo llvm-cov --no-report --workspace --no-default-features --locked
-          --exclude eranos-capi --exclude eranos-glue-macros
-          --exclude eranos-kmp --exclude eranos-uniffi-bindgen
-          --exclude eranos-web
-      # The runs build the proc macros instrumented all the same, as a
-      # dependency of the crates they test, and a report that kept their files
-      # would read them as run or unrun as the cache decides.
-      - name: Export the reports
-        run: |
-          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --cobertura --output-path target/coverage.xml
-          cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --json --summary-only --output-path target/coverage.json
-      - name: Render one HTML page
-        # gcovr reads only Cobertura, and takes only line counts from it; the
-        # sources come from the checkout. One file with its styles and scripts
-        # inlined is what an unzipped artefact can hold.
-        run: >-
-          pipx run --spec gcovr==8.6 gcovr
-          --cobertura-add-tracefile target/coverage.xml
-          --html-details target/eranos-coverage.html
-          --html-single-page --html-self-contained
-          --html-theme github.green
-          --html-title "eranos coverage"
-      - name: Upload the page
-        id: upload
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          # Not zipped, so the page opens in the browser, and the file name is
-          # the artefact's name. It is stored uncompressed against the 500 MB
-          # of artefact storage, hence the short retention.
-          path: target/eranos-coverage.html
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
-      - name: Summarise
-        env:
-          # Through the environment, not a template inside the script.
-          ARTEFACT_URL: ${{ steps.upload.outputs.artifact-url }}
-        run: |
-          {
-            echo '## Coverage'
-            echo
-            echo "Annotated source with line counts: [eranos-coverage.html]($ARTEFACT_URL)"
-            echo
-            echo '| File | Regions | Functions | Lines |'
-            echo '| :--- | ---: | ---: | ---: |'
-            jq -r --arg root "$GITHUB_WORKSPACE/" '
-              def cell: if .count == 0 then "-" else "\(.covered)/\(.count) (\(.percent * 100 | floor / 100)%)" end;
-              .data[0]
-              | (.files[] | "| `\(.filename | ltrimstr($root))` | \(.summary.regions | cell) | \(.summary.functions | cell) | \(.summary.lines | cell) |"),
-                "| **Total** | \(.totals.regions | cell) | \(.totals.functions | cell) | \(.totals.lines | cell) |"
-            ' target/coverage.json
-          } >>"$GITHUB_STEP_SUMMARY"
-
-  bindings-linux:
-    name: Bindings on Linux
-    # Every gate of AGENTS.md, with the toolchains of the Kotlin, Java, web,
-    # Kotlin Multiplatform, C, C++, and Python packages, which a push does
-    # not install; the Swift package and the Apple targets need macOS. Only
-    # on a dispatch that asks for the bindings on Linux or on both
-    # platforms, like the job after it on macOS.
-    if: github.event_name == 'workflow_dispatch' && inputs.bindings && (inputs.platform == 'both' || inputs.platform == 'linux')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env: &bindings-env
-      # Without debug information, which no gate reads: with it, the builds
-      # for every target pass 40 GB, more than a runner's disk leaves free.
-      CARGO_PROFILE_DEV_DEBUG: "0"
-    steps:
-      # The image leaves 14 of its 72 GB free, and the job takes about 16:
-      # without this, the disk fills during the gates, and the runner stops
-      # without keeping the job's log. What goes frees about 22 GB, and no
-      # gate runs any of it: Haskell, .NET, Swift, PowerShell, CodeQL, and
-      # the image's Android NDKs, since both Android builds pin r30, which
-      # the SDK step installs.
-      - name: Free the runner's disk
-        run: |
-          df --human-readable /
-          sudo rm -rf /usr/local/.ghcup /usr/share/dotnet /usr/share/swift /usr/local/share/powershell \
-            "${AGENT_TOOLSDIRECTORY:?}/CodeQL" "${ANDROID_HOME:?}/ndk"
-          df --human-readable /
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # JDK 25 becomes JAVA_HOME, which the Kotlin, Kotlin Multiplatform, and
-      # Java packages build and test with.
-      - uses: actions/setup-java@v6.0.1
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: actions/setup-node@v7.0.0
-        with:
-          node-version: 24
-      # uv installs the Python package's tools as uv.lock pins them, on the
-      # Python 3.15 of .python-version, which it downloads where the image
-      # has none; the release is the one Homebrew installs, which wrote
-      # uv.lock.
-      - uses: astral-sh/setup-uv@v10.2.0
-        with:
-          version: 0.14.0
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
-      # The packages of docs/DEVELOPMENT.md § 1, into the image's SDK.
-      - uses: android-actions/setup-android@v4.0.4
-        with:
-          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.1.0 ndk;30.0.16248370
-          log-accepted-android-sdk-licenses: false
-      # An image may name another NDK, which cargo-ndk would take.
-      - name: Name the NDK
-        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >>"$GITHUB_ENV"
-      # LLVM 23, whose clang-format and clang-tidy check the C and C++
-      # layers, as Homebrew installs it: another release formats and lints
-      # otherwise. Its tools sit unsuffixed in /usr/lib/llvm-23/bin. apt checks
-      # each package against the key LLVM signs its repository with, and the
-      # key is checked against its digest, so nothing unchecked runs as root,
-      # as LLVM's own installation script would.
-      - name: Install LLVM
-        run: |
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/llvm.asc" \
-            https://apt.llvm.org/llvm-snapshot.gpg.key
-          sha256sum --check --strict <<EOF
-          8b2a587ffd672c4687e7581dad4b2f6c1bb2ad6b480cd9771ba2ff48e0b8c75d  $RUNNER_TEMP/llvm.asc
-          EOF
-          sudo install -D --mode=644 "$RUNNER_TEMP/llvm.asc" /etc/apt/keyrings/llvm.asc
-          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
-            sudo tee /etc/apt/sources.list.d/llvm.list
-          sudo apt-get update
-          sudo apt-get install --yes clang-23 clang-format-23 clang-tidy-23 libclang-rt-23-dev llvm-23
-          echo "LLVM_HOME=/usr/lib/llvm-23" >>"$GITHUB_ENV"
-      # The releases Homebrew installs: an older Doxygen reports other
-      # warnings, and another ktlint formats otherwise. Each download is
-      # checked against the digest its release page lists.
-      - name: Install Doxygen and ktlint
-        run: |
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/doxygen.tar.gz" \
-            https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.linux.bin.tar.gz
-          mkdir "$RUNNER_TEMP/ktlint"
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/ktlint/ktlint" \
-            https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint
-          sha256sum --check --strict <<EOF
-          14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  $RUNNER_TEMP/doxygen.tar.gz
-          863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  $RUNNER_TEMP/ktlint/ktlint
-          EOF
-          tar --extract --gzip --file "$RUNNER_TEMP/doxygen.tar.gz" --directory "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/doxygen-1.18.0/bin" >>"$GITHUB_PATH"
-          chmod +x "$RUNNER_TEMP/ktlint/ktlint"
-          echo "$RUNNER_TEMP/ktlint" >>"$GITHUB_PATH"
-      # From the release tags that Brewfile.develop names, each for the
-      # release of the crate it serves.
-      - name: Install cargo-ndk, diplomat-tool, uniffi-bindgen-react-native, and wasm-bindgen-cli
-        run: |
-          cargo install --locked --git https://github.com/bbqsrc/cargo-ndk --tag v4.1.2 cargo-ndk
-          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.18.0 diplomat-tool
-          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-8 uniffi-bindgen-react-native
-          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.130 wasm-bindgen-cli
-      - run: cargo xtask gates
-      # The gates build the C and C++ packages with clang, over libstdc++
-      # here and libc++ on macOS; GCC 14, which the image carries, compiles
-      # their tests too, so the headers keep to the C23 and the C++23 that
-      # GCC reads, over the Diplomat headers the gates generated.
-      - name: Compile the C tests with GCC
-        working-directory: bindings/c
-        run: gcc-14 -std=c23 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/tests.c
-      - name: Compile the C++ tests with GCC
-        working-directory: bindings/cpp
-        run: g++-14 -std=c++23 -fno-exceptions -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/tests.cpp
-      # The room the gates leave, which a change that builds more must fit in.
-      - name: Show the disk the gates left
-        if: always()
-        run: df --human-readable /
-
-  bindings-macos:
-    name: Bindings on macOS
-    # Every gate, the Swift package and the Kotlin Multiplatform package's
-    # Apple targets included, then the coverage of the Rust tests and of the
-    # binding glue, which only the Swift tests reach whole. Only on a
-    # dispatch that asks for the bindings on macOS or on both platforms:
-    # macOS minutes count about ten times.
-    if: github.event_name == 'workflow_dispatch' && inputs.bindings && (inputs.platform == 'both' || inputs.platform == 'macos')
-    runs-on: macos-26
-    timeout-minutes: 180
-    env: *bindings-env
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: actions/setup-java@v6.0.1
-        with:
-          distribution: temurin
-          java-version: 25
-      - uses: actions/setup-node@v7.0.0
-        with:
-          node-version: 24
-      - uses: astral-sh/setup-uv@v10.2.0
-        with:
-          version: 0.14.0
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
-      - uses: android-actions/setup-android@v4.0.4
-        with:
-          packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.1.0 ndk;30.0.16248370
-          log-accepted-android-sdk-licenses: false
-      - name: Name the NDK
-        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >>"$GITHUB_ENV"
-      # The tools a developer's Brewfile.develop installs, but for the Android
-      # command-line tools, the JDKs, Node, and uv, which the steps above set
-      # up.
-      - name: Install LLVM, Doxygen, ktlint, and SwiftLint
-        run: |
-          brew install llvm doxygen ktlint swiftlint
-          echo "LLVM_HOME=$(brew --prefix llvm)" >>"$GITHUB_ENV"
-      - name: Install cargo-ndk, diplomat-tool, uniffi-bindgen-react-native, and wasm-bindgen-cli
-        run: |
-          cargo install --locked --git https://github.com/bbqsrc/cargo-ndk --tag v4.1.2 cargo-ndk
-          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.18.0 diplomat-tool
-          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-8 uniffi-bindgen-react-native
-          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.130 wasm-bindgen-cli
-      - uses: taiki-e/install-action@v2.87.19
-        with:
-          tool: cargo-llvm-cov@0.9.1
-      - run: cargo xtask gates
-      - run: cargo xtask coverage
-      - name: Export the report
-        run: cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --html --output-dir target/coverage-bindings
-      - name: Upload the report
-        uses: actions/upload-artifact@v7.0.1
-        with:
-          name: eranos-coverage-bindings
-          path: target/coverage-bindings/html
-          retention-days: 7
-          if-no-files-found: error
-      - name: Summarise
-        run: |
-          {
-            echo '## Coverage with the binding glue'
-            echo
-            echo '```text'
-            cargo llvm-cov report --ignore-filename-regex eranos-glue-macros/ --summary-only
-            echo '```'
-          } >>"$GITHUB_STEP_SUMMARY"

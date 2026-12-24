@@ -1,28 +1,61 @@
-# Security updates only: `open-pull-requests-limit: 0` turns off version
-# updates for an ecosystem, and security-update pull requests are not subject
-# to it. They also need Dependabot alerts and Dependabot security updates
-# switched on in the repository settings. Dependabot's commits carry no
-# Signed-off-by trailer, so the sign-off AGENTS.md requires is added when
-# merging.
+# Version updates for the workflows' actions, and security updates alone for
+# the rest: `open-pull-requests-limit: 0` turns off version updates for an
+# ecosystem, and security-update pull requests are not subject to it. They also
+# need Dependabot alerts and Dependabot security updates switched on in the
+# repository settings. Dependabot's commits carry no Signed-off-by trailer, so
+# the sign-off AGENTS.md requires is added when merging.
 version: 2
 updates:
   - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # A release that turns out to be malicious is usually withdrawn within days.
+    cooldown:
+      default-days: 7
+    # One pull request for all of them, which updates workflows/actions.lock too.
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      # ci(deps): bump the actions group with 3 updates
+      prefix: ci
+      include: scope
+  - package-ecosystem: cargo # zizmor: ignore[dependabot-cooldown] no version updates
     directory: /
     # Required by the schema; it schedules version updates only.
     schedule:
       interval: monthly
     open-pull-requests-limit: 0
     commit-message:
-      # ci(deps): bump actions/checkout from 7.0.1 to 7.0.2
-      prefix: ci
+      # build(deps): … for dependencies, build(deps-dev): … for
+      # dev-dependencies
+      prefix: build
       include: scope
-  - package-ecosystem: cargo
-    directory: /
+  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown] no version updates
+    directory: /bindings/typescript
     schedule:
       interval: monthly
     open-pull-requests-limit: 0
     commit-message:
-      # build(deps): … for dependencies, build(deps-dev): … for
-      # dev-dependencies
+      prefix: build
+      include: scope
+  - package-ecosystem: uv # zizmor: ignore[dependabot-cooldown] no version updates
+    directory: /bindings/python
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: build
+      include: scope
+  - package-ecosystem: gradle # zizmor: ignore[dependabot-cooldown] no version updates
+    directories:
+      - /bindings/java
+      - /bindings/kmp
+      - /bindings/kotlin
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    commit-message:
       prefix: build
       include: scope

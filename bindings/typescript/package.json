@@ -46,6 +46,7 @@
         "esbuild": "0.28.2",
         "eslint": "10.17.0",
         "eslint-plugin-tsdoc": "0.5.4",
+        "minimatch": "11.0.22",
         "prettier": "3.10.3",
         "tsx": "4.23.16",
         "typedoc": "0.28.20",
@@ -58,10 +59,13 @@
         },
         "c8": {
             "glob": "15.0.10",
-            "minimatch": "11.0.22"
+            "minimatch": "$minimatch"
         },
         "eslint-plugin-tsdoc": {
             "@typescript-eslint/utils": "8.77.0"
+        },
+        "typedoc": {
+            "minimatch": "$minimatch"
         }
     },
     "allowScripts": {

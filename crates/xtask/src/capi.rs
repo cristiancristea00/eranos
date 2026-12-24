@@ -5,10 +5,10 @@
 //! coverage of the layer, format, lint, and documentation; and the ports of
 //! the examples, built the same way on a library whose identifiers count up.
 
+use std::collections::{BTreeMap, HashMap};
 use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+use std::fmt;
 use std::path::{Path, PathBuf};
-
-use serde::Deserialize;
 
 use crate::Failure;
 use crate::gates::Metadata;
@@ -46,8 +46,10 @@ pub(crate) struct Package {
     /// and for C++ no exceptions, so that a `throw` or a `try` in a header
     /// fails the build.
     dialect: &'static [&'static str],
-    /// The tests' source, from the package's directory.
-    tests: &'static str,
+    /// The tests, from the package's directory: one source per subject, the
+    /// support they share, and the list that runs them, its header declaring
+    /// every test.
+    tests: &'static [&'static str],
     /// The hand-written headers, from the package's directory: the layer
     /// the tests cover and the formatter checks.
     headers: &'static [&'static str],
@@ -64,7 +66,16 @@ pub(crate) const C_PACKAGE: Package = Package {
     language: "c",
     compiler: "clang",
     dialect: &["-std=c23"],
-    tests: "tests/tests.c",
+    tests: &[
+        "tests/asynchronous.c",
+        "tests/entries.c",
+        "tests/expense_group.c",
+        "tests/support.c",
+        "tests/support.h",
+        "tests/tests.c",
+        "tests/tests.h",
+        "tests/values.c",
+    ],
     headers: &[
         "include/eranos.h",
         "include/eranos/calendar.h",
@@ -108,7 +119,16 @@ pub(crate) const CPP_PACKAGE: Package = Package {
     language: "cpp",
     compiler: "clang++",
     dialect: &["-std=c++23", "-fno-exceptions"],
-    tests: "tests/tests.cpp",
+    tests: &[
+        "tests/asynchronous.cpp",
+        "tests/entries.cpp",
+        "tests/expense_group.cpp",
+        "tests/records.cpp",
+        "tests/support.hpp",
+        "tests/tests.cpp",
+        "tests/tests.hpp",
+        "tests/values.cpp",
+    ],
     headers: &[
         "include/eranos.hpp",
         "include/eranos/calendar.hpp",
@@ -169,7 +189,7 @@ pub(crate) fn actions(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
         actions.push(Action::read(
             Phase::Test,
             coverage(package, &llvm),
-            move |summary| check_coverage(package, &summary).map(|()| Vec::new()),
+            move |report| check_coverage(package, &report).map(|()| Vec::new()),
         ));
 
         actions.extend(checks(package, &llvm));
@@ -251,6 +271,20 @@ fn sanitised(package: Package) -> Vec<&'static str> {
     flags
 }
 
+/// The sources among `files`, the ones that compile, in `package`'s language:
+/// a header is read where a source includes it.
+fn sources<'file>(
+    package: Package,
+    files: &'file [&'file str],
+) -> impl Iterator<Item = &'file str> {
+    let extension = format!(".{}", package.language);
+
+    files
+        .iter()
+        .copied()
+        .filter(move |file| file.ends_with(&extension))
+}
+
 /// The steps that build `package`'s tests with LLVM's compiler at `llvm`,
 /// under the sanitizers and with coverage, linked with the static library in
 /// `metadata`'s target directory; run them; and merge their profile for
@@ -267,9 +301,9 @@ pub(crate) fn tests(package: Package, llvm: &str, metadata: &Metadata) -> Vec<St
         "-Iinclude",
         "-isystem",
         "generated",
-        package.tests,
-        &library,
     ]);
+    arguments.extend(sources(package, package.tests));
+    arguments.push(&library);
     arguments.extend(SYSTEM_LIBRARIES);
     arguments.extend(["-o", "build/tests"]);
 
@@ -326,18 +360,9 @@ pub(crate) fn measured_tests(package: Package, llvm: &str, metadata: &Metadata) 
     let program = format!("{}/tests", package_directory(package, metadata).display());
     let mut arguments = package.dialect.to_vec();
 
-    arguments.extend([
-        "-g",
-        "-pthread",
-        "-Iinclude",
-        "-isystem",
-        "generated",
-        package.tests,
-        &library,
-        &search,
-        "-o",
-        &program,
-    ]);
+    arguments.extend(["-g", "-pthread", "-Iinclude", "-isystem", "generated"]);
+    arguments.extend(sources(package, package.tests));
+    arguments.extend([library.as_str(), &search, "-o", &program]);
 
     vec![
         Step::new(
@@ -422,14 +447,19 @@ pub(crate) fn port(package: Package, example: &str, sequential: &Metadata) -> St
     .with_environment(&leaks())
 }
 
-/// The step that prints, as llvm-cov's JSON summary, what `package`'s tests
-/// cover of its hand-written headers, the files under `include`.
+/// The step that prints, as llvm-cov's line records, what `package`'s tests
+/// cover of its hand-written headers, the files under `include`. The records
+/// give each line the runs of every copy of it. llvm-cov's summary does not:
+/// each source file that includes the layer has its own copies of the
+/// functions, and the summary takes the lines of one copy, counts the blank
+/// lines of a copy its file never calls, and finds two functions where a
+/// constructor that delegates runs in one file and not in another.
 #[must_use]
 pub(crate) fn coverage(package: Package, llvm: &str) -> Step {
     Step::new(
         &[
             "export",
-            "-summary-only",
+            "-format=lcov",
             "build/tests",
             "-instr-profile=build/tests.profdata",
             "include",
@@ -440,51 +470,156 @@ pub(crate) fn coverage(package: Package, llvm: &str) -> Step {
     .in_directory(package.directory)
 }
 
-/// The totals of llvm-cov's JSON summary, the part [`check_coverage`] reads:
-/// one export, since the gates export one program's coverage.
-#[derive(Debug, Deserialize)]
-struct Summary {
-    data: [Export; 1],
+/// A line of one of the layer's headers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Place<'report> {
+    file: &'report str,
+    line: u32,
 }
 
-/// One export of the summary: its totals over every file.
-#[derive(Debug, Deserialize)]
-struct Export {
-    totals: Totals,
+impl fmt::Display for Place<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.file, self.line)
+    }
 }
 
-/// What the tests ran of the files, by kind of code.
-#[derive(Debug, Deserialize)]
-struct Totals {
-    functions: Count,
-    lines: Count,
+/// A function of the layer: its name, without the source file that
+/// llvm-cov writes before a copy's, and whether the tests ran any copy.
+#[derive(Debug, Clone, Copy)]
+struct Function<'report> {
+    name: &'report str,
+    ran: bool,
 }
 
-/// How many of a kind of code there are, and how many ran.
-#[derive(Debug, Deserialize)]
-struct Count {
-    count: u64,
-    covered: u64,
+/// What the tests ran of the layer: each function by the line it starts on,
+/// which its copies share, so that two functions that start on one line count
+/// as one, and whether each line of code ran in any copy. The instantiations
+/// of a C++ template are copies of it too.
+#[derive(Debug, Default)]
+struct Records<'report> {
+    functions: BTreeMap<Place<'report>, Function<'report>>,
+    lines: BTreeMap<Place<'report>, bool>,
 }
 
-/// Succeeds when `summary`, what [`coverage`] printed, shows every line and
-/// every function of `package`'s layer run by its tests.
+impl<'report> Records<'report> {
+    /// Reads `report`, llvm-cov's line records in lcov's format: for each
+    /// file `SF:<path>`; `FN:<line>,<name>`, then `FNDA:<runs>,<name>`, for
+    /// each copy of a function; `DA:<line>,<runs>` for each line of code;
+    /// totals and branches, which the check leaves out; and `end_of_record`.
+    ///
+    /// # Errors
+    ///
+    /// [`Failure::CoverageRecords`] with the first record of another form,
+    /// and when the records stop within a file or hold no line or no
+    /// function, since a report of nothing would pass for a whole one.
+    fn parse(report: &'report str) -> Result<Self, Failure> {
+        let mut records = Self::default();
+        let mut current = None;
+        let mut starts = HashMap::new();
+
+        for record in report.lines() {
+            let unreadable = || Failure::CoverageRecords(format!("`{record}`"));
+
+            if "end_of_record" == record {
+                current.take().ok_or_else(unreadable)?;
+                starts.clear();
+                continue;
+            }
+
+            let (kind, value) = record.split_once(':').ok_or_else(unreadable)?;
+
+            if "SF" == kind {
+                if current.replace(value).is_some() {
+                    return Err(unreadable());
+                }
+
+                continue;
+            }
+
+            let file = current.ok_or_else(unreadable)?;
+            let fields = || value.split_once(',').ok_or_else(unreadable);
+
+            match kind {
+                "FN" => {
+                    let (line, name) = fields()?;
+                    let line = line.parse().map_err(|_| unreadable())?;
+                    let place = Place { file, line };
+                    let function = Function {
+                        name: name.rsplit(':').next().unwrap_or(name),
+                        ran: false,
+                    };
+
+                    starts.insert(name, place);
+                    records.functions.entry(place).or_insert(function);
+                }
+                "FNDA" => {
+                    let (runs, name) = fields()?;
+                    let runs: u64 = runs.parse().map_err(|_| unreadable())?;
+                    let function = starts
+                        .get(name)
+                        .and_then(|place| records.functions.get_mut(place))
+                        .ok_or_else(unreadable)?;
+
+                    function.ran |= 0 < runs;
+                }
+                "DA" => {
+                    let (line, runs) = fields()?;
+                    let line = line.parse().map_err(|_| unreadable())?;
+                    let runs: u64 = runs.parse().map_err(|_| unreadable())?;
+
+                    *records.lines.entry(Place { file, line }).or_default() |= 0 < runs;
+                }
+                "FNF" | "FNH" | "BRDA" | "BRF" | "BRH" | "LF" | "LH" => {}
+                _ => return Err(unreadable()),
+            }
+        }
+
+        if let Some(file) = current {
+            return Err(Failure::CoverageRecords(format!("{file} has no end")));
+        }
+
+        if records.functions.is_empty() || records.lines.is_empty() {
+            return Err(Failure::CoverageRecords(
+                "they hold no function or no line".to_owned(),
+            ));
+        }
+
+        Ok(records)
+    }
+}
+
+/// Succeeds when `report`, what [`coverage`] printed, shows every line and
+/// every function of `package`'s layer run by its tests, in any of the
+/// copies that the tests' files hold.
 ///
 /// # Errors
 ///
-/// [`Failure::Coverage`] with what ran of each, and
-/// [`Failure::CoverageSummary`] when `summary` is not llvm-cov's JSON.
-fn check_coverage(package: Package, summary: &str) -> Result<(), Failure> {
-    let Summary {
-        data: [Export { totals }],
-    } = serde_json::from_str(summary).map_err(Failure::CoverageSummary)?;
-    let whole = totals.lines.count == totals.lines.covered
-        && totals.functions.count == totals.functions.covered;
+/// [`Failure::Coverage`] with what ran of each and every function and line
+/// that no test ran, and [`Failure::CoverageRecords`] when `report` is not
+/// llvm-cov's line records.
+fn check_coverage(package: Package, report: &str) -> Result<(), Failure> {
+    let Records { functions, lines } = Records::parse(report)?;
+    let unrun_functions: Vec<String> = functions
+        .iter()
+        .filter(|(_, function)| !function.ran)
+        .map(|(place, function)| format!("\n  the function {} at {place}", function.name))
+        .collect();
+    let unrun_lines: Vec<String> = lines
+        .iter()
+        .filter(|&(_, &ran)| !ran)
+        .map(|(place, _)| format!("\n  the line {place}"))
+        .collect();
+    let whole = unrun_functions.is_empty() && unrun_lines.is_empty();
 
     whole.ok_or_else(|| Failure::Coverage {
-        functions: format!("{} of {}", totals.functions.covered, totals.functions.count),
-        lines: format!("{} of {}", totals.lines.covered, totals.lines.count),
+        functions: format!(
+            "{} of {}",
+            functions.len() - unrun_functions.len(),
+            functions.len()
+        ),
+        lines: format!("{} of {}", lines.len() - unrun_lines.len(), lines.len()),
         package: package.name,
+        unrun: [unrun_functions, unrun_lines].concat().concat(),
     })
 }
 
@@ -492,7 +627,7 @@ fn check_coverage(package: Package, summary: &str) -> Result<(), Failure> {
 /// layer's headers, the tests, and the ports.
 fn formatted(package: Package) -> Vec<&'static str> {
     let mut sources = package.headers.to_vec();
-    sources.push(package.tests);
+    sources.extend(package.tests);
     sources.extend(package.examples);
 
     sources
@@ -522,36 +657,33 @@ pub(crate) fn formats(llvm: &str) -> Vec<Action> {
 
 /// The steps that check `package`'s format with clang-format, lint its tests,
 /// its ports, and every header they include with clang-tidy, and build its
-/// documentation with Doxygen, each with warnings as errors. `xargs` lints as
-/// many programs at once as the machine has processors, since clang-tidy
-/// parses the layer's header again for each and runs on one, and fails when
-/// one of them does.
+/// documentation with Doxygen, each with warnings as errors. The linter reads
+/// the code with `-pthread`, as the builds do: under `-std=c23`, glibc
+/// declares POSIX functions such as `sigsetjmp` only with a feature macro,
+/// which that flag turns on. `xargs` lints as many programs at once as the
+/// machine has processors, since clang-tidy parses the layer's header again
+/// for each and runs on one, and fails when one of them does.
 #[must_use]
 pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
-    let mut sources = vec!["--dry-run", "--Werror"];
-    sources.extend(formatted(package));
+    let mut format = vec!["--dry-run", "--Werror"];
+    format.extend(formatted(package));
 
-    let extension = format!(".{}", package.language);
     let tidy = format!("{llvm}/bin/clang-tidy");
     let lint = format!(
         "printf '%s\\n' \"$@\" | xargs -P \"$(getconf _NPROCESSORS_ONLN)\" -I {{}} \"$0\" --quiet {{}} -- \
-         {} -Iinclude -isystem generated",
+         {} -pthread -Iinclude -isystem generated",
         package.dialect.join(" ")
     );
-    let mut programs = vec!["-c", &lint, &tidy, package.tests];
+    let mut programs = vec!["-c", &lint, &tidy];
 
-    programs.extend(
-        package
-            .examples
-            .iter()
-            .filter(|example| example.ends_with(&extension)),
-    );
+    programs.extend(sources(package, package.tests));
+    programs.extend(sources(package, package.examples));
 
     vec![
         Action::run(
             Phase::Lint,
             Step::new(
-                &sources,
+                &format,
                 &format!("the {} format", package.name),
                 &format!("{llvm}/bin/clang-format"),
             )

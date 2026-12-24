@@ -297,6 +297,66 @@ fn every_formatter_applies_what_its_check_reads() {
     }
 }
 
+/// CI checks a package with this command alone, so a phase it left out would
+/// pass there what the gates refuse: `gates --language python` runs the
+/// examples of eranos for their reports, builds the host library and
+/// generates its sources, runs every phase of the package's gates, its
+/// documentation and its wheel included, and its ports last.
+#[test]
+fn a_language_s_gates_are_every_phase_of_its_package_then_its_ports() {
+    let metadata = metadata();
+    let mut recorder = Recorder::new();
+
+    package_gates(&mut recorder, &[Language::Python]).unwrap();
+
+    let mut references = Vec::new();
+    let mut expected = vec![gates::metadata()];
+
+    for example in ported_examples(&metadata) {
+        references.push(Reference {
+            example: example.name,
+            report: METADATA.to_owned(),
+        });
+        expected.push(example.step);
+    }
+
+    expected.push(gates::host_library());
+    expected.extend(gates::generators(&metadata));
+    expected.extend(plan::steps(&python::actions(&metadata)));
+
+    let mut ported = Recorder::new();
+    ports::run(&mut ported, &metadata, &references, &[Language::Python]).unwrap();
+    expected.extend(ported.steps);
+
+    assert_eq!(recorder.steps, expected);
+}
+
+/// A package whose gates went on after an example failed would compare its
+/// ports with a report nobody wrote, and one that started without its
+/// variable would stop half way: each stops the command where it happens.
+#[test]
+fn a_language_s_gates_stop_at_a_failing_example_or_a_missing_variable() {
+    let example = ported_examples(&metadata()).remove(0).step;
+    let mut failing = Recorder::new();
+
+    failing.failing = Some(example.clone());
+
+    assert_matches!(
+        package_gates(&mut failing, &[Language::Python]),
+        Err(Failure::Usage)
+    );
+    assert_eq!(failing.steps, [gates::metadata(), example]);
+
+    let mut unset = Recorder::new();
+    unset.variables.clear();
+
+    assert_matches!(
+        package_gates(&mut unset, &[Language::Capi]),
+        Err(Failure::Variable { .. })
+    );
+    assert_eq!(unset.steps, [gates::metadata()]);
+}
+
 /// A port run on another build than the example's, or before the package it
 /// runs over was prepared, would print identifiers or fail where the gates
 /// pass: `examples quickstart --language python` runs the Rust example,

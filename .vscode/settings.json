@@ -1,7 +1,10 @@
 {
+    // -------------------------------------------------------------- formatting
     // Formatting on save is the workspace default, because the gates check
     // formatting anyway. Works with autoSave onFocusChange; only afterDelay
-    // skips format-on-save.
+    // skips format-on-save. It is off below for each language whose formatter
+    // in the gates no extension runs: another one would lay the file out
+    // against its check. `cargo xtask format <language>` formats those.
     "editor.formatOnSave": true,
 
     "files.associations": {
@@ -29,8 +32,82 @@
     // with terminal cargo builds for the target-dir lock. The cost is
     // duplicated build artefacts.
     "rust-analyzer.cargo.targetDir": true,
+    // No Rust below it, but every package's dependencies and builds.
+    "rust-analyzer.files.exclude": ["bindings"],
     // The codebase imports one `use` per module path (`use crate::money::{…}`).
     "rust-analyzer.imports.granularity.group": "module",
+
+    // ----------------------------------------------------------------- c, c++
+    "C_Cpp.default.cStandard": "c23",
+    "C_Cpp.default.cppStandard": "c++23",
+    // The hand-written headers, and the ones `cargo xtask` generates.
+    "C_Cpp.default.includePath": [
+        "${workspaceFolder}/bindings/c/include",
+        "${workspaceFolder}/bindings/c/generated",
+        "${workspaceFolder}/bindings/cpp/include",
+        "${workspaceFolder}/bindings/cpp/generated"
+    ],
+    // The gates format with the clang-format of LLVM_HOME; the extension
+    // carries one of another release, which lays some lines out otherwise.
+    "[c]": {
+        "editor.formatOnSave": false,
+        "editor.rulers": [150]
+    },
+    "[cpp]": {
+        "editor.formatOnSave": false,
+        "editor.rulers": [150]
+    },
+
+    // ------------------------------------------------------------ java, kotlin
+    // google-java-format and ktlint, through Gradle and the command line.
+    "[java]": {
+        "editor.formatOnSave": false
+    },
+    "[kotlin]": {
+        "editor.formatOnSave": false
+    },
+
+    // ------------------------------------------------------------------ python
+    // Ruff and ty come from the package's environment, in the releases uv.lock
+    // pins, once `cargo xtask test python` or `uv sync` has made it.
+    "python.defaultInterpreterPath": "${workspaceFolder}/bindings/python/.venv/bin/python",
+    "python.testing.cwd": "${workspaceFolder}/bindings/python",
+    "python.testing.pytestEnabled": true,
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.rulers": [150]
+    },
+
+    // ------------------------------------------------------------------- swift
+    // SwiftLint formats and lints; the extension would run swift-format.
+    "[swift]": {
+        "editor.formatOnSave": false
+    },
+    // The package is not at the root of the workspace.
+    "swift.searchSubfoldersForPackages": true,
+
+    // -------------------------------------------------------------- typescript
+    // Prettier, ESLint, and the compiler in the releases package-lock.json
+    // pins, once `npm ci` has installed them. TypeScript 6 serves the editor, as
+    // it does ESLint; the gates check the types with TypeScript 7.
+    "[javascript]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.rulers": [150]
+    },
+    "[typescript]": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.rulers": [150]
+    },
+    "eslint.workingDirectories": ["bindings/typescript"],
+    "js/ts.tsdk.path": "bindings/typescript/node_modules/@typescript/old/lib",
+    "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+
+    // -------------------------------------------------------------------- json
+    // The gates check the TypeScript package's with Prettier, and VS Code's own
+    // formatter breaks the short arrays that Prettier keeps on one line.
+    "[json][jsonc]": {
+        "editor.formatOnSave": false
+    },
 
     // ---------------------------------------------------------------- markdown
     // markdownlint picks up .markdownlint.yml itself. Trailing whitespace
@@ -43,13 +120,29 @@
     // ----------------------------------------------------------------- hygiene
     // Four spaces, never tabs, in every file type. detectIndentation must be
     // off: with it on, a file that arrives tab-indented switches the editor to
-    // tabs. rustfmt emits four.
+    // tabs. rustfmt emits four. The workflows, as everywhere in YAML, take two.
     "editor.tabSize": 4,
     "editor.insertSpaces": true,
     "editor.detectIndentation": false,
+    "[github-actions-workflow][yaml]": {
+        "editor.tabSize": 2
+    },
     "files.insertFinalNewline": true,
     "files.trimTrailingWhitespace": true,
     "files.eol": "\n",
+    // What `cargo xtask` and `gh actions-lock` write: an edit would last until
+    // the next run.
+    "files.readonlyInclude": {
+        ".github/workflows/actions.lock": true,
+        "bindings/c/generated/**": true,
+        "bindings/cpp/generated/**": true,
+        "bindings/java/src/generated/**": true,
+        "bindings/kotlin/generated/src/**": true,
+        "bindings/python/src/eranos/_internal/eranos.py": true,
+        "bindings/swift/Sources/EranosGenerated/**": true,
+        "bindings/typescript/src/internal/**": true,
+        "crates/eranos-capi/src/generated/**": true
+    },
 
     // ------------------------------------------------------------ search + fs
     // Build artefacts stay out of search results and out of the file watcher,
@@ -63,11 +156,20 @@
     },
     "files.watcherExclude": {
         "**/target/**": true,
-        "mutants.out*/**": true
+        "mutants.out*/**": true,
+        "bindings/**/.build/**": true,
+        "bindings/**/.gradle/**": true,
+        "bindings/**/.kotlin/**": true,
+        "bindings/**/.venv/**": true,
+        "bindings/**/build/**": true,
+        "bindings/**/node_modules/**": true,
+        "bindings/swift/EranosFFI.xcframework/**": true
     },
 
     // --------------------------------------------------------------------- git
-    // Conventional Commits: the subject is at most 72 characters.
+    // Conventional Commits: the subject is at most 72 characters. Every commit
+    // is signed off.
+    "git.alwaysSignOff": true,
     "git.inputValidation": true,
     "git.inputValidationSubjectLength": 72
 }

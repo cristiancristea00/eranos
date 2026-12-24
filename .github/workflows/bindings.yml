@@ -1,0 +1,83 @@
+# The gates of the binding packages, each in a job of its own: on a push, those
+# of the packages that what changed can break; every week and on a dispatch that
+# names none, all of them, since the runners' images change too.
+name: Bindings
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      language:
+        description: The package to check
+        type: choice
+        options: [all, c, java, kmp, kotlin, python, swift, web]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  # On main every run finishes: each checks only what its own push changed, so
+  # a cancelled one would leave a package unchecked. Elsewhere a run checks what
+  # the whole branch changed, and a newer one replaces it.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  select:
+    name: Select the packages
+    # A pull request whose branch lives in this repository was tested by the
+    # push of its head commit; pull requests from forks run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.select.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The commits that what changed is measured from.
+          fetch-depth: 0
+      - name: Select
+        id: select
+        env:
+          BEFORE: ${{ github.event.before }}
+          LANGUAGE: ${{ inputs.language }}
+        run: |
+          select=.github/scripts/select-packages.sh
+
+          case "$GITHUB_EVENT_NAME $GITHUB_REF" in
+          "push refs/heads/main") jobs=$("$select" changed "$BEFORE") ;;
+          "push "*) jobs=$("$select" changed "$(git merge-base origin/main HEAD)") ;;
+          # The checkout is the merge into the base, its first parent.
+          "pull_request "*) jobs=$("$select" changed HEAD^1) ;;
+          "workflow_dispatch "*) jobs=$("$select" language "$LANGUAGE") ;;
+          *) jobs=$("$select" all) ;;
+          esac
+
+          echo "jobs=$jobs" >>"$GITHUB_OUTPUT"
+          jq --raw-output '"Packages: " + (map("\(.language) on \(.runner)") | join(", ") | if . == "" then "none" else . end)' \
+            <<<"$jobs" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  gates:
+    name: Gates
+    needs: select
+    if: needs.select.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.select.outputs.jobs) }}
+    uses: ./.github/workflows/package.yml
+    with:
+      command: gates
+      language: ${{ matrix.language }}
+      runner: ${{ matrix.runner }}

@@ -1,6 +1,6 @@
 //! The commands that run part of the gates for the languages they name:
-//! each language's tests, format checks and linters, or formatters, and the
-//! ports of the examples in each.
+//! every gate of a language's package, its tests, format checks and linters,
+//! or formatters alone, and the ports of the examples in each.
 
 use crate::Failure;
 use crate::gates::{self, Metadata};
@@ -122,6 +122,35 @@ pub(crate) fn package(runner: &mut impl Runner, languages: &[Language]) -> Resul
     Ok(())
 }
 
+/// Runs every gate of the packages of `languages`, as the gates of the whole
+/// workspace run them: the examples of eranos, what the packages read, each
+/// package's own gates, and its ports of the examples, whose reports are
+/// compared with their examples'.
+///
+/// # Errors
+///
+/// As [`prepared`] fails, and the failure of the first example, action, or
+/// port that fails, [`Failure::Port`] for a report that differs.
+pub(crate) fn package_gates(
+    runner: &mut impl Runner,
+    languages: &[Language],
+) -> Result<(), Failure> {
+    let Prepared {
+        actions: prepared,
+        metadata,
+    } = prepared(runner, languages)?;
+    let references = references(runner, ported_examples(&metadata))?;
+
+    for actions in prepared {
+        plan::execute(runner, actions, &|_| true)?;
+    }
+
+    ports::run(runner, &metadata, &references, languages)?;
+    println!("\nevery gate of the packages passed");
+
+    Ok(())
+}
+
 /// Runs the example of eranos called `example`, or every one, and its ports
 /// in each of `languages`, each language's package built first, comparing
 /// every port's report with its example's byte for byte, as the gates do.
@@ -141,10 +170,7 @@ pub(crate) fn examples(
         metadata,
     } = prepared(runner, languages)?;
 
-    let every: Vec<gates::Example> = gates::examples(&metadata)
-        .into_iter()
-        .filter(|found| "eranos" == found.package)
-        .collect();
+    let every = ported_examples(&metadata);
     let known = every
         .iter()
         .map(|found| found.name.as_str())
@@ -162,14 +188,7 @@ pub(crate) fn examples(
         });
     }
 
-    let mut references = Vec::new();
-
-    for found in selected {
-        references.push(Reference {
-            report: runner.output(&found.step)?,
-            example: found.name,
-        });
-    }
+    let references = references(runner, selected)?;
 
     for actions in prepared {
         plan::execute(runner, actions, &|phase| Phase::Prepare == phase)?;
@@ -179,6 +198,34 @@ pub(crate) fn examples(
     println!("\nevery port printed its example's report");
 
     Ok(())
+}
+
+/// The examples of eranos, the package whose examples have ports.
+fn ported_examples(metadata: &Metadata) -> Vec<gates::Example> {
+    gates::examples(metadata)
+        .into_iter()
+        .filter(|found| "eranos" == found.package)
+        .collect()
+}
+
+/// What each of `examples` prints, which its ports print too.
+///
+/// # Errors
+///
+/// The failure of the first example that fails.
+fn references(
+    runner: &mut impl Runner,
+    examples: Vec<gates::Example>,
+) -> Result<Vec<Reference>, Failure> {
+    examples
+        .into_iter()
+        .map(|found| {
+            Ok(Reference {
+                report: runner.output(&found.step)?,
+                example: found.name,
+            })
+        })
+        .collect()
 }
 
 /// Runs, for each of `languages`, its Prepare actions and those of `phase`.

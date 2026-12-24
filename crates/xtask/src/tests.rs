@@ -31,13 +31,14 @@ pub(crate) const METADATA: &str = r#"{
     "version": 1
 }"#;
 
-/// A coverage summary as `llvm-cov export -summary-only` prints it, of a
-/// program whose tests ran every line and every function.
-const COVERED: &str = r#"{
-    "data": [{"files": [], "totals": {"functions": {"count": 2, "covered": 2}, "lines": {"count": 3, "covered": 3}}}],
-    "type": "llvm.coverage.json.export",
-    "version": "3.1.0"
-}"#;
+/// Line records as `llvm-cov export -format=lcov` prints them, of a program
+/// whose tests ran every line and every function.
+const COVERED: &str = "SF:/eranos/include/eranos.h
+FN:1,tests.c:eranosFirst
+FNDA:1,tests.c:eranosFirst
+DA:1,1
+end_of_record
+";
 
 /// What `cargo llvm-cov show-env --sh` prints, cut to two variables: where
 /// a program writes its coverage, and the wrapper that instruments a build.
@@ -441,11 +442,11 @@ fn generate_writes_the_bridge_and_lays_it_out() {
 }
 
 /// Each command line runs the command it names, with the languages and the
-/// example it names: `gates --rust` the Rust part, `test`, `lint`, and
-/// `format` their language's part, `package` its release packages,
-/// `examples` its example's ports in the languages it names, and `doctor` the
-/// check of every tool; a line that ran another would check what nobody
-/// asked for.
+/// example it names: `gates --rust` the Rust part, `gates --language` the
+/// gates of its language's package, `test`, `lint`, and `format` their
+/// language's part, `package` its release packages, `examples` its example's
+/// ports in the languages it names, and `doctor` the check of every tool; a
+/// line that ran another would check what nobody asked for.
 #[test]
 fn every_command_line_runs_what_it_names() {
     let from_line = |line: &[&str]| {
@@ -464,6 +465,10 @@ fn every_command_line_runs_what_it_names() {
     assert_eq!(
         from_line(&["gates", "--rust"]),
         from_call(&|recorder| gates::run(recorder, Part::Rust))
+    );
+    assert_eq!(
+        from_line(&["gates", "--language", "python"]),
+        from_call(&|recorder| commands::package_gates(recorder, &[Language::Python]))
     );
     assert_eq!(
         from_line(&["test", "python"]),
@@ -605,6 +610,8 @@ fn anything_but_one_known_command_is_a_usage_error() {
         &[][..],
         &["gate"],
         &["gates", "--all"],
+        &["gates", "--language"],
+        &["gates", "--rust", "--language", "python"],
         &["help", "gates"],
         &["test"],
         &["test", "python", "rust"],

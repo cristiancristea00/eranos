@@ -38,6 +38,8 @@
 # an access specifier; those are kept by reading.
 # readability-redundant-member-init refuses the empty braces of a member whose
 # type has a default constructor, so only the other members write their value.
+# libstdc++ defines the standard literals in its internal headers, which
+# <string> and <string_view> include.
 Checks: >
   -*,
   bugprone-*,
@@ -62,6 +64,7 @@ CheckOptions:
   misc-const-correctness.TransformPointersAsValues: true
   misc-const-correctness.WarnPointersAsValues: true
   misc-header-include-cycle.IgnoredFilesList: 'Eranos[A-Za-z]*\.(d\.)?h(pp)?'
+  misc-include-cleaner.IgnoreHeaders: 'bits/.*'
   misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
   readability-identifier-length.IgnoredParameterNames: '^(id|to)$'
   readability-identifier-length.IgnoredVariableNames: '^(id|to)$'

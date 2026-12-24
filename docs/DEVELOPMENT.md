@@ -36,6 +36,7 @@ and the test suites in [TESTING.md](TESTING.md).
 ```sh
 cargo xtask gates                                # every commit gate, in order
 cargo xtask gates --rust                         # the gates up to the examples', with no binding's toolchain
+cargo xtask gates --language python              # every gate of one language's package, as CI runs them
 cargo xtask doctor                               # every tool the gates run, with its version or how to install it
 cargo xtask test python                          # one language's tests, after building what they read
 cargo xtask lint c                               # one language's format checks and linters, likewise
@@ -241,7 +242,7 @@ IBANs, so it is breaking.
    depends on the group.
 3. With `serde`, add `#[serde(skip_serializing_if = …)]` for an optional field
    and `#[serde(default)]` in the `*Record` struct, and pin the shape in
-   `tests/persistence.rs`.
+   `tests/persistence/shape.rs`.
 4. Carry it through the bindings: the core record's conversions both ways, and
    in each layer the type, its conversions both ways, and, where the layer
    writes them out, its copy, equality, hash, text, and builder. TypeScript's
@@ -334,7 +335,8 @@ When code in one crate needs something another holds:
    `…_async` in Python, and `…Async` in C and C++. A call that takes optional
    text has a `clear_` twin in C.
 4. Test the conversion in `calls/tests.rs`, both forms in the core's
-   `expense_group/tests.rs`, and the call in each layer's tests.
+   `expense_group/tests/changes.rs`, or `reads.rs` for a read, and the call in
+   each layer's tests.
 
 ## 4. Examples and benchmarks
 
@@ -369,39 +371,48 @@ missed, so its total would still read 100 %.
 
 ## 6. Continuous integration
 
-`.github/workflows/ci.yml` runs on every branch push, on pull requests from
-forks, on the merge queue, and on a manual dispatch.
+The workflows in `.github/workflows` run on every branch push and on pull
+requests from forks. Each can be dispatched by hand.
 
-| Job | What it runs |
-| --- | --- |
-| Lint | formatting, clippy for both feature sets, rustdoc, and the check of async-lock's features |
-| Test | every suite for both feature sets, every example, and each benchmark once in test mode |
-| Mobile and wasm targets | the gates' target lints, with `--locked` |
-| Dependency audit | `cargo deny check advisories sources` |
-| Workflow lint | actionlint and zizmor |
-| Coverage | the Rust tests' coverage page, kept for 7 days |
-| Test (macOS, Windows) | the tests on both, on a manual dispatch |
-| Bindings on Linux | every gate, then the C and C++ tests compiled by GCC 14, which backs the packages' GCC floors, on a dispatch that asks for it |
-| Bindings on macOS | every gate, and `cargo xtask coverage`, on a dispatch that asks for it |
+| Workflow | What it runs | Besides pushes |
+| --- | --- | --- |
+| `ci.yml` | formatting, clippy, rustdoc, the check of async-lock's features, and the target lints; the tests on Linux, macOS, and Windows, for each feature set by itself; every example, and each benchmark once in test mode | |
+| `bindings.yml` | `cargo xtask gates --language` for each package that the change can break, and the C and C++ tests compiled by GCC 14, which backs the packages' GCC floors | every package, weekly |
+| `coverage.yml` | the Rust tests' coverage page, kept for 7 days | `cargo xtask coverage`, weekly |
+| `audit.yml` | `cargo deny check advisories sources`, when the crates or the rules change | daily, and on a pull request a review of the dependencies it adds |
+| `workflows.yml` | actionlint, shellcheck, zizmor, and the check of `actions.lock`, when `.github` changes | |
+| `codeql.yml` | CodeQL on every language but Kotlin, whose release 2.5 it does not read yet; only on main and on pull requests to it | weekly |
+| `beta.yml` | clippy and the tests on the next Rust release, weekly and not on a push | |
+| `release.yml` | the release packages of every language, on a draft release, for a tag `vX.Y.Z` and not on a push | |
 
-The repository is private on the GitHub Free plan: 2,000 minutes a month, with
-a macOS minute counting about ten times and a Windows one about twice. A push
-costs about 7, a dispatch with macOS and Windows about 25, one with the
-bindings about 300, and one with the bindings on Linux alone about 70:
+`.github/scripts/select-packages.sh` picks the packages of a push. On a branch
+it compares with main, so a later push still checks what an earlier one
+changed. On main each push checks its own change alone: a package that one push
+broke stays broken behind the green run of the next. `package.yml` checks or
+builds one package on one runner, for `bindings.yml` and `release.yml`.
 
 ```sh
-gh workflow run ci.yml --ref main                                    # with macOS and Windows
-gh workflow run ci.yml --ref main -f bindings=true                   # with the bindings on both platforms
-gh workflow run ci.yml --ref main -f bindings=true -f platform=linux # with those on Linux alone
+gh workflow run bindings.yml --ref main -f language=web # one package's gates
+gh workflow run coverage.yml --ref main                 # with the binding glue
+gh workflow run release.yml --ref main                  # the packages, without a release
 ```
 
-The plan has no branch protection, so a failing run blocks nothing.
+No branch is protected, so a failing run blocks nothing.
 
-Dependabot opens security updates only, once its alerts and security updates
-are on under Settings, Advanced Security. Its commits carry no
-`Signed-off-by`, so squash-merge them with a signed-off message. Before you
-push a change to the workflow, run `actionlint` and `zizmor --offline
-.github/`.
+**The actions** are named by release tag, and `actions.lock` holds the commit
+of each, which the runner checks and runs. After a change to a `uses:`, run
+`gh actions-lock`, which `gh extension install github/gh-actions-lock`
+installs. Before you push a change to a workflow, run the VS Code task `lint
+the workflows`, or `actionlint`, `zizmor --offline .github/`, and `gh
+actions-lock --verify`.
+
+**Dependabot** updates the actions each month in one pull request, which moves
+`actions.lock` too, and opens security updates alone for the crates and the npm
+and Python packages. Its commits carry no `Signed-off-by`, so squash-merge them
+with a signed-off message.
+
+**An advisory without a fixed release** goes in `deny.toml` with the release it
+waits for. The audit fails once the entry is needless.
 
 ## 7. Troubleshooting
 
@@ -416,9 +427,10 @@ push a change to the workflow, run `actionlint` and `zizmor --offline
 - **`… is not set`** from the gates, or `SDK location not found` from Gradle:
   export the variables of [§ 1](#1-prerequisites).
 - **`the gates run on Node 24`**: put Node 24 first on `PATH`, as § 1 does.
-- **`the C tests run … lines and … functions of the C layer`**: `llvm-cov show
-  build/tests -instr-profile=build/tests.profdata include`, in the package's
-  directory, marks each unrun line.
+- **`the C tests run … lines and … functions of the C layer`**: the lines and
+  functions that no test ran follow. `llvm-cov show build/tests
+  -instr-profile=build/tests.profdata include`, in the package's directory,
+  shows them in the source.
 - **`the Swift port of … prints … at line …`**, or another language's port:
   `cargo xtask examples <example> --language <language>` runs the example and
   the port again.

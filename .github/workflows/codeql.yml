@@ -1,0 +1,193 @@
+# CodeQL's code scanning, whose results are under the repository's Security tab.
+# GitHub's default setup would try to build the Swift and Kotlin packages
+# without the sources generated from the Rust, so the analysis is set up here.
+# Kotlin is left out until a CodeQL release reads Kotlin 2.5.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # New queries find old problems.
+    - cron: "47 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # On main a started analysis finishes, so its alerts are always up to date.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sources:
+    name: Analyse
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      # The serde code and the counting identifiers sit behind features.
+      CODEQL_EXTRACTOR_RUST_OPTION_CARGO_FEATURES: "*"
+      # CodeQL 2.27.7 reads a project on a stable release with Rust 1.99, whose
+      # cargo refuses the manifest's `trim-paths`, and then analyses every file
+      # without its types and macros, reporting success. It keeps a nightly
+      # toolchain, here the last one of Rust 1.101. Drop it with the CodeQL that
+      # reads the project with 1.101 or a later release.
+      RUST_NIGHTLY: nightly-2026-11-06
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, java-kotlin, javascript-typescript, python, rust]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # CodeQL expands the macros and runs the build scripts with it. The
+      # override goes before rust-toolchain.toml.
+      - name: Install the toolchain that CodeQL reads the Rust with
+        if: matrix.language == 'rust'
+        run: |
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component rust-src
+          echo "RUSTUP_TOOLCHAIN=$RUST_NIGHTLY" >>"$GITHUB_ENV"
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@v4.39.7
+        id: analyse
+        with:
+          category: /language:${{ matrix.language }}
+      # The analysis succeeds even where it could not load the workspace, and
+      # then finds nothing, so its own count of the files is checked.
+      - name: Check that every Rust file was read whole
+        if: matrix.language == 'rust'
+        env:
+          RESULTS: ${{ steps.analyse.outputs.sarif-output }}
+        run: |
+          count() {
+            jq --exit-status --arg id "rust/summary/number-of-$1" \
+              '[.runs[].properties.metricResults[]? | select(.ruleId == $id or .rule.id == $id).value] | first' "$RESULTS"/*.sarif
+          }
+
+          whole=$(count successfully-extracted-files)
+          partly=$(count files-extracted-with-errors)
+          echo "$whole files read whole, $partly in part" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if ((0 == whole || 0 < partly)); then
+            echo "::error::CodeQL read $partly Rust files without their types and macros"
+            exit 1
+          fi
+
+  c-cpp:
+    name: Analyse (c-cpp)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    # Those of package.yml, whose cache this job reads: rust-cache's key holds
+    # every variable of cargo's and Rust's.
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The cache of the C and C++ packages' job, which holds diplomat-tool.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: package-c
+          save-if: false
+      - uses: ./.github/actions/install-binding-tools
+        with:
+          tools: diplomat-tool
+      - name: Generate the Diplomat headers
+        working-directory: bindings
+        run: |
+          (cd c && diplomat-tool c generated --entry ../../crates/eranos-capi/src/lib.rs)
+          (cd cpp && diplomat-tool cpp generated --entry ../../crates/eranos-capi/src/lib.rs)
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: c-cpp
+          build-mode: manual
+          config-file: ./.github/codeql/codeql-config.yml
+      # Both layers are headers alone, which CodeQL reads through the programs
+      # that include them: the tests, which reach every function.
+      # Side by side, since CodeQL reads the layer's headers again for each.
+      - name: Compile the tests
+        run: |
+          (cd bindings/c && printf '%s\n' tests/*.c | xargs -P "$(nproc)" -I {} \
+            gcc-14 -std=c23 -pthread -Iinclude -isystem generated -c -o /dev/null {})
+          (cd bindings/cpp && printf '%s\n' tests/*.cpp | xargs -P "$(nproc)" -I {} \
+            g++-14 -std=c++23 -fno-exceptions -pthread -Iinclude -isystem generated -c -o /dev/null {})
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:c-cpp
+
+  swift:
+    name: Analyse (swift)
+    # CodeQL reads Swift from the compiler's calls, on macOS alone, and only up
+    # to Swift 6.3, which the image's Xcode 26 has: the oldest release the
+    # package supports, so this build backs its floor too.
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    # Those of package.yml, whose cache this job reads: rust-cache's key holds
+    # every variable of cargo's and Rust's.
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The cache of the Swift package's job, which writes it.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: package-swift
+          save-if: false
+      # What `cargo xtask` makes for every Apple platform, for this machine
+      # alone: the library, the generated Swift, and the XCFramework. It comes
+      # before CodeQL, which would otherwise watch the Rust builds.
+      - name: Make the XCFramework and the generated Swift
+        run: |
+          generated=target/uniffi/swift
+          headers=target/apple/headers
+
+          cargo build --locked --package eranos-uniffi
+          cargo run --locked --quiet --package eranos-uniffi-bindgen --bin uniffi-bindgen -- \
+            generate --library target/debug/liberanos_uniffi.dylib --language swift --out-dir "$generated" --no-format
+
+          mkdir -p "$headers" bindings/swift/Sources/EranosGenerated
+          cp "$generated/EranosGeneratedFFI.h" "$headers"
+          cp "$generated/EranosGeneratedFFI.modulemap" "$headers/module.modulemap"
+          cp "$generated/EranosGenerated.swift" bindings/swift/Sources/EranosGenerated
+          xcodebuild -create-xcframework -library target/debug/liberanos_uniffi.a -headers "$headers" \
+            -output bindings/swift/EranosFFI.xcframework
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+          config-file: ./.github/codeql/codeql-config.yml
+      # Most of this step reads the system's modules, for the manifest already.
+      - run: swift build --package-path bindings/swift --arch arm64
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:swift

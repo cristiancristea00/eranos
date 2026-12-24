@@ -1,13 +1,27 @@
 {
-    // Rust and CodeLLDB for the workspace, Even Better TOML for the manifests,
-    // and the markdown trio for the docs (lint config is the committed
-    // .markdownlint.yml, plus mermaid preview for the diagrams).
+    // The languages of the workspace and its packages, each with the formatter
+    // or linter that its gates run, CodeLLDB to debug the Rust and the C, Even
+    // Better TOML for the manifests, GitHub's own for the workflows, and the
+    // markdown trio for the docs (lint config is the committed
+    // .markdownlint.yml, plus mermaid preview for the diagrams). Kotlin and
+    // Java have none here: IntelliJ IDEA and Android Studio open those projects.
     "recommendations": [
         "rust-lang.rust-analyzer",
         "vadimcn.vscode-lldb",
         "tamasfe.even-better-toml",
+        "ms-vscode.cpptools",
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "astral-sh.ty",
+        "swiftlang.swift-vscode",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "editorconfig.editorconfig",
+        "github.vscode-github-actions",
         "davidanson.vscode-markdownlint",
         "yzhang.markdown-all-in-one",
         "bierner.markdown-mermaid"
-    ]
+    ],
+    // Prettier's deprecated copy of esbenp.prettier-vscode.
+    "unwantedRecommendations": ["prettier.prettier-vscode"]
 }

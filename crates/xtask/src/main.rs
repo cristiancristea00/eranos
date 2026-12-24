@@ -2,7 +2,8 @@
 //! alias in `.cargo/config.toml`.
 //!
 //! `cargo xtask gates` runs the commit gates AGENTS.md lists, in its order,
-//! and stops at the first that fails, and with `--rust` only the Rust part;
+//! and stops at the first that fails, with `--rust` only the Rust part, and
+//! with `--language` only one package's;
 //! `cargo xtask test`, `lint`, and `format` run one language's tests, format
 //! checks and linters, or formatters, and `cargo xtask examples` the ports of
 //! the examples; `cargo xtask package` builds the release packages an app
@@ -55,15 +56,17 @@ commands:
                                     run the examples of eranos, or one, and their ports in every language, or one,
                                     comparing each port's report with its example's, after building each package
   format <language>                 apply a language's formatters
-  gates [--rust]                    run every commit gate AGENTS.md lists, or the Rust part's, stopping at the first failure
+  gates [--rust | --language <language>]
+                                    run every commit gate AGENTS.md lists, or the Rust part's, or those of one language's
+                                    package, stopping at the first failure
   generate                          write the C glue's bridge from the binding core's records and calls
   help                              print this message
   lint <language>                   check a language's format and run its linters, after building what they read
   package <language>                build a language's release packages, which an app consumes, into target/packages
   test <language>                   run a language's tests, after building what they read
 
-languages: c (the C and C++ packages), java, kmp, kotlin, python, rust, swift, web, or all; examples and package take every
-one but rust";
+languages: c (the C and C++ packages), java, kmp, kotlin, python, rust, swift, web, or all; examples, gates, and package
+take every one but rust";
 
 /// Why a command of xtask failed.
 #[derive(Debug, thiserror::Error)]
@@ -85,17 +88,18 @@ enum Failure {
     /// A package's tests leave a line or a function of its hand-written layer
     /// unrun.
     #[error(
-        "the {package} tests run {lines} lines and {functions} functions of the {package} layer, which they cover whole"
+        "the {package} tests run {lines} lines and {functions} functions of the {package} layer, which they cover whole, and leave unrun:{unrun}"
     )]
     Coverage {
         functions: String,
         lines: String,
         package: &'static str,
+        unrun: String,
     },
-    /// llvm-cov printed a coverage summary that is not the JSON the gates
-    /// read.
-    #[error("llvm-cov printed a coverage summary the gates cannot read: {0}")]
-    CoverageSummary(#[source] serde_json::Error),
+    /// llvm-cov printed line records of another form than the gates read, or
+    /// none.
+    #[error("llvm-cov printed line records the gates cannot read: {0}")]
+    CoverageRecords(String),
     /// A directory a gate writes into could not be created.
     #[error("{directory} could not be created: {source}")]
     Create {
@@ -226,6 +230,9 @@ fn run(arguments: &[String], runner: &mut impl Runner) -> Result<(), Failure> {
             commands::format(runner, &commands::languages(language, &Language::ALL)?)
         }
         ["gates"] => gates::run(runner, Part::Every),
+        ["gates", "--language", language] => {
+            commands::package_gates(runner, &commands::languages(language, &every)?)
+        }
         ["gates", "--rust"] => gates::run(runner, Part::Rust),
         ["generate"] => generate::run(runner),
         ["help"] => {
