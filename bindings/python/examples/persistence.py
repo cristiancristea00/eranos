@@ -37,7 +37,7 @@ from examples.report import Row, names, print_lines, print_table, refusal, secti
 class _ComparisonRow(Row):
     """A row of the table that compares a member's balance before saving and after loading."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Balance before saving', 'Balance after loading')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Balance before saving', 'Balance after loading')
 
     name: Final[str]
     """The member's first name."""

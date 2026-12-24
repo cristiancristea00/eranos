@@ -210,8 +210,7 @@ pub(crate) fn copy_tests(metadata: &Metadata) -> Step {
 
 /// The step that runs the port of `example` in the copy in `sequential`'s
 /// target directory, over the library whose identifiers count up: the
-/// module of the port run with the layer on the path, and its output in
-/// UTF-8 whatever the locale, which the tables' borders need.
+/// module of the port run with the layer on the path.
 #[must_use]
 pub(crate) fn port(example: &str, sequential: &Metadata) -> Step {
     Step::new(
@@ -226,7 +225,6 @@ pub(crate) fn port(example: &str, sequential: &Metadata) -> Step {
         "uv",
     )
     .with_variable("PYTHONPATH", "src")
-    .with_variable("PYTHONUTF8", "1")
     .in_directory(&copied_package(sequential).to_string_lossy())
 }
 

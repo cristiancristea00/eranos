@@ -3,7 +3,8 @@
 //! written.
 //!
 //! The Swift and the Python it writes read and write buffers through the code
-//! of `runtime`, which takes the place of the template's.
+//! of `runtime`, which takes the place of the template's, as its lazy imports
+//! do in Python.
 #![forbid(unsafe_code)]
 
 mod runtime;

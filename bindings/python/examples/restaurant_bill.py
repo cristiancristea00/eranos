@@ -49,7 +49,7 @@ from examples.report import Row, names, print_lines, print_table, refusal, secti
 class _LineRow(Row):
     """A row of the table of the receipt: a line, who had it, and what it costs."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Item', 'Shared by', 'Quantity', 'Unit price', 'Line total')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Item', 'Shared by', 'Quantity', 'Unit price', 'Line total')
 
     name: Final[str]
     """What the line is."""
@@ -76,7 +76,7 @@ class _LineRow(Row):
 class _DiscountRow(Row):
     """A row of the table of the second round: a line, what it costs before its discount, the discount, and what is left."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Item', 'Quantity', 'Unit price', 'Before discount', 'Discount', 'Line total')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Item', 'Quantity', 'Unit price', 'Before discount', 'Discount', 'Line total')
 
     name: Final[str]
     """What the line is."""
@@ -113,7 +113,7 @@ class _DiscountRow(Row):
 class _TipRow(Row):
     """A row of the table of the tip: what a member ordered, and the tip and the total of each way of sharing it."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Ordered', 'Tip by consumption', 'Pays', 'Tip shared equally', 'Pays')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Ordered', 'Tip by consumption', 'Pays', 'Tip shared equally', 'Pays')
 
     name: Final[str]
     """The member's first name."""

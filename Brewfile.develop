@@ -37,7 +37,7 @@ brew "doxygen"
 # uv takes before a Python of its own (bindings/python/pyproject.toml), and
 # uv, which installs the package's tools as its lock file pins them and runs
 # them.
-brew "python@3.14"
+brew "python@3.15"
 brew "uv"
 
 # The Kotlin formatter.

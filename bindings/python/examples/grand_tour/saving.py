@@ -36,7 +36,7 @@ class _Tampering:
 class _LoadRow(Row):
     """A row of the table of changed files: the change, and the error the library refuses the file with."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Change to the file', 'Message')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Change to the file', 'Message')
 
     change: Final[str]
     """What was changed."""

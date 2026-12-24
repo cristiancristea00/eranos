@@ -116,11 +116,13 @@ def _balance_text(balance: Balance) -> str:
     return generated.balance_format(value)
 
 
-_BALANCES: Final[Mapping[type[object], Callable[[Any], Balance]]] = {
-    generated.Balance.OWES: lambda value: OwesBalance(money_of(value.amount)),
-    generated.Balance.SETTLED: lambda _: SettledBalance(),
-    generated.Balance.GETS_BACK: lambda value: GetsBackBalance(money_of(value.amount)),
-}
+_BALANCES: Final[Mapping[type[object], Callable[[Any], Balance]]] = frozendict(
+    {
+        generated.Balance.OWES: lambda value: OwesBalance(money_of(value.amount)),
+        generated.Balance.SETTLED: lambda _: SettledBalance(),
+        generated.Balance.GETS_BACK: lambda value: GetsBackBalance(money_of(value.amount)),
+    }
+)
 """The balance of each case of the generated balance, by its class."""
 
 
@@ -390,15 +392,19 @@ def expense_shares_of(value: generated.ExpenseShares) -> ExpenseShares:
     )
 
 
-_STRATEGIES: Final[Mapping[generated.SettlementStrategy, SettlementStrategy]] = {
-    generated.SettlementStrategy.ADAPTIVE: SettlementStrategy.Adaptive,
-    generated.SettlementStrategy.MINIMUM_TRANSFERS: SettlementStrategy.MinimumTransfers,
-    generated.SettlementStrategy.GREEDY: SettlementStrategy.Greedy,
-    generated.SettlementStrategy.DIRECT: SettlementStrategy.Direct,
-}
+_STRATEGIES: Final[Mapping[generated.SettlementStrategy, SettlementStrategy]] = frozendict(
+    {
+        generated.SettlementStrategy.ADAPTIVE: SettlementStrategy.Adaptive,
+        generated.SettlementStrategy.MINIMUM_TRANSFERS: SettlementStrategy.MinimumTransfers,
+        generated.SettlementStrategy.GREEDY: SettlementStrategy.Greedy,
+        generated.SettlementStrategy.DIRECT: SettlementStrategy.Direct,
+    }
+)
 """The strategy that each of the generated module's is."""
 
-_GENERATED_STRATEGIES: Final[Mapping[SettlementStrategy, generated.SettlementStrategy]] = {strategy: value for value, strategy in _STRATEGIES.items()}
+_GENERATED_STRATEGIES: Final[Mapping[SettlementStrategy, generated.SettlementStrategy]] = frozendict(
+    {strategy: value for value, strategy in _STRATEGIES.items()}
+)
 """The generated module's strategy that each of the layer's is."""
 
 

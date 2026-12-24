@@ -1,6 +1,6 @@
 """Report why a call failed: an error per module of the library, each holding what the module reports."""
 
-import asyncio
+lazy import asyncio
 import dataclasses
 import enum
 from collections.abc import Callable, Mapping
@@ -85,7 +85,7 @@ class EranosError(Exception):
 
 
 # Pickle and copy call it with the arguments that `EranosError.__reduce__` lists, by position.
-# ruff: ignore[too-many-positional-arguments]
+# ruff: ignore[too-many-positional-parameters]
 def _restored[Error: EranosError](kind: type[Error], message: str, held: dict[str, object]) -> Error:
     """
     Make an error of kind again from what one held.
@@ -936,166 +936,200 @@ class InvalidJsonError(EranosError):
 # What the generated module reports, converted by its class: a table per module's failures, and one of the errors, whose keys a
 # test checks against every class the generator wrote.
 
-_ID_FAILURES: Final[Mapping[generated.IdFailure, IdFailure]] = {
-    generated.IdFailure.EMPTY: IdError.Empty(),
-    generated.IdFailure.TOO_LONG: IdError.TooLong(),
-    generated.IdFailure.CONTROL_CHARACTER: IdError.ControlCharacter(),
-    generated.IdFailure.SURROUNDING_WHITESPACE: IdError.SurroundingWhitespace(),
-}
+_ID_FAILURES: Final[Mapping[generated.IdFailure, IdFailure]] = frozendict(
+    {
+        generated.IdFailure.EMPTY: IdError.Empty(),
+        generated.IdFailure.TOO_LONG: IdError.TooLong(),
+        generated.IdFailure.CONTROL_CHARACTER: IdError.ControlCharacter(),
+        generated.IdFailure.SURROUNDING_WHITESPACE: IdError.SurroundingWhitespace(),
+    }
+)
 
-_IBAN_REASONS: Final[Mapping[type[object], Callable[[Any], IbanReason]]] = {
-    generated.IbanReason.INVALID_CHARACTER: lambda _: PaymentAccountError.InvalidIban.InvalidCharacter(),
-    generated.IbanReason.INVALID_FORMAT: lambda _: PaymentAccountError.InvalidIban.InvalidFormat(),
-    generated.IbanReason.UNKNOWN_COUNTRY: lambda _: PaymentAccountError.InvalidIban.UnknownCountry(),
-    generated.IbanReason.WRONG_LENGTH: lambda failure: PaymentAccountError.InvalidIban.WrongLength(expected=failure.expected, found=failure.found),
-    generated.IbanReason.INVALID_STRUCTURE: lambda _: PaymentAccountError.InvalidIban.InvalidStructure(),
-    generated.IbanReason.INVALID_CHECKSUM: lambda _: PaymentAccountError.InvalidIban.InvalidChecksum(),
-}
+_IBAN_REASONS: Final[Mapping[type[object], Callable[[Any], IbanReason]]] = frozendict(
+    {
+        generated.IbanReason.INVALID_CHARACTER: lambda _: PaymentAccountError.InvalidIban.InvalidCharacter(),
+        generated.IbanReason.INVALID_FORMAT: lambda _: PaymentAccountError.InvalidIban.InvalidFormat(),
+        generated.IbanReason.UNKNOWN_COUNTRY: lambda _: PaymentAccountError.InvalidIban.UnknownCountry(),
+        generated.IbanReason.WRONG_LENGTH: lambda failure: PaymentAccountError.InvalidIban.WrongLength(
+            expected=failure.expected, found=failure.found
+        ),
+        generated.IbanReason.INVALID_STRUCTURE: lambda _: PaymentAccountError.InvalidIban.InvalidStructure(),
+        generated.IbanReason.INVALID_CHECKSUM: lambda _: PaymentAccountError.InvalidIban.InvalidChecksum(),
+    }
+)
 
-_PAYMENT_ACCOUNT_FAILURES: Final[Mapping[type[object], Callable[[Any], PaymentAccountFailure]]] = {
-    generated.PaymentAccountFailure.EMPTY_NAME: lambda _: PaymentAccountError.EmptyName(),
-    generated.PaymentAccountFailure.INVALID_IBAN: lambda failure: PaymentAccountError.InvalidIban(
-        reason=_IBAN_REASONS[type(failure.reason)](failure.reason)
-    ),
-    generated.PaymentAccountFailure.EMPTY_USERNAME: lambda _: PaymentAccountError.EmptyUsername(),
-}
+_PAYMENT_ACCOUNT_FAILURES: Final[Mapping[type[object], Callable[[Any], PaymentAccountFailure]]] = frozendict(
+    {
+        generated.PaymentAccountFailure.EMPTY_NAME: lambda _: PaymentAccountError.EmptyName(),
+        generated.PaymentAccountFailure.INVALID_IBAN: lambda failure: PaymentAccountError.InvalidIban(
+            reason=_IBAN_REASONS[type(failure.reason)](failure.reason)
+        ),
+        generated.PaymentAccountFailure.EMPTY_USERNAME: lambda _: PaymentAccountError.EmptyUsername(),
+    }
+)
 
-_CALENDAR_FAILURES: Final[Mapping[generated.CalendarFailure, CalendarFailure]] = {
-    generated.CalendarFailure.INVALID_DATE: CalendarError.InvalidDate(),
-    generated.CalendarFailure.INVALID_TIME: CalendarError.InvalidTime(),
-}
+_CALENDAR_FAILURES: Final[Mapping[generated.CalendarFailure, CalendarFailure]] = frozendict(
+    {
+        generated.CalendarFailure.INVALID_DATE: CalendarError.InvalidDate(),
+        generated.CalendarFailure.INVALID_TIME: CalendarError.InvalidTime(),
+    }
+)
 
-_CATEGORY_FAILURES: Final[Mapping[generated.CategoryFailure, CategoryFailure]] = {
-    generated.CategoryFailure.EMPTY_NAME: CategoryError.EmptyName(),
-}
+_CATEGORY_FAILURES: Final[Mapping[generated.CategoryFailure, CategoryFailure]] = frozendict(
+    {
+        generated.CategoryFailure.EMPTY_NAME: CategoryError.EmptyName(),
+    }
+)
 
-_CONTACT_FAILURES: Final[Mapping[generated.ContactFailure, ContactFailure]] = {
-    generated.ContactFailure.INVALID_EMAIL: ContactError.InvalidEmail(),
-    generated.ContactFailure.INVALID_PHONE_NUMBER: ContactError.InvalidPhoneNumber(),
-}
+_CONTACT_FAILURES: Final[Mapping[generated.ContactFailure, ContactFailure]] = frozendict(
+    {
+        generated.ContactFailure.INVALID_EMAIL: ContactError.InvalidEmail(),
+        generated.ContactFailure.INVALID_PHONE_NUMBER: ContactError.InvalidPhoneNumber(),
+    }
+)
 
-_MONEY_FAILURES: Final[Mapping[type[object], Callable[[Any], MoneyFailure]]] = {
-    generated.MoneyFailure.INVALID_AMOUNT: lambda _: MoneyError.InvalidAmount(),
-    generated.MoneyFailure.TOO_MANY_DECIMALS: lambda failure: MoneyError.TooManyDecimals(
-        currency=_currency_code.currency_of(failure.currency), allowed=failure.allowed
-    ),
-    generated.MoneyFailure.CURRENCY_MISMATCH: lambda failure: MoneyError.CurrencyMismatch(
-        left=_currency_code.currency_of(failure.left), right=_currency_code.currency_of(failure.right)
-    ),
-    generated.MoneyFailure.UNKNOWN_CURRENCY: lambda _: MoneyError.UnknownCurrency(),
-    generated.MoneyFailure.INVALID_EXCHANGE_RATE: lambda _: MoneyError.InvalidExchangeRate(),
-    generated.MoneyFailure.INVALID_PARTS: lambda _: MoneyError.InvalidParts(),
-    generated.MoneyFailure.INVALID_PERCENTAGE: lambda _: MoneyError.InvalidPercentage(),
-    generated.MoneyFailure.INVALID_QUANTITY: lambda _: MoneyError.InvalidQuantity(),
-    generated.MoneyFailure.NOT_FINITE: lambda _: MoneyError.NotFinite(),
-    generated.MoneyFailure.OVERFLOW: lambda _: MoneyError.Overflow(),
-}
+_MONEY_FAILURES: Final[Mapping[type[object], Callable[[Any], MoneyFailure]]] = frozendict(
+    {
+        generated.MoneyFailure.INVALID_AMOUNT: lambda _: MoneyError.InvalidAmount(),
+        generated.MoneyFailure.TOO_MANY_DECIMALS: lambda failure: MoneyError.TooManyDecimals(
+            currency=_currency_code.currency_of(failure.currency), allowed=failure.allowed
+        ),
+        generated.MoneyFailure.CURRENCY_MISMATCH: lambda failure: MoneyError.CurrencyMismatch(
+            left=_currency_code.currency_of(failure.left), right=_currency_code.currency_of(failure.right)
+        ),
+        generated.MoneyFailure.UNKNOWN_CURRENCY: lambda _: MoneyError.UnknownCurrency(),
+        generated.MoneyFailure.INVALID_EXCHANGE_RATE: lambda _: MoneyError.InvalidExchangeRate(),
+        generated.MoneyFailure.INVALID_PARTS: lambda _: MoneyError.InvalidParts(),
+        generated.MoneyFailure.INVALID_PERCENTAGE: lambda _: MoneyError.InvalidPercentage(),
+        generated.MoneyFailure.INVALID_QUANTITY: lambda _: MoneyError.InvalidQuantity(),
+        generated.MoneyFailure.NOT_FINITE: lambda _: MoneyError.NotFinite(),
+        generated.MoneyFailure.OVERFLOW: lambda _: MoneyError.Overflow(),
+    }
+)
 
-_MEMBER_FAILURES: Final[Mapping[generated.MemberFailure, MemberFailure]] = {
-    generated.MemberFailure.EMPTY_FIRST_NAME: MemberError.EmptyFirstName(),
-}
+_MEMBER_FAILURES: Final[Mapping[generated.MemberFailure, MemberFailure]] = frozendict(
+    {
+        generated.MemberFailure.EMPTY_FIRST_NAME: MemberError.EmptyFirstName(),
+    }
+)
 
-_EXPENSE_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseFailure]]] = {
-    generated.ExpenseFailure.EMPTY_NAME: lambda _: ExpenseError.EmptyName(),
-    generated.ExpenseFailure.NON_POSITIVE_AMOUNT: lambda _: ExpenseError.NonPositiveAmount(),
-    generated.ExpenseFailure.CURRENCY_MISMATCH: lambda failure: ExpenseError.CurrencyMismatch(
-        expected=_currency_code.currency_of(failure.expected), found=_currency_code.currency_of(failure.found)
-    ),
-    generated.ExpenseFailure.EMPTY_SPLIT: lambda _: ExpenseError.EmptySplit(),
-    generated.ExpenseFailure.DUPLICATE_MEMBER: lambda failure: ExpenseError.DuplicateMember(member=MemberId(failure.member)),
-    generated.ExpenseFailure.NON_POSITIVE_SHARE: lambda failure: ExpenseError.NonPositiveShare(member=MemberId(failure.member)),
-    generated.ExpenseFailure.AMOUNTS_DO_NOT_ADD_UP: lambda failure: ExpenseError.AmountsDoNotAddUp(
-        expected=_money.money_of(failure.expected), actual=_money.money_of(failure.actual)
-    ),
-    generated.ExpenseFailure.PERCENTAGES_DO_NOT_ADD_UP: lambda failure: ExpenseError.PercentagesDoNotAddUp(
-        total_basis_points=failure.total_basis_points
-    ),
-    generated.ExpenseFailure.NO_ITEMS: lambda _: ExpenseError.NoItems(),
-    generated.ExpenseFailure.EMPTY_ITEM_NAME: lambda _: ExpenseError.EmptyItemName(),
-    generated.ExpenseFailure.ITEMS_DO_NOT_ADD_UP: lambda failure: ExpenseError.ItemsDoNotAddUp(
-        expected=_money.money_of(failure.expected), actual=_money.money_of(failure.actual)
-    ),
-    generated.ExpenseFailure.NEGATIVE_DISCOUNT: lambda _: ExpenseError.NegativeDiscount(),
-    generated.ExpenseFailure.DISCOUNT_ABOVE_HUNDRED_PERCENT: lambda _: ExpenseError.DiscountAboveHundredPercent(),
-    generated.ExpenseFailure.DISCOUNT_ABOVE_PRICE: lambda _: ExpenseError.DiscountAbovePrice(),
-    generated.ExpenseFailure.NEGATIVE_TIP: lambda _: ExpenseError.NegativeTip(),
-    generated.ExpenseFailure.OVERFLOW: lambda _: ExpenseError.Overflow(),
-}
+_EXPENSE_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseFailure]]] = frozendict(
+    {
+        generated.ExpenseFailure.EMPTY_NAME: lambda _: ExpenseError.EmptyName(),
+        generated.ExpenseFailure.NON_POSITIVE_AMOUNT: lambda _: ExpenseError.NonPositiveAmount(),
+        generated.ExpenseFailure.CURRENCY_MISMATCH: lambda failure: ExpenseError.CurrencyMismatch(
+            expected=_currency_code.currency_of(failure.expected), found=_currency_code.currency_of(failure.found)
+        ),
+        generated.ExpenseFailure.EMPTY_SPLIT: lambda _: ExpenseError.EmptySplit(),
+        generated.ExpenseFailure.DUPLICATE_MEMBER: lambda failure: ExpenseError.DuplicateMember(member=MemberId(failure.member)),
+        generated.ExpenseFailure.NON_POSITIVE_SHARE: lambda failure: ExpenseError.NonPositiveShare(member=MemberId(failure.member)),
+        generated.ExpenseFailure.AMOUNTS_DO_NOT_ADD_UP: lambda failure: ExpenseError.AmountsDoNotAddUp(
+            expected=_money.money_of(failure.expected), actual=_money.money_of(failure.actual)
+        ),
+        generated.ExpenseFailure.PERCENTAGES_DO_NOT_ADD_UP: lambda failure: ExpenseError.PercentagesDoNotAddUp(
+            total_basis_points=failure.total_basis_points
+        ),
+        generated.ExpenseFailure.NO_ITEMS: lambda _: ExpenseError.NoItems(),
+        generated.ExpenseFailure.EMPTY_ITEM_NAME: lambda _: ExpenseError.EmptyItemName(),
+        generated.ExpenseFailure.ITEMS_DO_NOT_ADD_UP: lambda failure: ExpenseError.ItemsDoNotAddUp(
+            expected=_money.money_of(failure.expected), actual=_money.money_of(failure.actual)
+        ),
+        generated.ExpenseFailure.NEGATIVE_DISCOUNT: lambda _: ExpenseError.NegativeDiscount(),
+        generated.ExpenseFailure.DISCOUNT_ABOVE_HUNDRED_PERCENT: lambda _: ExpenseError.DiscountAboveHundredPercent(),
+        generated.ExpenseFailure.DISCOUNT_ABOVE_PRICE: lambda _: ExpenseError.DiscountAbovePrice(),
+        generated.ExpenseFailure.NEGATIVE_TIP: lambda _: ExpenseError.NegativeTip(),
+        generated.ExpenseFailure.OVERFLOW: lambda _: ExpenseError.Overflow(),
+    }
+)
 
-_SETTLEMENT_FAILURES: Final[Mapping[type[object], Callable[[Any], SettlementFailure]]] = {
-    generated.SettlementFailure.OUT_OF_MEMORY: lambda failure: SettlementError.OutOfMemory(balances=failure.balances),
-}
+_SETTLEMENT_FAILURES: Final[Mapping[type[object], Callable[[Any], SettlementFailure]]] = frozendict(
+    {
+        generated.SettlementFailure.OUT_OF_MEMORY: lambda failure: SettlementError.OutOfMemory(balances=failure.balances),
+    }
+)
 
-_TRANSFER_FAILURES: Final[Mapping[generated.TransferFailure, TransferFailure]] = {
-    generated.TransferFailure.SAME_MEMBER: TransferError.SameMember(),
-    generated.TransferFailure.NON_POSITIVE_AMOUNT: TransferError.NonPositiveAmount(),
-}
+_TRANSFER_FAILURES: Final[Mapping[generated.TransferFailure, TransferFailure]] = frozendict(
+    {
+        generated.TransferFailure.SAME_MEMBER: TransferError.SameMember(),
+        generated.TransferFailure.NON_POSITIVE_AMOUNT: TransferError.NonPositiveAmount(),
+    }
+)
 
-_EXPENSE_GROUP_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseGroupFailure]]] = {
-    generated.ExpenseGroupFailure.UNSUPPORTED_FORMAT: lambda failure: ExpenseGroupError.UnsupportedFormat(format=failure.format),
-    generated.ExpenseGroupFailure.EMPTY_NAME: lambda _: ExpenseGroupError.EmptyName(),
-    generated.ExpenseGroupFailure.MISSING_EXCHANGE_RATE: lambda failure: ExpenseGroupError.MissingExchangeRate(
-        currency=_currency_code.currency_of(failure.currency)
-    ),
-    generated.ExpenseGroupFailure.UNEXPECTED_EXCHANGE_RATE: lambda _: ExpenseGroupError.UnexpectedExchangeRate(),
-    generated.ExpenseGroupFailure.DUPLICATE_EXCHANGE_RATE: lambda failure: ExpenseGroupError.DuplicateExchangeRate(
-        currency=_currency_code.currency_of(failure.currency)
-    ),
-    generated.ExpenseGroupFailure.DUPLICATE_MEMBER: lambda failure: ExpenseGroupError.DuplicateMember(member=MemberId(failure.member)),
-    generated.ExpenseGroupFailure.UNKNOWN_MEMBER: lambda failure: ExpenseGroupError.UnknownMember(member=MemberId(failure.member)),
-    generated.ExpenseGroupFailure.ARCHIVED_MEMBER: lambda failure: ExpenseGroupError.ArchivedMember(member=MemberId(failure.member)),
-    generated.ExpenseGroupFailure.MEMBER_IN_USE: lambda failure: ExpenseGroupError.MemberInUse(
-        member=MemberId(failure.member),
-        expenses=tuple(ExpenseId(each) for each in failure.expenses),
-        transfers=tuple(TransferId(each) for each in failure.transfers),
-    ),
-    generated.ExpenseGroupFailure.DUPLICATE_CATEGORY: lambda failure: ExpenseGroupError.DuplicateCategory(category=CategoryId(failure.category)),
-    generated.ExpenseGroupFailure.DUPLICATE_CATEGORY_NAME: lambda failure: ExpenseGroupError.DuplicateCategoryName(
-        existing=CategoryId(failure.existing)
-    ),
-    generated.ExpenseGroupFailure.UNKNOWN_CATEGORY: lambda failure: ExpenseGroupError.UnknownCategory(category=CategoryId(failure.category)),
-    generated.ExpenseGroupFailure.BUILT_IN_CATEGORY: lambda _: ExpenseGroupError.BuiltInCategory(),
-    generated.ExpenseGroupFailure.DUPLICATE_EXPENSE: lambda failure: ExpenseGroupError.DuplicateExpense(expense=ExpenseId(failure.expense)),
-    generated.ExpenseGroupFailure.UNKNOWN_EXPENSE: lambda failure: ExpenseGroupError.UnknownExpense(expense=ExpenseId(failure.expense)),
-    generated.ExpenseGroupFailure.DUPLICATE_TRANSFER: lambda failure: ExpenseGroupError.DuplicateTransfer(transfer=TransferId(failure.transfer)),
-    generated.ExpenseGroupFailure.UNKNOWN_TRANSFER: lambda failure: ExpenseGroupError.UnknownTransfer(transfer=TransferId(failure.transfer)),
-    generated.ExpenseGroupFailure.BUSY: lambda _: ExpenseGroupError.Busy(),
-    generated.ExpenseGroupFailure.OVERFLOW: lambda _: ExpenseGroupError.Overflow(),
-}
+_EXPENSE_GROUP_FAILURES: Final[Mapping[type[object], Callable[[Any], ExpenseGroupFailure]]] = frozendict(
+    {
+        generated.ExpenseGroupFailure.UNSUPPORTED_FORMAT: lambda failure: ExpenseGroupError.UnsupportedFormat(format=failure.format),
+        generated.ExpenseGroupFailure.EMPTY_NAME: lambda _: ExpenseGroupError.EmptyName(),
+        generated.ExpenseGroupFailure.MISSING_EXCHANGE_RATE: lambda failure: ExpenseGroupError.MissingExchangeRate(
+            currency=_currency_code.currency_of(failure.currency)
+        ),
+        generated.ExpenseGroupFailure.UNEXPECTED_EXCHANGE_RATE: lambda _: ExpenseGroupError.UnexpectedExchangeRate(),
+        generated.ExpenseGroupFailure.DUPLICATE_EXCHANGE_RATE: lambda failure: ExpenseGroupError.DuplicateExchangeRate(
+            currency=_currency_code.currency_of(failure.currency)
+        ),
+        generated.ExpenseGroupFailure.DUPLICATE_MEMBER: lambda failure: ExpenseGroupError.DuplicateMember(member=MemberId(failure.member)),
+        generated.ExpenseGroupFailure.UNKNOWN_MEMBER: lambda failure: ExpenseGroupError.UnknownMember(member=MemberId(failure.member)),
+        generated.ExpenseGroupFailure.ARCHIVED_MEMBER: lambda failure: ExpenseGroupError.ArchivedMember(member=MemberId(failure.member)),
+        generated.ExpenseGroupFailure.MEMBER_IN_USE: lambda failure: ExpenseGroupError.MemberInUse(
+            member=MemberId(failure.member),
+            expenses=tuple(ExpenseId(each) for each in failure.expenses),
+            transfers=tuple(TransferId(each) for each in failure.transfers),
+        ),
+        generated.ExpenseGroupFailure.DUPLICATE_CATEGORY: lambda failure: ExpenseGroupError.DuplicateCategory(category=CategoryId(failure.category)),
+        generated.ExpenseGroupFailure.DUPLICATE_CATEGORY_NAME: lambda failure: ExpenseGroupError.DuplicateCategoryName(
+            existing=CategoryId(failure.existing)
+        ),
+        generated.ExpenseGroupFailure.UNKNOWN_CATEGORY: lambda failure: ExpenseGroupError.UnknownCategory(category=CategoryId(failure.category)),
+        generated.ExpenseGroupFailure.BUILT_IN_CATEGORY: lambda _: ExpenseGroupError.BuiltInCategory(),
+        generated.ExpenseGroupFailure.DUPLICATE_EXPENSE: lambda failure: ExpenseGroupError.DuplicateExpense(expense=ExpenseId(failure.expense)),
+        generated.ExpenseGroupFailure.UNKNOWN_EXPENSE: lambda failure: ExpenseGroupError.UnknownExpense(expense=ExpenseId(failure.expense)),
+        generated.ExpenseGroupFailure.DUPLICATE_TRANSFER: lambda failure: ExpenseGroupError.DuplicateTransfer(transfer=TransferId(failure.transfer)),
+        generated.ExpenseGroupFailure.UNKNOWN_TRANSFER: lambda failure: ExpenseGroupError.UnknownTransfer(transfer=TransferId(failure.transfer)),
+        generated.ExpenseGroupFailure.BUSY: lambda _: ExpenseGroupError.Busy(),
+        generated.ExpenseGroupFailure.OVERFLOW: lambda _: ExpenseGroupError.Overflow(),
+    }
+)
 
-_LANGUAGE_FAILURES: Final[Mapping[generated.LanguageFailure, LanguageFailure]] = {
-    generated.LanguageFailure.INVALID_LANGUAGE: LanguageError.InvalidLanguage(),
-}
+_LANGUAGE_FAILURES: Final[Mapping[generated.LanguageFailure, LanguageFailure]] = frozendict(
+    {
+        generated.LanguageFailure.INVALID_LANGUAGE: LanguageError.InvalidLanguage(),
+    }
+)
 
-_MISMATCHED_FIELDS: Final[Mapping[generated.MismatchedField, MismatchedField]] = {
-    generated.MismatchedField.IBAN_COUNTRY_CODE: MismatchedField.IbanCountryCode,
-    generated.MismatchedField.PHONE_INTERNATIONAL: MismatchedField.PhoneInternational,
-}
+_MISMATCHED_FIELDS: Final[Mapping[generated.MismatchedField, MismatchedField]] = frozendict(
+    {
+        generated.MismatchedField.IBAN_COUNTRY_CODE: MismatchedField.IbanCountryCode,
+        generated.MismatchedField.PHONE_INTERNATIONAL: MismatchedField.PhoneInternational,
+    }
+)
 
-_ERRORS: Final[Mapping[type[object], Callable[[Any], BaseException]]] = {
-    generated.EranosError.Id: lambda error: IdError(failure=_ID_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.PaymentAccount: lambda error: PaymentAccountError(
-        failure=_PAYMENT_ACCOUNT_FAILURES[type(error.failure)](error.failure), message=error.detail
-    ),
-    generated.EranosError.Calendar: lambda error: CalendarError(failure=_CALENDAR_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.Category: lambda error: CategoryError(failure=_CATEGORY_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.Contact: lambda error: ContactError(failure=_CONTACT_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.Money: lambda error: MoneyError(failure=_MONEY_FAILURES[type(error.failure)](error.failure), message=error.detail),
-    generated.EranosError.Member: lambda error: MemberError(failure=_MEMBER_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.Expense: lambda error: ExpenseError(failure=_EXPENSE_FAILURES[type(error.failure)](error.failure), message=error.detail),
-    generated.EranosError.Settlement: lambda error: SettlementError(
-        failure=_SETTLEMENT_FAILURES[type(error.failure)](error.failure), message=error.detail
-    ),
-    generated.EranosError.Transfer: lambda error: TransferError(failure=_TRANSFER_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.ExpenseGroup: lambda error: ExpenseGroupError(
-        failure=_EXPENSE_GROUP_FAILURES[type(error.failure)](error.failure), message=error.detail
-    ),
-    generated.EranosError.Language: lambda error: LanguageError(failure=_LANGUAGE_FAILURES[error.failure], message=error.detail),
-    generated.EranosError.MismatchedRecord: lambda error: MismatchedRecordError(message=error.detail, field=_MISMATCHED_FIELDS[error.field]),
-    generated.EranosError.InvalidJson: lambda error: InvalidJsonError(message=error.detail, line=error.line, column=error.column),
-    generated.EranosError.Cancelled: lambda error: asyncio.CancelledError(error.detail),
-    generated.EranosError.Released: lambda error: RuntimeError(error.detail),
-}
+_ERRORS: Final[Mapping[type[object], Callable[[Any], BaseException]]] = frozendict(
+    {
+        generated.EranosError.Id: lambda error: IdError(failure=_ID_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.PaymentAccount: lambda error: PaymentAccountError(
+            failure=_PAYMENT_ACCOUNT_FAILURES[type(error.failure)](error.failure), message=error.detail
+        ),
+        generated.EranosError.Calendar: lambda error: CalendarError(failure=_CALENDAR_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.Category: lambda error: CategoryError(failure=_CATEGORY_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.Contact: lambda error: ContactError(failure=_CONTACT_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.Money: lambda error: MoneyError(failure=_MONEY_FAILURES[type(error.failure)](error.failure), message=error.detail),
+        generated.EranosError.Member: lambda error: MemberError(failure=_MEMBER_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.Expense: lambda error: ExpenseError(
+            failure=_EXPENSE_FAILURES[type(error.failure)](error.failure), message=error.detail
+        ),
+        generated.EranosError.Settlement: lambda error: SettlementError(
+            failure=_SETTLEMENT_FAILURES[type(error.failure)](error.failure), message=error.detail
+        ),
+        generated.EranosError.Transfer: lambda error: TransferError(failure=_TRANSFER_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.ExpenseGroup: lambda error: ExpenseGroupError(
+            failure=_EXPENSE_GROUP_FAILURES[type(error.failure)](error.failure), message=error.detail
+        ),
+        generated.EranosError.Language: lambda error: LanguageError(failure=_LANGUAGE_FAILURES[error.failure], message=error.detail),
+        generated.EranosError.MismatchedRecord: lambda error: MismatchedRecordError(message=error.detail, field=_MISMATCHED_FIELDS[error.field]),
+        generated.EranosError.InvalidJson: lambda error: InvalidJsonError(message=error.detail, line=error.line, column=error.column),
+        generated.EranosError.Cancelled: lambda error: asyncio.CancelledError(error.detail),
+        generated.EranosError.Released: lambda error: RuntimeError(error.detail),
+    }
+)
 
 
 @final
@@ -1113,7 +1147,7 @@ class _LibraryErrors:
         """Enter the block."""
 
     # A `with` statement calls it with these arguments.
-    # ruff: ignore[too-many-positional-arguments]
+    # ruff: ignore[too-many-positional-parameters]
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         """
         Raise the library's error that ends the block as this package's, and let any other pass.

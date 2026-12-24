@@ -368,15 +368,17 @@ class TipRule:
 
 # An expense's tip defaults to the core's no-tip rule, which the module converts when it loads, so the tip's conversions
 # come before the expense.
-_TIP_DISTRIBUTIONS: Final[Mapping[generated.TipDistribution, TipDistribution]] = {
-    generated.TipDistribution.PROPORTIONAL: TipDistribution.Proportional,
-    generated.TipDistribution.EQUAL: TipDistribution.Equal,
-}
+_TIP_DISTRIBUTIONS: Final[Mapping[generated.TipDistribution, TipDistribution]] = frozendict(
+    {
+        generated.TipDistribution.PROPORTIONAL: TipDistribution.Proportional,
+        generated.TipDistribution.EQUAL: TipDistribution.Equal,
+    }
+)
 """The way of sharing a tip that each of the generated module's is."""
 
-_GENERATED_TIP_DISTRIBUTIONS: Final[Mapping[TipDistribution, generated.TipDistribution]] = {
-    distribution: value for value, distribution in _TIP_DISTRIBUTIONS.items()
-}
+_GENERATED_TIP_DISTRIBUTIONS: Final[Mapping[TipDistribution, generated.TipDistribution]] = frozendict(
+    {distribution: value for value, distribution in _TIP_DISTRIBUTIONS.items()}
+)
 """The generated module's way of sharing a tip that each of the layer's is."""
 
 
@@ -402,10 +404,12 @@ def _generated_tip(tip: TipRule) -> generated.TipRule:
     return generated.TipRule(value=value, distribution=_GENERATED_TIP_DISTRIBUTIONS[tip.distribution])
 
 
-_TIP_VALUES: Final[Mapping[type[object], Callable[[Any], TipValue]]] = {
-    generated.TipValue.PERCENTAGE: lambda value: PercentageTip(percentage_of(value.basis_points)),
-    generated.TipValue.FIXED: lambda value: FixedTip(money_of(value.amount)),
-}
+_TIP_VALUES: Final[Mapping[type[object], Callable[[Any], TipValue]]] = frozendict(
+    {
+        generated.TipValue.PERCENTAGE: lambda value: PercentageTip(percentage_of(value.basis_points)),
+        generated.TipValue.FIXED: lambda value: FixedTip(money_of(value.amount)),
+    }
+)
 """The tip's value of each case of the generated tip's value, by its class."""
 
 
@@ -529,7 +533,7 @@ class Expense:
 
     # One parameter per field of the expense but its identifier.
     @classmethod
-    def create(  # ruff: ignore[too-many-arguments]
+    def create(  # ruff: ignore[too-many-parameters]
         cls,
         *,
         name: str,
@@ -648,7 +652,7 @@ class Transfer:
 
     # One parameter per field of the transfer but its identifier.
     @classmethod
-    def create(  # ruff: ignore[too-many-arguments]
+    def create(  # ruff: ignore[too-many-parameters]
         cls,
         *,
         sender: MemberId,
@@ -880,18 +884,20 @@ def _generated_split(split: Split) -> generated.Split:
             assert_never(split)
 
 
-_SPLITS: Final[Mapping[type[object], Callable[[Any], Split]]] = {
-    generated.Split.EQUAL: lambda value: EqualSplit(tuple(map(MemberId, value.members))),
-    generated.Split.PARTS: lambda value: PartsSplit(
-        tuple(MemberParts(member=MemberId(share.member), parts=parts_of(share.hundredths)) for share in value.shares)
-    ),
-    generated.Split.PERCENTAGES: lambda value: PercentagesSplit(
-        tuple(MemberPercentage(member=MemberId(share.member), percentage=percentage_of(share.basis_points)) for share in value.shares)
-    ),
-    generated.Split.AMOUNTS: lambda value: AmountsSplit(
-        tuple(MemberAmount(member=MemberId(share.member), amount=money_of(share.amount)) for share in value.shares)
-    ),
-}
+_SPLITS: Final[Mapping[type[object], Callable[[Any], Split]]] = frozendict(
+    {
+        generated.Split.EQUAL: lambda value: EqualSplit(tuple(map(MemberId, value.members))),
+        generated.Split.PARTS: lambda value: PartsSplit(
+            tuple(MemberParts(member=MemberId(share.member), parts=parts_of(share.hundredths)) for share in value.shares)
+        ),
+        generated.Split.PERCENTAGES: lambda value: PercentagesSplit(
+            tuple(MemberPercentage(member=MemberId(share.member), percentage=percentage_of(share.basis_points)) for share in value.shares)
+        ),
+        generated.Split.AMOUNTS: lambda value: AmountsSplit(
+            tuple(MemberAmount(member=MemberId(share.member), amount=money_of(share.amount)) for share in value.shares)
+        ),
+    }
+)
 """The split of each case of the generated split, by its class."""
 
 
@@ -929,10 +935,12 @@ def _generated_cost(cost: Cost) -> generated.Cost:
             assert_never(cost)
 
 
-_COSTS: Final[Mapping[type[object], Callable[[Any], Cost]]] = {
-    generated.Cost.LOCAL: lambda value: LocalCost(money_of(value.amount)),
-    generated.Cost.CONVERTED: lambda value: ConvertedCost(amount=money_of(value.amount), rate=exchange_rate_of(value.rate)),
-}
+_COSTS: Final[Mapping[type[object], Callable[[Any], Cost]]] = frozendict(
+    {
+        generated.Cost.LOCAL: lambda value: LocalCost(money_of(value.amount)),
+        generated.Cost.CONVERTED: lambda value: ConvertedCost(amount=money_of(value.amount), rate=exchange_rate_of(value.rate)),
+    }
+)
 """The cost of each case of the generated cost, by its class."""
 
 
@@ -950,13 +958,17 @@ def _cost_of(value: generated.Cost) -> Cost:
     return _COSTS[type(value)](value)
 
 
-_DISCOUNT_SCOPES: Final[Mapping[generated.DiscountScope, DiscountScope]] = {
-    generated.DiscountScope.LINE: DiscountScope.Line,
-    generated.DiscountScope.UNIT: DiscountScope.Unit,
-}
+_DISCOUNT_SCOPES: Final[Mapping[generated.DiscountScope, DiscountScope]] = frozendict(
+    {
+        generated.DiscountScope.LINE: DiscountScope.Line,
+        generated.DiscountScope.UNIT: DiscountScope.Unit,
+    }
+)
 """The scope that each of the generated module's is."""
 
-_GENERATED_DISCOUNT_SCOPES: Final[Mapping[DiscountScope, generated.DiscountScope]] = {scope: value for value, scope in _DISCOUNT_SCOPES.items()}
+_GENERATED_DISCOUNT_SCOPES: Final[Mapping[DiscountScope, generated.DiscountScope]] = frozendict(
+    {scope: value for value, scope in _DISCOUNT_SCOPES.items()}
+)
 """The generated module's scope that each of the layer's is."""
 
 
@@ -982,10 +994,12 @@ def _generated_discount(discount: Discount) -> generated.Discount:
     return generated.Discount(value=value, scope=_GENERATED_DISCOUNT_SCOPES[discount.scope])
 
 
-_DISCOUNT_VALUES: Final[Mapping[type[object], Callable[[Any], DiscountValue]]] = {
-    generated.DiscountValue.PERCENTAGE: lambda value: PercentageDiscount(percentage_of(value.basis_points)),
-    generated.DiscountValue.FIXED: lambda value: FixedDiscount(money_of(value.amount)),
-}
+_DISCOUNT_VALUES: Final[Mapping[type[object], Callable[[Any], DiscountValue]]] = frozendict(
+    {
+        generated.DiscountValue.PERCENTAGE: lambda value: PercentageDiscount(percentage_of(value.basis_points)),
+        generated.DiscountValue.FIXED: lambda value: FixedDiscount(money_of(value.amount)),
+    }
+)
 """The discount's value of each case of the generated discount's value, by its class."""
 
 
@@ -1063,10 +1077,12 @@ def _generated_expense_split(split: ExpenseSplit) -> generated.ExpenseSplit:
             assert_never(split)
 
 
-_EXPENSE_SPLITS: Final[Mapping[type[object], Callable[[Any], ExpenseSplit]]] = {
-    generated.ExpenseSplit.WHOLE: lambda value: WholeExpenseSplit(_split_of(value.split)),
-    generated.ExpenseSplit.ITEMISED: lambda value: ItemisedExpenseSplit(tuple(_item_of(item) for item in value.items)),
-}
+_EXPENSE_SPLITS: Final[Mapping[type[object], Callable[[Any], ExpenseSplit]]] = frozendict(
+    {
+        generated.ExpenseSplit.WHOLE: lambda value: WholeExpenseSplit(_split_of(value.split)),
+        generated.ExpenseSplit.ITEMISED: lambda value: ItemisedExpenseSplit(tuple(_item_of(item) for item in value.items)),
+    }
+)
 """The expense split of each case of the generated expense split, by its class."""
 
 
@@ -1188,10 +1204,12 @@ def _generated_account(account: PaymentAccount) -> generated.PaymentAccount:
     return generated.PaymentAccount(name=account.name, details=details)
 
 
-_PAYMENT_ACCOUNT_DETAILS: Final[Mapping[type[object], Callable[[Any], PaymentAccountDetails]]] = {
-    generated.PaymentAccountDetails.IBAN: lambda value: IbanPaymentAccountDetails(iban_of(iban=value.iban, country_code=value.country_code)),
-    generated.PaymentAccountDetails.USERNAME: lambda value: UsernamePaymentAccountDetails(username_of(value.username)),
-}
+_PAYMENT_ACCOUNT_DETAILS: Final[Mapping[type[object], Callable[[Any], PaymentAccountDetails]]] = frozendict(
+    {
+        generated.PaymentAccountDetails.IBAN: lambda value: IbanPaymentAccountDetails(iban_of(iban=value.iban, country_code=value.country_code)),
+        generated.PaymentAccountDetails.USERNAME: lambda value: UsernamePaymentAccountDetails(username_of(value.username)),
+    }
+)
 """The account details of each case of the generated account details, by its class."""
 
 

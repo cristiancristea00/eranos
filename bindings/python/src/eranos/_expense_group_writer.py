@@ -79,7 +79,7 @@ class ExpenseGroupWriter(SoleOwner):
         return self
 
     # A `with` statement calls it with these arguments.
-    # ruff: ignore[too-many-positional-arguments]
+    # ruff: ignore[too-many-positional-parameters]
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         """
         Release the lock at the end of the block.

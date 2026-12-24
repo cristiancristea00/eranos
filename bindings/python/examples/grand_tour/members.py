@@ -41,7 +41,7 @@ __all__: Final[tuple[str, ...]] = (
 class _DetailRow(Row):
     """A row of the table of the group's details."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Detail', 'Value')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Detail', 'Value')
 
     detail: Final[str]
     """Which detail it is."""
@@ -59,7 +59,7 @@ class _DetailRow(Row):
 class _MemberRow(Row):
     """A row of the table of members: a member's full name, contact details, and accounts."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Email', 'Phone', 'Accounts')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Email', 'Phone', 'Accounts')
 
     name: Final[str]
     """The member's full name."""
@@ -83,7 +83,7 @@ class _MemberRow(Row):
 class _CheckRow(Row):
     """A row of the table of what the library checks in a member's details."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Input', 'Checked as', 'Result')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Input', 'Checked as', 'Result')
 
     input: Final[str]
     """The text checked, in quotes."""

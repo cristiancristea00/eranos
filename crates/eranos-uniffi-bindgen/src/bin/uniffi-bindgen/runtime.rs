@@ -1,11 +1,15 @@
 //! The code with which the generated Swift and Python read and write
-//! buffers, installed in the files the generator writes.
+//! buffers, and Python's imports of modules that few calls need, installed in
+//! the files the generator writes.
 //!
 //! `uniffi` compiles its templates in and takes no other, and those of Swift
 //! and Python spend most of a read on fetching each number: Swift through a
 //! generic copy that the compiler does not specialise, and Python through a
 //! slice of a ctypes pointer. The blocks of code here read and write the same
-//! bytes and take the place of the template's. Each names the block it
+//! bytes and take the place of the template's. Python's imports of
+//! `asyncio`, which only an awaited call needs, and of four modules that the
+//! template imports for features this library does not use become lazy. Each
+//! names the block it
 //! replaces by the lines around it and by a fingerprint of its text, so a
 //! release of `uniffi` that changes a template stops the generator until the
 //! block is compared with the new one (docs/BINDINGS.md § 8).
@@ -41,12 +45,20 @@ const LANGUAGES: [Language; 2] = [
     Language {
         name: "python",
         file: "eranos.py",
-        blocks: &[Block {
-            first: "class _UniffiRustBufferStream:\n",
-            next: "# A handful of classes and functions to support the generated data structures.\n",
-            fingerprint: 0xbc2c_d96b_c66a_fd03,
-            replacement: include_str!("runtime/buffer.py"),
-        }],
+        blocks: &[
+            Block {
+                first: "import datetime\n",
+                next: "import platform\n",
+                fingerprint: 0x3860_eed2_e255_4a96,
+                replacement: include_str!("runtime/imports.py"),
+            },
+            Block {
+                first: "class _UniffiRustBufferStream:\n",
+                next: "# A handful of classes and functions to support the generated data structures.\n",
+                fingerprint: 0xbc2c_d96b_c66a_fd03,
+                replacement: include_str!("runtime/buffer.py"),
+            },
+        ],
     },
     Language {
         name: "swift",

@@ -46,7 +46,7 @@ __all__: Final[tuple[str, ...]] = (
 class _EditRow(Row):
     """A row of the table of edits: an entry, and what changed."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Entry', 'Edit')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Entry', 'Edit')
 
     entry: Final[str]
     """The entry edited or removed."""
@@ -64,7 +64,7 @@ class _EditRow(Row):
 class _StatusRow(Row):
     """A row of the table of members' statuses: whether a member is active or archived, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Status', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Status', 'Balance')
 
     name: Final[str]
     """The member's first name."""

@@ -73,7 +73,7 @@ class _Expenses:
 class _ShareRow(Row):
     """A row of the table of shares: an expense, how it divides, and every involved member's payment and consumption."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Expense', 'Split', 'Member', 'Paid', 'Consumed')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Expense', 'Split', 'Member', 'Paid', 'Consumed')
 
     expense: Final[str]
     """The expense's name."""
@@ -100,7 +100,7 @@ class _ShareRow(Row):
 class _ItemRow(Row):
     """A row of the table of an itemised expense's lines."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Item', 'Shared by', 'Quantity', 'Unit price', 'Line total')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Item', 'Shared by', 'Quantity', 'Unit price', 'Line total')
 
     name: Final[str]
     """What the line is."""

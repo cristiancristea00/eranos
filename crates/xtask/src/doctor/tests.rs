@@ -141,7 +141,7 @@ fn every_entry_the_doctor_names_is_one_of_brewfile_develop() {
         .collect();
     entries.extend(INSTALLED.iter().map(|installed| installed.entry));
     entries.extend(DIRECTORIES.iter().map(|directory| directory.entry));
-    entries.extend(["brew \"node@24\"", "brew \"python@3.14\""]);
+    entries.extend(["brew \"node@24\"", "brew \"python@3.15\""]);
 
     for entry in entries {
         assert!(

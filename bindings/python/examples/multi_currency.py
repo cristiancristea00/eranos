@@ -38,7 +38,7 @@ from examples.report import Row, names, print_lines, print_table, section, title
 class _EntryRow(Row):
     """A row of the table of entries: an expense or a transfer, as entered and in the group currency."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
 
     name: Final[str]
     """What the entry was."""
@@ -65,7 +65,7 @@ class _EntryRow(Row):
 class _BalanceRow(Row):
     """A row of the table of balances: what a member paid, consumed, sent, and received, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
 
     name: Final[str]
     """The member's first name."""

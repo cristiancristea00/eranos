@@ -15,7 +15,7 @@ commands, and [TESTING.md](TESTING.md#5-coverage) says how each layer is tested.
 | TypeScript | `bindings/typescript`, the npm package `eranos` | `eranos-web`, uniffi-bindgen-react-native 0.31.0-8 | browsers, and Node 24 and later |
 | C | `bindings/c`, `eranos.h` | `eranos-capi`, `diplomat-tool` | C23 |
 | C++ | `bindings/cpp`, `eranos.hpp` | `eranos-capi`, `diplomat-tool` | C++23 |
-| Python | `bindings/python`, the package `eranos` | `eranos-uniffi`, `uniffi-bindgen` | Python 3.14 and later |
+| Python | `bindings/python`, the package `eranos` | `eranos-uniffi`, `uniffi-bindgen` | Python 3.15 and later |
 
 ## 1. The crates
 
@@ -202,10 +202,12 @@ collide. The ports of the examples run on it
   and Java, on the UniFFI release that builds the library. UniFFI compiles its
   templates in, and those with which the generated Swift and Python read a
   buffer spend most of a call there, so `uniffi-bindgen` puts blocks of its own,
-  from its `runtime`, in their place once it has written the files. **Each block
-  names the template's by a fingerprint of its text**, so a UniFFI release that
-  changes one stops the generator until the two are compared and the fingerprint
-  is updated.
+  from its `runtime`, in their place once it has written the files. One more
+  makes Python's import of `asyncio` lazy, as the layer's imports of it are, so
+  that an app that awaits no call never loads it, and those of four modules that
+  the generated code does not use. **Each block names the template's by a
+  fingerprint of its text**, so a UniFFI release that changes one stops the
+  generator until the two are compared and the fingerprint is updated.
 - **`eranos-capi`**, on Diplomat 0.18.1, is a bridge that Diplomat's macro turns
   into C functions and that `diplomat-tool` reads to write C headers and C++
   classes.

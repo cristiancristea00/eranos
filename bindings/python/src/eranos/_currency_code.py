@@ -172,10 +172,10 @@ def _holding(details: generated.CurrencyDetails) -> CurrencyCode:
     return currency
 
 
-_BY_CODE: Final[Mapping[str, CurrencyCode]] = {details.code: _holding(details) for details in generated.currencies()}
+_BY_CODE: Final[Mapping[str, CurrencyCode]] = frozendict({details.code: _holding(details) for details in generated.currencies()})
 """Every currency the library lists, by its code."""
 
-_BY_NUMERIC_CODE: Final[Mapping[int, CurrencyCode]] = {currency.numeric_code: currency for currency in _BY_CODE.values()}
+_BY_NUMERIC_CODE: Final[Mapping[int, CurrencyCode]] = frozendict({currency.numeric_code: currency for currency in _BY_CODE.values()})
 """The same currencies by their numeric codes, as which they cross: the objects the amounts, groups, and failures of the library's answers hold."""
 
 

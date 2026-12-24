@@ -105,7 +105,7 @@ def print_table[TableRow: Row](*, kind: type[TableRow], rows: Iterable[TableRow]
         return ['│' + ''.join(f' {aligned(column=column, text=cell[index])} │' for column, cell in enumerate(padded)) for index in range(height)]
 
     header: Final[Sequence[str]] = lines(table[0])
-    body: Final[Sequence[str]] = [line for row in table[1:] for line in lines(row)]
+    body: Final[Sequence[str]] = [*lines(row) for row in table[1:]]
 
     print_lines(
         border(left='╭', middle='┬', right='╮'), *header, border(left='├', middle='┼', right='┤'), *body, border(left='╰', middle='┴', right='╯')

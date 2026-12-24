@@ -37,7 +37,7 @@ nitpick_ignore: Final[Sequence[tuple[str, str]]] = [
 
 
 # Sphinx calls the handler with these arguments.
-# ruff: ignore[too-many-positional-arguments]
+# ruff: ignore[too-many-positional-parameters]
 def _public(application: Sphinx, environment: BuildEnvironment, node: pending_xref, content: nodes.TextElement) -> nodes.reference | None:
     """
     Resolve a reference to a name of one of the package's private modules as the name the package exports.
@@ -80,7 +80,7 @@ def _defining_module(value: object) -> str | None:
 
 
 # Sphinx calls the handler with these arguments.
-# ruff: ignore[too-many-arguments, too-many-positional-arguments]
+# ruff: ignore[too-many-parameters, too-many-positional-parameters]
 def _included(application: Sphinx, what: str, name: str, value: object, skip: bool, options: Options) -> bool | None:
     """
     Keep the package's unions, which autodoc takes for undocumented imports.
@@ -101,7 +101,7 @@ def _included(application: Sphinx, what: str, name: str, value: object, skip: bo
 
 
 # Sphinx calls the handler with these arguments.
-# ruff: ignore[too-many-arguments, too-many-positional-arguments]
+# ruff: ignore[too-many-parameters, too-many-positional-parameters]
 def _documented(application: Sphinx, what: str, name: str, value: object, options: Options, lines: list[str]) -> None:
     """
     Take the docstring of a union from beside its definition, in the private module that defines it.

@@ -3,7 +3,10 @@
 import asyncio
 import copy
 import math
-from collections.abc import Coroutine
+import os
+import subprocess
+import sys
+from collections.abc import Coroutine, Mapping
 from typing import Any, Final, final
 
 import pytest
@@ -33,6 +36,20 @@ from eranos import (
     Transfer,
     TransferId,
 )
+
+
+def test_an_app_that_awaits_no_call_never_loads_asyncio() -> None:
+    """An import that loaded asyncio would make a command-line tool that uses only the blocking calls slower to start."""
+    program: Final[str] = """
+import sys
+
+import eranos
+
+eranos.ExpenseGroup.create(name='Flat', currency=eranos.CurrencyCode('EUR')).name()
+sys.exit('asyncio' in sys.modules)
+"""
+    environment: Final[Mapping[str, str]] = {**os.environ, 'PYTHONPATH': os.pathsep.join(sys.path)}
+    assert subprocess.run([sys.executable, '-c', program], check=False, env=environment).returncode == 0
 
 
 def test_every_asynchronous_read_returns_what_its_synchronous_form_returns(flat: Flat) -> None:

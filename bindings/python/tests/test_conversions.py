@@ -95,20 +95,24 @@ class _Conversion[Error: EranosError]:
     """The layer's error that holds the failure."""
 
 
-_FAILURES: Final[Mapping[str, _Conversion[Any]]] = {
-    'Id': _Conversion(kind=generated.IdFailure, table=_errors._ID_FAILURES, error=_errors.IdError),
-    'PaymentAccount': _Conversion(kind=generated.PaymentAccountFailure, table=_errors._PAYMENT_ACCOUNT_FAILURES, error=_errors.PaymentAccountError),
-    'Calendar': _Conversion(kind=generated.CalendarFailure, table=_errors._CALENDAR_FAILURES, error=_errors.CalendarError),
-    'Category': _Conversion(kind=generated.CategoryFailure, table=_errors._CATEGORY_FAILURES, error=_errors.CategoryError),
-    'Contact': _Conversion(kind=generated.ContactFailure, table=_errors._CONTACT_FAILURES, error=_errors.ContactError),
-    'Money': _Conversion(kind=generated.MoneyFailure, table=_errors._MONEY_FAILURES, error=_errors.MoneyError),
-    'Member': _Conversion(kind=generated.MemberFailure, table=_errors._MEMBER_FAILURES, error=_errors.MemberError),
-    'Expense': _Conversion(kind=generated.ExpenseFailure, table=_errors._EXPENSE_FAILURES, error=_errors.ExpenseError),
-    'Settlement': _Conversion(kind=generated.SettlementFailure, table=_errors._SETTLEMENT_FAILURES, error=_errors.SettlementError),
-    'Transfer': _Conversion(kind=generated.TransferFailure, table=_errors._TRANSFER_FAILURES, error=_errors.TransferError),
-    'ExpenseGroup': _Conversion(kind=generated.ExpenseGroupFailure, table=_errors._EXPENSE_GROUP_FAILURES, error=_errors.ExpenseGroupError),
-    'Language': _Conversion(kind=generated.LanguageFailure, table=_errors._LANGUAGE_FAILURES, error=_errors.LanguageError),
-}
+_FAILURES: Final[Mapping[str, _Conversion[Any]]] = frozendict(
+    {
+        'Id': _Conversion(kind=generated.IdFailure, table=_errors._ID_FAILURES, error=_errors.IdError),
+        'PaymentAccount': _Conversion(
+            kind=generated.PaymentAccountFailure, table=_errors._PAYMENT_ACCOUNT_FAILURES, error=_errors.PaymentAccountError
+        ),
+        'Calendar': _Conversion(kind=generated.CalendarFailure, table=_errors._CALENDAR_FAILURES, error=_errors.CalendarError),
+        'Category': _Conversion(kind=generated.CategoryFailure, table=_errors._CATEGORY_FAILURES, error=_errors.CategoryError),
+        'Contact': _Conversion(kind=generated.ContactFailure, table=_errors._CONTACT_FAILURES, error=_errors.ContactError),
+        'Money': _Conversion(kind=generated.MoneyFailure, table=_errors._MONEY_FAILURES, error=_errors.MoneyError),
+        'Member': _Conversion(kind=generated.MemberFailure, table=_errors._MEMBER_FAILURES, error=_errors.MemberError),
+        'Expense': _Conversion(kind=generated.ExpenseFailure, table=_errors._EXPENSE_FAILURES, error=_errors.ExpenseError),
+        'Settlement': _Conversion(kind=generated.SettlementFailure, table=_errors._SETTLEMENT_FAILURES, error=_errors.SettlementError),
+        'Transfer': _Conversion(kind=generated.TransferFailure, table=_errors._TRANSFER_FAILURES, error=_errors.TransferError),
+        'ExpenseGroup': _Conversion(kind=generated.ExpenseGroupFailure, table=_errors._EXPENSE_GROUP_FAILURES, error=_errors.ExpenseGroupError),
+        'Language': _Conversion(kind=generated.LanguageFailure, table=_errors._LANGUAGE_FAILURES, error=_errors.LanguageError),
+    }
+)
 """How each module's failure converts, by the module's name."""
 
 _EURO: Final[int] = 978

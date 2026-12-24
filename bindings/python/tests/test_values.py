@@ -85,7 +85,7 @@ def test_a_call_that_takes_several_arguments_takes_them_by_keyword() -> None:
     A date and a time of day alone take their fields by position too, in the order ISO 8601 writes them, as ``datetime`` does.
     """
     ordered: Final[Mapping[Callable[..., object], Sequence[str]]] = {CalendarDate: ('year', 'month', 'day'), TimeOfDay: ('hour', 'minute')}
-    calls: Final[Sequence[Callable[..., object]]] = [call for name in eranos.__all__ for call in _public_calls(getattr(eranos, name))]
+    calls: Final[Sequence[Callable[..., object]]] = [*_public_calls(getattr(eranos, name)) for name in eranos.__all__]
     assert Money.parse in calls
     assert ExpenseError.CurrencyMismatch in calls
 

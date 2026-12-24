@@ -34,7 +34,7 @@ from examples.report import Row, names, print_lines, print_table, section, title
 class _ExpenseRow(Row):
     """A row of the table of expenses."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Expense', 'Paid by', 'Shared by', 'Amount')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Expense', 'Paid by', 'Shared by', 'Amount')
 
     name: Final[str]
     """What the expense was."""
@@ -58,7 +58,7 @@ class _ExpenseRow(Row):
 class _MemberRow(Row):
     """A row of the table of members' totals."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Balance')
 
     name: Final[str]
     """The member's first name."""
@@ -82,7 +82,7 @@ class _MemberRow(Row):
 class _PaymentRow(Row):
     """A row of the table of payments that settle the group."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('From', 'To', 'Amount')
+    HEADERS: ClassVar[tuple[str, ...]] = ('From', 'To', 'Amount')
 
     sender: Final[str]
     """Who pays."""

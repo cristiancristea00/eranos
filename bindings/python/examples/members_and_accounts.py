@@ -42,7 +42,7 @@ from examples.report import Row, print_lines, print_table, refusal, section, sta
 class _MemberRow(Row):
     """A row of the table of members: a member's full name, contact details, and accounts."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Email', 'Phone', 'Accounts')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Email', 'Phone', 'Accounts')
 
     name: Final[str]
     """The member's full name."""
@@ -66,7 +66,7 @@ class _MemberRow(Row):
 class _CheckRow(Row):
     """A row of the table of what validation accepts."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Input', 'Checked as', 'Result')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Input', 'Checked as', 'Result')
 
     input: Final[str]
     """The text checked."""
@@ -87,7 +87,7 @@ class _CheckRow(Row):
 class _BalanceRow(Row):
     """A row of the table of balances: whether a member is active, what they consumed, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Status', 'Consumed', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Status', 'Consumed', 'Balance')
 
     name: Final[str]
     """The member's first name."""

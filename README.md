@@ -149,7 +149,7 @@ Both features are off by default:
 | TypeScript           | `bindings/typescript` | browsers, and Node 24 and later                                   |
 | C                    | `bindings/c`          | C23                                                               |
 | C++                  | `bindings/cpp`        | C++23                                                             |
-| Python               | `bindings/python`     | Python 3.14 and later                                             |
+| Python               | `bindings/python`     | Python 3.15 and later                                             |
 
 Each package puts a hand-written layer, in its language's own idiom, over code
 generated from the library. `cargo xtask package <language>` builds its

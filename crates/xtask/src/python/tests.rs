@@ -129,8 +129,6 @@ fn the_copy_runs_the_tests_and_the_ports_on_the_library_beside_its_module() {
     );
     assert_eq!(
         port("grand_tour", &metadata).command_line(),
-        format!(
-            "cd {package} && PYTHONPATH='src' PYTHONUTF8='1' uv run --locked python -m examples.grand_tour"
-        )
+        format!("cd {package} && PYTHONPATH='src' uv run --locked python -m examples.grand_tour")
     );
 }

@@ -34,7 +34,7 @@ from examples.report import Row, names, print_lines, print_table, section, title
 class _ExpenseRow(Row):
     """A row of the table of expenses."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Expense', 'Paid by', 'Shared by', 'Amount')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Expense', 'Paid by', 'Shared by', 'Amount')
 
     name: Final[str]
     """What the expense was."""
@@ -58,7 +58,7 @@ class _ExpenseRow(Row):
 class _BalanceRow(Row):
     """A row of the table of balances: what a member paid and consumed, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Balance')
 
     name: Final[str]
     """The member's first name."""
@@ -82,7 +82,7 @@ class _BalanceRow(Row):
 class _PaymentRow(Row):
     """A row of the table of a plan's payments."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('From', 'To', 'Amount')
+    HEADERS: ClassVar[tuple[str, ...]] = ('From', 'To', 'Amount')
 
     sender: Final[str]
     """Who pays."""
@@ -103,7 +103,7 @@ class _PaymentRow(Row):
 class _StrategyRow(Row):
     """A row of the table of the strategies side by side."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Strategy', 'Guarantee', 'Cost', 'Payments here')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Strategy', 'Guarantee', 'Cost', 'Payments here')
 
     strategy: Final[str]
     """The strategy's name."""

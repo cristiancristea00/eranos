@@ -219,7 +219,7 @@ pub(crate) fn run(runner: &mut impl Runner) -> Result<(), Failure> {
     }
 
     let python = version(runner, &python())
-        .ok_or_else(|| missing_from(Source::Brewfile("brew \"python@3.14\"")));
+        .ok_or_else(|| missing_from(Source::Brewfile("brew \"python@3.15\"")));
     report("Python", python);
 
     (0 == missing).ok_or(Failure::Doctor(missing))

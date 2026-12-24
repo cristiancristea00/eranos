@@ -54,7 +54,7 @@ __all__: Final[tuple[str, ...]] = (
 class _MemberCategoryRow(Row):
     """A row of the table of each member's consumption per category."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Food', 'Lodging', 'Getting around', 'Uncategorised')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Food', 'Lodging', 'Getting around', 'Uncategorised')
 
     name: Final[str]
     """The member's first name."""
@@ -81,7 +81,7 @@ class _MemberCategoryRow(Row):
 class _StrategyRow(Row):
     """A row of the table of the strategies: a strategy, the strategy the settlement names, and the number of payments of its plan."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Strategy', 'Computed by', 'Payments')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Strategy', 'Computed by', 'Payments')
 
     strategy: Final[str]
     """The name of the strategy asked for."""

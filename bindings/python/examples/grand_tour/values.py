@@ -37,7 +37,7 @@ __all__: Final[tuple[str, ...]] = ('values',)
 class _CurrencyRow(Row):
     """A row of the table of currencies: what the library knows of a currency."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Code', 'Name', 'Numeric code', 'Decimal places')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Code', 'Name', 'Numeric code', 'Decimal places')
 
     code: Final[str]
     """The ISO 4217 code."""
@@ -61,7 +61,7 @@ class _CurrencyRow(Row):
 class _ValueRow(Row):
     """A row of a table of values: an input, and what the library makes of it."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Input', 'Result')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Input', 'Result')
 
     input: Final[str]
     """What the library reads."""

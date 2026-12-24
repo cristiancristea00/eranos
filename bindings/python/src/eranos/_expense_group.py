@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from types import TracebackType
 from typing import Final, Self, final
 
-from eranos._awaiting import answered, granted
+# Lazy, as every import of asyncio in the package: it brings in some 60 modules, and an app that awaits no call needs none of them.
+lazy from eranos._awaiting import answered, granted
 from eranos._contact import Language, language_of
 from eranos._crossing import optional
 from eranos._currency_code import CurrencyCode, currency_of
@@ -104,7 +105,7 @@ class ExpenseGroup(SoleOwner):
         cls,
         *,
         # Named id, as every entry's identifier is, though the name shadows the builtin.
-        id: ExpenseGroupId,  # ruff: ignore[builtin-argument-shadowing]
+        id: ExpenseGroupId,  # ruff: ignore[builtin-parameter-shadowing]
         name: str,
         currency: CurrencyCode,
         note: str | None = None,
@@ -183,7 +184,7 @@ class ExpenseGroup(SoleOwner):
         return self
 
     # A `with` statement calls it with these arguments.
-    # ruff: ignore[too-many-positional-arguments]
+    # ruff: ignore[too-many-positional-parameters]
     def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
         """
         Free the group at the end of its block; every call after it raises ``RuntimeError``.

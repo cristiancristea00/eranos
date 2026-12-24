@@ -75,7 +75,7 @@ class Categories:
 class RefusalRow(Row):
     """A row of a table of refused changes: the change, and the library's message."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Change', 'Refused with')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Change', 'Refused with')
 
     change: Final[str]
     """The change the group refuses."""
@@ -93,7 +93,7 @@ class RefusalRow(Row):
 class _EntryRow(Row):
     """A row of the table of entries: an expense or a transfer, as entered and in the group currency."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Entry', 'Paid by', 'Entered as', 'Rate', 'In the group currency')
 
     name: Final[str]
     """What the entry was."""
@@ -120,7 +120,7 @@ class _EntryRow(Row):
 class _BalanceRow(Row):
     """A row of the table of balances: what a member paid, consumed, sent, and received, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Sent', 'Received', 'Balance')
 
     name: Final[str]
     """The member's first name."""
@@ -150,7 +150,7 @@ class _BalanceRow(Row):
 class _CategoryRow(Row):
     """A row of the table of spending per category."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Category', 'Expenses', 'Total')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Category', 'Expenses', 'Total')
 
     name: Final[str]
     """The category's name."""
@@ -171,7 +171,7 @@ class _CategoryRow(Row):
 class PaymentRow(Row):
     """A row of the table of a plan's payments."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('From', 'To', 'Amount')
+    HEADERS: ClassVar[tuple[str, ...]] = ('From', 'To', 'Amount')
 
     sender: Final[str]
     """Who pays."""

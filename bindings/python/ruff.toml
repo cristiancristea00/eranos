@@ -8,7 +8,7 @@ fix = true
 line-length = 150
 indent-width = 4
 
-target-version = "py314"
+target-version = "py315"
 
 [lint]
 
@@ -49,15 +49,15 @@ select = [
 
 ignore = [
     "logging-f-string",
-    "blank-line-before-class",
-    "multi-line-summary-first-line",
-    "incorrect-blank-line-before-class",
+    "blank-line-before-class-docstring",
+    "multiline-docstring-summary-on-separate-line",
+    "incorrect-blank-line-before-class-docstring",
     "non-lowercase-variable-in-function",
     "missing-copyright-notice",
-    "invalid-argument-name",
+    "non-lowercase-parameter-name",
     "lowercase-imported-as-non-lowercase",
-    "unused-function-argument",
-    "unused-method-argument",
+    "unused-function-parameter",
+    "unused-method-parameter",
     "any-type",
 ]
 

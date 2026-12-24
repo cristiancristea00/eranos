@@ -41,7 +41,7 @@ from examples.report import Row, names, print_lines, print_table, refusal, secti
 class _ShareRow(Row):
     """A row of the table of how one expense divides: a member's rule, what they paid, and what they consumed."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Rule', 'Paid', 'Consumed')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Rule', 'Paid', 'Consumed')
 
     name: Final[str]
     """The member's first name."""
@@ -65,7 +65,7 @@ class _ShareRow(Row):
 class _TotalRow(Row):
     """A row of the table of the holiday in total: what a member paid and consumed, and where they stand."""
 
-    HEADERS: ClassVar[Final[tuple[str, ...]]] = ('Member', 'Paid', 'Consumed', 'Balance')
+    HEADERS: ClassVar[tuple[str, ...]] = ('Member', 'Paid', 'Consumed', 'Balance')
 
     name: Final[str]
     """The member's first name."""

@@ -8,7 +8,7 @@
 name = "eranos"
 version = "0.9.0"
 description = "Split and settle shared expenses: the eranos library for Python"
-requires-python = ">=3.14"
+requires-python = ">=3.15"
 dependencies = []
 
 [project.urls]
@@ -43,12 +43,12 @@ exclude = ["src/eranos/_internal/*", "**/__pycache__/**"]
 
 [tool.uv]
 package = false
-# A system Python 3.14, such as Homebrew's, before one uv installed itself,
+# A system Python 3.15, such as Homebrew's, before one uv installed itself,
 # which may be a free-threaded build.
 python-preference = "system"
 
 [tool.ty.environment]
-python-version = "3.14"
+python-version = "3.15"
 
 [tool.ty.src]
 # The generated module is read for its types, but not checked: its code keeps to no checker.
