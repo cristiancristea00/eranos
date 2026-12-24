@@ -70,9 +70,29 @@ jobs:
           build-mode: none
           config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@v4.39.7
-        id: analyze
+        id: analyse
         with:
           category: /language:${{ matrix.language }}
+      # The analysis succeeds even where it could not load the workspace, and
+      # then finds nothing, so its own count of the files is checked.
+      - name: Check that every Rust file was read whole
+        if: matrix.language == 'rust'
+        env:
+          RESULTS: ${{ steps.analyse.outputs.sarif-output }}
+        run: |
+          count() {
+            jq --exit-status --arg id "rust/summary/number-of-$1" \
+              '[.runs[].properties.metricResults[]? | select(.ruleId == $id or .rule.id == $id).value] | first' "$RESULTS"/*.sarif
+          }
+
+          whole=$(count successfully-extracted-files)
+          partly=$(count files-extracted-with-errors)
+          echo "$whole files read whole, $partly in part" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if ((0 == whole || 0 < partly)); then
+            echo "::error::CodeQL read $partly Rust files without their types and macros"
+            exit 1
+          fi
 
   c-cpp:
     name: Analyse (c-cpp)
