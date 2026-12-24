@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -543,12 +542,12 @@ class ExpenseGroupTest {
             for (take in listOf<suspend () -> AutoCloseable>(group::write, group::read)) {
                 launch(start = CoroutineStart.UNDISPATCHED) {
                     coroutineContext.job.cancel()
-                    take()
+                    val _ = take()
                 }.join()
 
                 repeat(ROUNDS) {
                     val writer = inTime { group.write() }
-                    val taking = launch(start = CoroutineStart.UNDISPATCHED) { take() }
+                    val taking = launch(start = CoroutineStart.UNDISPATCHED) { val _ = take() }
 
                     writer.close()
                     taking.cancelAndJoin()

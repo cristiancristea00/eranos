@@ -215,6 +215,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun add(member: Member): MemberId = converting { MemberId(handle.addMember(member.generated)) }
 
@@ -228,6 +229,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replace(member: Member): Member = converting { handle.replaceMember(member.generated).converted() }
 
@@ -259,6 +261,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun remove(id: MemberId): Member = converting { handle.removeMember(id.value).converted() }
 
@@ -272,6 +275,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun add(category: Category): CategoryId = converting { CategoryId(handle.addCategory(category.generated)) }
 
@@ -284,6 +288,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replace(category: Category): Category = converting { handle.replaceCategory(category.generated).converted() }
 
@@ -294,6 +299,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun remove(id: CategoryId): Category = converting { handle.removeCategory(id.value).converted() }
 
@@ -307,6 +313,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun add(expense: Expense): ExpenseId = converting { ExpenseId(handle.addExpense(expense.generated)) }
 
@@ -318,6 +325,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replace(expense: Expense): Expense = converting { handle.replaceExpense(expense.generated).converted() }
 
@@ -328,6 +336,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun remove(id: ExpenseId): Expense = converting { handle.removeExpense(id.value).converted() }
 
@@ -340,6 +349,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun add(transfer: Transfer): TransferId = converting { TransferId(handle.addTransfer(transfer.generated)) }
 
@@ -351,6 +361,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replace(transfer: Transfer): Transfer = converting { handle.replaceTransfer(transfer.generated).converted() }
 
@@ -361,6 +372,7 @@ public class ExpenseGroupWriter internal constructor(
      * @throws EranosException.Id for an identifier that is not one.
      * @throws IllegalStateException after [close].
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun remove(id: TransferId): Transfer = converting { handle.removeTransfer(id.value).converted() }
 }

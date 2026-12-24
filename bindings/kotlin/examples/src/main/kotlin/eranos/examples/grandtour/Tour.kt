@@ -57,9 +57,9 @@ internal fun <Value> outcome(
     }
 
 /** What the library refuses [change] with, or `null` for a change it accepts. */
-internal fun refusal(change: () -> Unit): EranosException? =
+internal fun refusal(change: () -> Any?): EranosException? =
     try {
-        change()
+        val _ = change()
         null
     } catch (refused: EranosException) {
         refused

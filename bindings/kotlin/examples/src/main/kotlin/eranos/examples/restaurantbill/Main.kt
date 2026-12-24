@@ -173,7 +173,7 @@ private fun weighedLinesAndDiscounts(
     val ten = eur("10.00")
 
     try {
-        ExpenseItem("Papanași", nine, Split.Equal(listOf(carol)), discount = Discount(DiscountValue.Fixed(ten))).lineTotal()
+        val _ = ExpenseItem("Papanași", nine, Split.Equal(listOf(carol)), discount = Discount(DiscountValue.Fixed(ten))).lineTotal()
         error("the discount must be refused")
     } catch (refusal: EranosException) {
         println(

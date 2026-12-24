@@ -313,6 +313,13 @@ follows the Kotlin library guidelines:
 - A call through a closed handle throws `IllegalStateException`.
 - The binary-compatibility validator checks the layer's API against
   `eranos/api/eranos.api`.
+- The compiler reports a result that nothing uses, in the layer and, from Kotlin
+  2.5 on, in an app that calls it: one that adds two amounts and drops the sum
+  is warned. The adds, the replacements, and the removals are marked as
+  ignorable, as they are in Swift.
+- The build stays on Gradle 9.7, the last release that does not warn of what
+  the validator and Kover call, since a warning fails the gates; it moves on
+  when both have a release that does not call it.
 
 ### Java
 

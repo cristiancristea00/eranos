@@ -9,13 +9,16 @@ plugins {
 }
 
 // Compiled by JDK 25 for JVM 17, the oldest the package runs on, in explicit
-// API mode and with warnings as errors.
+// API mode and with warnings as errors. The full check of return values marks
+// every function whose result must be used, so that an app's compiler reports
+// a sum or an identifier that the app drops.
 kotlin {
     jvmToolchain(25)
     explicitApi()
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
         allWarningsAsErrors = true
+        freeCompilerArgs.add("-Xreturn-value-checker=full")
     }
 }
 
@@ -76,7 +79,7 @@ tasks.test {
 // Detekt runs from its command-line tool, because its 1.23 Gradle plugin
 // calls an API that Gradle 9 deprecates, which `--warning-mode=fail` turns
 // into a failure. It runs without type resolution: its compiler, Kotlin 2.0,
-// cannot read the metadata of the classes Kotlin 2.4 compiles, and reports
+// cannot read the metadata of the classes Kotlin 2.5 compiles, and reports
 // calls into them as what they are not.
 val detekt =
     tasks.register<JavaExec>("detekt") {

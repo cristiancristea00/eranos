@@ -25,6 +25,7 @@ kotlin {
     explicitApi()
     compilerOptions {
         allWarningsAsErrors = true
+        freeCompilerArgs.add("-Xreturn-value-checker=full")
     }
 }
 

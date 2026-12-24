@@ -314,6 +314,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.DuplicateMember] for an identifier another member has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun add(member: Member): MemberId = converting { MemberId(answered { handle.addMemberAsync(member.generated, it) }) }
 
@@ -325,6 +326,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.DuplicateMember] for an identifier another member has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun addBlocking(member: Member): MemberId = converting { MemberId(handle.addMember(member.generated)) }
 
@@ -337,6 +339,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownMember].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun replace(member: Member): Member = converting { answered { handle.replaceMemberAsync(member.generated, it) }.converted() }
 
@@ -349,6 +352,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownMember].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replaceBlocking(member: Member): Member = converting { handle.replaceMember(member.generated).converted() }
 
@@ -395,6 +399,7 @@ public class ExpenseGroup private constructor(
      *   still name them; archive such a member instead.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun remove(id: MemberId): Member = converting { answered { handle.removeMemberAsync(id.value, it) }.converted() }
 
@@ -405,6 +410,7 @@ public class ExpenseGroup private constructor(
      *   still name them; archive such a member instead.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun removeBlocking(id: MemberId): Member = converting { handle.removeMember(id.value).converted() }
 
@@ -447,6 +453,7 @@ public class ExpenseGroup private constructor(
      *   caselessly.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun add(category: Category): CategoryId = converting { CategoryId(answered { handle.addCategoryAsync(category.generated, it) }) }
 
@@ -459,6 +466,7 @@ public class ExpenseGroup private constructor(
      *   caselessly.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun addBlocking(category: Category): CategoryId = converting { CategoryId(handle.addCategory(category.generated)) }
 
@@ -470,6 +478,7 @@ public class ExpenseGroup private constructor(
      *   [ExpenseGroupFailure.DuplicateCategoryName].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun replace(category: Category): Category =
         converting { answered { handle.replaceCategoryAsync(category.generated, it) }.converted() }
@@ -482,6 +491,7 @@ public class ExpenseGroup private constructor(
      *   [ExpenseGroupFailure.DuplicateCategoryName].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replaceBlocking(category: Category): Category = converting { handle.replaceCategory(category.generated).converted() }
 
@@ -491,6 +501,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownCategory] or [ExpenseGroupFailure.BuiltInCategory].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun remove(id: CategoryId): Category = converting { answered { handle.removeCategoryAsync(id.value, it) }.converted() }
 
@@ -500,6 +511,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownCategory] or [ExpenseGroupFailure.BuiltInCategory].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun removeBlocking(id: CategoryId): Category = converting { handle.removeCategory(id.value).converted() }
 
@@ -556,6 +568,7 @@ public class ExpenseGroup private constructor(
      *   has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun add(expense: Expense): ExpenseId = converting { ExpenseId(answered { handle.addExpenseAsync(expense.generated, it) }) }
 
@@ -568,6 +581,7 @@ public class ExpenseGroup private constructor(
      *   has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun addBlocking(expense: Expense): ExpenseId = converting { ExpenseId(handle.addExpense(expense.generated)) }
 
@@ -578,6 +592,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownExpense], and as adding one does.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun replace(expense: Expense): Expense = converting { answered { handle.replaceExpenseAsync(expense.generated, it) }.converted() }
 
@@ -588,6 +603,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownExpense], and as adding one does.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replaceBlocking(expense: Expense): Expense = converting { handle.replaceExpense(expense.generated).converted() }
 
@@ -597,6 +613,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownExpense].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun remove(id: ExpenseId): Expense = converting { answered { handle.removeExpenseAsync(id.value, it) }.converted() }
 
@@ -606,6 +623,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownExpense].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun removeBlocking(id: ExpenseId): Expense = converting { handle.removeExpense(id.value).converted() }
 
@@ -661,6 +679,7 @@ public class ExpenseGroup private constructor(
      *   for an identifier another transfer has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun add(transfer: Transfer): TransferId = converting { TransferId(answered { handle.addTransferAsync(transfer.generated, it) }) }
 
@@ -672,6 +691,7 @@ public class ExpenseGroup private constructor(
      *   for an identifier another transfer has.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun addBlocking(transfer: Transfer): TransferId = converting { TransferId(handle.addTransfer(transfer.generated)) }
 
@@ -682,6 +702,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownTransfer], and as adding one does.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun replace(transfer: Transfer): Transfer =
         converting { answered { handle.replaceTransferAsync(transfer.generated, it) }.converted() }
@@ -693,6 +714,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownTransfer], and as adding one does.
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun replaceBlocking(transfer: Transfer): Transfer = converting { handle.replaceTransfer(transfer.generated).converted() }
 
@@ -702,6 +724,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownTransfer].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun remove(id: TransferId): Transfer = converting { answered { handle.removeTransferAsync(id.value, it) }.converted() }
 
@@ -711,6 +734,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.UnknownTransfer].
      * @throws EranosException.Id for an identifier that is not one.
      */
+    @IgnorableReturnValue
     @Throws(EranosException::class)
     public fun removeBlocking(id: TransferId): Transfer = converting { handle.removeTransfer(id.value).converted() }
 

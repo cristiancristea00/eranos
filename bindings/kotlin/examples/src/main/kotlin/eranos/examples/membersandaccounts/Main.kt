@@ -196,9 +196,9 @@ private fun validation() {
 }
 
 /** What adding [change] to the group refuses it with. */
-private fun refusal(change: () -> Unit): EranosException =
+private fun refusal(change: () -> Any?): EranosException =
     try {
-        change()
+        val _ = change()
         error("the change must be refused")
     } catch (refused: EranosException) {
         refused
