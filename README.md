@@ -3,36 +3,35 @@
 [![CI](https://github.com/cristiancristea00/eranos/actions/workflows/ci.yml/badge.svg)](https://github.com/cristiancristea00/eranos/actions/workflows/ci.yml)
 
 eranos is a Rust library for tracking what a group of people spends
-together — a trip, a day out, a household — and for settling up afterwards.
-It records who paid for what and how each expense is shared, keeps every
-total and balance current as entries change, and turns the balances into
-payments with the strategy the app chooses: the fewest payments possible,
-the fewest while they are quick to find and a greedy plan beyond, a fast
-greedy plan, or the unsimplified debts between each pair of people.
+together, on a trip, a day out, or in a household, and for settling up
+afterwards. It records who paid for what and how each expense is shared,
+keeps every total and balance current as entries change, and turns the
+balances into payments.
 
 It is the shared core of the eranos apps for iOS, Android, and the web,
-which reach it through its [bindings](#bindings) for eight languages; the
+which reach it through its [bindings](#bindings) for eight languages. The
 library itself is plain Rust with no I/O and no async runtime.
 
 ## Concepts
 
-| Concept         | Type                 | What it is                                                                        |
-| --------------- | -------------------- | --------------------------------------------------------------------------------- |
-| Group           | `ExpenseGroup`       | A trip, a day out, or a household: name, currency, language, and everything below |
-| Shared group    | `SharedExpenseGroup` | A group shared between tasks and threads, read and changed through lock guards    |
-| Member          | `Member`             | A person: first name (required), last name, email, phone, payment accounts        |
-| Payment account | `PaymentAccount`     | Where a member can be paid: an IBAN or a payment-app username                     |
-| Category        | `Category`           | A label the group defines, such as "Food", or the built-in "Uncategorised"        |
-| Expense         | `Expense`            | What was bought: name, cost, payers, split, date, optional tip and category       |
-| Cost            | `Cost`               | An amount in the group currency, or in another one at a fixed exchange rate       |
-| Split           | `Split`              | How an amount is divided: equally, by parts, by percentages, or by exact amounts  |
-| Item            | `ExpenseItem`        | A receipt line of an itemised expense: its own quantity, discount, and split      |
-| Quantity        | `Quantity`           | How many units a line counts: whole, or with four decimal places, as 0.452 kg     |
-| Discount        | `Discount`           | A percentage or a fixed amount off an item's line, or off each of its units       |
-| Tip             | `TipRule`            | A percentage or a fixed amount on top, shared proportionally or equally           |
-| Transfer        | `Transfer`           | Money one member paid another, such as a repayment                                |
-| Summary         | `Summary`            | Spending, paid, consumed, balances, and totals per category, always current       |
-| Settlement plan | `SettlementPlan`     | The payments that bring every balance to zero                                     |
+- **`ExpenseGroup`**: a trip or a household, with a name, a currency, a
+  language, and everything below. A `SharedExpenseGroup` shares one between
+  tasks and threads behind a read-write lock.
+- **`Member`**: a person, with an email, a phone number, and
+  `PaymentAccount`s, IBANs or payment-app usernames. An archived member keeps
+  their history and joins no new expense.
+- **`Category`**: a label the group defines, beside the built-in
+  "Uncategorised".
+- **`Expense`**: a name, a `Cost`, its payers, a split, a date, and an
+  optional `TipRule` and category. A cost is in the group currency, or in
+  another one at a fixed exchange rate.
+- **`Split`**: equal, by parts, by percentages, or by exact amounts, of the
+  whole expense or of each `ExpenseItem` of a bill, which has its own
+  `Quantity` and `Discount`.
+- **`Transfer`**: money one member paid another, such as a repayment.
+- **`Summary`**: spending, balances, and totals per member and category,
+  always current.
+- **`SettlementPlan`**: the payments that bring every balance to zero.
 
 ## Quick start
 
@@ -82,46 +81,25 @@ flowchart LR
     LEDGER --> SETTLE
 ```
 
-<details>
-<summary>ASCII version (for renderers without Mermaid)</summary>
-
-```text
- Expenses and    ┌─────────────────┐    ┌───────────────┐    Summary
- transfers   ──► │ Resolution      │──► │ Ledger        │──► (always current)
- (any currency)  │ exact splits,   │    │ running totals│
-                 │ tips, one       │    │ pairwise debts│──► Settlement
-                 │ conversion each │    └───────────────┘    (on request,
-                 └─────────────────┘                          cached)
-```
-
-</details>
-
-- **Money is exact.** Amounts are whole minor units, never stored or
-  computed as floats, and every division hands out its leftover cents so
-  that the parts always add up, the same way on every device
+- **Money is exact.** Amounts are whole minor units, never floats, and every
+  division hands out its leftover cents so that the parts add up, the same
+  way on every device
   ([docs/ARCHITECTURE.md § 4](https://github.com/cristiancristea00/eranos/blob/main/docs/ARCHITECTURE.md#4-money-and-rounding)).
-- **Every currency, one ledger.** An expense in another currency than the
-  group's has a converted cost, with an exchange rate fixed when it is
-  entered; it is converted once, exactly, into the group currency. A plain
-  amount is a local cost, in the group currency at a rate of 1.
-- **Identifiers are the app's or generated.** The group and every member,
-  category, expense, and transfer have an identifier from the moment they
-  are made. A constructor with the plain name, such as `Member::builder`,
-  generates a UUID v7, unique across devices and in creation order; its
-  twin, such as `Member::builder_with_id`, takes the app's own, the key of
-  its store for one: any text of up to 64 bytes without control characters
-  or whitespace at either end. A saved group loads under the identifiers
-  it saved. Lists follow the identifiers' byte order, the built-in
-  category first among categories, the same on every device.
-- **Totals are incremental.** Each change moves the totals by exactly its
-  own shares, checked for overflow before anything is written: a failed
-  change leaves the group untouched.
+- **Every currency, one ledger.** An expense in another currency carries the
+  rate fixed when it is entered, and is converted once into the group's.
+- **Identifiers are the app's or generated.** `Member::builder` generates a
+  UUID v7, unique across devices and in creation order; its twin
+  `Member::builder_with_id` takes the app's own, any text of up to 64 bytes
+  without control characters or whitespace at either end. Lists follow the
+  identifiers' byte order.
+- **Totals are incremental.** Each change moves the totals by its own shares,
+  checked for overflow before anything is written: a failed change leaves the
+  group untouched.
 - **Async without a runtime.** The slow calls, the fewest-payments plan, a
   currency change, and loading, also come as futures that yield while they
-  work, for any executor or none, and a `SharedExpenseGroup` shares a group
-  between tasks and threads behind a read-write lock
+  work, for any executor or none
   ([docs/ARCHITECTURE.md § 12](https://github.com/cristiancristea00/eranos/blob/main/docs/ARCHITECTURE.md#12-async-and-concurrency)).
-- **Four settlement strategies**, chosen by the caller:
+- **Four settlement strategies**:
 
   | Strategy           | Payments                                                        | Cost                                                    |
   | ------------------ | --------------------------------------------------------------- | ------------------------------------------------------- |
@@ -130,41 +108,35 @@ flowchart LR
   | `Greedy`           | at most n − 1, within 3/2 of the minimum                        | O(n log n)                                              |
   | `Direct`           | one per pair of members with a netted debt                      | O(pairs)                                                |
 
-The design, with its trade-offs, is in [docs/ARCHITECTURE.md](https://github.com/cristiancristea00/eranos/blob/main/docs/ARCHITECTURE.md).
+The design, with its trade-offs, is in
+[docs/ARCHITECTURE.md](https://github.com/cristiancristea00/eranos/blob/main/docs/ARCHITECTURE.md).
 
 ## Examples
 
-Runnable scenarios live in `crates/eranos/examples/`. Each prints a report
-that explains every step, with tables of the members, expenses, shares,
-balances, and payments, and asserts its own numbers:
-
-| Example                | Shows                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| `quickstart`           | A trip in a few lines: members, expenses, totals, settlement                                  |
-| `split_methods`        | Equal, percentage, parts (half a share for a child), exact amounts, two payers                |
-| `restaurant_bill`      | Itemised receipt with quantities and per-item splits; proportional vs equal tip; discounts    |
-| `multi_currency`       | Foreign expenses and a cash repayment at fixed rates; moving the books to another currency    |
-| `settling_up`          | The four strategies on one group, Adaptive on a larger one, then recording the payments       |
-| `members_and_accounts` | Contact details, IBAN validation, archiving a member                                          |
-| `persistence`          | Saving and loading a group as JSON (needs the `serde` feature)                                |
-| `grand_tour`           | Every feature in one story, from creating a group to sharing it between tasks (needs `serde`) |
+Each example prints a report that explains every step, and asserts its own
+numbers. `quickstart` is the shortest, `split_methods`, `restaurant_bill`,
+`multi_currency`, `settling_up`, and `members_and_accounts` show one part
+each, `persistence` saves and loads a group, and `grand_tour` tells one story
+with every feature:
 
 ```sh
 cargo run -p eranos --example settling_up
 cargo run -p eranos --features serde --example persistence
-cargo run -p eranos --all-features --example grand_tour   # the same identifiers every run
+cargo run -p eranos --all-features --example grand_tour
 ```
 
 Every example has a port in each binding's package that prints the same
-report byte for byte, which the gates check
-([docs/TESTING.md § 2](https://github.com/cristiancristea00/eranos/blob/main/docs/TESTING.md#2-layout)).
+report, byte for byte.
 
 ## Features
 
-| Feature          | Default | Enables                                                                                                                                               |
-| ---------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serde`          | no      | `Serialize`/`Deserialize` for a group and every type it stores; a loaded group is re-validated entry by entry                                         |
-| `sequential-ids` | no      | Identifiers count up from one, so examples and tests print the same text on every run; never for apps, whose identifiers would collide across devices |
+Both features are off by default:
+
+- **`serde`** implements `Serialize` and `Deserialize` for a group and every
+  type it stores. A loaded group is validated entry by entry.
+- **`sequential-ids`** makes identifiers count up from one, so that examples
+  and tests print the same text on every run. It is never for apps, whose
+  identifiers would collide across devices.
 
 ## Bindings
 
@@ -179,80 +151,25 @@ report byte for byte, which the gates check
 | C++                  | `bindings/cpp`        | C++23                                                             |
 | Python               | `bindings/python`     | Python 3.14 and later                                             |
 
-Each package puts a hand-written layer, in its language's own idiom, over
-code generated from the library, and every one prints the library's own
-text for every value; `cargo xtask gates` builds and tests them all, and
-`cargo xtask package <language>` builds a language's release packages,
-which an app consumes, into `target/packages`. How they are built, and
-each layer's shape: [docs/BINDINGS.md](https://github.com/cristiancristea00/eranos/blob/main/docs/BINDINGS.md).
+Each package puts a hand-written layer, in its language's own idiom, over code
+generated from the library. `cargo xtask package <language>` builds its
+release packages into `target/packages`. How they are built, and each layer's
+shape: [docs/BINDINGS.md](https://github.com/cristiancristea00/eranos/blob/main/docs/BINDINGS.md).
 
 ## Development
 
 ```sh
 cargo xtask gates                                   # every commit gate, in order
 cargo xtask test python                             # one language's tests: also lint, format, and examples
-cargo xtask clean                                   # what the builds leave: target/ and every ignored path
 cargo test --workspace --all-features               # unit, integration, property, and doc tests
 cargo bench -p eranos --features serde --bench '*'  # every benchmark
 ```
 
-The gates and conventions are in [AGENTS.md](https://github.com/cristiancristea00/eranos/blob/main/AGENTS.md), every command and
-change recipe in [docs/DEVELOPMENT.md](https://github.com/cristiancristea00/eranos/blob/main/docs/DEVELOPMENT.md), and the test
-suites in [docs/TESTING.md](https://github.com/cristiancristea00/eranos/blob/main/docs/TESTING.md).
-
-## Versioning
+The conventions and the gates are in [AGENTS.md](https://github.com/cristiancristea00/eranos/blob/main/AGENTS.md), every command
+and change recipe in [docs/DEVELOPMENT.md](https://github.com/cristiancristea00/eranos/blob/main/docs/DEVELOPMENT.md), and the
+test suites in [docs/TESTING.md](https://github.com/cristiancristea00/eranos/blob/main/docs/TESTING.md).
 
 eranos follows [Semantic Versioning](https://semver.org/); before 1.0 a
 breaking change bumps the minor version. The public Rust API, the serialised
 format, and the rounding results are all part of the contract:
 [docs/VERSIONING.md](https://github.com/cristiancristea00/eranos/blob/main/docs/VERSIONING.md).
-
-## Repository layout
-
-```text
-eranos/
-├── .github/                    the CI workflow; Dependabot and zizmor configuration
-├── Cargo.toml                  workspace manifest: pinned dependencies, lints, profiles
-├── bindings/
-│   ├── c/                      the C package, a header over the C API Diplomat generates
-│   ├── cpp/                    the C++ package, a header-only layer over Diplomat's C++ classes
-│   ├── java/                   the Java package, over the UniFFI glue
-│   ├── kmp/                    the Kotlin Multiplatform package, over the glue its UniFFI plugin generates
-│   ├── kotlin/                 the Kotlin package for Android and the JVM, over the UniFFI glue
-│   ├── python/                 the Python package, over the UniFFI glue
-│   ├── swift/                  the Swift package for Apple platforms, over the UniFFI glue
-│   └── typescript/             the npm package for browsers and Node, over the WebAssembly glue
-├── crates/
-│   ├── eranos/                 the facade callers depend on
-│   │   ├── src/                re-exports of the types the internal crates hold
-│   │   ├── tests/              scenarios, properties, persistence, errors, api (public API only)
-│   │   ├── examples/           runnable scenarios
-│   │   └── benches/            criterion benchmarks
-│   ├── eranos-core/            identifiers and text rules
-│   ├── eranos-calendar/        dates and times of day
-│   ├── eranos-money/           amounts, currencies, rates, ratios, and apportionment
-│   ├── eranos-payment-account/ payment accounts: IBANs and usernames
-│   ├── eranos-contact/         emails and phone numbers
-│   ├── eranos-member/          members
-│   ├── eranos-category/        categories
-│   ├── eranos-ledger/          totals and balances
-│   ├── eranos-expense/         expenses, splits, items, and tips
-│   ├── eranos-settlement/      settlement strategies
-│   ├── eranos-transfer/        transfers
-│   ├── eranos-expense-group/   groups and their saved form
-│   ├── eranos-bindings/        what every binding exposes, in plain Rust
-│   ├── eranos-glue/            the model of the group calls and records, and the glue written from it
-│   ├── eranos-glue-macros/     the proc macros the binding core and the UniFFI glue invoke
-│   ├── eranos-capi/            the bindings for C and C++, through Diplomat
-│   ├── eranos-uniffi/          the bindings for Swift, Kotlin, Java, and Python, through UniFFI
-│   ├── eranos-uniffi-bindgen/  UniFFI's generators for those languages
-│   ├── eranos-web/             the bindings for browsers and Node, through UniFFI and WebAssembly
-│   └── xtask/                  the repository's automation: `cargo xtask gates`, and `generate` for the C bridge
-├── docs/                       architecture, bindings, development, testing, versioning
-├── deny.toml                   the rules of the CI dependency audit
-└── AGENTS.md                   conventions and gates (CLAUDE.md and GEMINI.md link to it)
-```
-
-Every crate keeps each module's unit tests in `<module>/tests.rs`;
-[docs/ARCHITECTURE.md § 2](https://github.com/cristiancristea00/eranos/blob/main/docs/ARCHITECTURE.md#2-crate-map) maps the crates
-and what depends on what.

@@ -1,4 +1,4 @@
-# eranos workspace manifest: the crates are mapped in docs/ARCHITECTURE.md § 2.
+# eranos workspace manifest: docs/ARCHITECTURE.md § 2 gives the crates' order.
 #
 # Every third-party version is pinned here, and the members say
 # `{ workspace = true }`, but for the UniFFI releases of eranos-kmp and
