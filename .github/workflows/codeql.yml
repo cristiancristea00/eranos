@@ -34,6 +34,15 @@ jobs:
     permissions:
       contents: read
       security-events: write
+    env:
+      # The serde code and the counting identifiers sit behind features.
+      CODEQL_EXTRACTOR_RUST_OPTION_CARGO_FEATURES: "*"
+      # CodeQL 2.27.7 reads a project on a stable release with Rust 1.99, whose
+      # cargo refuses the manifest's `trim-paths`, and then analyses every file
+      # without its types and macros, reporting success. It keeps a nightly
+      # toolchain, here the last one of Rust 1.101. Drop it with the CodeQL that
+      # reads the project with 1.101 or a later release.
+      RUST_NIGHTLY: nightly-2026-11-06
     strategy:
       fail-fast: false
       matrix:
@@ -42,9 +51,13 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      # CodeQL expands the macros and runs the build scripts with it.
-      - run: rustup toolchain install
+      # CodeQL expands the macros and runs the build scripts with it. The
+      # override goes before rust-toolchain.toml.
+      - name: Install the toolchain that CodeQL reads the Rust with
         if: matrix.language == 'rust'
+        run: |
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component rust-src
+          echo "RUSTUP_TOOLCHAIN=$RUST_NIGHTLY" >>"$GITHUB_ENV"
       # CodeQL asks Gradle for the package's dependencies.
       - uses: actions/setup-java@v6.3.0
         if: matrix.language == 'java-kotlin'
@@ -57,6 +70,7 @@ jobs:
           build-mode: none
           config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@v4.39.7
+        id: analyze
         with:
           category: /language:${{ matrix.language }}
 
@@ -96,11 +110,11 @@ jobs:
         working-directory: bindings
         run: |
           for source in c/tests/*.c; do
-            gcc-14 -std=c23 -Ic/include -isystem c/generated -c -o "$RUNNER_TEMP/test.o" "$source"
+            gcc-14 -std=c23 -pthread -Ic/include -isystem c/generated -c -o "$RUNNER_TEMP/test.o" "$source"
           done
 
           for source in cpp/tests/*.cpp; do
-            g++-14 -std=c++23 -fno-exceptions -Icpp/include -isystem cpp/generated -c -o "$RUNNER_TEMP/test.o" "$source"
+            g++-14 -std=c++23 -fno-exceptions -pthread -Icpp/include -isystem cpp/generated -c -o "$RUNNER_TEMP/test.o" "$source"
           done
       - uses: github/codeql-action/analyze@v4.39.7
         with:

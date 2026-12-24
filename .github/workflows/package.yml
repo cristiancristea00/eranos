@@ -106,11 +106,11 @@ jobs:
       - name: Compile the C tests with GCC
         if: inputs.command == 'gates' && inputs.language == 'c'
         working-directory: bindings/c
-        run: gcc-14 -std=c23 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.c
+        run: gcc-14 -std=c23 -pthread -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.c
       - name: Compile the C++ tests with GCC
         if: inputs.command == 'gates' && inputs.language == 'c'
         working-directory: bindings/cpp
-        run: g++-14 -std=c++23 -fno-exceptions -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.cpp
+        run: g++-14 -std=c++23 -fno-exceptions -pthread -Wall -Wextra -Wpedantic -Werror -fsyntax-only -Iinclude -isystem generated tests/*.cpp
 
       - name: Build the release packages
         if: inputs.command == 'package'
