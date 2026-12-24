@@ -14,8 +14,9 @@ export default defineConfig(
     {
         languageOptions: {
             parserOptions: {
-                // The build script and this file are in no TypeScript project, and the tests are in their own, `test/tsconfig.json`.
-                projectService: { allowDefaultProject: ['build.js', 'eslint.config.js'] },
+                // The build script, TypeDoc's plugin, and this file are in no TypeScript project, and the tests are in their own,
+                // `test/tsconfig.json`.
+                projectService: { allowDefaultProject: ['build.js', 'eslint.config.js', 'typedoc.minimatch.js'] },
                 tsconfigRootDir: import.meta.dirname,
             },
         },
@@ -49,5 +50,10 @@ export default defineConfig(
             yoda: ['error', 'always'],
         },
     },
-    { files: ['build.js', 'eslint.config.js'], extends: [tseslint.configs.disableTypeChecked] },
+    {
+        files: ['build.js', 'eslint.config.js', 'typedoc.minimatch.js'],
+        extends: [tseslint.configs.disableTypeChecked],
+        // JavaScript has no syntax for the types this rule asks for.
+        rules: { '@typescript-eslint/explicit-module-boundary-types': 'off' },
+    },
 );

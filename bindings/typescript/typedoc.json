@@ -4,6 +4,7 @@
     "excludeInternal": true,
     "excludePrivate": true,
     "out": "dist/docs",
+    "plugin": ["./typedoc.minimatch.js"],
     "sourceLinkTemplate": "https://github.com/cristiancristea00/eranos/blob/{gitRevision}/{path}#L{line}",
     "treatValidationWarningsAsErrors": true,
     "treatWarningsAsErrors": true,
