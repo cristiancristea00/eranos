@@ -52,14 +52,14 @@ public struct Identifier<Entity>: Hashable, Sendable, RawRepresentable, Codable,
     /// compares them.
     public static func == (left: Self, right: Self) -> Bool {
         // The bytes in one call to `memcmp`, since `elementsEqual` takes them out of both texts one
-        // by one. The copies share the texts' storage; `withUTF8` changes one only to make a text
-        // bridged from Foundation contiguous.
+        // by one. Safe, since it reads as many bytes as both texts have. The copies share the texts'
+        // storage; `withUTF8` changes one only to make a text bridged from Foundation contiguous.
         var leftText = left.rawValue
         var rightText = right.rawValue
 
         return leftText.withUTF8 { leftBytes in
             rightText.withUTF8 { rightBytes in
-                leftBytes.count == rightBytes.count && 0 == memcmp(leftBytes.baseAddress, rightBytes.baseAddress, leftBytes.count)
+                unsafe leftBytes.count == rightBytes.count && 0 == memcmp(leftBytes.baseAddress, rightBytes.baseAddress, leftBytes.count)
             }
         }
     }
@@ -70,7 +70,7 @@ public struct Identifier<Entity>: Hashable, Sendable, RawRepresentable, Codable,
         // state on its own. The copy shares the text's storage; `withUTF8` changes it only to make
         // a text bridged from Foundation contiguous.
         var text = self.rawValue
-        text.withUTF8 { bytes in hasher.combine(bytes: .init(bytes)) }
+        text.withUTF8 { bytes in unsafe hasher.combine(bytes: .init(bytes)) }
 
         // No byte of UTF-8 is 0xFF, so the bytes never run into those of what is hashed next.
         hasher.combine(0xFF as UInt8)

@@ -239,15 +239,13 @@ pub(crate) fn package(metadata: &Metadata) -> Vec<Step> {
 
     steps.extend(generated_module(metadata, PACKAGE));
     steps.extend([
-        Step::new(
+        swift(
             &["package", "--package-path", PACKAGE, "clean"],
             "the Swift package's earlier build",
-            "swift",
         ),
-        Step::new(
+        swift(
             &["package", "--package-path", EXAMPLES, "clean"],
             "the Swift examples' earlier build",
-            "swift",
         ),
     ]);
 
@@ -344,11 +342,23 @@ pub(crate) fn release(metadata: &Metadata) -> Vec<Action> {
     actions
 }
 
+/// The variable under which the package's manifests make the compiler's
+/// warnings errors. `SwiftPM` drops that setting only for a package that an
+/// app fetches, and an app adds this one by its path, so a manifest that always
+/// had it would let a warning of a newer compiler fail the app's build.
+const STRICT: &str = "ERANOS_STRICT";
+
+/// The step that runs `swift` with `arguments` on the package or on its
+/// examples, whose compiler's warnings are errors.
+fn swift(arguments: &[&str], name: &str) -> Step {
+    Step::new(arguments, name, "swift").with_variable(STRICT, "1")
+}
+
 /// The step that builds the package and its tests, printing every compiler
 /// call for the analyser.
 #[must_use]
 pub(crate) fn build() -> Step {
-    Step::new(
+    swift(
         &[
             "build",
             "--package-path",
@@ -357,7 +367,6 @@ pub(crate) fn build() -> Step {
             "--verbose",
         ],
         "the Swift package's build",
-        "swift",
     )
 }
 
@@ -366,10 +375,9 @@ pub(crate) fn build() -> Step {
 /// library whose identifiers count up.
 #[must_use]
 pub(crate) fn build_examples() -> Step {
-    Step::new(
+    swift(
         &["build", "--package-path", EXAMPLES, "--verbose"],
         "the Swift examples' build",
-        "swift",
     )
 }
 
@@ -391,11 +399,7 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
     vec![
         Action::run(
             Phase::Test,
-            Step::new(
-                &["test", "--package-path", PACKAGE],
-                "the Swift tests",
-                "swift",
-            ),
+            swift(&["test", "--package-path", PACKAGE], "the Swift tests"),
         ),
         Action::run(
             Phase::Lint,
@@ -412,7 +416,7 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
         ),
         Action::run(
             Phase::Documentation,
-            Step::new(
+            swift(
                 &[
                     "package",
                     "--package-path",
@@ -423,7 +427,6 @@ pub(crate) fn checks(metadata: &Metadata) -> Vec<Action> {
                     "--warnings-as-errors",
                 ],
                 "the Swift documentation",
-                "swift",
             ),
         ),
     ]

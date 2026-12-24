@@ -90,13 +90,13 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
     assert_eq!(
         cleared,
         [
-            "swift package --package-path bindings/swift clean",
-            "swift package --package-path bindings/swift/examples clean",
+            "ERANOS_STRICT='1' swift package --package-path bindings/swift clean",
+            "ERANOS_STRICT='1' swift package --package-path bindings/swift/examples clean",
         ]
     );
     assert_eq!(
         build_examples().command_line(),
-        "swift build --package-path bindings/swift/examples --verbose"
+        "ERANOS_STRICT='1' swift build --package-path bindings/swift/examples --verbose"
     );
 
     let lines: Vec<String> = plan::steps(&checks(&metadata()))
@@ -106,10 +106,10 @@ fn the_package_is_built_tested_linted_and_documented_in_order() {
     assert_eq!(
         lines,
         [
-            "swift test --package-path bindings/swift",
+            "ERANOS_STRICT='1' swift test --package-path bindings/swift",
             "cd bindings/swift && swiftlint lint --strict",
             "cd bindings/swift && swiftlint analyze --strict --compiler-log-path /eranos/target/apple/swift-build.log",
-            "swift package --package-path bindings/swift generate-documentation --target Eranos --warnings-as-errors",
+            "ERANOS_STRICT='1' swift package --package-path bindings/swift generate-documentation --target Eranos --warnings-as-errors",
         ]
     );
 }

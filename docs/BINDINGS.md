@@ -267,8 +267,11 @@ The layers share these rules:
 `EranosFFI` is an `XCFramework` of ten static libraries from thirteen Apple
 targets. The generated Swift compiles as the target `EranosGenerated`, which
 `Eranos` imports with `internal import`, so no generated type reaches an app;
-both compile in Swift 6 language mode. The layer follows the Swift API Design
-Guidelines:
+both compile in Swift 6 language mode. Building the package takes Swift 6.3,
+which Xcode has from 26.4 on. The gates set `ERANOS_STRICT`, with which the
+manifest makes the compiler's warnings errors and has it ask for an `unsafe` at
+each expression of the layer that could break memory safety; an app builds the
+package without either. The layer follows the Swift API Design Guidelines:
 
 - The no-tip rule is `TipRule.noTip`, since `.none` reads as `Optional.none`.
 - Whole numbers are `Int`, and an initialiser refuses one beyond the library's

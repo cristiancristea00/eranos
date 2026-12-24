@@ -57,7 +57,7 @@ internal func converting<Value: Sendable>(
             // runs the call on the pool. A task without one is there already, as is every task of
             // the older systems, which have no executors for tasks.
             if #available(iOS 18, macCatalyst 18, macOS 15, tvOS 18, visionOS 2, watchOS 11, *),
-               withUnsafeCurrentTask(body: { task in nil != task?.unownedTaskExecutor }) {
+               unsafe withUnsafeCurrentTask(body: { task in unsafe nil != task?.unownedTaskExecutor }) {
                 return try await withTaskExecutorPreference(globalConcurrentExecutor) {
                     try await body(cancellation)
                 }
