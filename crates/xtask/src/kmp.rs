@@ -111,6 +111,23 @@ pub(crate) fn ports(jdk: &str) -> Step {
     gradle(jdk, &[":examples:ports"], "the Kotlin Multiplatform ports")
 }
 
+/// The step that builds eranos-kmp's library for the host, with identifiers
+/// that count up, into `sequential`'s target directory, for the ports.
+#[must_use]
+pub(crate) fn sequential_library(sequential: &Metadata) -> Step {
+    Step::cargo(
+        &[
+            "build",
+            "--package",
+            "eranos-kmp",
+            "--features",
+            "sequential-ids",
+        ],
+        "the host library of eranos-kmp, with identifiers that count up",
+    )
+    .with_variable("CARGO_TARGET_DIR", &sequential.target_directory)
+}
+
 /// The Kotlin Multiplatform package's formatter, applied: ktlint over the
 /// build scripts, the package's only sources of its own.
 #[must_use]
@@ -128,7 +145,7 @@ pub(crate) fn formats() -> Vec<Action> {
 /// The actions that build the Kotlin Multiplatform packages an app consumes
 /// into their directory of the packages, cleared first: the release
 /// libraries of the Android ABIs in both Android libraries, built with the
-/// plugin's release property, and the JVM's JARs beside eranos-uniffi's host
+/// plugin's release property, and the JVM's JARs beside eranos-kmp's host
 /// library in release, which JNA loads from the directory
 /// `jna.library.path` names; the JARs are built without the property, under
 /// which the plugin would build the library for every desktop, with
@@ -170,8 +187,8 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
         Action::run(
             Phase::Package,
             Step::cargo(
-                &["build", "--release", "--package", "eranos-uniffi"],
-                "the host library of eranos-uniffi, in release",
+                &["build", "--release", "--package", "eranos-kmp"],
+                "the host library of eranos-kmp, in release",
             ),
         ),
         Action::run(
@@ -190,7 +207,7 @@ pub(crate) fn release(runner: &impl Runner, metadata: &Metadata) -> Result<Vec<A
                     &format!("{PROJECT}/eranos/build/outputs/aar/eranos.aar"),
                     &format!("{PROJECT}/generated/build/libs/generated-jvm.jar"),
                     &format!("{PROJECT}/eranos/build/libs/eranos-jvm.jar"),
-                    &crate::gates::host_library_file(metadata, Profile::Release),
+                    &crate::gates::library_file("eranos_kmp", metadata, Profile::Release),
                     &package,
                 ],
                 "the Kotlin Multiplatform packages",

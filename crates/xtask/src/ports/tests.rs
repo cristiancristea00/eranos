@@ -66,11 +66,11 @@ fn reference(example: &str, report: &str) -> Reference {
 /// A port that ran on the gates' glue would print identifiers the Rust
 /// example does not, and one that ran before its library was built would
 /// print nothing; the glue whose identifiers count up is built first, with
-/// eranos-web's and eranos-capi's libraries, its sources generated from it,
+/// eranos-kmp's, eranos-web's, and eranos-capi's, its sources generated from it,
 /// the Swift ports run on a copy of the package over it only where the
 /// machine builds for Apple platforms, and the Kotlin ones on every machine,
 /// on the JDK's `java`, JNA loading that library, then again over the Kotlin
-/// Multiplatform package's bindings, JNA loading the same library, then the
+/// Multiplatform package's bindings, JNA loading eranos-kmp's, then the
 /// Java ones, on the JDK's `java`, which loads that library itself, the
 /// TypeScript ones, on Node, in a copy of the package over the WebAssembly
 /// build of the glue, whose generator's settings the ports write, the C and
@@ -93,6 +93,7 @@ fn the_ports_run_on_a_glue_whose_identifiers_count_up() {
         run(&mut recorder, &metadata, &references, &LANGUAGES).unwrap();
         let mut expected = vec![
             library(&sequential()),
+            kmp::sequential_library(&sequential()),
             web::sequential_library(&sequential()),
             capi::sequential_library(&sequential()),
         ];
@@ -313,6 +314,7 @@ fn a_failure_stops_the_ports_where_it_happens() {
         blocked.steps,
         [
             library(&sequential()),
+            kmp::sequential_library(&sequential()),
             web::sequential_library(&sequential()),
             capi::sequential_library(&sequential()),
         ]
@@ -380,6 +382,7 @@ fn the_ports_of_one_language_read_its_variables_and_build_its_libraries() {
     run(&mut python, &metadata, &references, &[Language::Python]).unwrap();
     assert_eq!(python.steps[0], library(&sequential()));
     for other in [
+        kmp::sequential_library(&sequential()),
         web::sequential_library(&sequential()),
         capi::sequential_library(&sequential()),
     ] {
@@ -389,11 +392,12 @@ fn the_ports_of_one_language_read_its_variables_and_build_its_libraries() {
     run(&mut web, &metadata, &references, &[Language::Web]).unwrap();
     assert_eq!(web.steps[0], web::sequential_library(&sequential()));
     assert!(!web.steps.contains(&library(&sequential())));
-    // The Kotlin Multiplatform ports load eranos-uniffi's library, though
-    // the package's checks read none, so the ports alone build it.
+    // The Kotlin Multiplatform ports load eranos-kmp's library, which the
+    // ports alone build, since the package's checks build one of their own.
     let mut kmp = Recorder::new();
     run(&mut kmp, &metadata, &references, &[Language::Kmp]).unwrap();
-    assert_eq!(kmp.steps[0], library(&sequential()));
+    assert_eq!(kmp.steps[0], kmp::sequential_library(&sequential()));
+    assert!(!kmp.steps.contains(&library(&sequential())));
     let mut without_jdk = Recorder::new();
     without_jdk.variables.retain(|&name| kotlin::JDK != name);
     let refused = run(&mut without_jdk, &metadata, &references, &[Language::Kmp]);

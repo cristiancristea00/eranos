@@ -1,7 +1,7 @@
 // The Kotlin package's ports of the examples, compiled from its sources for
 // the JVM against the package's bindings: each prints the same report as its
 // Rust example, which `cargo xtask gates` compares byte for byte, run on the
-// library of eranos-uniffi whose identifiers count up.
+// library of eranos-kmp whose identifiers count up.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {

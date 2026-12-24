@@ -836,10 +836,7 @@ fn a_lookup_s_flag_has_an_outcome_of_its_own() {
 fn calls_the_bridge_cannot_carry_are_refused() {
     let refusal = |calls: &str| {
         let core = Core::parse(&[RECORDS.to_owned(), calls.to_owned()]).unwrap();
-        items(&core)
-            .err()
-            .map(|error| error.to_string())
-            .unwrap_or_default()
+        items(&core).err().map_or_default(|error| error.to_string())
     };
     assert_eq!(
         refusal(&CALLS.replace(

@@ -143,8 +143,7 @@ fn a_core_the_rules_refuse_is_refused() {
                 .collect::<Vec<_>>(),
         )
         .err()
-        .map(|error| error.to_string())
-        .unwrap_or_default()
+        .map_or_default(|error| error.to_string())
     };
     assert_eq!(
         refusal(&[RECORDS]),

@@ -1,8 +1,8 @@
 # eranos workspace manifest: the crates are mapped in docs/ARCHITECTURE.md § 2.
 #
 # Every third-party version is pinned here, and the members say
-# `{ workspace = true }`, but for the UniFFI release of eranos-web, which its
-# own manifest pins.
+# `{ workspace = true }`, but for the UniFFI releases of eranos-kmp and
+# eranos-web, which their own manifests pin.
 
 [workspace]
 resolver = "3"
@@ -19,6 +19,7 @@ members = [
     "crates/eranos-glue",
     "crates/eranos-glue-macros",
     "crates/eranos-expense-group",
+    "crates/eranos-kmp",
     "crates/eranos-ledger",
     "crates/eranos-member",
     "crates/eranos-money",
@@ -31,9 +32,9 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.101"
 description = "Group expense tracking: exact money splitting, cached balances, and repayment plans"
 # Not published to crates.io: the apps consume it from this repository.
 publish = false
@@ -58,7 +59,6 @@ eranos-member = { path = "crates/eranos-member" }
 eranos-money = { path = "crates/eranos-money" }
 eranos-settlement = { path = "crates/eranos-settlement" }
 eranos-transfer = { path = "crates/eranos-transfer" }
-eranos-uniffi = { path = "crates/eranos-uniffi" }
 
 # --- Library -----------------------------------------------------------------
 # The read-write lock behind `SharedExpenseGroup`, whose guards can be held across
@@ -66,22 +66,25 @@ eranos-uniffi = { path = "crates/eranos-uniffi" }
 # library's `block_on` drives its futures), no clock, and no per-thread
 # parker, and its event-listener keeps its waiters in a list built on atomics
 # alone, so the lock holds no global state.
-async-lock = { version = "3.4.2", default-features = false }
+async-lock = { version = "3.5.0", default-features = false }
 # Category names compare by Unicode's canonical caseless match (D145): NFD,
 # full case folding, then NFD again. This is the case folding; `compiled_data`
 # embeds the Unicode tables, so there is no data to load and no global state.
-icu_casemap = { version = "2.3", default-features = false, features = ["compiled_data"] }
+# ICU4X's crates are pinned exactly: their tables decide which category names
+# clash and which email addresses are valid, so they change only with an
+# eranos release.
+icu_casemap = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # Language tags: UTS 35 parsing and canonical case for `Language`, the rule
 # ICU applies on iOS, Android, and the web. It holds no data and no global
 # state; `alloc` gives `Locale::normalize`. Its types stay inside `Language`.
-icu_locale_core = { version = "2.3", default-features = false, features = ["alloc"] }
+icu_locale_core = { version = "=2.4.0", default-features = false, features = ["alloc"] }
 # The canonical decomposition (NFD) of D145 for category names. Without the
 # default features, which add UTF-8 and UTF-16 iterators nothing here uses.
-icu_normalizer = { version = "2.3", default-features = false, features = ["compiled_data"] }
+icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The Unicode general categories of the characters of an email address
 # outside ASCII, from tables compiled in. icu_casemap already depends on it, so
 # it adds no package.
-icu_properties = { version = "2.3", default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The ISO 4217 currencies: codes, minor units, names, and numeric codes, which
 # its proc macro generates from SIX Group's List One when eranos is compiled.
 # Pinned exactly: a release that changes the list changes which saved amounts
@@ -89,70 +92,72 @@ icu_properties = { version = "2.3", default-features = false, features = ["compi
 # (docs/DEVELOPMENT.md § 3.2). Without the default `serde` feature: eranos
 # serialises the code itself. Its type stays inside `CurrencyCode`, so replacing
 # it is not a breaking change.
-iso4217-static = { version = "=0.2.4", default-features = false }
+iso4217-static = { version = "=0.3.2", default-features = false }
 # Calendar dates and times of day, and the ISO 8601 parser behind
 # `CalendarDate::parse` and `TimeOfDay::parse`. Without the default features:
 # no clock, no time zone database, and no `std`, none of which a date without a
 # time zone uses. Its types stay inside `CalendarDate` and `TimeOfDay`, so
 # replacing it is not a breaking change.
-jiff = { version = "0.2.37", default-features = false }
+jiff = { version = "1.1.1", default-features = false }
 # Phone numbers: libphonenumber's numbering plans, embedded. Pinned exactly:
 # each release carries new metadata that can refuse a number an earlier one
 # accepted, and loading checks saved numbers the same way, so a new version is
 # a breaking eranos release (docs/DEVELOPMENT.md § 3.8). `lite` matches with
-# regex-lite; `global_static` provides the shared `PHONE_NUMBER_UTIL`, without
-# which 2.2.12 does not compile; `protox` compiles the crate's protobuf schema
-# without a system `protoc`. Its types stay inside `PhoneNumber`.
-rlibphonenumber = { version = "=2.2.12", default-features = false, features = ["builtin_metadata", "global_static", "lite", "protox"] }
+# regex-lite; `global_static` provides the shared `PHONE_NUMBER_UTIL`; `protox`
+# compiles the crate's protobuf schema without a system `protoc`. Its types stay
+# inside `PhoneNumber`.
+rlibphonenumber = { version = "=2.2.22", default-features = false, features = ["builtin_metadata", "global_static", "lite", "protox"] }
 # Typed errors. The derive stays out of the public API, so replacing it with
 # hand-written impls is not a breaking change.
-thiserror = "2.0.20"
+thiserror = "2.0.24"
 # UUID v7 identifiers: unique across devices, so entries created offline on
 # two phones never collide, and time-ordered, so ID order is creation order.
 # `v7` pulls getrandom for the random bits; a wasm32-unknown-unknown build
 # additionally needs the `js` feature, which the wasm binding crate enables.
-uuid = { version = "1.26", features = ["v7"] }
+uuid = { version = "1.30", features = ["v7"] }
 # Behind eranos's optional `serde` feature, and xtask's reading of `cargo
 # metadata`; only the derive macros are used.
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 
 # --- Bindings ----------------------------------------------------------------
 # The saved form of a group, which the binding core writes and reads. The
 # serde round-trip tests, the persistence example, and xtask's reading of
 # `cargo metadata` use it too.
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 # The scaffolding of eranos-uniffi and the generators of
 # eranos-uniffi-bindgen, pinned exactly: the generated code and the library
 # must come from one release. Without the default `cargo-metadata` feature,
-# which only the generators read.
-uniffi = { version = "=0.32.2", default-features = false }
-# The Java generator, whose `uniffi_bindgen ^0.32.1` resolves to the release
+# which only the generators read, and with `macro-scaffolding`, without which
+# the macros export nothing and the library builds empty.
+uniffi = { version = "=0.33.0", default-features = false, features = ["macro-scaffolding"] }
+# The Java generator, whose `uniffi_bindgen ^0.33.0` resolves to the release
 # above.
-uniffi-bindgen-java = "=0.5.1"
+uniffi-bindgen-java = "=0.6.1"
 # The allocator and panic hook that the web bindings' runtime calls, of the
 # release of uniffi-bindgen-react-native that generates them.
-uniffi-runtime-wasm = "=0.31.0-6"
-# Pinned exactly: uniffi-bindgen-react-native 0.31.0-6 runs `wasm-bindgen`
-# 0.2.114, which rewrites the module against glue of its own release and
-# refuses a module built with another.
-wasm-bindgen = "=0.2.114"
+uniffi-runtime-wasm = "=0.31.0-8"
+# Pinned exactly, to the release of the `wasm-bindgen` program that
+# uniffi-bindgen-react-native runs: it rewrites the module against glue of its
+# own release and refuses a module built with another.
+wasm-bindgen = "=0.2.130"
 # The bridge of the C and C++ bindings, and the runtime its generated code
-# links; diplomat-tool 0.16.1 reads the bridge of this release alone.
-diplomat = "=0.16.1"
-diplomat-runtime = "=0.16.0"
+# links; diplomat-tool 0.18.0 reads the bridge of this minor release alone.
+# The runtime keeps the releases of 0.16 until its 1.0, as Diplomat advises.
+diplomat = "=0.18.1"
+diplomat-runtime = "=0.16.3"
 # The glue's code generation: syn reads the binding core's calls and
 # records, and quote and proc-macro2 write the code. syn 3, the release that
 # Diplomat, serde_derive, and thiserror build with, so no release joins the
 # graph; `full` parses traits and items.
 proc-macro2 = "1.0.107"
 quote = "1.0.47"
-syn = { version = "3.0.6", features = ["full"] }
+syn = { version = "3.0.10", features = ["full"] }
 
 # --- Development only --------------------------------------------------------
 # Property tests for the arithmetic invariants (exact sums, zero-sum balances,
 # settlements that clear every balance). The fork and timeout features spawn
 # subprocesses per case, which no test here needs.
-proptest = { version = "1.11", default-features = false, features = ["std", "bit-set"] }
+proptest = { version = "1.12", default-features = false, features = ["std", "bit-set"] }
 # Benchmarks for the settlement strategies and the ledger updates. Without the
 # default rayon and plotters features: reports are printed, not plotted.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
@@ -300,3 +305,6 @@ opt-level = 3
 panic = "unwind"
 debug = "line-tables-only"
 strip = "none"
+# Panic messages and line tables name each source file: without this, a
+# shipped library would hold the paths of the machine that built it.
+trim-paths = "object"

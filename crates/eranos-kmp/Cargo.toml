@@ -1,0 +1,33 @@
+# eranos-kmp: the bindings of eranos for Kotlin Multiplatform, through UniFFI
+# and OxiKT, the package's Gradle plugin. It compiles the sources of
+# eranos-uniffi against UniFFI 0.32.2, the release OxiKT 1.5 generates Kotlin
+# for, and goes once OxiKT reads UniFFI 0.33 and builds eranos-uniffi itself
+# (docs/BINDINGS.md § 8).
+[package]
+name = "eranos-kmp"
+description = "The bindings of eranos for Kotlin Multiplatform, through UniFFI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+# A shared library for the JVM and Android, whose metadata the plugin's
+# generator reads, and a static one for the Apple targets.
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+# Identifiers count up from one, so the ports print the Rust examples'
+# reports.
+sequential-ids = ["eranos-bindings/sequential-ids"]
+
+[dependencies]
+eranos-bindings = { workspace = true }
+eranos-glue-macros = { workspace = true }
+# Pinned here rather than in the workspace, which pins 0.33.0 for
+# eranos-uniffi: UniFFI's macros name the crate `::uniffi`, so a crate can
+# depend on one release only, under that name.
+uniffi = { version = "=0.32.2", default-features = false }
+
+[lints]
+workspace = true

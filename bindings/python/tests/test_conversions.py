@@ -4,7 +4,6 @@ import asyncio
 import dataclasses
 import enum
 import inspect
-import re
 from collections.abc import Mapping
 from typing import Any, final
 
@@ -146,6 +145,23 @@ def converted(error: BaseException) -> BaseException:
     return caught.value
 
 
+def case_name(kind: type, case: type) -> str:
+    """
+    Name a case as the enum that holds it does.
+
+    The generator gives the case's class a name of its own, which holds the enum's too.
+
+    Args:
+        kind: The generated enum.
+        case: One of its cases.
+
+    Returns:
+        The name, such as ``MEMBER_IN_USE``.
+
+    """
+    return next(name for name, value in vars(kind).items() if value is case)
+
+
 def title(name: str) -> str:
     """
     Name a case as the layer does: ``MEMBER_IN_USE`` is ``MemberInUse``.
@@ -205,7 +221,7 @@ def test_every_failure_the_library_reports_converts_to_the_layers_case_of_its_na
             assert isinstance(raised, conversion.error), failure
             assert isinstance(raised, EranosError), failure
             assert str(raised) == 'the message'
-            name = failure.name if isinstance(failure, enum.Enum) else re.sub(r'.*\.', '', type(failure).__name__)
+            name = failure.name if isinstance(failure, enum.Enum) else case_name(conversion.kind, type(failure))
             assert type(raised.failure).__name__ == title(name), failure
     for case in cases(generated.IbanReason):
         reason = instance(case)
@@ -213,7 +229,7 @@ def test_every_failure_the_library_reports_converts_to_the_layers_case_of_its_na
         raised = converted(generated.EranosError.PaymentAccount(generated.PaymentAccountFailure.INVALID_IBAN(reason), 'the message'))
         assert isinstance(raised, _errors.PaymentAccountError)
         assert isinstance(raised.failure, _errors.PaymentAccountError.InvalidIban)
-        assert type(raised.failure.reason).__name__ == title(re.sub(r'.*\.', '', case.__name__))
+        assert type(raised.failure.reason).__name__ == title(case_name(generated.IbanReason, case))
 
 
 def test_the_librarys_own_errors_convert_to_the_standard_errors_they_stand_for() -> None:

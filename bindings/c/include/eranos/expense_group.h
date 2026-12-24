@@ -683,7 +683,7 @@ typedef struct EranosExpenseGroup EranosExpenseGroup;
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupLoadAsync(char const *const json, EranosCancellation const *const cancellation,
                                                EranosExpenseGroupCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_load_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_load_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseGroupCallback,
         .destructor = nullptr,
@@ -708,7 +708,7 @@ static inline void eranosExpenseGroupId(EranosExpenseGroup const *const group, E
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupIdAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                              EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_id_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_id_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -731,7 +731,7 @@ static inline void eranosExpenseGroupIdAsync(EranosExpenseGroup const *const gro
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupCategoriesAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                      EranosCategoryListCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_categories_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_categories_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunCategoryListCallback,
         .destructor = nullptr,
@@ -762,7 +762,7 @@ static inline void eranosExpenseGroupCategoriesAsync(EranosExpenseGroup const *c
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupCategoryAsync(EranosExpenseGroup const *const group, char const *const id,
                                                    EranosCancellation const *const cancellation, EranosFoundCategoryCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_category_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_category_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundCategoryCallback,
         .destructor = nullptr,
@@ -793,7 +793,7 @@ static inline void eranosExpenseGroupCategoryAsync(EranosExpenseGroup const *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupAddCategoryAsync(EranosExpenseGroup *const group, EranosCategory const *const category,
                                                       EranosCancellation const *const cancellation, EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_add_category_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_add_category_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -824,7 +824,7 @@ static inline void eranosExpenseGroupAddCategoryAsync(EranosExpenseGroup *const 
 static inline void eranosExpenseGroupReplaceCategoryAsync(EranosExpenseGroup *const group, EranosCategory const *const category,
                                                           EranosCancellation const *const cancellation,
                                                           EranosCategoryCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_replace_category_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_replace_category_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunCategoryCallback,
         .destructor = nullptr,
@@ -854,7 +854,7 @@ static inline void eranosExpenseGroupReplaceCategoryAsync(EranosExpenseGroup *co
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupRemoveCategoryAsync(EranosExpenseGroup *const group, char const *const id,
                                                          EranosCancellation const *const cancellation, EranosCategoryCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_remove_category_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_remove_category_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunCategoryCallback,
         .destructor = nullptr,
@@ -877,7 +877,7 @@ static inline void eranosExpenseGroupRemoveCategoryAsync(EranosExpenseGroup *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupCurrencyAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                    EranosCurrencyDetailsCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_currency_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_currency_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunCurrencyDetailsCallback,
         .destructor = nullptr,
@@ -908,7 +908,7 @@ static inline void eranosExpenseGroupCurrencyAsync(EranosExpenseGroup const *con
 static inline void eranosExpenseGroupChangeCurrencyAsync(EranosExpenseGroup *const group, char const *const currency,
                                                          EranosCurrencyRateList const *const rates, EranosCancellation const *const cancellation,
                                                          EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_change_currency_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_change_currency_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -931,7 +931,7 @@ static inline void eranosExpenseGroupChangeCurrencyAsync(EranosExpenseGroup *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupExpensesAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                    EranosExpenseListCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_expenses_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_expenses_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseListCallback,
         .destructor = nullptr,
@@ -962,7 +962,7 @@ static inline void eranosExpenseGroupExpensesAsync(EranosExpenseGroup const *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupExpenseAsync(EranosExpenseGroup const *const group, char const *const id,
                                                   EranosCancellation const *const cancellation, EranosFoundExpenseCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_expense_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_expense_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundExpenseCallback,
         .destructor = nullptr,
@@ -994,7 +994,7 @@ static inline void eranosExpenseGroupExpenseAsync(EranosExpenseGroup const *cons
 static inline void eranosExpenseGroupExpenseSharesAsync(EranosExpenseGroup const *const group, char const *const id,
                                                         EranosCancellation const *const cancellation,
                                                         EranosFoundExpenseSharesCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_expense_shares_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_expense_shares_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundExpenseSharesCallback,
         .destructor = nullptr,
@@ -1025,7 +1025,7 @@ static inline void eranosExpenseGroupExpenseSharesAsync(EranosExpenseGroup const
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupAddExpenseAsync(EranosExpenseGroup *const group, EranosExpense const *const expense,
                                                      EranosCancellation const *const cancellation, EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_add_expense_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_add_expense_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -1055,7 +1055,7 @@ static inline void eranosExpenseGroupAddExpenseAsync(EranosExpenseGroup *const g
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupReplaceExpenseAsync(EranosExpenseGroup *const group, EranosExpense const *const expense,
                                                          EranosCancellation const *const cancellation, EranosExpenseCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_replace_expense_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_replace_expense_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseCallback,
         .destructor = nullptr,
@@ -1085,7 +1085,7 @@ static inline void eranosExpenseGroupReplaceExpenseAsync(EranosExpenseGroup *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupRemoveExpenseAsync(EranosExpenseGroup *const group, char const *const id,
                                                         EranosCancellation const *const cancellation, EranosExpenseCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_remove_expense_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_remove_expense_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseCallback,
         .destructor = nullptr,
@@ -1108,7 +1108,7 @@ static inline void eranosExpenseGroupRemoveExpenseAsync(EranosExpenseGroup *cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSummaryAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                   EranosSummaryCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_summary_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_summary_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunSummaryCallback,
         .destructor = nullptr,
@@ -1131,7 +1131,7 @@ static inline void eranosExpenseGroupSummaryAsync(EranosExpenseGroup const *cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupMembersAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                   EranosMemberListCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_members_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_members_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunMemberListCallback,
         .destructor = nullptr,
@@ -1162,7 +1162,7 @@ static inline void eranosExpenseGroupMembersAsync(EranosExpenseGroup const *cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupMemberAsync(EranosExpenseGroup const *const group, char const *const id,
                                                  EranosCancellation const *const cancellation, EranosFoundMemberCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundMemberCallback,
         .destructor = nullptr,
@@ -1194,7 +1194,7 @@ static inline void eranosExpenseGroupMemberAsync(EranosExpenseGroup const *const
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupIsArchivedAsync(EranosExpenseGroup const *const group, char const *const id,
                                                      EranosCancellation const *const cancellation, EranosFoundFlagCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_is_archived_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_is_archived_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundFlagCallback,
         .destructor = nullptr,
@@ -1225,7 +1225,7 @@ static inline void eranosExpenseGroupIsArchivedAsync(EranosExpenseGroup const *c
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupAddMemberAsync(EranosExpenseGroup *const group, EranosMember const *const member,
                                                     EranosCancellation const *const cancellation, EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_add_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_add_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -1255,7 +1255,7 @@ static inline void eranosExpenseGroupAddMemberAsync(EranosExpenseGroup *const gr
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupReplaceMemberAsync(EranosExpenseGroup *const group, EranosMember const *const member,
                                                         EranosCancellation const *const cancellation, EranosMemberCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_replace_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_replace_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunMemberCallback,
         .destructor = nullptr,
@@ -1282,7 +1282,7 @@ static inline void eranosExpenseGroupReplaceMemberAsync(EranosExpenseGroup *cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupArchiveMemberAsync(EranosExpenseGroup *const group, char const *const id,
                                                         EranosCancellation const *const cancellation, EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_archive_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_archive_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1309,7 +1309,7 @@ static inline void eranosExpenseGroupArchiveMemberAsync(EranosExpenseGroup *cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupUnarchiveMemberAsync(EranosExpenseGroup *const group, char const *const id,
                                                           EranosCancellation const *const cancellation, EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_unarchive_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_unarchive_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1339,7 +1339,7 @@ static inline void eranosExpenseGroupUnarchiveMemberAsync(EranosExpenseGroup *co
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupRemoveMemberAsync(EranosExpenseGroup *const group, char const *const id,
                                                        EranosCancellation const *const cancellation, EranosMemberCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_remove_member_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_remove_member_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunMemberCallback,
         .destructor = nullptr,
@@ -1364,7 +1364,7 @@ static inline void eranosExpenseGroupName(EranosExpenseGroup const *const group,
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupNameAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_name_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_name_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -1391,7 +1391,7 @@ static inline void eranosExpenseGroupNameAsync(EranosExpenseGroup const *const g
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSetNameAsync(EranosExpenseGroup *const group, char const *const name,
                                                   EranosCancellation const *const cancellation, EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_set_name_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_set_name_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1422,7 +1422,7 @@ static inline void eranosExpenseGroupSetNameAsync(EranosExpenseGroup *const grou
 static inline void eranosExpenseGroupSettlementAsync(EranosExpenseGroup const *const group, EranosSettlementStrategy const strategy,
                                                      EranosCancellation const *const cancellation,
                                                      EranosSettlementPlanCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_settlement_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_settlement_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunSettlementPlanCallback,
         .destructor = nullptr,
@@ -1445,7 +1445,7 @@ static inline void eranosExpenseGroupSettlementAsync(EranosExpenseGroup const *c
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupTransfersAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                     EranosTransferListCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_transfers_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_transfers_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTransferListCallback,
         .destructor = nullptr,
@@ -1476,7 +1476,7 @@ static inline void eranosExpenseGroupTransfersAsync(EranosExpenseGroup const *co
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupTransferAsync(EranosExpenseGroup const *const group, char const *const id,
                                                    EranosCancellation const *const cancellation, EranosFoundTransferCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_transfer_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_transfer_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundTransferCallback,
         .destructor = nullptr,
@@ -1508,7 +1508,7 @@ static inline void eranosExpenseGroupTransferAsync(EranosExpenseGroup const *con
 static inline void eranosExpenseGroupTransferAmountAsync(EranosExpenseGroup const *const group, char const *const id,
                                                          EranosCancellation const *const cancellation,
                                                          EranosFoundMoneyCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_transfer_amount_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_transfer_amount_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunFoundMoneyCallback,
         .destructor = nullptr,
@@ -1539,7 +1539,7 @@ static inline void eranosExpenseGroupTransferAmountAsync(EranosExpenseGroup cons
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupAddTransferAsync(EranosExpenseGroup *const group, EranosTransfer const *const transfer,
                                                       EranosCancellation const *const cancellation, EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_add_transfer_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_add_transfer_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -1570,7 +1570,7 @@ static inline void eranosExpenseGroupAddTransferAsync(EranosExpenseGroup *const 
 static inline void eranosExpenseGroupReplaceTransferAsync(EranosExpenseGroup *const group, EranosTransfer const *const transfer,
                                                           EranosCancellation const *const cancellation,
                                                           EranosTransferCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_replace_transfer_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_replace_transfer_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTransferCallback,
         .destructor = nullptr,
@@ -1600,7 +1600,7 @@ static inline void eranosExpenseGroupReplaceTransferAsync(EranosExpenseGroup *co
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupRemoveTransferAsync(EranosExpenseGroup *const group, char const *const id,
                                                          EranosCancellation const *const cancellation, EranosTransferCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_remove_transfer_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_remove_transfer_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTransferCallback,
         .destructor = nullptr,
@@ -1628,7 +1628,7 @@ static inline void eranosExpenseGroupRemoveTransferAsync(EranosExpenseGroup *con
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupNoteAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                EranosOptionalTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_note_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_note_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunOptionalTextCallback,
         .destructor = nullptr,
@@ -1660,7 +1660,7 @@ static inline void eranosExpenseGroupClearNote(EranosExpenseGroup *const group) 
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSetNoteAsync(EranosExpenseGroup *const group, char const *const note,
                                                   EranosCancellation const *const cancellation, EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_set_note_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_set_note_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1675,7 +1675,7 @@ static inline void eranosExpenseGroupSetNoteAsync(EranosExpenseGroup *const grou
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupClearNoteAsync(EranosExpenseGroup *const group, EranosCancellation const *const cancellation,
                                                     EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_clear_note_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_clear_note_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1703,7 +1703,7 @@ static inline void eranosExpenseGroupClearNoteAsync(EranosExpenseGroup *const gr
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupLanguageAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                    EranosOptionalTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_language_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_language_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunOptionalTextCallback,
         .destructor = nullptr,
@@ -1735,7 +1735,7 @@ static inline void eranosExpenseGroupClearLanguage(EranosExpenseGroup *const gro
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSetLanguageAsync(EranosExpenseGroup *const group, char const *const language,
                                                       EranosCancellation const *const cancellation, EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_set_language_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_set_language_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1750,7 +1750,7 @@ static inline void eranosExpenseGroupSetLanguageAsync(EranosExpenseGroup *const 
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupClearLanguageAsync(EranosExpenseGroup *const group, EranosCancellation const *const cancellation,
                                                         EranosUnitCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_clear_language_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_clear_language_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunUnitCallback,
         .destructor = nullptr,
@@ -1775,7 +1775,7 @@ static inline void eranosExpenseGroupSave(EranosExpenseGroup const *const group,
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSaveAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                EranosTextCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_save_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_save_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunTextCallback,
         .destructor = nullptr,
@@ -1800,7 +1800,7 @@ static inline void eranosExpenseGroupSaveAsync(EranosExpenseGroup const *const g
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupReadAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                EranosExpenseGroupReaderCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_read_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_read_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseGroupReaderCallback,
         .destructor = nullptr,
@@ -1825,7 +1825,7 @@ static inline void eranosExpenseGroupReadAsync(EranosExpenseGroup const *const g
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupWriteAsync(EranosExpenseGroup const *const group, EranosCancellation const *const cancellation,
                                                 EranosExpenseGroupWriterCallback const *const callback) {
-    DiplomatCallback_EranosExpenseGroup_write_async_callback const wrapped = {
+    Callback_EranosExpenseGroup_write_async_callback const wrapped = {
         .data = callback,
         .run_callback = eranosDetailRunExpenseGroupWriterCallback,
         .destructor = nullptr,

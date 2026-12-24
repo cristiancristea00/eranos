@@ -412,8 +412,15 @@ pub(crate) fn release_host_library() -> Step {
 /// directory, built in `profile`.
 #[must_use]
 pub(crate) fn host_library_file(metadata: &Metadata, profile: Profile) -> String {
+    library_file("eranos_uniffi", metadata, profile)
+}
+
+/// The file of the shared library `library` for the host in `metadata`'s
+/// target directory, built in `profile`.
+#[must_use]
+pub(crate) fn library_file(library: &str, metadata: &Metadata, profile: Profile) -> String {
     format!(
-        "{}/{}/{DLL_PREFIX}eranos_uniffi{DLL_SUFFIX}",
+        "{}/{}/{DLL_PREFIX}{library}{DLL_SUFFIX}",
         metadata.target_directory,
         profile.directory()
     )

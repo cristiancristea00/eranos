@@ -12,11 +12,11 @@ const BREWFILE: &str = include_str!("../../../../Brewfile.develop");
 
 /// What the recorder answers `cargo install --list`, and every other probe,
 /// with: the three tools that print no version of their own.
-const INSTALLED_TOOLS: &str = "diplomat-tool v0.16.1 (https://github.com/rust-diplomat/diplomat?tag=v0.16.1#125df445):
+const INSTALLED_TOOLS: &str = "diplomat-tool v0.18.0 (https://github.com/rust-diplomat/diplomat?tag=v0.18.0#03de59de):
     diplomat-tool
-uniffi-bindgen-react-native v0.31.0-6 (https://github.com/jhugman/uniffi-bindgen-react-native?tag=0.31.0-6#3dd1cd13):
+uniffi-bindgen-react-native v0.31.0-8 (https://github.com/jhugman/uniffi-bindgen-react-native?tag=0.31.0-8#70d57940):
     uniffi-bindgen-react-native
-wasm-bindgen-cli v0.2.114 (https://github.com/wasm-bindgen/wasm-bindgen?tag=0.2.114#22cfd556):
+wasm-bindgen-cli v0.2.130 (https://github.com/wasm-bindgen/wasm-bindgen?tag=0.2.130#c93b8ae8):
     wasm-bindgen
     wasm-bindgen-test-runner
     wasm2es6js

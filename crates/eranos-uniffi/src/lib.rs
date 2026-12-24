@@ -1,5 +1,5 @@
-//! The bindings of eranos for Swift, Kotlin, Java, Python, and Kotlin
-//! Multiplatform, through `uniffi`.
+//! The bindings of eranos for Swift, Kotlin, Java, and Python, through
+//! `uniffi`.
 //!
 //! The crate mirrors the binding core's records, enums, and error for
 //! `uniffi`, wraps its group handle, read handle, and cancellation in
@@ -7,11 +7,11 @@
 //! forwards to the core, converting nothing and deciding nothing. The
 //! generators of `eranos-uniffi-bindgen` turn the library's metadata into
 //! each language's code: `uniffi-bindgen` for Swift, Kotlin, and Python,
-//! and `uniffi-bindgen-java` for Java; the Kotlin Multiplatform package's
-//! plugin reads the library itself.
+//! and `uniffi-bindgen-java` for Java.
 //!
-//! The web crate compiles `mirrors.rs`, `objects.rs`, and `values.rs` from
-//! here against `uniffi` 0.31, so these keep to what that release accepts:
+//! eranos-kmp and eranos-web compile `mirrors.rs`, `objects.rs`, and
+//! `values.rs` from here against `uniffi` 0.32 and 0.31, so these keep to what
+//! 0.31 accepts:
 //! records, enums with data, one error,
 //! objects with synchronous and asynchronous methods, and no methods on
 //! records. The copies of the core's items and the objects' calls are

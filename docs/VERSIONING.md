@@ -79,8 +79,10 @@ is pinned exactly (`=x.y.z`), so its data changes only with an eranos
 release. Saved groups load through the same checks as input, so moving the
 pin is a `feat` when it only adds values and breaking when it removes one
 or changes what one means, such as a withdrawn currency or a changed minor
-unit. `rlibphonenumber` is pinned the same way, and every move of its pin is
-breaking: its libphonenumber metadata can withdraw a range, and then groups
+unit. ICU4X's crates, whose Unicode tables decide which category names clash
+and which email addresses are valid, are pinned the same way; their data
+crates still take the patch releases of the same minor version.
+`rlibphonenumber` is pinned too, and every move of its pin is breaking: its libphonenumber metadata can withdraw a range, and then groups
 holding such a number stop loading, while an older device refuses numbers
 in a new range, and the grouping of `PhoneNumber::international`, the
 text every binding shows for a number, follows the metadata too

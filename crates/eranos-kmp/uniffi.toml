@@ -1,0 +1,6 @@
+# How OxiKT's generator names the code it writes from this crate's library:
+# the package of the Kotlin package's generated code, which the shared layer
+# imports.
+
+[bindings.kotlin]
+package_name = "eranos.internal"

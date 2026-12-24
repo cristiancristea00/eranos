@@ -272,12 +272,12 @@ jobs:
       - run: >-
           cargo llvm-cov --no-report --workspace --all-features --locked
           --exclude eranos-uniffi --exclude eranos-uniffi-bindgen
-          --exclude eranos-web --exclude eranos-capi
+          --exclude eranos-web --exclude eranos-capi --exclude eranos-kmp
           --exclude eranos-glue-macros
       - run: >-
           cargo llvm-cov --no-report --workspace --no-default-features --locked
           --exclude eranos-uniffi --exclude eranos-uniffi-bindgen
-          --exclude eranos-web --exclude eranos-capi
+          --exclude eranos-web --exclude eranos-capi --exclude eranos-kmp
           --exclude eranos-glue-macros
       # The runs build the proc macros instrumented all the same, as a
       # dependency of the crates they test, and a report that kept their files
@@ -413,9 +413,9 @@ jobs:
       - name: Install cargo-ndk, diplomat-tool, uniffi-bindgen-react-native, and wasm-bindgen-cli
         run: |
           cargo install --locked --git https://github.com/bbqsrc/cargo-ndk --tag v4.1.2 cargo-ndk
-          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.16.1 diplomat-tool
-          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-6 uniffi-bindgen-react-native
-          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.114 wasm-bindgen-cli
+          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.18.0 diplomat-tool
+          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-8 uniffi-bindgen-react-native
+          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.130 wasm-bindgen-cli
       - run: cargo xtask gates
       # The gates build the C and C++ packages with clang, over libstdc++
       # here and libc++ on macOS; GCC 14, which the image carries, compiles
@@ -478,9 +478,9 @@ jobs:
       - name: Install cargo-ndk, diplomat-tool, uniffi-bindgen-react-native, and wasm-bindgen-cli
         run: |
           cargo install --locked --git https://github.com/bbqsrc/cargo-ndk --tag v4.1.2 cargo-ndk
-          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.16.1 diplomat-tool
-          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-6 uniffi-bindgen-react-native
-          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.114 wasm-bindgen-cli
+          cargo install --locked --git https://github.com/rust-diplomat/diplomat --tag v0.18.0 diplomat-tool
+          cargo install --locked --git https://github.com/jhugman/uniffi-bindgen-react-native --tag 0.31.0-8 uniffi-bindgen-react-native
+          cargo install --locked --git https://github.com/wasm-bindgen/wasm-bindgen --tag 0.2.130 wasm-bindgen-cli
       - uses: taiki-e/install-action@v2.87.19
         with:
           tool: cargo-llvm-cov@0.9.1

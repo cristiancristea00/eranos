@@ -1,13 +1,13 @@
-# eranos-uniffi: the UniFFI bindings of eranos for Swift, Kotlin, Java, Python,
-# and Kotlin Multiplatform.
+# eranos-uniffi: the UniFFI bindings of eranos for Swift, Kotlin, Java, and
+# Python.
 # It mirrors the binding core's records, enums, and error, wraps its group
 # handle, read handle, write handle, and cancellation in objects, and
-# exports its value helpers, each forwarding to the core. The web crate
-# compiles the same sources against UniFFI 0.31, so the sources keep to what
-# that release accepts (docs/BINDINGS.md § 8).
+# exports its value helpers, each forwarding to the core. eranos-kmp and
+# eranos-web compile the same sources against UniFFI 0.32 and 0.31, so the
+# sources keep to what 0.31 accepts (docs/BINDINGS.md § 8).
 [package]
 name = "eranos-uniffi"
-description = "The UniFFI bindings of eranos for Swift, Kotlin, Java, Python, and Kotlin Multiplatform"
+description = "The UniFFI bindings of eranos for Swift, Kotlin, Java, and Python"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,5 +1,5 @@
-// The Kotlin Multiplatform package of eranos: the code its UniFFI plugin
-// generates from eranos-uniffi, and the hand-written layer of the Kotlin
+// The Kotlin Multiplatform package of eranos: the code OxiKT, its
+// UniFFI plugin, generates from eranos-kmp, and the hand-written layer of the Kotlin
 // package, compiled from
 // its sources for the JVM, Android, and the Apple platforms, with the Kotlin
 // package's ports of the examples for the JVM. The layer depends on the

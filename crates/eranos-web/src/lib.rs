@@ -3,7 +3,7 @@
 //!
 //! The crate compiles the sources of `eranos-uniffi` against `uniffi`
 //! 0.31.2, which the TypeScript generator of uniffi-bindgen-react-native
-//! 0.31.0-6 reads, so the mirrors, objects, and value helpers are those of
+//! 0.31.0-8 reads, so the mirrors, objects, and value helpers are those of
 //! the other bindings. On wasm32 it links `uniffi-runtime-wasm`, which gives
 //! the generated code's runtime the allocator and the panic hook it calls.
 #![forbid(unsafe_code)]

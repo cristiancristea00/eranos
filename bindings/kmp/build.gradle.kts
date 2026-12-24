@@ -4,5 +4,5 @@
 plugins {
     alias(libs.plugins.android.multiplatform.library) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
-    alias(libs.plugins.uniffi) apply false
+    alias(libs.plugins.oxikt) apply false
 }

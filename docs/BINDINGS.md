@@ -14,9 +14,9 @@ layer is tested.
 | Kotlin               | `bindings/kotlin`, the Gradle modules `eranos` and `eranos-android` | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen`                  | Android from API level 26, on four ABIs, and the JVM from release 17              |
 | Java                 | `bindings/java`, the JPMS module `eranos`                           | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen-java`             | JDK 25 and later                                                                  |
 | Kotlin Multiplatform | `bindings/kmp`                                                      | `eranos-uniffi` on UniFFI 0.32.2, the UniFFI plugin of Ubique 1.3.0 | the JVM, Android, and four Apple targets                                          |
-| TypeScript           | `bindings/typescript`, the npm package `eranos`                     | `eranos-web` on UniFFI 0.31.2, uniffi-bindgen-react-native 0.31.0-6 | browsers, and Node 24 and later                                                   |
-| C                    | `bindings/c`, `eranos.h`                                            | `eranos-capi` on Diplomat 0.16.1, `diplomat-tool`                   | C23                                                                               |
-| C++                  | `bindings/cpp`, `eranos.hpp`                                        | `eranos-capi` on Diplomat 0.16.1, `diplomat-tool`                   | C++23                                                                             |
+| TypeScript           | `bindings/typescript`, the npm package `eranos`                     | `eranos-web` on UniFFI 0.31.2, uniffi-bindgen-react-native 0.31.0-8 | browsers, and Node 24 and later                                                   |
+| C                    | `bindings/c`, `eranos.h`                                            | `eranos-capi` on Diplomat 0.18.1, `diplomat-tool`                   | C23                                                                               |
+| C++                  | `bindings/cpp`, `eranos.hpp`                                        | `eranos-capi` on Diplomat 0.18.1, `diplomat-tool`                   | C++23                                                                             |
 | Python               | `bindings/python`, the package `eranos`                             | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen`                  | Python 3.14 and later                                                             |
 
 ## Contents
@@ -65,7 +65,7 @@ flowchart TD
     PYTHON["bindings/python<br/>Python"]
     UNIFFI["eranos-uniffi<br/>the glue, on UniFFI 0.32.2"]
     WEB["eranos-web<br/>eranos-uniffi's sources on UniFFI 0.31.2"]
-    CAPI["eranos-capi<br/>the Diplomat bridge, on Diplomat 0.16.1"]
+    CAPI["eranos-capi<br/>the Diplomat bridge, on Diplomat 0.18.1"]
     BINDINGS["eranos-bindings<br/>records, EranosError, FlatError,<br/>ExpenseGroupHandle, ExpenseGroupReader,<br/>ExpenseGroupWriter, Cancellation"]
     FACADE["eranos<br/>the library"]
     SWIFT --> UNIFFI
@@ -100,7 +100,7 @@ flowchart TD
  ├──────────────────────────────────────────────────────────────────────────┤
  │ eranos-uniffi        the glue, on UniFFI 0.32.2                          │
  │ eranos-web           eranos-uniffi's sources on UniFFI 0.31.2            │
- │ eranos-capi          the Diplomat bridge, on Diplomat 0.16.1             │
+ │ eranos-capi          the Diplomat bridge, on Diplomat 0.18.1             │
  ├──────────────────────────────────────────────────────────────────────────┤
  │ eranos-bindings      records, EranosError, FlatError,                    │
  │                      ExpenseGroupHandle, ExpenseGroupReader,             │
@@ -418,10 +418,10 @@ and print their examples' reports byte for byte
     `eranos._internal.eranos`.
 - **`eranos-web`**, for browsers and Node, includes the three source files
   of `eranos-uniffi` by path and compiles them against UniFFI 0.31.2, the
-  release whose metadata uniffi-bindgen-react-native 0.31.0-6 reads, so
+  release whose metadata uniffi-bindgen-react-native 0.31.0-8 reads, so
   those files keep to what 0.31 accepts. It links what the generator's
   `wasm2` flavour needs: `uniffi-runtime-wasm`, the runtime its code calls,
-  and `wasm-bindgen` at 0.2.114, the release of the tool the generator runs.
+  and `wasm-bindgen` at 0.2.130, the release of the tool the generator runs.
   On `wasm32-unknown-unknown`, UniFFI's core compiles only with its
   `wasm-unstable-single-threaded` feature, which drops the `Send` and
   `Sync` bounds a target without threads has no use for.

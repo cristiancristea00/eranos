@@ -494,22 +494,28 @@ pub(crate) fn formats(llvm: &str) -> Vec<Action> {
 
 /// The steps that check `package`'s format with clang-format, lint its tests,
 /// its ports, and every header they include with clang-tidy, and build its
-/// documentation with Doxygen, each with warnings as errors.
+/// documentation with Doxygen, each with warnings as errors. `xargs` lints as
+/// many programs at once as the machine has processors, since clang-tidy
+/// parses the layer's header again for each and runs on one, and fails when
+/// one of them does.
 #[must_use]
 pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
     let mut sources = vec!["--dry-run", "--Werror"];
     sources.extend(formatted(package));
     let extension = format!(".{}", package.language);
-    let mut programs = vec!["--quiet", package.tests];
+    let tidy = format!("{llvm}/bin/clang-tidy");
+    let lint = format!(
+        "printf '%s\\n' \"$@\" | xargs -P \"$(getconf _NPROCESSORS_ONLN)\" -I {{}} \"$0\" --quiet {{}} -- \
+         {} -Iinclude -isystem generated",
+        package.dialect.join(" ")
+    );
+    let mut programs = vec!["-c", &lint, &tidy, package.tests];
     programs.extend(
         package
             .examples
             .iter()
             .filter(|example| example.ends_with(&extension)),
     );
-    programs.push("--");
-    programs.extend(package.dialect);
-    programs.extend(["-Iinclude", "-isystem", "generated"]);
     vec![
         Action::run(
             Phase::Lint,
@@ -522,12 +528,8 @@ pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
         ),
         Action::run(
             Phase::Lint,
-            Step::new(
-                &programs,
-                &format!("the {} lint", package.name),
-                &format!("{llvm}/bin/clang-tidy"),
-            )
-            .in_directory(package.directory),
+            Step::new(&programs, &format!("the {} lint", package.name), "sh")
+                .in_directory(package.directory),
         ),
         Action::run(
             Phase::Docs,

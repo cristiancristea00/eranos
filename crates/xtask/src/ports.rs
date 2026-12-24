@@ -112,15 +112,16 @@ fn actions(
 
 /// The actions that build the libraries with identifiers that count up, in
 /// `sequential`'s target directory, that the ports of `languages` run on:
-/// eranos-uniffi's for the packages over it, the Kotlin Multiplatform
-/// package's included, and eranos-web's and eranos-capi's for theirs.
+/// eranos-uniffi's for the packages over it, and eranos-kmp's, eranos-web's,
+/// and eranos-capi's for theirs.
 fn libraries(sequential: &Metadata, languages: &[Language]) -> Vec<Action> {
     let ported = |language| languages.contains(&language);
     let mut steps = Vec::new();
-    // The Kotlin Multiplatform package's checks build a library of their
-    // own, but its ports load this one, as the other JVM ports do.
-    if languages.iter().any(|language| language.reads_uniffi()) || ported(Language::Kmp) {
+    if languages.iter().any(|language| language.reads_uniffi()) {
         steps.push(library(sequential));
+    }
+    if ported(Language::Kmp) {
+        steps.push(kmp::sequential_library(sequential));
     }
     if ported(Language::Web) {
         steps.push(web::sequential_library(sequential));
@@ -216,7 +217,7 @@ fn languages_ports(
 
 /// The actions that build the ports of the JVM package `jvm` with `build`
 /// and run the port of every example of `references` on the `java` of the
-/// JDK at `jdk`, which loads eranos-uniffi's library from `sequential`'s
+/// JDK at `jdk`, which loads the package's library from `sequential`'s
 /// target directory, since the ports' directory holds no library of its own.
 fn jvm_ports(
     build: Step,

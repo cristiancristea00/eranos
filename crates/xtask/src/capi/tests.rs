@@ -180,14 +180,13 @@ fn the_format_and_the_lint_check_every_port() {
                 .join(package.directory)
                 .join("examples"),
         )
-        .map(|entries| {
+        .map_or_default(|entries| {
             entries
                 .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
                 .filter(|name| !name.starts_with('.'))
                 .map(|name| format!("examples/{name}"))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
         found.sort();
         assert_eq!(found, package.examples, "{}", package.name);
         let words = |step: &Step| -> Vec<String> {

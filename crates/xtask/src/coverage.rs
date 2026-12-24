@@ -22,9 +22,10 @@ use crate::{capi, java, kotlin, python, swift};
 /// compiler, only when a crate that invokes them compiles, so a cached
 /// build would leave them unrun; eranos-glue's tests measure what they
 /// call.
-pub(crate) const GLUE: [&str; 5] = [
+pub(crate) const GLUE: [&str; 6] = [
     "eranos-capi",
     "eranos-glue-macros",
+    "eranos-kmp",
     "eranos-uniffi",
     "eranos-uniffi-bindgen",
     "eranos-web",

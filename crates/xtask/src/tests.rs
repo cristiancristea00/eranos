@@ -227,6 +227,7 @@ fn ported(metadata: &Metadata, apple: bool) -> Vec<Step> {
     let sequential = metadata.inner(ports::DIRECTORY);
     let mut steps = vec![
         ports::library(&sequential),
+        kmp::sequential_library(&sequential),
         web::sequential_library(&sequential),
         capi::sequential_library(&sequential),
     ];

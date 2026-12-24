@@ -1,7 +1,7 @@
 # eranos-web: the bindings of eranos for the web, through UniFFI and
 # uniffi-bindgen-react-native's wasm2 flavour. It compiles the sources of
 # eranos-uniffi against UniFFI 0.31.2, the release that
-# uniffi-bindgen-react-native 0.31.0-6 generates TypeScript for
+# uniffi-bindgen-react-native 0.31.0-8 generates TypeScript for
 # (docs/BINDINGS.md § 8).
 [package]
 name = "eranos-web"
@@ -24,7 +24,7 @@ sequential-ids = ["eranos-bindings/sequential-ids"]
 [dependencies]
 eranos-bindings = { workspace = true }
 eranos-glue-macros = { workspace = true }
-# Pinned here rather than in the workspace, which pins 0.32.2 for
+# Pinned here rather than in the workspace, which pins 0.33.0 for
 # eranos-uniffi: UniFFI's macros name the crate `::uniffi`, so a crate can
 # depend on one release only, under that name.
 uniffi = { version = "=0.31.2", default-features = false }
