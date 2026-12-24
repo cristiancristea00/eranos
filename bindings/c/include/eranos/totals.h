@@ -39,6 +39,19 @@ static constexpr EranosSettlementStrategy ERANOS_SETTLEMENT_STRATEGY_GREEDY = Er
 /// Every debt between two members, unsimplified.
 static constexpr EranosSettlementStrategy ERANOS_SETTLEMENT_STRATEGY_DIRECT = EranosSettlementStrategy_Direct;
 
+/// @p strategy when it is one of the enumerators above; ends the program otherwise.
+[[nodiscard]] static inline EranosSettlementStrategy eranosDetailCheckedStrategy(EranosSettlementStrategy const strategy) {
+    switch (strategy) {
+    case ERANOS_SETTLEMENT_STRATEGY_ADAPTIVE:
+    case ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS:
+    case ERANOS_SETTLEMENT_STRATEGY_GREEDY:
+    case ERANOS_SETTLEMENT_STRATEGY_DIRECT:
+        return strategy;
+    }
+
+    eranosDetailRefuse("EranosSettlementStrategy");
+}
+
 /// The kind of a balance. The values of EranosBalanceKind, by the names of the C layer.
 typedef enum EranosBalanceKind EranosBalanceKind;
 

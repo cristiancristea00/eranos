@@ -85,7 +85,8 @@ pub(crate) fn money_format(money: &Money) -> String {
 /// # Errors
 ///
 /// `MoneyFailure::UnknownCurrency` for an amount in a currency the library
-/// does not list, or whose details are not the library's for its code,
+/// does not list, `EranosError::MismatchedRecord` for one whose currency
+/// details are not the library's for its code,
 /// `MoneyFailure::CurrencyMismatch`,
 /// and `MoneyFailure::Overflow`.
 #[uniffi::export]
@@ -136,9 +137,9 @@ pub(crate) fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> 
 /// # Errors
 ///
 /// `MoneyFailure::InvalidExchangeRate`,
-/// `MoneyFailure::UnknownCurrency` for a code the library does not list and
-/// for an amount whose currency details are not the library's for its
-/// code, and
+/// `MoneyFailure::UnknownCurrency` for a code the library does not list,
+/// `EranosError::MismatchedRecord` for an amount whose currency details are
+/// not the library's for its code, and
 /// `MoneyFailure::Overflow`.
 #[uniffi::export]
 pub(crate) fn exchange_rate_convert(
@@ -468,7 +469,7 @@ pub(crate) fn tip_rule_none() -> TipRule {
 /// # Errors
 ///
 /// The errors of the cost's and the tip's conversions, among them
-/// `MoneyFailure::UnknownCurrency` for an amount whose currency details are
+/// `EranosError::MismatchedRecord` for an amount whose currency details are
 /// not the library's for its code, and those of the library's
 /// `TipRule::amount_on`.
 #[uniffi::export]
@@ -528,7 +529,7 @@ pub(crate) fn expense_item_discount_amount(item: &ExpenseItem) -> Result<Money, 
 /// # Errors
 ///
 /// The errors of the item's conversion, among them
-/// `MoneyFailure::UnknownCurrency` for an amount whose currency details are
+/// `EranosError::MismatchedRecord` for an amount whose currency details are
 /// not the library's for its code, `MoneyFailure::InvalidQuantity` for a
 /// quantity that is not positive, and `MoneyFailure::InvalidPercentage` for
 /// a percentage discount below zero, and those of the library's checks of an
@@ -549,7 +550,7 @@ pub(crate) fn expense_item_line_total(item: &ExpenseItem) -> Result<Money, Erano
 /// # Errors
 ///
 /// The errors of the splits' and items' conversions, among them
-/// `MoneyFailure::UnknownCurrency` for an amount whose currency details are
+/// `EranosError::MismatchedRecord` for an amount whose currency details are
 /// not the library's for its code.
 #[uniffi::export]
 pub(crate) fn expense_members(expense: &Expense) -> Result<Vec<String>, EranosError> {

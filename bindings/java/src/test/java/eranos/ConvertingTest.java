@@ -6,6 +6,7 @@
 package eranos;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,19 +20,33 @@ import java.util.concurrent.ExecutionException;
 /** The calls, the futures, and the failures that are not the library's. */
 class ConvertingTest {
     /**
-     * A future that cancelled only itself, as a dependent stage does, would leave the library's
-     * call running.
+     * A cancellation that completed the future itself would hide the answer of a call the library
+     * had already completed, and one that reached the generated future would drop that answer.
      */
     @Test
-    void cancellingAFutureCancelsTheGeneratedOne() {
-        CompletableFuture<String> generated = new CompletableFuture<>();
-        CompletableFuture<Integer> future = Converting.future(generated, String::length);
-        assertTrue(future.cancel(true));
-        assertTrue(generated.isCancelled());
-        assertEquals(
-                4,
-                Converting.future(CompletableFuture.completedFuture("done"), String::length)
-                        .join());
+    void aCancelledFutureReportsTheLibrarysAnswer() {
+        final CompletableFuture<String> generated = new CompletableFuture<>();
+        final CompletableFuture<Integer> future =
+                Converting.answered(_ -> generated, String::length);
+        assertFalse(future.cancel(true));
+        assertFalse(generated.isDone());
+        generated.complete("done");
+        assertEquals(4, future.join());
+        assertFalse(future.cancel(true));
+    }
+
+    /**
+     * An answer that replaced what a timeout completed the future with, or that failed the
+     * callback, would change what the caller already saw.
+     */
+    @Test
+    void anAnswerToAFinishedFutureIsDropped() {
+        final CompletableFuture<String> generated = new CompletableFuture<>();
+        final CompletableFuture<Integer> future =
+                Converting.answered(_ -> generated, String::length);
+        assertTrue(future.complete(0));
+        generated.complete("done");
+        assertEquals(0, future.join());
     }
 
     /**
@@ -42,8 +57,8 @@ class ConvertingTest {
     void aConversionThatFailsFailsTheFuture() {
         IllegalStateException failure = new IllegalStateException("conversion");
         CompletableFuture<Integer> future =
-                Converting.future(
-                        CompletableFuture.completedFuture("done"),
+                Converting.answered(
+                        _ -> CompletableFuture.completedFuture("done"),
                         value -> {
                             throw failure;
                         });

@@ -3,6 +3,7 @@
 import dataclasses
 from typing import ClassVar, final, override
 
+from eranos._crossing import fitting
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
 
@@ -26,7 +27,7 @@ class Quantity:
     def __post_init__(self) -> None:
         """Check the quantity with the library."""
         with library_errors():
-            generated.quantity_check(self.ten_thousandths)
+            generated.quantity_check(fitting(self.ten_thousandths, 64, 0))
 
     @classmethod
     def whole(cls, units: int) -> Quantity:
@@ -44,7 +45,7 @@ class Quantity:
 
         """
         with library_errors():
-            return cls(generated.quantity_from_whole(units))
+            return cls(generated.quantity_from_whole(fitting(units, 64, 0)))
 
     @classmethod
     def parse(cls, text: str) -> Quantity:

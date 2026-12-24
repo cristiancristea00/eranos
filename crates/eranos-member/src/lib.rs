@@ -155,7 +155,7 @@ impl Member {
 
 /// Builds a [`Member`]; created by [`Member::builder`],
 /// [`Member::builder_with_id`], or [`Member::to_builder`].
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 #[must_use = "a builder does nothing until `build` is called"]
 pub struct MemberBuilder {
     id: MemberId,
@@ -164,6 +164,16 @@ pub struct MemberBuilder {
     email: Option<Email>,
     phone: Option<PhoneNumber>,
     accounts: Vec<PaymentAccount>,
+}
+
+/// Prints the identifier alone, as [`Member`] does.
+impl fmt::Debug for MemberBuilder {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("MemberBuilder")
+            .field("id", &self.id)
+            .finish_non_exhaustive()
+    }
 }
 
 impl MemberBuilder {

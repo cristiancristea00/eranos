@@ -112,7 +112,9 @@ struct Completion<Callback>(Callback);
 unsafe impl<Callback> Send for Completion<Callback> {}
 
 /// Starts a worker thread, which runs every job sent to it, in order, until
-/// its sender is dropped, and returns the sender.
+/// its sender is dropped, and returns the sender. Where the system has no
+/// thread to give, the process ends: the call has reported nothing yet, and a
+/// job run on the caller's thread would wait for a lock the caller may hold.
 fn worker() -> mpsc::Sender<Job> {
     let (sender, receiver) = mpsc::channel::<Job>();
     thread::spawn(move || {
@@ -153,7 +155,8 @@ pub(crate) fn spawn<Value: 'static, Outcome: 'static>(
 }
 
 /// Runs `future` on a thread of its own, and then `callback` with the outcome
-/// that `outcome` makes of its result.
+/// that `outcome` makes of its result. The process ends where the system has no
+/// thread to give, as for the worker's.
 pub(crate) fn run<Value: 'static, Outcome: 'static>(
     future: impl Future<Output = Result<Value, Failure>> + Send + 'static,
     callback: impl Fn(Box<Outcome>) + 'static,

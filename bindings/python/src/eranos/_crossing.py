@@ -1,6 +1,7 @@
 """Cross values to and from the generated module where its types say less than its values hold."""
 
 from collections.abc import Callable
+from typing import Final
 
 
 def variant[Kind](kind: type[Kind], value: object) -> Kind:
@@ -35,3 +36,24 @@ def optional[Value, Converted](value: Value | None, convert: Callable[[Value], C
 
     """
     return None if value is None else convert(value)
+
+
+def fitting(value: int, bits: int, refused: int) -> int:
+    """
+    Give value as the library can take it.
+
+    The generated module raises a ``ValueError`` of its own for an integer that does not fit its type, before the library
+    checks the value. One the library refuses in its place raises the library's error.
+
+    Args:
+        value: The integer.
+        bits: The width of the signed type that carries it.
+        refused: An integer the library refuses as it would refuse value.
+
+    Returns:
+        The value when it fits the type, and refused otherwise.
+
+    """
+    limit: Final[int] = 1 << (bits - 1)
+
+    return value if -limit <= value < limit else refused

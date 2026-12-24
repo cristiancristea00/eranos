@@ -118,7 +118,7 @@ jobs:
             jq -r '.packages[] | .name as $package | .targets[] | select(.kind == ["example"]) | "\($package) \(.name)"')"
           test -n "$examples"
           while read -r package example; do
-            echo "::expense_group::$package: $example"
+            echo "::group::$package: $example"
             cargo run --locked --quiet --package "$package" --all-features --example "$example" </dev/null
             echo "::endgroup::"
           done <<<"$examples"
@@ -396,16 +396,21 @@ jobs:
           sudo bash "$RUNNER_TEMP/llvm.sh" 23 all
           echo "LLVM_HOME=/usr/lib/llvm-23" >>"$GITHUB_ENV"
       # The releases Homebrew installs: an older Doxygen reports other
-      # warnings, and another ktlint formats otherwise.
+      # warnings, and another ktlint formats otherwise. Each download is
+      # checked against the digest its release page lists.
       - name: Install Doxygen and ktlint
         run: |
-          curl --fail --silent --show-error --location \
-            https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.linux.bin.tar.gz |
-            tar --extract --gzip --directory "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/doxygen-1.18.0/bin" >>"$GITHUB_PATH"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/doxygen.tar.gz" \
+            https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.linux.bin.tar.gz
           mkdir "$RUNNER_TEMP/ktlint"
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/ktlint/ktlint" \
-            https://github.com/pinterest/ktlint/releases/download/1.8.0/ktlint
+            https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint
+          sha256sum --check --strict <<EOF
+          14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  $RUNNER_TEMP/doxygen.tar.gz
+          863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5  $RUNNER_TEMP/ktlint/ktlint
+          EOF
+          tar --extract --gzip --file "$RUNNER_TEMP/doxygen.tar.gz" --directory "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/doxygen-1.18.0/bin" >>"$GITHUB_PATH"
           chmod +x "$RUNNER_TEMP/ktlint/ktlint"
           echo "$RUNNER_TEMP/ktlint" >>"$GITHUB_PATH"
       # From the release tags that Brewfile.develop names, each for the

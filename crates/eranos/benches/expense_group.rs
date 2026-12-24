@@ -2,7 +2,7 @@
 //! currency change, which resolves every entry again, and loading a saved
 //! group (feature `serde`), which replays every entry through the group's
 //! checks. Run on an idle machine with
-//! `cargo bench -p eranos --all-features --bench group`.
+//! `cargo bench -p eranos --all-features --bench expense_group`.
 #![forbid(unsafe_code)]
 #![expect(
     clippy::panic,

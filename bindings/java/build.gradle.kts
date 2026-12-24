@@ -114,6 +114,9 @@ tasks.test {
     useJUnitPlatform()
     val library = providers.gradleProperty("eranos.library").orElse(rootDir.resolve("../../target/debug").path)
     systemProperty("java.library.path", library.get())
+    // Gradle sees the property alone, and would take the tests for up to date
+    // after a change to the library.
+    inputs.file(library.map { "$it/${System.mapLibraryName("eranos_uniffi")}" }).withPropertyName("library")
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--illegal-native-access=deny")
 }
 

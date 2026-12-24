@@ -1402,13 +1402,13 @@ static inline void eranosExpenseGroupSetNameAsync(EranosExpenseGroup *const grou
 /// The payments that settle every balance by `strategy`.
 ///
 /// @param group The group
-/// @param strategy The strategy
+/// @param strategy The strategy; a value that is no EranosSettlementStrategy ends the program
 /// @param settlement Receives the settlement on success, which the caller destroys, and nullptr on failure
 /// @return nullptr on success, or the error, which the caller destroys with eranosErrorDestroy: the library's refusal, whose kind names the module
 ///   that refused the call
 [[nodiscard]] static inline EranosError *eranosExpenseGroupSettlement(EranosExpenseGroup const *const group, EranosSettlementStrategy const strategy,
                                                                       EranosSettlementPlan **const settlement) {
-    EranosExpenseGroup_settlement_result const result = EranosExpenseGroup_settlement(group, strategy);
+    EranosExpenseGroup_settlement_result const result = EranosExpenseGroup_settlement(group, eranosDetailCheckedStrategy(strategy));
     *settlement = result.is_ok ? result.ok : nullptr;
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
@@ -1416,7 +1416,7 @@ static inline void eranosExpenseGroupSetNameAsync(EranosExpenseGroup *const grou
 /// The asynchronous form of eranosExpenseGroupSettlement().
 ///
 /// @param group The group
-/// @param strategy The strategy
+/// @param strategy The strategy; a value that is no EranosSettlementStrategy ends the program
 /// @param cancellation A cancellation for the call, or nullptr for none
 /// @param callback What to call with the outcome; it and its context stay valid until it is called, once
 static inline void eranosExpenseGroupSettlementAsync(EranosExpenseGroup const *const group, EranosSettlementStrategy const strategy,
@@ -1427,7 +1427,7 @@ static inline void eranosExpenseGroupSettlementAsync(EranosExpenseGroup const *c
         .run_callback = eranosDetailRunSettlementPlanCallback,
         .destructor = nullptr,
     };
-    EranosExpenseGroup_settlement_async(group, strategy, cancellation, wrapped);
+    EranosExpenseGroup_settlement_async(group, eranosDetailCheckedStrategy(strategy), cancellation, wrapped);
 }
 
 /// Every transfer, in identifier order, which is creation order for generated identifiers.

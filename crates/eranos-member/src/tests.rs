@@ -129,6 +129,26 @@ fn email_and_phone_are_set_and_cleared_with_none() {
     assert_eq!(member.phone(), None);
 }
 
+/// A log that prints a member or one being built would hold a person's name
+/// and contact details.
+#[test]
+fn debug_prints_no_personal_detail() {
+    let builder = Member::builder("Ana")
+        .last_name("Popescu")
+        .email(email())
+        .phone(phone())
+        .account(bank_account());
+    let member = builder.clone().build().unwrap();
+    assert_eq!(
+        format!("{builder:?}"),
+        format!("MemberBuilder {{ id: {:?}, .. }}", member.id())
+    );
+    assert_eq!(
+        format!("{member:?}"),
+        format!("Member {{ id: {:?}, .. }}", member.id())
+    );
+}
+
 /// Accounts would be lost when another is added, or kept when the list is
 /// replaced.
 #[test]

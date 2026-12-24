@@ -4,17 +4,27 @@
 
 package eranos
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 /** Every call of the group, blocking and suspending, and every read of its read handle. */
 class ExpenseGroupTest {
@@ -455,6 +465,79 @@ class ExpenseGroupTest {
         }
 
     /**
+     * A lock taken for a call whose coroutine was cancelled would keep every later call of the group waiting for good, whether
+     * the call was cancelled before it started or while the library granted the lock.
+     */
+    @Test
+    fun aHandleGrantedToACancelledCallIsReleased() =
+        runTest {
+            val group = Flat().group
+
+            for (take in listOf<suspend () -> AutoCloseable>(group::write, group::read)) {
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    coroutineContext.job.cancel()
+                    take()
+                }.join()
+
+                repeat(ROUNDS) {
+                    val writer = inTime { group.write() }
+                    val taking = launch(start = CoroutineStart.UNDISPATCHED) { take() }
+                    writer.close()
+                    taking.cancelAndJoin()
+                }
+            }
+
+            inTime { group.rename("Home") }
+            assertEquals("Home", group.nameBlocking())
+        }
+
+    /**
+     * A change reported as cancelled although the group holds it would be made twice by an app that tries again, and one
+     * reported as made although the group lacks it would be lost.
+     */
+    @Test
+    fun aCancelledCallReturnsWhatItChanged() =
+        runTest {
+            val group = Flat().group
+            val early = Member("Bob")
+            var changed: MemberId? = null
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                coroutineContext.job.cancel()
+                changed = group.add(early)
+            }.join()
+            assertEquals(changed, group.memberBlocking(early.id)?.id)
+
+            repeat(ROUNDS) {
+                val member = Member("Carol")
+                var added: MemberId? = null
+                val reader = group.readBlocking()
+                val adding = launch(start = CoroutineStart.UNDISPATCHED) { added = group.add(member) }
+                reader.close()
+                adding.cancelAndJoin()
+                assertEquals(added, group.memberBlocking(member.id)?.id)
+            }
+        }
+
+    /**
+     * A coroutine that resumes on the thread that releases the lock, as one on Android's main thread does, would wait for a
+     * lock that thread holds while it wakes the call, and hang the app.
+     */
+    @Test
+    fun aCallThatResumesOnTheReleasingThreadDoesNotHangIt() {
+        val group = Flat().group
+
+        assertTimeoutPreemptively(LIMIT.toJavaDuration()) {
+            val writer = group.writeBlocking()
+            // Started outside a coroutine, so that the release below, too, resumes it on this thread at once.
+            val renaming = CoroutineScope(Dispatchers.Unconfined).async { group.rename("Home") }
+            writer.close()
+            runBlocking { renaming.await() }
+        }
+
+        assertEquals("Home", group.nameBlocking())
+    }
+
+    /**
      * A closed group that still answered would read memory the library freed; one that could not be closed would hold it
      * until collected.
      */
@@ -464,5 +547,16 @@ class ExpenseGroupTest {
         group.close()
         group.close()
         assertThrows<IllegalStateException> { group.nameBlocking() }
+    }
+
+    /** Runs [call] against the clock, not the test's virtual time, so that a call that waits for good fails the test. */
+    private suspend fun <Answer> inTime(call: suspend () -> Answer): Answer = withContext(Dispatchers.Default) { withTimeout(LIMIT) { call() } }
+
+    private companion object {
+        /** How long a call that waits for good is given, far above what any call takes. */
+        val LIMIT = 10.seconds
+
+        /** How often a cancellation races with the library's answer, so that each of the two comes first in some round. */
+        const val ROUNDS = 200
     }
 }

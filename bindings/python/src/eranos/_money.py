@@ -6,6 +6,7 @@ from typing import final, override
 # The module of errors, not its function: its conversions make amounts, so whichever of this module and it is imported
 # first finds the other partly run.
 from eranos import _errors
+from eranos._crossing import fitting
 from eranos._currency_code import CurrencyCode, currency_of, generated_currency
 from eranos._internal import eranos as generated
 
@@ -18,7 +19,7 @@ class Money:
 
     An amount prints as the library writes it, ``12.50 EUR``, with the decimal places its currency holds, and adds and
     subtracts with the library's checks: both amounts in one currency, and the result within the range of a 64-bit number
-    of minor units.
+    of minor units. An amount made past that range is refused with ``MoneyError.Overflow``, in a ``MoneyError``.
     """
 
     minor_units: int
@@ -26,6 +27,17 @@ class Money:
 
     currency: CurrencyCode
     """The currency."""
+
+    def __post_init__(self) -> None:
+        """
+        Refuse a number of minor units that does not fit the library's 64 bits, as the library refuses a sum of that size.
+
+        Raises:
+            MoneyError: With ``MoneyError.Overflow``.
+
+        """
+        if self.minor_units != fitting(self.minor_units, 64, 0):
+            raise _errors.MoneyError(_errors.MoneyError.Overflow(), 'value out of range')
 
     @classmethod
     def zero(cls, currency: CurrencyCode) -> Money:

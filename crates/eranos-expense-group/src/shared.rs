@@ -8,6 +8,8 @@ use std::sync::Arc;
 use async_lock::{RwLock, RwLockReadGuardArc, RwLockWriteGuardArc};
 #[cfg(not(target_family = "wasm"))]
 use eranos_core::cooperative::block_on;
+// Linked for its `std` feature, which the lock's queue needs.
+use event_listener as _;
 
 use crate::{ExpenseGroup, ExpenseGroupError};
 
@@ -33,6 +35,11 @@ use crate::{ExpenseGroup, ExpenseGroupError};
 /// the lock with [`try_read`](Self::try_read) and
 /// [`try_write`](Self::try_write). Clones share one group.
 /// [`Debug`](fmt::Debug) never locks, so it prints none of the group.
+///
+/// A caller that holds a guard and waits for another can wait for ever: a
+/// change waits for the guard, and a read waits behind a change that another
+/// caller started, which waits for the guard. Drop the guard first, or read
+/// through it.
 ///
 /// # Examples
 ///

@@ -133,7 +133,8 @@ pub enum EranosError {
     InvalidJson {
         /// The line of the first character the reader refused, from 1.
         line: i64,
-        /// The column of the first character the reader refused, from 1.
+        /// The column of the first character the reader refused, from 1,
+        /// counted in bytes of UTF-8.
         column: i64,
         /// What went wrong, and where.
         detail: String,
@@ -157,7 +158,10 @@ impl EranosError {
     /// detail names the fault and where it is, never the text there,
     /// which can hold account numbers.
     pub(crate) fn invalid_json(error: &serde_json::Error) -> Self {
-        let (line, column) = (count(error.line()), count(error.column()));
+        let line = count(error.line());
+        // The reader counts no column when the text is empty or ends in a line
+        // break.
+        let column = count(error.column()).max(1);
         let fault = if error.is_syntax() {
             "is not valid JSON"
         } else if error.is_eof() {

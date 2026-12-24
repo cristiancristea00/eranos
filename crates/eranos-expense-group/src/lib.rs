@@ -37,10 +37,9 @@ use eranos_money::{Cost, CurrencyCode, CurrencyRate, ExchangeRate, Money};
 use eranos_settlement::{SettlementError, SettlementPlan, SettlementStrategy, Settlements};
 use eranos_transfer::{Transfer, resolve_transfer, resolve_transfer_at};
 
-/// The version of the saved form. Format 4 names a transfer's members
-/// `sender` and `receiver`. Every other version is refused: a newer one
-/// would be read with fields silently dropped, and no earlier one is read.
-pub(crate) const FORMAT: u32 = 4;
+/// The version of the saved form. Every other version is refused, since a file
+/// of one would be read with fields silently dropped.
+pub const FORMAT: u32 = 4;
 
 /// The entries a currency change re-resolves, or a load replays, between
 /// two yields.

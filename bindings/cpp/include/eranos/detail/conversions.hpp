@@ -906,7 +906,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
         })
         .and_then([&value](std::unique_ptr<EranosMember> result) noexcept {
             return setIfPresent(std::move(result), value.phone,
-                                [](EranosMember &record, PhoneNumber const &phone) noexcept { return record.set_phone(phone.toString()); });
+                                [](EranosMember &record, PhoneNumber const &phone) noexcept { return record.set_phone(phone.e164()); });
         });
 }
 

@@ -1,9 +1,9 @@
 # eranos: the library, which re-exports the types callers use from the
 # internal eranos-* crates and holds the integration tests, the examples, and
-# the benchmarks. Pure and synchronous (no I/O, no async, and no global state
-# but the phone-number metadata, decoded once on first use, and what
-# identifier generation holds), so every rule is unit-testable and the
-# binding crates can wrap it without adapting to a runtime.
+# the benchmarks. It does no I/O, needs no async runtime, and holds no global
+# state but the phone-number metadata, decoded once on first use, and what
+# identifier generation holds, so every rule is unit-testable and the binding
+# crates can wrap it without adapting to a runtime.
 [package]
 name = "eranos"
 description.workspace = true

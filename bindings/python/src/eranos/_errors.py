@@ -5,7 +5,7 @@ import contextlib
 import dataclasses
 import enum
 from collections.abc import Callable, Iterator
-from typing import Any, final
+from typing import Any, Final, final, override
 
 # The modules of currencies and amounts, not their classes: each calls into the library through library_errors, so
 # whichever of this module and theirs is imported first finds the other partly run.
@@ -34,6 +34,39 @@ class EranosError(Exception):
     ``ExpenseGroupReader`` or an ``ExpenseGroupWriter`` after its release. A call whose task is cancelled raises
     ``asyncio.CancelledError``.
     """
+
+    @override
+    def __reduce__(self) -> tuple[Callable[..., EranosError], tuple[object, ...]]:
+        """
+        Tell pickle and copy how to make the error again.
+
+        An exception is made again from the arguments of ``Exception``, here the message alone, and the error of a module
+        takes what the module reports too.
+
+        Returns:
+            What makes the error again, and what it takes.
+
+        """
+        return _restored, (type(self), str(self), vars(self))
+
+
+def _restored[Error: EranosError](kind: type[Error], message: str, held: dict[str, object]) -> Error:
+    """
+    Make an error of kind again from what one held.
+
+    Args:
+        kind: The error's class.
+        message: The library's message.
+        held: The error's attributes, such as its failure.
+
+    Returns:
+        The error.
+
+    """
+    error: Final[Error] = kind.__new__(kind, message)
+    vars(error).update(held)
+
+    return error
 
 
 @final

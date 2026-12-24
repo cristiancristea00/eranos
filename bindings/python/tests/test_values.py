@@ -4,6 +4,7 @@ import functools
 import math
 import uuid
 from collections.abc import Callable
+from typing import Final
 
 import pytest
 
@@ -403,3 +404,24 @@ def test_contacts_and_accounts_are_checked_and_made_canonical() -> None:
     with pytest.raises(LanguageError) as tag:
         Language('not a tag')
     assert tag.value.failure == LanguageError.InvalidLanguage()
+
+
+def test_an_integer_too_large_for_the_library_is_refused_as_the_library_refuses_it() -> None:
+    """An integer past the library's range that raised another error would escape an app's handling of refused input."""
+    euro: Final[CurrencyCode] = CurrencyCode('EUR')
+
+    for make, failure in (
+        (lambda: CalendarDate(2**31, 1, 1), CalendarError.InvalidDate()),
+        (lambda: CalendarDate(2026, 1, -(2**31) - 1), CalendarError.InvalidDate()),
+        (lambda: TimeOfDay(2**31, 0), CalendarError.InvalidTime()),
+        (lambda: Percentage(2**31), MoneyError.InvalidPercentage()),
+        (lambda: Parts(2**31), MoneyError.InvalidParts()),
+        (lambda: Quantity(2**63), MoneyError.InvalidQuantity()),
+        (lambda: Quantity.whole(2**63), MoneyError.InvalidQuantity()),
+        (lambda: Money(2**63, euro), MoneyError.Overflow()),
+        (lambda: Money(-(2**63) - 1, euro), MoneyError.Overflow()),
+    ):
+        with pytest.raises((CalendarError, MoneyError)) as refused:
+            make()
+
+        assert refused.value.failure == failure

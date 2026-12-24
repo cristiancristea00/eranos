@@ -1,9 +1,9 @@
 //! Settling up: turning balances into payments between members.
 //!
-//! Every strategy pays out exactly the members' net balances: each debtor
-//! pays what they owe and each creditor receives what they are owed, so
-//! nobody pays more than their debt. The strategies differ in how many
-//! payments they need and how much work that takes.
+//! Every strategy pays out exactly the members' net balances: what a member
+//! pays less what they receive is what they owe. The strategies differ in how
+//! many payments they need and how much work that takes, and all but
+//! [`SettlementStrategy::Direct`] have a member only pay or only receive.
 //!
 //! An internal crate of eranos: depend on `eranos`, which re-exports the
 //! types callers use. [`Settlements`], the group's cache of plans,
@@ -109,7 +109,8 @@ pub enum SettlementStrategy {
     /// Every participant owes every payer of each expense their share of what
     /// that payer paid; the debts between each pair of members are netted
     /// across all entries. Each payment traces back to shared expenses, at
-    /// the cost of the most payments. O(p) time for p pairs with a debt,
+    /// the cost of up to one payment per pair, and of members who pay one
+    /// person and are paid by another. O(p) time for p pairs with a debt,
     /// which the group keeps current as entries change.
     Direct,
 }

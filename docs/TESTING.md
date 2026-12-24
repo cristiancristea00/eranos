@@ -362,7 +362,7 @@ comment quotes one.
 | rounding, allocation, conversion  | the gates, then `cargo mutants --file crates/eranos-money/src/allocation.rs`                                                       |
 | a settlement strategy             | the gates, then `cargo bench -p eranos --bench settlement`                                                                         |
 | the ledger or group mutations     | the gates, then `cargo bench -p eranos --bench ledger`                                                                             |
-| a currency change or loading      | the gates, then `cargo bench -p eranos --features serde --bench group`                                                             |
+| a currency change or loading      | the gates, then `cargo bench -p eranos --features serde --bench expense_group`                                                             |
 | serialised shapes                 | `cargo test -p eranos --all-features --test persistence`, and update [VERSIONING.md](VERSIONING.md) if older files stop loading    |
 | a libphonenumber metadata release | the gates, then `cargo test -p eranos-contact --lib` ([DEVELOPMENT.md § 3.8](DEVELOPMENT.md#38-a-libphonenumber-metadata-release)) |
 | an example's report               | `cargo xtask examples <example>`, then the gates, whose gate 19 compares every port with it: change each port with the example     |

@@ -623,6 +623,74 @@ fn a_settlement_too_large_to_compute_is_refused_in_both_forms() {
     }
 }
 
+/// A file of a later release would read as damaged rather than as one the
+/// app must be updated for: whatever its shape and wherever its `format`
+/// stands, such as after the keys a tool sorted, the format is what is
+/// reported, and a file of this format with a wrong shape is damaged.
+#[test]
+fn a_saved_group_of_another_format_names_it_wherever_the_key_stands() {
+    for json in [
+        r#"{"format":5,"members":"of a later release"}"#,
+        r#"{"members":"of a later release","format":5}"#,
+        r#"{"currency":{"code":"EUR"},"expenses":7,"format":5}"#,
+    ] {
+        for refusal in [
+            ExpenseGroupHandle::load(json).unwrap_err(),
+            block_on(ExpenseGroupHandle::load_async(json.to_owned(), None)).unwrap_err(),
+        ] {
+            assert!(
+                matches!(
+                    refusal,
+                    EranosError::ExpenseGroup {
+                        failure: ExpenseGroupFailure::UnsupportedFormat { format: 5 },
+                        ..
+                    }
+                ),
+                "{json}: {refusal:?}"
+            );
+        }
+    }
+    // The fault of an empty text, too, has a line and a column.
+    assert!(matches!(
+        ExpenseGroupHandle::load(""),
+        Err(EranosError::InvalidJson {
+            line: 1,
+            column: 1,
+            ..
+        })
+    ));
+    for json in [
+        r#"{"members":7,"format":4}"#,
+        r#"{"members":7}"#,
+        r#"{"members":7,"format":"5"}"#,
+    ] {
+        assert!(
+            matches!(
+                ExpenseGroupHandle::load(json),
+                Err(EranosError::InvalidJson { .. })
+            ),
+            "{json}"
+        );
+    }
+}
+
+/// A load cancelled before it starts would still read the whole file, and
+/// report a damaged one where the app asked for nothing.
+#[test]
+fn a_cancelled_load_reads_nothing() {
+    let cancelled = Arc::new(Cancellation::new());
+    cancelled.cancel();
+    for json in [flat().handle.save(), "{".to_owned()] {
+        assert!(matches!(
+            block_on(ExpenseGroupHandle::load_async(
+                json,
+                Some(Arc::clone(&cancelled))
+            )),
+            Err(EranosError::Cancelled { .. })
+        ));
+    }
+}
+
 /// A saved group would load another way in the two forms, a text that is
 /// not the saved form or a saved group the library refuses would load, or
 /// the asynchronous load could not move to another thread.
@@ -647,14 +715,11 @@ fn a_saved_group_loads_alike_in_both_forms() {
         &MemberId::new("member-9").unwrap().to_string(),
         1,
     );
-    let cancelled = Arc::new(Cancellation::new());
-    cancelled.cancel();
     let refusals = [
         ExpenseGroupHandle::load("{").unwrap_err(),
         block_on(ExpenseGroupHandle::load_async("{".to_owned(), None)).unwrap_err(),
         ExpenseGroupHandle::load(&tampered).unwrap_err(),
         block_on(ExpenseGroupHandle::load_async(tampered, None)).unwrap_err(),
-        block_on(ExpenseGroupHandle::load_async(json, Some(cancelled))).unwrap_err(),
     ];
     assert!(
         matches!(
@@ -670,7 +735,6 @@ fn a_saved_group_loads_alike_in_both_forms() {
                     failure: ExpenseGroupFailure::UnknownMember { .. },
                     ..
                 },
-                EranosError::Cancelled { .. },
             ]
         ),
         "{refusals:?}"

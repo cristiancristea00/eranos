@@ -4,8 +4,11 @@
 use std::future::Future;
 use std::sync::Arc;
 
+use eranos::error::ExpenseGroupError;
 use eranos::expense_group::{ExpenseGroupReadGuard, ExpenseGroupWriteGuard, SavedExpenseGroup};
 use eranos::{ExpenseGroup, ExpenseGroupId, SharedExpenseGroup};
+use eranos_expense_group::FORMAT;
+use serde::Deserialize;
 
 use crate::cancellation::{Cancellation, cancellable};
 use crate::money::{CurrencyChange, CurrencyRate, currency};
@@ -84,8 +87,9 @@ impl ExpenseGroupHandle {
         Ok(Self::from(saved(json)?.into_expense_group()?))
     }
 
-    /// The group saved as `json`, loaded as [`load`](Self::load) does,
-    /// yielding while it replays the entries.
+    /// The group saved as `json`, loaded as [`load`](Self::load) does: it
+    /// reads the text in one step, without yielding, and yields while it
+    /// replays the entries.
     ///
     /// # Errors
     ///
@@ -94,7 +98,17 @@ impl ExpenseGroupHandle {
         json: String,
         cancellation: Option<Arc<Cancellation>>,
     ) -> Result<Self, EranosError> {
+        // The text is read in one step, however long it is, so a cancelled load
+        // is refused before it.
+        if cancellation
+            .as_deref()
+            .is_some_and(Cancellation::is_cancelled)
+        {
+            return Err(EranosError::cancelled());
+        }
+
         let saved = saved(&json)?;
+        drop(json);
         let group = cancellable(saved.into_expense_group_async(), cancellation).await??;
         Ok(Self::from(group))
     }
@@ -324,9 +338,29 @@ impl From<ExpenseGroup> for ExpenseGroupHandle {
 ///
 /// # Errors
 ///
-/// [`EranosError::InvalidJson`] for text that is not JSON of the saved form.
+/// [`EranosError::InvalidJson`] for text that is not JSON of the saved form,
+/// and [`ExpenseGroupFailure::UnsupportedFormat`](crate::ExpenseGroupFailure::UnsupportedFormat)
+/// for a saved group of another format.
 fn saved(json: &str) -> Result<SavedExpenseGroup, EranosError> {
-    serde_json::from_str(json).map_err(|error| EranosError::invalid_json(&error))
+    serde_json::from_str(json).map_err(|error| {
+        // A key of another shape that stands before `format` stops the reader
+        // before it learns the format, so a refused text is read again for the
+        // format alone; a text that loads is read once.
+        unsupported_format(json).unwrap_or_else(|| EranosError::invalid_json(&error))
+    })
+}
+
+/// The refusal of `json` when it names another format than the library reads.
+fn unsupported_format(json: &str) -> Option<EranosError> {
+    let NamedFormat { format } = serde_json::from_str(json).ok()?;
+
+    (FORMAT != format).then(|| ExpenseGroupError::UnsupportedFormat { format }.into())
+}
+
+/// The format a saved group names, whatever the shape of its other keys.
+#[derive(Deserialize)]
+struct NamedFormat {
+    format: u32,
 }
 
 #[cfg(test)]

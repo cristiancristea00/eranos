@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from typing import final, override
 
 from eranos._checked import CheckedText
+from eranos._crossing import fitting
 from eranos._currency_code import CurrencyCode
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
@@ -86,7 +87,7 @@ class Percentage:
     def __post_init__(self) -> None:
         """Check the percentage with the library."""
         with library_errors():
-            generated.percentage_check(self.basis_points)
+            generated.percentage_check(fitting(self.basis_points, 32, -1))
 
     @classmethod
     def parse(cls, text: str) -> Percentage:
@@ -155,7 +156,7 @@ class Parts:
     def __post_init__(self) -> None:
         """Check the parts with the library."""
         with library_errors():
-            generated.parts_check(self.hundredths)
+            generated.parts_check(fitting(self.hundredths, 32, 0))
 
     @classmethod
     def parse(cls, text: str) -> Parts:

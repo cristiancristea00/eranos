@@ -258,7 +258,9 @@ test in `crates/xtask` checks every root.
   after; the invariant that rules out its panic is stated at the
   call in `eranos-contact`. The lock behind `SharedExpenseGroup` is async-lock
   without its `std` feature, which would bring blocking methods that read
-  the clock; a gate keeps its features off.
+  the clock; a gate keeps its features off. event-listener, which queues
+  the lock's waiters, has its own `std` feature on, since it guards the
+  queue with a spinlock without it.
 - **Async calls are cooperative.** A computation whose time grows with the
   group is an `async fn` that reports its work to a `Pacer` and pends only
   by yielding; its public form returns it in a `Cooperative`, the

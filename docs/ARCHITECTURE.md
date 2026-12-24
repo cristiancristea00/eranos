@@ -57,7 +57,7 @@ How eranos is built and why. [README.md](../README.md) says what it does,
   (iso4217-static, and rlibphonenumber with libphonenumber's metadata),
   Unicode-3.0 (ICU4X), Unlicense or MIT (jiff), and Apache-2.0 or MIT
   (thiserror, uuid, and async-lock with event-listener,
-  event-listener-strategy, and pin-project-lite), besides those of the
+  event-listener-strategy, parking, and pin-project-lite), besides those of the
   crates they bring; `deny.toml` does not check licences.
 
 ## 2. Crate map
@@ -508,9 +508,10 @@ nothing ([§ 12](#12-async-and-concurrency)).
 
 ## 7. Settlement strategies
 
-Every strategy pays out exactly the net balances: each debtor pays what
-they owe and each creditor receives what they are owed, so nobody pays more
-than their debt. Payments are sorted by payer, then recipient. The caller
+Every strategy pays out exactly the net balances: what a member pays less
+what they receive is what they owe. Under every strategy but `Direct`, a
+member only pays or only receives. Payments are sorted by payer, then
+recipient. The caller
 always names the strategy; there is no default. `Adaptive` is the one that
 chooses an algorithm by the group's size, and the settlement names the
 strategy whose plan it is.
@@ -520,7 +521,7 @@ strategy whose plan it is.
 | `Adaptive`         | pair exact opposites; the exact solver below when at most 20 balances are left and its table can be allocated, greedy otherwise                   | at most O(2²⁰·20) time and 1 MiB, else O(n log n) | the minimum within the limit, greedy's beyond |
 | `MinimumTransfers` | pair exact opposites; subset dynamic program for the largest partition into zero-sum groups; settle each group in member order                    | O(2ⁿ·n) time, 2ⁿ bytes                            | the minimum: n − (number of groups)           |
 | `Greedy`           | largest debtor pays largest creditor, ties to the lower ID, with and without exact opposites paired first; the fewer payments, the first on a tie | O(n log n)                                        | at most n − 1, within 3/2 of the minimum      |
-| `Direct`           | every netted pair debt becomes a payment                                                                                                          | O(pairs)                                          | the most; each traces back to shared expenses |
+| `Direct`           | every netted pair debt becomes a payment                                                                                                          | O(pairs)                                          | up to one per pair; each traces back to shared expenses |
 
 Minimising the number of payments is NP-hard (Verhoeff, "Settling multiple
 debts efficiently", 2004): n balances need n − g payments, where g is the
@@ -677,15 +678,13 @@ never the derived totals:
   same steps, yielding once per 1 024 of them; it owns the saved form, so a
   dropped load leaves nothing behind, and a copy of the `SavedExpenseGroup`
   starts it again ([§ 12](#12-async-and-concurrency)).
-- `format` is checked: a newer one is refused rather than read with fields
-  silently dropped (`ExpenseGroupError::UnsupportedFormat`), and so is an
-  older one, and the reader stops at the `format` key of a file this
-  version cannot read, wherever the key stands, so a newer file reports
-  its format whatever its shape. Format 4 names a transfer's members
-  `sender` and `receiver`, which a reader of format 3, whose keys were
-  `from` and `to`, would miss; 0.8.0 reads format 4 only. New optional
-  fields get `#[serde(default)]`, so files of the same format written by
-  older releases keep loading.
+- `format` is checked: a file of any other format is refused rather than
+  read with fields silently dropped (`ExpenseGroupError::UnsupportedFormat`).
+  The reader stops at a `format` key it cannot read, which stands first in
+  every file the library writes; the binding core reads a refused text again
+  for the format alone, so a file whose keys were reordered names it too. New
+  optional fields get `#[serde(default)]`, so files of the same format
+  written by other releases keep loading.
 - The saved form is JSON. Identifiers serialise as text in every serde
   format, where the 16 bytes of a UUID were written in binary ones, so data
   a binary format wrote before format 3 does not read back.
@@ -758,10 +757,13 @@ either way; the difference follows where the compiler places the code.
 ### The shared group
 
 `SharedExpenseGroup` puts a group behind a read-write lock: async-lock, built
-without its `std` feature, so the lock reads no clock and keeps no
-per-thread parker (a gate keeps its features off,
-[AGENTS.md](../AGENTS.md#gates-before-committing)). Its clones share one
-group. `read` and `write` wait for the lock, as `Send + 'static` futures an
+without its `std` feature, so the lock has no blocking methods, which read
+the clock (a gate keeps its features off,
+[AGENTS.md](../AGENTS.md#gates-before-committing)). The queue of its
+waiters, event-listener, has its own `std` feature on: without it, a
+spinlock guards the queue. A waker must not poll its call on the thread
+that wakes it, since the queue wakes it under that guard
+([BINDINGS § 9](BINDINGS.md#kotlin)). Its clones share one group. `read` and `write` wait for the lock, as `Send + 'static` futures an
 executor runs on any thread, and return guards that dereference to the
 group, so a caller uses the group's own methods, the `_async` ones
 included, through a guard until it is dropped. Reads take the shared lock

@@ -20,19 +20,24 @@ export type WasmSource = Parameters<typeof openWasm>[0];
  */
 const imports: ReadonlyMap<string, Record<string, unknown>> = new Map([['./eranos_web_bg.js', glue]]);
 
-/** The first call's loading, which every later call returns. */
+/** The loading in progress, or the one that succeeded, which every later call returns. */
 let loading: Promise<void> | undefined;
 
 /**
  * Loads the WebAssembly module, `eranos_web.wasm`, which every other call of the package runs in; later calls return
- * the first one's promise. The host names the module: a bundler rewrites its URL when it copies the file, so there is no
+ * the first one's promise, unless its loading failed, after which the next call loads the module again. The host names the module: a bundler rewrites its URL when it copies the file, so there is no
  * default.
  *
  * @param source - The module: a URL, a path, a `Response`, or its bytes
  * @returns A promise of the module's loading
  */
 export function init(source: WasmSource): Promise<void> {
-    loading ??= load(source);
+    loading ??= load(source).catch((error: unknown) => {
+        loading = undefined;
+
+        throw error;
+    });
+
     return loading;
 }
 

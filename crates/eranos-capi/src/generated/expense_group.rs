@@ -652,7 +652,7 @@ pub mod ffi {
         /// Adds `expense` under its identifier, and returns the identifier. Writes it into `write`.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -698,7 +698,7 @@ pub mod ffi {
         /// Replaces the expense that `expense` names by its identifier, and returns it as it was.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -1391,7 +1391,7 @@ pub mod ffi {
         /// `write`.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -1440,7 +1440,7 @@ pub mod ffi {
         /// Replaces the transfer that `transfer` names by its identifier, and returns it as it was.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -2341,7 +2341,7 @@ pub mod ffi {
         /// Adds `expense` under its identifier, and returns the identifier. Writes it into `write`.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -2359,7 +2359,7 @@ pub mod ffi {
         /// Replaces the expense that `expense` names by its identifier, and returns it as it was.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -2610,7 +2610,7 @@ pub mod ffi {
         /// `write`.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///
@@ -2628,7 +2628,7 @@ pub mod ffi {
         /// Replaces the transfer that `transfer` names by its identifier, and returns it as it was.
         ///
         /// An amount in a currency whose details are not the library's for its code is refused with
-        /// `MoneyFailure::UnknownCurrency`.
+        /// `EranosError::MismatchedRecord`.
         ///
         /// # Errors
         ///

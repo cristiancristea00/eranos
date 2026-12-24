@@ -15,8 +15,11 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>Every call comes in two forms. The one named for the call waits for the group's lock by
  * blocking its thread; its twin, whose name ends in {@code Async}, waits without blocking a thread
- * and returns a {@link CompletableFuture}, and cancelling the future cancels the call, which leaves
- * the group as it was:
+ * and returns a {@link CompletableFuture}. Cancelling the future asks the library to cancel the
+ * call, and the future then reports the library's answer: it is cancelled when the call left the
+ * group as it was, and holds the result of a call that completed first, so {@code cancel} returns
+ * false and the future stays pending until then. A future that a timeout completes leaves open
+ * whether the change was made:
  *
  * <pre>{@code
  * ExpenseGroup group = ExpenseGroup.builder("Flat", CurrencyCode.of("EUR")).build();
@@ -88,7 +91,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the group
      */
     public static CompletableFuture<ExpenseGroup> loadAsync(String json) {
-        return Converting.future(Eranos.loadExpenseGroupAsync(json, null), ExpenseGroup::new);
+        return Converting.answered(
+                cancellation -> Eranos.loadExpenseGroupAsync(json, cancellation),
+                ExpenseGroup::new);
     }
 
     /**
@@ -119,7 +124,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the read handle
      */
     public CompletableFuture<ExpenseGroupReader> readAsync() {
-        return Converting.future(handle.readAsync(null), ExpenseGroupReader::new);
+        return Converting.granted(
+                handle::readAsync, ExpenseGroupReader::new, ExpenseGroupReader::close);
     }
 
     /**
@@ -145,7 +151,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the write handle
      */
     public CompletableFuture<ExpenseGroupWriter> writeAsync() {
-        return Converting.future(handle.writeAsync(null), ExpenseGroupWriter::new);
+        return Converting.granted(
+                handle::writeAsync, ExpenseGroupWriter::new, ExpenseGroupWriter::close);
     }
 
     // The group's own details: its identifier, name, currency, note, language, and saved
@@ -166,7 +173,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the identifier
      */
     public CompletableFuture<ExpenseGroupId> idAsync() {
-        return Converting.future(handle.idAsync(null), value -> new ExpenseGroupId(value));
+        return Converting.answered(handle::idAsync, value -> new ExpenseGroupId(value));
     }
 
     /**
@@ -184,7 +191,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the text
      */
     public CompletableFuture<String> nameAsync() {
-        return Converting.future(handle.nameAsync(null), value -> value);
+        return Converting.answered(handle::nameAsync, value -> value);
     }
 
     /**
@@ -208,7 +215,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> setNameAsync(String name) {
-        return Converting.future(handle.setNameAsync(name, null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.setNameAsync(name, cancellation), _ -> null);
     }
 
     /**
@@ -226,8 +234,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the currency
      */
     public CompletableFuture<CurrencyCode> currencyAsync() {
-        return Converting.future(
-                handle.currencyAsync(null), value -> CurrencyCode.converted(value));
+        return Converting.answered(handle::currencyAsync, value -> CurrencyCode.converted(value));
     }
 
     /**
@@ -259,8 +266,10 @@ public final class ExpenseGroup implements AutoCloseable {
      */
     public CompletableFuture<Void> changeCurrencyAsync(
             CurrencyCode currency, Map<CurrencyCode, ExchangeRate> rates) {
-        return Converting.future(
-                handle.changeCurrencyAsync(currency.code(), rates(rates), null), _ -> null);
+        return Converting.answered(
+                cancellation ->
+                        handle.changeCurrencyAsync(currency.code(), rates(rates), cancellation),
+                _ -> null);
     }
 
     /**
@@ -278,7 +287,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the note, if the group has one
      */
     public CompletableFuture<Optional<String>> noteAsync() {
-        return Converting.future(handle.noteAsync(null), value -> Optional.ofNullable(value));
+        return Converting.answered(handle::noteAsync, value -> Optional.ofNullable(value));
     }
 
     /**
@@ -299,7 +308,8 @@ public final class ExpenseGroup implements AutoCloseable {
      */
     public CompletableFuture<Void> setNoteAsync(String note) {
         Objects.requireNonNull(note, "note");
-        return Converting.future(handle.setNoteAsync(note, null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.setNoteAsync(note, cancellation), _ -> null);
     }
 
     /** Clears the group's note, which {@link #setNote} sets. */
@@ -313,7 +323,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> clearNoteAsync() {
-        return Converting.future(handle.setNoteAsync(null, null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.setNoteAsync(null, cancellation), _ -> null);
     }
 
     /**
@@ -331,9 +342,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the language, if the group has one
      */
     public CompletableFuture<Optional<Language>> languageAsync() {
-        return Converting.future(
-                handle.languageAsync(null),
-                value -> Optional.ofNullable(value).map(Language::known));
+        return Converting.answered(
+                handle::languageAsync, value -> Optional.ofNullable(value).map(Language::known));
     }
 
     /**
@@ -352,7 +362,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> setLanguageAsync(Language language) {
-        return Converting.future(handle.setLanguageAsync(language.toString(), null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.setLanguageAsync(language.toString(), cancellation),
+                _ -> null);
     }
 
     /** Clears the language the apps show the group in. */
@@ -366,7 +378,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> clearLanguageAsync() {
-        return Converting.future(handle.setLanguageAsync(null, null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.setLanguageAsync(null, cancellation), _ -> null);
     }
 
     /**
@@ -384,7 +397,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the text
      */
     public CompletableFuture<String> saveAsync() {
-        return Converting.future(handle.saveAsync(null), value -> value);
+        return Converting.answered(handle::saveAsync, value -> value);
     }
 
     // The group's members.
@@ -406,8 +419,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the members
      */
     public CompletableFuture<List<Member>> membersAsync() {
-        return Converting.future(
-                handle.membersAsync(null), value -> value.stream().map(Member::converted).toList());
+        return Converting.answered(
+                handle::membersAsync, value -> value.stream().map(Member::converted).toList());
     }
 
     /**
@@ -431,8 +444,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the member, if the group holds them
      */
     public CompletableFuture<Optional<Member>> memberAsync(MemberId id) {
-        return Converting.future(
-                handle.memberAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.memberAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Member::converted));
     }
 
@@ -458,8 +471,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of whether the member is archived, if the group holds them
      */
     public CompletableFuture<Optional<Boolean>> isArchivedAsync(MemberId id) {
-        return Converting.future(
-                handle.isArchivedAsync(id.value(), null), value -> Optional.ofNullable(value));
+        return Converting.answered(
+                cancellation -> handle.isArchivedAsync(id.value(), cancellation),
+                value -> Optional.ofNullable(value));
     }
 
     /**
@@ -492,8 +506,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the member's identifier
      */
     public CompletableFuture<MemberId> addMemberAsync(Member member) {
-        return Converting.future(
-                handle.addMemberAsync(member.generated(), null), value -> new MemberId(value));
+        return Converting.answered(
+                cancellation -> handle.addMemberAsync(member.generated(), cancellation),
+                value -> new MemberId(value));
     }
 
     /**
@@ -525,8 +540,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the member as they were
      */
     public CompletableFuture<Member> replaceMemberAsync(Member member) {
-        return Converting.future(
-                handle.replaceMemberAsync(member.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.replaceMemberAsync(member.generated(), cancellation),
                 value -> Member.converted(value));
     }
 
@@ -554,7 +569,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> archiveMemberAsync(MemberId id) {
-        return Converting.future(handle.archiveMemberAsync(id.value(), null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.archiveMemberAsync(id.value(), cancellation), _ -> null);
     }
 
     /**
@@ -579,7 +595,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the call's end
      */
     public CompletableFuture<Void> unarchiveMemberAsync(MemberId id) {
-        return Converting.future(handle.unarchiveMemberAsync(id.value(), null), _ -> null);
+        return Converting.answered(
+                cancellation -> handle.unarchiveMemberAsync(id.value(), cancellation), _ -> null);
     }
 
     /**
@@ -608,8 +625,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the member as they were
      */
     public CompletableFuture<Member> removeMemberAsync(MemberId id) {
-        return Converting.future(
-                handle.removeMemberAsync(id.value(), null), value -> Member.converted(value));
+        return Converting.answered(
+                cancellation -> handle.removeMemberAsync(id.value(), cancellation),
+                value -> Member.converted(value));
     }
 
     // The group's categories.
@@ -631,9 +649,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the categories
      */
     public CompletableFuture<List<Category>> categoriesAsync() {
-        return Converting.future(
-                handle.categoriesAsync(null),
-                value -> value.stream().map(Category::converted).toList());
+        return Converting.answered(
+                handle::categoriesAsync, value -> value.stream().map(Category::converted).toList());
     }
 
     /**
@@ -657,8 +674,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the category, if the group holds it
      */
     public CompletableFuture<Optional<Category>> categoryAsync(CategoryId id) {
-        return Converting.future(
-                handle.categoryAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.categoryAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Category::converted));
     }
 
@@ -690,8 +707,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the category's identifier
      */
     public CompletableFuture<CategoryId> addCategoryAsync(Category category) {
-        return Converting.future(
-                handle.addCategoryAsync(category.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.addCategoryAsync(category.generated(), cancellation),
                 value -> new CategoryId(value));
     }
 
@@ -724,8 +741,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the category as it was
      */
     public CompletableFuture<Category> replaceCategoryAsync(Category category) {
-        return Converting.future(
-                handle.replaceCategoryAsync(category.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.replaceCategoryAsync(category.generated(), cancellation),
                 value -> Category.converted(value));
     }
 
@@ -755,8 +772,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the category as it was
      */
     public CompletableFuture<Category> removeCategoryAsync(CategoryId id) {
-        return Converting.future(
-                handle.removeCategoryAsync(id.value(), null), value -> Category.converted(value));
+        return Converting.answered(
+                cancellation -> handle.removeCategoryAsync(id.value(), cancellation),
+                value -> Category.converted(value));
     }
 
     // The group's expenses.
@@ -776,9 +794,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the expenses
      */
     public CompletableFuture<List<Expense>> expensesAsync() {
-        return Converting.future(
-                handle.expensesAsync(null),
-                value -> value.stream().map(Expense::converted).toList());
+        return Converting.answered(
+                handle::expensesAsync, value -> value.stream().map(Expense::converted).toList());
     }
 
     /**
@@ -802,8 +819,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the expense, if the group holds it
      */
     public CompletableFuture<Optional<Expense>> expenseAsync(ExpenseId id) {
-        return Converting.future(
-                handle.expenseAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.expenseAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Expense::converted));
     }
 
@@ -832,8 +849,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the shares, if the group holds the expense
      */
     public CompletableFuture<Optional<ExpenseShares>> expenseSharesAsync(ExpenseId id) {
-        return Converting.future(
-                handle.expenseSharesAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.expenseSharesAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(ExpenseShares::converted));
     }
 
@@ -867,8 +884,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the expense's identifier
      */
     public CompletableFuture<ExpenseId> addExpenseAsync(Expense expense) {
-        return Converting.future(
-                handle.addExpenseAsync(expense.generated(), null), value -> new ExpenseId(value));
+        return Converting.answered(
+                cancellation -> handle.addExpenseAsync(expense.generated(), cancellation),
+                value -> new ExpenseId(value));
     }
 
     /**
@@ -897,8 +915,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the expense as it was
      */
     public CompletableFuture<Expense> replaceExpenseAsync(Expense expense) {
-        return Converting.future(
-                handle.replaceExpenseAsync(expense.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.replaceExpenseAsync(expense.generated(), cancellation),
                 value -> Expense.converted(value));
     }
 
@@ -925,8 +943,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the expense as it was
      */
     public CompletableFuture<Expense> removeExpenseAsync(ExpenseId id) {
-        return Converting.future(
-                handle.removeExpenseAsync(id.value(), null), value -> Expense.converted(value));
+        return Converting.answered(
+                cancellation -> handle.removeExpenseAsync(id.value(), cancellation),
+                value -> Expense.converted(value));
     }
 
     // The group's transfers.
@@ -946,9 +965,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the transfers
      */
     public CompletableFuture<List<Transfer>> transfersAsync() {
-        return Converting.future(
-                handle.transfersAsync(null),
-                value -> value.stream().map(Transfer::converted).toList());
+        return Converting.answered(
+                handle::transfersAsync, value -> value.stream().map(Transfer::converted).toList());
     }
 
     /**
@@ -972,8 +990,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the transfer, if the group holds it
      */
     public CompletableFuture<Optional<Transfer>> transferAsync(TransferId id) {
-        return Converting.future(
-                handle.transferAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.transferAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Transfer::converted));
     }
 
@@ -1000,8 +1018,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the amount, if the group holds the transfer
      */
     public CompletableFuture<Optional<Money>> transferAmountAsync(TransferId id) {
-        return Converting.future(
-                handle.transferAmountAsync(id.value(), null),
+        return Converting.answered(
+                cancellation -> handle.transferAmountAsync(id.value(), cancellation),
                 value -> Optional.ofNullable(value).map(Money::converted));
     }
 
@@ -1033,8 +1051,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the transfer's identifier
      */
     public CompletableFuture<TransferId> addTransferAsync(Transfer transfer) {
-        return Converting.future(
-                handle.addTransferAsync(transfer.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.addTransferAsync(transfer.generated(), cancellation),
                 value -> new TransferId(value));
     }
 
@@ -1067,8 +1085,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the transfer as it was
      */
     public CompletableFuture<Transfer> replaceTransferAsync(Transfer transfer) {
-        return Converting.future(
-                handle.replaceTransferAsync(transfer.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.replaceTransferAsync(transfer.generated(), cancellation),
                 value -> Transfer.converted(value));
     }
 
@@ -1095,8 +1113,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the transfer as it was
      */
     public CompletableFuture<Transfer> removeTransferAsync(TransferId id) {
-        return Converting.future(
-                handle.removeTransferAsync(id.value(), null), value -> Transfer.converted(value));
+        return Converting.answered(
+                cancellation -> handle.removeTransferAsync(id.value(), cancellation),
+                value -> Transfer.converted(value));
     }
 
     // The group's totals and its settlements.
@@ -1116,7 +1135,7 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the totals
      */
     public CompletableFuture<Summary> summaryAsync() {
-        return Converting.future(handle.summaryAsync(null), value -> Summary.converted(value));
+        return Converting.answered(handle::summaryAsync, value -> Summary.converted(value));
     }
 
     /**
@@ -1142,8 +1161,8 @@ public final class ExpenseGroup implements AutoCloseable {
      * @return a future of the payments
      */
     public CompletableFuture<SettlementPlan> settlementAsync(SettlementStrategy strategy) {
-        return Converting.future(
-                handle.settlementAsync(strategy.generated(), null),
+        return Converting.answered(
+                cancellation -> handle.settlementAsync(strategy.generated(), cancellation),
                 value -> SettlementPlan.converted(value));
     }
 

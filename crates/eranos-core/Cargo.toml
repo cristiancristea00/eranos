@@ -19,6 +19,7 @@ serde = ["dep:serde"]
 sequential-ids = []
 
 [dependencies]
+icu_properties = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
 serde = { workspace = true, optional = true }

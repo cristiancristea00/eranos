@@ -1,11 +1,13 @@
 """Check that the layer converts every case the generator wrote."""
 
 import asyncio
+import copy
 import dataclasses
 import enum
 import inspect
+import pickle
 from collections.abc import Mapping
-from typing import Any, final
+from typing import Any, Final, final
 
 import pytest
 
@@ -230,6 +232,23 @@ def test_every_failure_the_library_reports_converts_to_the_layers_case_of_its_na
         assert isinstance(raised, _errors.PaymentAccountError)
         assert isinstance(raised.failure, _errors.PaymentAccountError.InvalidIban)
         assert type(raised.failure.reason).__name__ == title(case_name(generated.IbanReason, case))
+
+
+def test_an_error_survives_a_copy_and_a_pickle() -> None:
+    """An error that a worker process raised would reach the app as a TypeError about its own constructor, and hide what went wrong."""
+    errors: Final[list[BaseException]] = [
+        converted(getattr(generated.EranosError, module)(failure, 'the message'))
+        for module, conversion in FAILURES.items()
+        for failure in (list(conversion.kind) if issubclass(conversion.kind, enum.Enum) else map(instance, cases(conversion.kind)))
+    ]
+    errors.append(converted(generated.EranosError.InvalidJson(2, 3, 'the message')))
+    errors.append(converted(generated.EranosError.MismatchedRecord(generated.MismatchedField.CURRENCY_DETAILS, 'the message')))
+
+    for error in errors:
+        for twin in (pickle.loads(pickle.dumps(error)), copy.copy(error), copy.deepcopy(error)):
+            assert type(twin) is type(error)
+            assert str(twin) == 'the message'
+            assert vars(twin) == vars(error)
 
 
 def test_the_librarys_own_errors_convert_to_the_standard_errors_they_stand_for() -> None:

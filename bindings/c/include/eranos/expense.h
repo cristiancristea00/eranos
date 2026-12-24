@@ -46,6 +46,17 @@ static constexpr EranosTipDistribution ERANOS_TIP_DISTRIBUTION_PROPORTIONAL = Er
 /// The same for every participant with a share of the amount above zero.
 static constexpr EranosTipDistribution ERANOS_TIP_DISTRIBUTION_EQUAL = EranosTipDistribution_Equal;
 
+/// @p distribution when it is one of the enumerators above; ends the program otherwise.
+[[nodiscard]] static inline EranosTipDistribution eranosDetailCheckedDistribution(EranosTipDistribution const distribution) {
+    switch (distribution) {
+    case ERANOS_TIP_DISTRIBUTION_PROPORTIONAL:
+    case ERANOS_TIP_DISTRIBUTION_EQUAL:
+        return distribution;
+    }
+
+    eranosDetailRefuse("EranosTipDistribution");
+}
+
 /// The kind of a discount value. The values of EranosDiscountValueKind, by the names of the C layer.
 typedef enum EranosDiscountValueKind EranosDiscountValueKind;
 
@@ -61,6 +72,17 @@ typedef enum EranosDiscountScope EranosDiscountScope;
 static constexpr EranosDiscountScope ERANOS_DISCOUNT_SCOPE_LINE = EranosDiscountScope_Line;
 /// The price of each unit, before it is multiplied by the quantity.
 static constexpr EranosDiscountScope ERANOS_DISCOUNT_SCOPE_UNIT = EranosDiscountScope_Unit;
+
+/// @p scope when it is one of the enumerators above; ends the program otherwise.
+[[nodiscard]] static inline EranosDiscountScope eranosDetailCheckedScope(EranosDiscountScope const scope) {
+    switch (scope) {
+    case ERANOS_DISCOUNT_SCOPE_LINE:
+    case ERANOS_DISCOUNT_SCOPE_UNIT:
+        return scope;
+    }
+
+    eranosDetailRefuse("EranosDiscountScope");
+}
 
 /// The kind of a expense split. The values of EranosExpenseSplitKind, by the names of the C layer.
 typedef enum EranosExpenseSplitKind EranosExpenseSplitKind;
@@ -736,9 +758,9 @@ static inline void eranosDiscountSetValue(EranosDiscount *const discount, Eranos
 /// Sets what the discount is taken off.
 ///
 /// @param discount The discount
-/// @param scope What the discount is taken off
+/// @param scope What the discount is taken off; a value that is no EranosDiscountScope ends the program
 static inline void eranosDiscountSetScope(EranosDiscount *const discount, EranosDiscountScope const scope) {
-    EranosDiscount_set_scope(discount, scope);
+    EranosDiscount_set_scope(discount, eranosDetailCheckedScope(scope));
 }
 
 /// Destroys @p discount; destroying nullptr does nothing, as free() does.
@@ -844,9 +866,9 @@ static inline void eranosTipRuleSetValue(EranosTipRule *const tip, EranosTipValu
 /// Sets how the tip is shared among the participants.
 ///
 /// @param tip The tip
-/// @param distribution How the tip is shared among the participants
+/// @param distribution How the tip is shared among the participants; a value that is no EranosTipDistribution ends the program
 static inline void eranosTipRuleSetDistribution(EranosTipRule *const tip, EranosTipDistribution const distribution) {
-    EranosTipRule_set_distribution(tip, distribution);
+    EranosTipRule_set_distribution(tip, eranosDetailCheckedDistribution(distribution));
 }
 
 /// Destroys @p tip; destroying nullptr does nothing, as free() does.

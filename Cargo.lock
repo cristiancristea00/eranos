@@ -520,6 +520,7 @@ dependencies = [
  "eranos-payment-account",
  "eranos-settlement",
  "eranos-transfer",
+ "serde",
  "serde_json",
 ]
 
@@ -578,6 +579,7 @@ name = "eranos-core"
 version = "0.9.0"
 dependencies = [
  "eranos",
+ "icu_properties",
  "proptest",
  "serde",
  "serde_json",
@@ -615,6 +617,7 @@ dependencies = [
  "eranos-money",
  "eranos-settlement",
  "eranos-transfer",
+ "event-listener",
  "icu_locale_core",
  "proptest",
  "serde",
@@ -767,6 +770,7 @@ version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2"
 dependencies = [
+ "parking",
  "pin-project-lite",
 ]
 
@@ -1412,6 +1416,12 @@ dependencies = [
  "fnv",
  "unicode-width 0.2.3",
 ]
+
+[[package]]
+name = "parking"
+version = "2.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
 
 [[package]]
 name = "paste"

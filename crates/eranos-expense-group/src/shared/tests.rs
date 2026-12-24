@@ -22,6 +22,7 @@ use eranos_expense::{Expense, Split};
 use eranos_member::Member;
 use eranos_money::{CurrencyCode, Money};
 use eranos_settlement::SettlementStrategy;
+use event_listener::{Event, Listener as _};
 
 use super::*;
 
@@ -240,6 +241,18 @@ fn a_blocked_wait_sleeps_until_the_lock_is_released() {
     // One poll to wait and one to read, with room for a spurious wake-up;
     // a driver that spun would have polled thousands of times in 50 ms.
     assert!(3 >= polls.get(), "{} polls", polls.get());
+}
+
+/// Without event-listener's `std` feature, a spinlock guards the queue of
+/// the calls that wait for the lock, and a thread paused while it holds it,
+/// as a phone pauses background work, keeps the others spinning. Only that
+/// feature has `wait`, so this test stops compiling without it.
+#[test]
+fn the_queue_of_the_lock_sleeps_on_a_mutex() {
+    let queue = Event::new();
+    let turn = queue.listen();
+    assert_eq!(queue.notify(1), 1);
+    turn.wait();
 }
 
 /// A group taken back while another handle or a guard still shared it

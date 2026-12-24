@@ -3,6 +3,7 @@
 import dataclasses
 from typing import final, override
 
+from eranos._crossing import fitting
 from eranos._errors import library_errors
 from eranos._internal import eranos as generated
 
@@ -29,7 +30,9 @@ class CalendarDate:
     def __post_init__(self) -> None:
         """Check the date with the library."""
         with library_errors():
-            generated.calendar_date_check(generated_date(self))
+            generated.calendar_date_check(
+                generated.CalendarDate(year=fitting(self.year, 32, 0), month=fitting(self.month, 32, 0), day=fitting(self.day, 32, 0))
+            )
 
     @classmethod
     def parse(cls, text: str) -> CalendarDate:
@@ -79,7 +82,7 @@ class TimeOfDay:
     def __post_init__(self) -> None:
         """Check the time with the library."""
         with library_errors():
-            generated.time_of_day_check(generated_time(self))
+            generated.time_of_day_check(generated.TimeOfDay(hour=fitting(self.hour, 32, -1), minute=fitting(self.minute, 32, -1)))
 
     @classmethod
     def parse(cls, text: str) -> TimeOfDay:

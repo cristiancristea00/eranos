@@ -32,6 +32,33 @@ fn blank_required_text_is_rejected_with_its_error() {
     assert_eq!(required(" \t\n\u{a0}", Blank), Err(Blank));
 }
 
+/// A name nobody can see would show as an empty row, as a blank one would.
+#[test]
+fn text_of_invisible_characters_is_blank() {
+    // Zero-width spaces, a byte order mark, and a direction mark.
+    for invisible in ["\u{200b}", "\u{feff}\u{200b}", " \u{200e} "] {
+        assert_eq!(required(invisible, Blank), Err(Blank), "{invisible:?}");
+        assert_eq!(optional(invisible), None, "{invisible:?}");
+    }
+    // Among visible characters they stay: a zero-width joiner shapes text.
+    let family = "👨\u{200d}👩\u{200d}👧";
+    assert_eq!(required(family, Blank), Ok(String::from(family)));
+}
+
+/// A category named with one emoji newer than the library's tables, or with
+/// a glyph of the device's own, would be refused as a blank name.
+#[test]
+fn a_character_the_tables_do_not_know_is_visible() {
+    let unassigned = '\u{50000}';
+    let private = '\u{f8ff}';
+    assert_eq!(general_category(unassigned), GeneralCategory::Unassigned);
+    assert_eq!(general_category(private), GeneralCategory::PrivateUse);
+
+    for visible in [unassigned, private] {
+        assert_eq!(required(visible, Blank), Ok(String::from(visible)));
+    }
+}
+
 /// A note typed with a stray space would be stored and shown with it.
 #[test]
 fn optional_text_is_trimmed() {

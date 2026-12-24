@@ -71,9 +71,10 @@ impl ExchangeRate {
     ///
     /// [`MoneyError::InvalidExchangeRate`] when the text is not digits with
     /// an optional `.` followed by digits, is zero, has more than 18 decimal
-    /// places, or has more significant digits than fit in 64 bits.
+    /// places, or has more significant digits than fit in 64 bits; zeros that
+    /// end the decimals count towards neither.
     pub fn parse(text: &str) -> Result<Self, MoneyError> {
-        let text = text.trim();
+        let text = without_ending_zeros(text.trim());
         let places = text
             .split_once('.')
             .map_or(0, |(_, fraction)| fraction.len());
@@ -210,6 +211,19 @@ impl CurrencyRate {
     pub const fn rate(self) -> ExchangeRate {
         self.rate
     }
+}
+
+/// `text` without the zeros that end its decimals, and without the point when
+/// they were its only decimals; text with no digit after the point is left as
+/// it is, for the parser to refuse.
+fn without_ending_zeros(text: &str) -> &str {
+    if !text.contains('.') || text.ends_with('.') {
+        return text;
+    }
+
+    let shortened = text.trim_end_matches('0');
+
+    shortened.strip_suffix('.').unwrap_or(shortened)
 }
 
 #[cfg(test)]

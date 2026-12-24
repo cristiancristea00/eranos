@@ -90,7 +90,7 @@ fn the_tests_build_with_warnings_as_errors_the_sanitizers_and_coverage() {
     assert_eq!(
         lines[1],
         format!(
-            "cd bindings/cpp && LLVM_PROFILE_FILE='build/tests.profraw' {WORKSPACE}/bindings/cpp/build/tests"
+            "cd bindings/cpp && ASAN_OPTIONS='detect_leaks=1' LLVM_PROFILE_FILE='build/tests.profraw' {WORKSPACE}/bindings/cpp/build/tests"
         )
     );
     assert_eq!(

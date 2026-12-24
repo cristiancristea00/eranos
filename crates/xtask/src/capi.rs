@@ -13,7 +13,7 @@ use serde::Deserialize;
 use crate::Failure;
 use crate::gates::Metadata;
 use crate::plan::{Action, Phase};
-use crate::process::{Runner, Step, WORKSPACE};
+use crate::process::{Runner, Step, Variable, WORKSPACE};
 
 /// The environment variable that names the LLVM installation whose tools the
 /// gates run: its clang builds the tests with the sanitizers and with
@@ -274,6 +274,7 @@ pub(crate) fn tests(package: Package, llvm: &str, metadata: &Metadata) -> Vec<St
         .in_directory(package.directory),
         Step::new(&[], &format!("the {} tests", package.name), &program)
             .in_directory(package.directory)
+            .with_environment(&leaks())
             .with_variable("LLVM_PROFILE_FILE", "build/tests.profraw"),
         Step::new(
             &[
@@ -380,9 +381,15 @@ pub(crate) fn port_build(
     .in_directory(package.directory)
 }
 
+/// The variable that has a program built with `AddressSanitizer` run
+/// `LeakSanitizer` too, which it does by default on Linux alone, so that a
+/// test or a port that leaks fails on macOS too.
+fn leaks() -> [Variable; 1] {
+    [Variable::new("ASAN_OPTIONS", "detect_leaks=1")]
+}
+
 /// The step that runs the port of `example` in `package`'s language, with
-/// `LeakSanitizer`, which `AddressSanitizer` runs by default on Linux alone,
-/// so that a port that leaks fails on macOS too.
+/// `LeakSanitizer`.
 #[must_use]
 pub(crate) fn port(package: Package, example: &str, sequential: &Metadata) -> Step {
     crate::ports::port(
@@ -390,7 +397,7 @@ pub(crate) fn port(package: Package, example: &str, sequential: &Metadata) -> St
         example,
         &package_directory(package, sequential).to_string_lossy(),
     )
-    .with_variable("ASAN_OPTIONS", "detect_leaks=1")
+    .with_environment(&leaks())
 }
 
 /// The step that prints, as llvm-cov's JSON summary, what `package`'s tests

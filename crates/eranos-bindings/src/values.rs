@@ -120,8 +120,9 @@ pub fn money_format(money: &Money) -> String {
 /// # Errors
 ///
 /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for an amount in a currency the library does not list, or whose details
-/// are not the library's for its code,
+/// for an amount in a currency the library does not list,
+/// [`EranosError::MismatchedRecord`] for one whose currency details are not the
+/// library's for its code,
 /// [`MoneyFailure::CurrencyMismatch`](crate::MoneyFailure::CurrencyMismatch),
 /// and [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
 pub fn money_add(left: &Money, right: &Money) -> Result<Money, EranosError> {
@@ -177,8 +178,8 @@ pub fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> {
 ///
 /// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate),
 /// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for a code the library does not list and for an amount whose currency
-/// details are not the library's for its code, and
+/// for a code the library does not list, [`EranosError::MismatchedRecord`] for an
+/// amount whose currency details are not the library's for its code, and
 /// [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
 pub fn exchange_rate_convert(rate: &str, amount: &Money, code: &str) -> Result<Money, EranosError> {
     Ok(Money::from_library(
@@ -559,9 +560,8 @@ pub fn tip_rule_none() -> TipRule {
 /// # Errors
 ///
 /// The errors of the cost's and the tip's conversions, among them
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for an amount whose currency details are not the library's for its
-/// code, and those of
+/// [`EranosError::MismatchedRecord`] for an amount whose currency details are not
+/// the library's for its code, and those of
 /// [`TipRule::amount_on`](eranos::expense::TipRule::amount_on).
 pub fn expense_tip_amount(expense: &Expense) -> Result<Money, EranosError> {
     Ok(Money::from_library(tip_amount(expense)?))
@@ -620,9 +620,8 @@ pub fn expense_item_discount_amount(item: &ExpenseItem) -> Result<Money, EranosE
 ///
 /// The errors of the item's conversion: those of its unit price, split,
 /// and discount, among them
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for an amount whose currency details are not the library's for its
-/// code,
+/// [`EranosError::MismatchedRecord`] for an amount whose currency details are not
+/// the library's for its code,
 /// [`MoneyFailure::InvalidQuantity`](crate::MoneyFailure::InvalidQuantity)
 /// for a quantity that is not positive,
 /// [`MoneyFailure::InvalidPercentage`](crate::MoneyFailure::InvalidPercentage)
@@ -647,9 +646,8 @@ pub fn expense_item_line_total(item: &ExpenseItem) -> Result<Money, EranosError>
 /// # Errors
 ///
 /// The errors of the splits' and items' conversions, among them
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for an amount whose currency details are not the library's for its
-/// code.
+/// [`EranosError::MismatchedRecord`] for an amount whose currency details are not
+/// the library's for its code.
 pub fn expense_members(expense: &Expense) -> Result<Vec<String>, EranosError> {
     let payers = expense.payers.to_library()?;
     let split = library_split(&expense.split)?;
@@ -675,9 +673,8 @@ pub fn expense_split_participants(split: &ExpenseSplit) -> Result<Vec<String>, E
 /// # Errors
 ///
 /// The errors of the split's conversion, among them
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency)
-/// for an amount whose currency details are not the library's for its
-/// code.
+/// [`EranosError::MismatchedRecord`] for an amount whose currency details are not
+/// the library's for its code.
 pub fn split_members(split: &Split) -> Result<Vec<String>, EranosError> {
     Ok(Split::members_of(&split.to_library()?))
 }

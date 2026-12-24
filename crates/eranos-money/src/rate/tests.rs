@@ -102,20 +102,31 @@ fn rates_with_more_than_18_decimals_are_rejected() {
     let smallest = rate("0.000000000000000001");
     assert_eq!(smallest.mantissa(), 1);
     assert_eq!(smallest.scale(), 18);
-    // 19 decimals, even when they are zeros.
-    for text in ["0.0000000000000000001", "1.0000000000000000000"] {
-        assert_eq!(
-            ExchangeRate::parse(text),
-            Err(MoneyError::InvalidExchangeRate),
-            "{text}"
-        );
-    }
+    // 19 decimals.
+    assert_eq!(
+        ExchangeRate::parse("0.0000000000000000001"),
+        Err(MoneyError::InvalidExchangeRate)
+    );
     // More decimals than a scale can count.
-    let long = format!("1.{}", "0".repeat(256));
+    let long = format!("0.{}1", "0".repeat(256));
     assert_eq!(
         ExchangeRate::parse(&long),
         Err(MoneyError::InvalidExchangeRate)
     );
+}
+
+/// A rate a service writes padded with zeros would be refused for digits that
+/// add nothing to it, while the same rate without them is accepted.
+#[test]
+fn zeros_that_end_a_rate_do_not_count() {
+    assert_eq!(rate("25.500000000000000000"), rate("25.5"));
+    assert_eq!(rate("25.0000000000000000000"), rate("25"));
+    // A point needs digits after it, and a whole rate keeps its zeros.
+    assert_eq!(
+        ExchangeRate::parse("25."),
+        Err(MoneyError::InvalidExchangeRate)
+    );
+    assert_eq!(rate("100").mantissa(), 100);
 }
 
 /// A rate with more digits than 64 bits hold would wrap around to a wrong

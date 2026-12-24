@@ -161,8 +161,8 @@ impl ExpenseItem {
     }
 }
 
-/// Builds an [`ExpenseItem`]; created by [`ExpenseItem::builder`],
-/// [`ExpenseItem::builder`], or [`ExpenseItem::to_builder`].
+/// Builds an [`ExpenseItem`]; created by [`ExpenseItem::builder`] or
+/// [`ExpenseItem::to_builder`].
 #[derive(Debug, Clone)]
 #[must_use = "a builder does nothing until `build` is called"]
 pub struct ExpenseItemBuilder {

@@ -298,6 +298,17 @@ fn an_email_fits_the_smtp_length_limits() {
     assert_eq!(longest.len(), 254);
     assert!(Email::parse(&longest).is_ok());
     assert!(Email::parse(&address(&"a".repeat(64), &domain(62))).is_err());
+    // A label outside ASCII counts in the ASCII form a name server holds:
+    // these letters take 90 octets of UTF-8 but 48 of ASCII, and as many of
+    // others 63 octets of UTF-8 but more than 63 of ASCII.
+    assert!(Email::parse("ana@โรงพยาบาลจุฬาลงกรณ์สภากาชาดไทย.com").is_ok());
+    let scattered: String = ('一'..='鿿')
+        .step_by(997)
+        .chain(('가'..='힣').step_by(1_009))
+        .take(21)
+        .collect();
+    assert_eq!(scattered.len(), 63);
+    assert!(Email::parse(&address("ana", &format!("{scattered}.com"))).is_err());
     // The limits count octets: 32 two-octet letters fill a local part.
     assert!(Email::parse(&address(&"ä".repeat(32), "example.com")).is_ok());
     assert!(Email::parse(&address(&"ä".repeat(33), "example.com")).is_err());
@@ -561,6 +572,18 @@ fn every_regions_example_numbers_are_accepted() {
     }
     // At least one number per region.
     assert!(checked >= plans.get_supported_regions().len(), "{checked}");
+}
+
+/// A number stored in a form that reads back as another number, or as none,
+/// would keep the group that holds it from loading: libphonenumber drops a
+/// trunk prefix each time it reads a number, and the 8 that starts a premium
+/// number of Belarus reads as its trunk prefix.
+#[test]
+fn a_phone_number_is_stored_only_in_a_form_that_reads_back() {
+    assert_eq!(
+        PhoneNumber::parse("+375 8 810 201 98 23"),
+        Err(ContactError::InvalidPhoneNumber)
+    );
 }
 
 /// A stored phone number and its international form.

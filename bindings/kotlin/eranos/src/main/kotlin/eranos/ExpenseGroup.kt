@@ -9,14 +9,17 @@ import kotlin.coroutines.cancellation.CancellationException
  * A group of people who share expenses, safe to share between coroutines and threads.
  *
  * Every call comes in two forms. The suspending one waits for the group's lock without blocking its thread, and cancelling
- * its coroutine cancels the call, leaving the group as it was; its twin, whose name ends in `Blocking`, waits by blocking
- * the thread, for code outside a coroutine:
+ * its coroutine cancels the call; its twin, whose name ends in `Blocking`, waits by blocking the thread, for code outside a
+ * coroutine:
  *
  * ```kotlin
  * val group = ExpenseGroup("Flat", CurrencyCode.of("EUR"))
  * val ana = group.addBlocking(Member("Ana")) // outside a coroutine
  * val bob = group.add(Member("Bob")) // in a coroutine
  * ```
+ *
+ * A call that throws [CancellationException] left the group as it was. One the library completed first returns its result,
+ * which a caller such as `withTimeout` may still drop.
  *
  * Reads share the lock and run together; a change takes it alone, after the reads in progress. [close] frees the group;
  * every call after it throws [IllegalStateException].
@@ -79,7 +82,7 @@ public class ExpenseGroup private constructor(
      * Waits for the lock without blocking its thread; cancelling the coroutine cancels the wait. [readBlocking] blocks
      * instead.
      */
-    public suspend fun read(): ExpenseGroupReader = converting { ExpenseGroupReader(handle.readAsync(null)) }
+    public suspend fun read(): ExpenseGroupReader = converting { ExpenseGroupReader(granted({ it.release() }, handle::readAsync)) }
 
     /**
      * A read handle, which holds the shared lock until it is closed.
@@ -110,7 +113,7 @@ public class ExpenseGroup private constructor(
      *
      * Waits for the lock without blocking its thread; cancelling the coroutine cancels the wait. [writeBlocking] blocks instead.
      */
-    public suspend fun write(): ExpenseGroupWriter = converting { ExpenseGroupWriter(handle.writeAsync(null)) }
+    public suspend fun write(): ExpenseGroupWriter = converting { ExpenseGroupWriter(granted({ it.release() }, handle::writeAsync)) }
 
     /**
      * A write handle, which holds the exclusive lock until it is closed, so that its reads and changes run with no other call
@@ -142,7 +145,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group's identifier.
      */
-    public suspend fun id(): ExpenseGroupId = converting { ExpenseGroupId(handle.idAsync(null)) }
+    public suspend fun id(): ExpenseGroupId = converting { ExpenseGroupId(answered { handle.idAsync(it) }) }
 
     /**
      * The group's identifier.
@@ -152,7 +155,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group's name.
      */
-    public suspend fun name(): String = converting { handle.nameAsync(null) }
+    public suspend fun name(): String = converting { answered { handle.nameAsync(it) } }
 
     /**
      * The group's name.
@@ -165,7 +168,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.ExpenseGroup with [ExpenseGroupFailure.EmptyName] for a blank name.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun rename(name: String): Unit = converting { handle.setNameAsync(name, null) }
+    public suspend fun rename(name: String): Unit = converting { answered { handle.setNameAsync(name, it) } }
 
     /**
      * Renames the group.
@@ -178,7 +181,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group currency, which every total is in.
      */
-    public suspend fun currency(): CurrencyCode = converting { handle.currencyAsync(null).converted() }
+    public suspend fun currency(): CurrencyCode = converting { answered { handle.currencyAsync(it) }.converted() }
 
     /**
      * The group currency, which every total is in.
@@ -195,7 +198,7 @@ public class ExpenseGroup private constructor(
     public suspend fun changeCurrency(
         currency: CurrencyCode,
         rates: Map<CurrencyCode, ExchangeRate>,
-    ): Unit = converting { handle.changeCurrencyAsync(currency.code, rates.generated(), null) }
+    ): Unit = converting { answered { handle.changeCurrencyAsync(currency.code, rates.generated(), it) } }
 
     /**
      * Moves the group to [currency], converting every entry with the rate [rates] gives its currency.
@@ -212,7 +215,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group's note.
      */
-    public suspend fun note(): String? = converting { handle.noteAsync(null) }
+    public suspend fun note(): String? = converting { answered { handle.noteAsync(it) } }
 
     /**
      * The group's note.
@@ -222,7 +225,7 @@ public class ExpenseGroup private constructor(
     /**
      * Sets the group's note, trimmed; `null` or blank text clears it.
      */
-    public suspend fun setNote(note: String?): Unit = converting { handle.setNoteAsync(note, null) }
+    public suspend fun setNote(note: String?): Unit = converting { answered { handle.setNoteAsync(note, it) } }
 
     /**
      * Sets the group's note, trimmed; `null` or blank text clears it.
@@ -232,7 +235,7 @@ public class ExpenseGroup private constructor(
     /**
      * The language the apps show the group in.
      */
-    public suspend fun language(): Language? = converting { handle.languageAsync(null)?.let(::Language) }
+    public suspend fun language(): Language? = converting { answered { handle.languageAsync(it) }?.let(::Language) }
 
     /**
      * The language the apps show the group in.
@@ -242,7 +245,7 @@ public class ExpenseGroup private constructor(
     /**
      * Sets the language the apps show the group in, or clears it with `null`.
      */
-    public suspend fun setLanguage(language: Language?): Unit = converting { handle.setLanguageAsync(language?.toString(), null) }
+    public suspend fun setLanguage(language: Language?): Unit = converting { answered { handle.setLanguageAsync(language?.toString(), it) } }
 
     /**
      * Sets the language the apps show the group in, or clears it with `null`.
@@ -252,7 +255,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group in its saved form, as JSON, which [ExpenseGroup.load] reads back.
      */
-    public suspend fun save(): String = converting { handle.saveAsync(null) }
+    public suspend fun save(): String = converting { answered { handle.saveAsync(it) } }
 
     /**
      * The group in its saved form, as JSON, which [ExpenseGroup.load] reads back.
@@ -264,7 +267,7 @@ public class ExpenseGroup private constructor(
     /**
      * Every member, archived ones included, in identifier order, which is creation order for generated identifiers.
      */
-    public suspend fun members(): List<Member> = converting { handle.membersAsync(null).map { it.converted() } }
+    public suspend fun members(): List<Member> = converting { answered { handle.membersAsync(it) }.map { it.converted() } }
 
     /**
      * Every member, archived ones included, in identifier order, which is creation order for generated identifiers.
@@ -277,7 +280,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun member(id: MemberId): Member? = converting { handle.memberAsync(id.value, null)?.converted() }
+    public suspend fun member(id: MemberId): Member? = converting { answered { handle.memberAsync(id.value, it) }?.converted() }
 
     /**
      * The member with the identifier [id], if the group holds them.
@@ -293,7 +296,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun isArchived(id: MemberId): Boolean? = converting { handle.isArchivedAsync(id.value, null) }
+    public suspend fun isArchived(id: MemberId): Boolean? = converting { answered { handle.isArchivedAsync(id.value, it) } }
 
     /**
      * Whether the member with the identifier [id] is archived; `null` for a member the group does not hold.
@@ -312,7 +315,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun add(member: Member): MemberId = converting { MemberId(handle.addMemberAsync(member.generated, null)) }
+    public suspend fun add(member: Member): MemberId = converting { MemberId(answered { handle.addMemberAsync(member.generated, it) }) }
 
     /**
      * Adds [member] under their identifier and returns the identifier.
@@ -335,7 +338,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun replace(member: Member): Member = converting { handle.replaceMemberAsync(member.generated, null).converted() }
+    public suspend fun replace(member: Member): Member = converting { answered { handle.replaceMemberAsync(member.generated, it) }.converted() }
 
     /**
      * Replaces the details of the member that [member] names by their identifier, and returns them as they were; an
@@ -356,7 +359,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun archive(id: MemberId): Unit = converting { handle.archiveMemberAsync(id.value, null) }
+    public suspend fun archive(id: MemberId): Unit = converting { answered { handle.archiveMemberAsync(id.value, it) } }
 
     /**
      * Archives the member with the identifier [id]: they keep their history and balance, and join no new expense.
@@ -374,7 +377,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun unarchive(id: MemberId): Unit = converting { handle.unarchiveMemberAsync(id.value, null) }
+    public suspend fun unarchive(id: MemberId): Unit = converting { answered { handle.unarchiveMemberAsync(id.value, it) } }
 
     /**
      * Makes the archived member with the identifier [id] active again.
@@ -393,7 +396,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun remove(id: MemberId): Member = converting { handle.removeMemberAsync(id.value, null).converted() }
+    public suspend fun remove(id: MemberId): Member = converting { answered { handle.removeMemberAsync(id.value, it) }.converted() }
 
     /**
      * Removes the member with the identifier [id], who appears in no entry, and returns them.
@@ -411,7 +414,7 @@ public class ExpenseGroup private constructor(
      * Every category: the built-in one first, then the others in identifier order, which is creation order for generated
      * identifiers.
      */
-    public suspend fun categories(): List<Category> = converting { handle.categoriesAsync(null).map { it.converted() } }
+    public suspend fun categories(): List<Category> = converting { answered { handle.categoriesAsync(it) }.map { it.converted() } }
 
     /**
      * Every category: the built-in one first, then the others in identifier order, which is creation order for generated
@@ -425,7 +428,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun category(id: CategoryId): Category? = converting { handle.categoryAsync(id.value, null)?.converted() }
+    public suspend fun category(id: CategoryId): Category? = converting { answered { handle.categoryAsync(id.value, it) }?.converted() }
 
     /**
      * The category with the identifier [id], if the group holds it.
@@ -445,7 +448,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun add(category: Category): CategoryId = converting { CategoryId(handle.addCategoryAsync(category.generated, null)) }
+    public suspend fun add(category: Category): CategoryId = converting { CategoryId(answered { handle.addCategoryAsync(category.generated, it) }) }
 
     /**
      * Adds [category] under its identifier and returns the identifier.
@@ -468,7 +471,8 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun replace(category: Category): Category = converting { handle.replaceCategoryAsync(category.generated, null).converted() }
+    public suspend fun replace(category: Category): Category =
+        converting { answered { handle.replaceCategoryAsync(category.generated, it) }.converted() }
 
     /**
      * Renames the category that [category] names by its identifier, and returns it as it was.
@@ -488,7 +492,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun remove(id: CategoryId): Category = converting { handle.removeCategoryAsync(id.value, null).converted() }
+    public suspend fun remove(id: CategoryId): Category = converting { answered { handle.removeCategoryAsync(id.value, it) }.converted() }
 
     /**
      * Removes the category with the identifier [id] and returns it; its expenses move to the built-in one.
@@ -504,7 +508,7 @@ public class ExpenseGroup private constructor(
     /**
      * Every expense, in identifier order, which is creation order for generated identifiers.
      */
-    public suspend fun expenses(): List<Expense> = converting { handle.expensesAsync(null).map { it.converted() } }
+    public suspend fun expenses(): List<Expense> = converting { answered { handle.expensesAsync(it) }.map { it.converted() } }
 
     /**
      * Every expense, in identifier order, which is creation order for generated identifiers.
@@ -517,7 +521,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun expense(id: ExpenseId): Expense? = converting { handle.expenseAsync(id.value, null)?.converted() }
+    public suspend fun expense(id: ExpenseId): Expense? = converting { answered { handle.expenseAsync(id.value, it) }?.converted() }
 
     /**
      * The expense with the identifier [id], if the group holds it.
@@ -533,7 +537,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun expenseShares(id: ExpenseId): ExpenseShares? = converting { handle.expenseSharesAsync(id.value, null)?.converted() }
+    public suspend fun expenseShares(id: ExpenseId): ExpenseShares? = converting { answered { handle.expenseSharesAsync(id.value, it) }?.converted() }
 
     /**
      * How the expense with the identifier [id] divides, in the group currency, if the group holds it.
@@ -553,7 +557,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun add(expense: Expense): ExpenseId = converting { ExpenseId(handle.addExpenseAsync(expense.generated, null)) }
+    public suspend fun add(expense: Expense): ExpenseId = converting { ExpenseId(answered { handle.addExpenseAsync(expense.generated, it) }) }
 
     /**
      * Adds [expense] under its identifier and returns the identifier.
@@ -575,7 +579,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun replace(expense: Expense): Expense = converting { handle.replaceExpenseAsync(expense.generated, null).converted() }
+    public suspend fun replace(expense: Expense): Expense = converting { answered { handle.replaceExpenseAsync(expense.generated, it) }.converted() }
 
     /**
      * Replaces the expense that [expense] names by its identifier, and returns it as it was.
@@ -594,7 +598,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun remove(id: ExpenseId): Expense = converting { handle.removeExpenseAsync(id.value, null).converted() }
+    public suspend fun remove(id: ExpenseId): Expense = converting { answered { handle.removeExpenseAsync(id.value, it) }.converted() }
 
     /**
      * Removes the expense with the identifier [id] and returns it.
@@ -610,7 +614,7 @@ public class ExpenseGroup private constructor(
     /**
      * Every transfer, in identifier order, which is creation order for generated identifiers.
      */
-    public suspend fun transfers(): List<Transfer> = converting { handle.transfersAsync(null).map { it.converted() } }
+    public suspend fun transfers(): List<Transfer> = converting { answered { handle.transfersAsync(it) }.map { it.converted() } }
 
     /**
      * Every transfer, in identifier order, which is creation order for generated identifiers.
@@ -623,7 +627,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun transfer(id: TransferId): Transfer? = converting { handle.transferAsync(id.value, null)?.converted() }
+    public suspend fun transfer(id: TransferId): Transfer? = converting { answered { handle.transferAsync(id.value, it) }?.converted() }
 
     /**
      * The transfer with the identifier [id], if the group holds it.
@@ -639,7 +643,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun transferAmount(id: TransferId): Money? = converting { handle.transferAmountAsync(id.value, null)?.converted() }
+    public suspend fun transferAmount(id: TransferId): Money? = converting { answered { handle.transferAmountAsync(id.value, it) }?.converted() }
 
     /**
      * The amount in the group currency of the transfer with the identifier [id], if the group holds it.
@@ -658,7 +662,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun add(transfer: Transfer): TransferId = converting { TransferId(handle.addTransferAsync(transfer.generated, null)) }
+    public suspend fun add(transfer: Transfer): TransferId = converting { TransferId(answered { handle.addTransferAsync(transfer.generated, it) }) }
 
     /**
      * Adds [transfer] under its identifier and returns the identifier.
@@ -679,7 +683,8 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun replace(transfer: Transfer): Transfer = converting { handle.replaceTransferAsync(transfer.generated, null).converted() }
+    public suspend fun replace(transfer: Transfer): Transfer =
+        converting { answered { handle.replaceTransferAsync(transfer.generated, it) }.converted() }
 
     /**
      * Replaces the transfer that [transfer] names by its identifier, and returns it as it was.
@@ -698,7 +703,7 @@ public class ExpenseGroup private constructor(
      * @throws EranosException.Id for an identifier that is not one.
      */
     @Throws(EranosException::class, CancellationException::class)
-    public suspend fun remove(id: TransferId): Transfer = converting { handle.removeTransferAsync(id.value, null).converted() }
+    public suspend fun remove(id: TransferId): Transfer = converting { answered { handle.removeTransferAsync(id.value, it) }.converted() }
 
     /**
      * Removes the transfer with the identifier [id] and returns it.
@@ -714,7 +719,7 @@ public class ExpenseGroup private constructor(
     /**
      * The group's totals.
      */
-    public suspend fun summary(): Summary = converting { handle.summaryAsync(null).converted() }
+    public suspend fun summary(): Summary = converting { answered { handle.summaryAsync(it) }.converted() }
 
     /**
      * The group's totals.
@@ -729,7 +734,7 @@ public class ExpenseGroup private constructor(
      */
     @Throws(EranosException::class, CancellationException::class)
     public suspend fun settlement(strategy: SettlementStrategy): SettlementPlan =
-        converting { handle.settlementAsync(strategy.generated, null).converted() }
+        converting { answered { handle.settlementAsync(strategy.generated, it) }.converted() }
 
     /**
      * The payments that settle every balance by [strategy].
@@ -752,7 +757,7 @@ public class ExpenseGroup private constructor(
          *   the failures of entries that do not fit together.
          */
         @Throws(EranosException::class, CancellationException::class)
-        public suspend fun load(json: String): ExpenseGroup = converting { ExpenseGroup(loadExpenseGroupAsync(json, null)) }
+        public suspend fun load(json: String): ExpenseGroup = converting { ExpenseGroup(answered { loadExpenseGroupAsync(json, it) }) }
 
         /**
          * The group saved as [json], loaded through the checks that adding its entries makes.

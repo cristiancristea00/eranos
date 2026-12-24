@@ -2,6 +2,8 @@
 
 import asyncio
 import copy
+from collections.abc import Coroutine
+from typing import Any, Final
 
 import pytest
 
@@ -291,3 +293,50 @@ def test_a_change_waiting_behind_a_reader_is_cancelled_and_leaves_the_group_as_i
 
     asyncio.run(change())
     assert flat.group.currency() == flat.euro
+
+
+async def cancelled_once_polled[Answer](call: Coroutine[Any, Any, Answer]) -> asyncio.Task[Answer]:
+    """
+    Cancel call once the library ran its first poll, which completes a call on a group no other call holds.
+
+    Args:
+        call: The call.
+
+    Returns:
+        The call's task, done.
+
+    """
+    task: Final[asyncio.Task[Answer]] = asyncio.create_task(call)
+    await asyncio.sleep(0)
+    task.cancel()
+    await asyncio.wait([task])
+
+    return task
+
+
+def test_a_handle_granted_to_a_cancelled_call_is_released(flat: Flat) -> None:
+    """A lock taken for a call whose task was cancelled would keep every later call of the group waiting for good."""
+
+    async def cancel() -> str:
+        for take in (flat.group.write_async, flat.group.read_async):
+            task = await cancelled_once_polled(take())
+            assert task.cancelled()
+
+        async with asyncio.timeout(5):
+            await flat.group.set_name_async('Home')
+
+            return await flat.group.name_async()
+
+    assert asyncio.run(cancel()) == 'Home'
+
+
+def test_a_change_made_before_its_cancellation_returns_its_result(flat: Flat) -> None:
+    """A change reported as cancelled although the group holds it would be made twice by an app that tries again."""
+
+    async def cancel() -> None:
+        carol: Final[Member] = Member.create(first_name='Carol')
+        task: Final[asyncio.Task[MemberId]] = await cancelled_once_polled(flat.group.add_member_async(carol))
+        assert (carol in flat.group.members()) == (not task.cancelled())
+        assert task.result() == carol.id
+
+    asyncio.run(cancel())

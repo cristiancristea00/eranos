@@ -7,6 +7,8 @@
 
 #include <math.h>
 #include <pthread.h>
+#include <setjmp.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -3574,6 +3576,60 @@ typedef struct Test {
 } Test;
 
 /// Runs every test and prints each claim that failed.
+/// Where a call that ends the program returns to in the test of it.
+static sigjmp_buf refused;
+
+/// Returns from the call that ended the program, so that the test goes on.
+[[noreturn]] static void leaveTheCall([[maybe_unused]] int const number) { siglongjmp(refused, 1); }
+
+/// Whether @p call ends the program when it runs on @p group.
+[[nodiscard]] static bool endsTheProgram(void (*const call)(EranosExpenseGroup const *group), EranosExpenseGroup const *const group) {
+    void (*const before)(int) = signal(SIGABRT, leaveTheCall);
+    bool const ended = 0 != sigsetjmp(refused, 1);
+
+    if (!ended) {
+        call(group);
+    }
+
+    (void)signal(SIGABRT, before);
+
+    return ended;
+}
+
+/// The number of no enumerator, as an app could have stored it.
+static int const NO_ENUMERATOR = 9;
+
+/// Settles by a strategy that is none.
+static void settleByNoStrategy(EranosExpenseGroup const *const group) {
+    EranosSettlementStrategy strategy = ERANOS_SETTLEMENT_STRATEGY_DIRECT;
+    memcpy(&strategy, &NO_ENUMERATOR, sizeof strategy);
+    EranosSettlementPlan *plan = nullptr;
+    eranosErrorDestroy(eranosExpenseGroupSettlement(group, strategy, &plan));
+}
+
+/// Takes a discount off a scope that is none.
+static void discountNoScope([[maybe_unused]] EranosExpenseGroup const *const group) {
+    EranosDiscountScope scope = ERANOS_DISCOUNT_SCOPE_LINE;
+    memcpy(&scope, &NO_ENUMERATOR, sizeof scope);
+    eranosDiscountSetScope(nullptr, scope);
+}
+
+/// Shares a tip by a distribution that is none.
+static void tipByNoDistribution([[maybe_unused]] EranosExpenseGroup const *const group) {
+    EranosTipDistribution distribution = ERANOS_TIP_DISTRIBUTION_EQUAL;
+    memcpy(&distribution, &NO_ENUMERATOR, sizeof distribution);
+    eranosTipRuleSetDistribution(nullptr, distribution);
+}
+
+/// A number cast to an enumeration, such as one an app stored, would be undefined behaviour in the library; the program ends instead.
+static void aValueThatIsNoEnumeratorEndsTheProgram(Check *const check) {
+    Flat const flat = flatOf();
+    checkThat(check, endsTheProgram(settleByNoStrategy, flat.group), "a strategy that is none ends the program");
+    checkThat(check, endsTheProgram(discountNoScope, flat.group), "a scope that is none ends the program");
+    checkThat(check, endsTheProgram(tipByNoDistribution, flat.group), "a distribution that is none ends the program");
+    flatDestroy(flat);
+}
+
 int main(void) {
     Test const tests[] = {
         {.body = aTextHoldsWhatTheLastCallWrote, .name = "aTextHoldsWhatTheLastCallWrote"},
@@ -3643,6 +3699,7 @@ int main(void) {
             .body = aChangeWaitingBehindAReaderIsCancelledAndLeavesTheGroupAsItWas,
             .name = "aChangeWaitingBehindAReaderIsCancelledAndLeavesTheGroupAsItWas",
         },
+        {.body = aValueThatIsNoEnumeratorEndsTheProgram, .name = "aValueThatIsNoEnumeratorEndsTheProgram"},
     };
     constexpr size_t COUNT = sizeof tests / sizeof tests[0];
     size_t failed = 0;

@@ -13,7 +13,7 @@ layer is tested.
 | Swift                | `bindings/swift`, the SwiftPM package `Eranos`                      | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen`                  | iOS and iPadOS 17, macOS 14, Mac Catalyst 17, tvOS 17, watchOS 10, and visionOS 1 |
 | Kotlin               | `bindings/kotlin`, the Gradle modules `eranos` and `eranos-android` | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen`                  | Android from API level 26, on four ABIs, and the JVM from release 17              |
 | Java                 | `bindings/java`, the JPMS module `eranos`                           | `eranos-uniffi` on UniFFI 0.32.2, `uniffi-bindgen-java`             | JDK 25 and later                                                                  |
-| Kotlin Multiplatform | `bindings/kmp`                                                      | `eranos-uniffi` on UniFFI 0.32.2, the UniFFI plugin of Ubique 1.3.0 | the JVM, Android, and four Apple targets                                          |
+| Kotlin Multiplatform | `bindings/kmp`                                                      | `eranos-kmp` on UniFFI 0.32.2, OxiKT 1.5.0 | the JVM, Android, and four Apple targets                                          |
 | TypeScript           | `bindings/typescript`, the npm package `eranos`                     | `eranos-web` on UniFFI 0.31.2, uniffi-bindgen-react-native 0.31.0-8 | browsers, and Node 24 and later                                                   |
 | C                    | `bindings/c`, `eranos.h`                                            | `eranos-capi` on Diplomat 0.18.1, `diplomat-tool`                   | C23                                                                               |
 | C++                  | `bindings/cpp`, `eranos.hpp`                                        | `eranos-capi` on Diplomat 0.18.1, `diplomat-tool`                   | C++23                                                                             |
@@ -141,8 +141,7 @@ flowchart TD
   checked by the library's rules on its way in, so a bad value, a number too
   large for its field included, is a typed error and never wraps into
   another value; an amount whose currency details are not the library's for
-  its code is refused with `MoneyFailure::UnknownCurrency`, as an unknown
-  code is. A value the library always holds is never optional in a record:
+  its code is refused with `EranosError::MismatchedRecord`. A value the library always holds is never optional in a record:
   an expense's `category` and `tip` read back as the library holds them, the
   built-in category's identifier and the no-tip rule (0 % shared
   proportionally) when the expense has no other, and a record to add or
@@ -300,7 +299,11 @@ language names in its own way, and an asynchronous call is cancelled with
 the language's own mechanism, which the layer turns into the core's
 `Cancellation`: the call stops at its next yield, or at once while it
 waits for the lock, fails with the cancellation, and leaves the group as
-it was.
+it was. A call the library completed before the cancellation returns its
+result instead, and a read or write handle granted meanwhile is released.
+Each layer awaits the library's answer, never dropping the generated call:
+the generated code frees a call it stops awaiting, with the answer the
+library already gave and the lock a handle holds.
 
 | Language   | Synchronous form                        | Asynchronous form                                            | Cancellation                     |
 | ---------- | --------------------------------------- | ------------------------------------------------------------ | -------------------------------- |
@@ -628,6 +631,10 @@ rules to every app that depends on it: JNA's classes and the generated
 package, which JNA reads by name, stay as they are when the app shrinks
 its code. The layer follows the Kotlin library guidelines:
 
+- A suspending call resumes the generated code on `Dispatchers.Default`:
+  the library wakes a waiting call while it holds the lock of its queue, so
+  a coroutine that resumed inline, as on Android's `Main.immediate`, would
+  wait for that lock on the thread that holds it, for good.
 - Explicit API mode, and no data class: every value and entry writes its
   equality, hash, and text out, so a field added later changes no
   generated `componentN` or `copy`; an entry's own `copy` keeps its

@@ -1,8 +1,11 @@
 package eranos;
 
+import eranos.internal.Cancellation;
+
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -104,47 +107,111 @@ final class Converting {
     }
 
     /**
-     * The future of {@code generated}, converted by {@code conversion}, whose cancellation cancels
-     * {@code generated}, which drops the library's call.
+     * The future of {@code call}, converted by {@code conversion}, whose cancellation asks the
+     * library to cancel the call and then reports the library's answer.
      *
-     * <p>A dependent future of {@code generated}, such as {@code thenApply} makes, would cancel
-     * only itself and leave the library's call running, so the future forwards its cancellation.
+     * <p>So the future is cancelled only when the call left the group as it was: cancelling it
+     * returns false, and it stays pending, until the library answers.
      *
-     * @param <G> what the generated call returns
-     * @param <T> what the future returns
-     * @param generated the generated call's future
+     * @param <Generated> what the generated call returns
+     * @param <Answer> what the future returns
+     * @param call the generated call, which takes a cancellation
      * @param conversion the conversion of its result
      * @return the future
      */
-    static <G, T> CompletableFuture<T> future(
-            CompletableFuture<G> generated, Function<G, T> conversion) {
-        CompletableFuture<T> future =
+    static <Generated, Answer> CompletableFuture<Answer> answered(
+            final Function<Cancellation, CompletableFuture<Generated>> call,
+            final Function<Generated, Answer> conversion) {
+        final Cancellation cancellation = new Cancellation();
+        final CompletableFuture<Answer> future =
                 new CompletableFuture<>() {
                     @Override
-                    public boolean cancel(boolean mayInterruptIfRunning) {
-                        boolean cancelled = super.cancel(mayInterruptIfRunning);
-                        if (cancelled) {
-                            generated.cancel(mayInterruptIfRunning);
+                    public boolean cancel(final boolean mayInterruptIfRunning) {
+                        if (!isDone()) {
+                            cancellation.cancel();
                         }
-                        return cancelled;
+
+                        return isCancelled();
                     }
                 };
-        // The stage whenComplete returns carries only what the action throws, and the action
-        // throws nothing: every outcome, a failed conversion included, completes the future.
-        var _ =
+        settle(future, cancellation, call, conversion, _ -> {});
+
+        return future;
+    }
+
+    /**
+     * The future of {@code call}, which takes the group's lock, converted by {@code conversion}.
+     *
+     * <p>A handle granted once the future is done, because it was cancelled or timed out, reaches
+     * no caller, and its lock would stay held until it is collected, so {@code release} takes it.
+     *
+     * @param <Generated> what the generated call returns
+     * @param <Handle> what the future returns
+     * @param call the generated call, which takes a cancellation
+     * @param conversion the conversion of its result
+     * @param release what releases the handle's lock
+     * @return the future
+     */
+    static <Generated, Handle> CompletableFuture<Handle> granted(
+            final Function<Cancellation, CompletableFuture<Generated>> call,
+            final Function<Generated, Handle> conversion,
+            final Consumer<Handle> release) {
+        final CompletableFuture<Handle> future = new CompletableFuture<>();
+        settle(future, new Cancellation(), call, conversion, release);
+
+        return future;
+    }
+
+    /**
+     * Makes {@code call} and completes {@code future} with its converted answer, or gives the
+     * answer to {@code late} when the future was done before; a future that is done first, by a
+     * timeout for one, cancels the call.
+     *
+     * <p>The generated future is never cancelled: the generated code frees a call it stops
+     * awaiting, and drops the answer the library already gave.
+     *
+     * @param <Generated> what the generated call returns
+     * @param <Answer> what the future returns
+     * @param future the future to complete
+     * @param cancellation the call's cancellation
+     * @param call the generated call
+     * @param conversion the conversion of its result
+     * @param late what takes an answer the future could not
+     */
+    private static <Generated, Answer> void settle(
+            final CompletableFuture<Answer> future,
+            final Cancellation cancellation,
+            final Function<Cancellation, CompletableFuture<Generated>> call,
+            final Function<Generated, Answer> conversion,
+            final Consumer<Answer> late) {
+        final CompletableFuture<Generated> generated = call.apply(cancellation);
+        // The stages whenComplete returns carry only what their actions throw, and the actions
+        // throw nothing: every outcome, a failed conversion included, completes the future.
+        final var _ =
+                future.whenComplete(
+                        (_, _) -> {
+                            if (!generated.isDone()) {
+                                cancellation.cancel();
+                            }
+                        });
+        final var _ =
                 generated.whenComplete(
                         (value, failure) -> {
                             if (null != failure) {
                                 future.completeExceptionally(convertedCause(failure));
                                 return;
                             }
+
                             try {
-                                future.complete(conversion.apply(value));
-                            } catch (RuntimeException exception) {
+                                final Answer answer = conversion.apply(value);
+
+                                if (!future.complete(answer)) {
+                                    late.accept(answer);
+                                }
+                            } catch (final RuntimeException exception) {
                                 future.completeExceptionally(exception);
                             }
                         });
-        return future;
     }
 
     /**

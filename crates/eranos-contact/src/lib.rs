@@ -9,13 +9,14 @@
 #![doc(test(attr(deny(warnings))))]
 
 mod error;
+mod punycode;
 
 use std::fmt;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
 
-use icu_properties::CodePointMapData;
-use icu_properties::props::{GeneralCategory, GeneralCategoryGroup};
+use eranos_core::text::general_category;
+use icu_properties::props::GeneralCategoryGroup;
 use rlibphonenumber::{PHONE_NUMBER_UTIL, PhoneNumberFormat};
 
 pub use error::{ContactError, FromContactError};
@@ -27,8 +28,9 @@ pub use error::{ContactError, FromContactError};
 /// The local part is atoms of letters, digits, and the symbols RFC 5322
 /// allows, such as `+` and `_`, joined by single dots, or a quoted string; it
 /// has at most 64 octets. The domain is labels of letters, digits, and
-/// hyphens, with no hyphen at either end and at most 63 octets each, or an IP
-/// address in brackets; no dot is required, so `a@b` is an address. The whole
+/// hyphens, with no hyphen at either end and at most 63 octets each in ASCII
+/// form, which is Punycode for a label outside ASCII, or an IP address in
+/// brackets; no dot is required, so `a@b` is an address. The whole
 /// address has at most 254 octets, and invisible characters are refused. The
 /// address is stored as entered; whether the mailbox exists is up to the
 /// apps.
@@ -97,18 +99,19 @@ impl FromStr for Email {
 const MAX_ADDRESS_OCTETS: usize = 254;
 /// The most octets of a local part (RFC 5321 § 4.5.3.1.1).
 const MAX_LOCAL_PART_OCTETS: usize = 64;
-/// The most octets of a domain label (RFC 1035 § 2.3.4).
+/// The most octets of a domain label (RFC 1035 § 2.3.4), which a label outside
+/// ASCII counts in its ASCII form (RFC 5890 § 2.3.2.1).
 const MAX_LABEL_OCTETS: usize = 63;
-/// The general categories refused in a local part: controls, format
-/// characters such as U+200B, surrogates, private use, unassigned code
-/// points, and separators.
-const REFUSED_IN_LOCAL_PART: GeneralCategoryGroup =
-    GeneralCategoryGroup::Other.union(GeneralCategoryGroup::Separator);
 /// The general categories a domain label allows: letters, marks, and decimal
 /// digits, in any script.
 const ALLOWED_IN_LABEL: GeneralCategoryGroup = GeneralCategoryGroup::Letter
     .union(GeneralCategoryGroup::Mark)
     .union(GeneralCategoryGroup::DecimalNumber);
+/// The general categories an address refuses outside a label: controls, format
+/// characters such as U+200B, private use, unassigned code points, and
+/// separators.
+const UNPRINTABLE: GeneralCategoryGroup =
+    GeneralCategoryGroup::Other.union(GeneralCategoryGroup::Separator);
 
 /// Whether `text` is an address: at most 254 octets, no whitespace, and a
 /// local part and a domain around the last `@`. A domain holds neither `@`
@@ -200,11 +203,9 @@ fn is_quoted_text(character: char) -> bool {
         || is_printable_non_ascii(character)
 }
 
-/// Whether `character` is outside ASCII and visible: not a control, a format
-/// character such as U+200B, a surrogate, private use, unassigned, or a
-/// separator.
+/// Whether `character` is outside ASCII and printable.
 fn is_printable_non_ascii(character: char) -> bool {
-    !character.is_ascii() && !REFUSED_IN_LOCAL_PART.contains(general_category(character))
+    !character.is_ascii() && !UNPRINTABLE.contains(general_category(character))
 }
 
 /// Whether `domain` is labels joined by dots, or an address literal in
@@ -226,10 +227,10 @@ fn is_address_literal(literal: &str) -> bool {
     )
 }
 
-/// Whether `label` has 1 to 63 octets of letters, marks, digits, and
-/// hyphens, with no hyphen at either end.
+/// Whether `label` is letters, marks, digits, and hyphens, with no hyphen at
+/// either end, that take 1 to 63 octets in ASCII form.
 fn is_label(label: &str) -> bool {
-    (1..=MAX_LABEL_OCTETS).contains(&label.len())
+    (1..=MAX_LABEL_OCTETS).contains(&punycode::ascii_length(label))
         && !label.starts_with('-')
         && !label.ends_with('-')
         && label.chars().all(is_label_character)
@@ -238,12 +239,6 @@ fn is_label(label: &str) -> bool {
 /// Whether `character` may stand in a domain label.
 fn is_label_character(character: char) -> bool {
     '-' == character || ALLOWED_IN_LABEL.contains(general_category(character))
-}
-
-/// The Unicode general category of `character`, from the tables compiled into
-/// `icu_properties`.
-fn general_category(character: char) -> GeneralCategory {
-    CodePointMapData::<GeneralCategory>::new().get(character)
 }
 
 /// A phone number that is valid in its country's numbering plan, stored in
@@ -288,8 +283,9 @@ impl PhoneNumber {
     /// # Errors
     ///
     /// [`ContactError::InvalidPhoneNumber`] when the text does not start with
-    /// `+`, holds a letter or an extension, or is not a valid number in its
-    /// country's numbering plan.
+    /// `+`, holds a letter or an extension, is not a valid number in its
+    /// country's numbering plan, or has an E.164 form that reads back as
+    /// another number.
     pub fn parse(text: &str) -> Result<Self, ContactError> {
         let text = text.trim();
         // Letters are refused before libphonenumber sees them: it reads three
@@ -318,9 +314,20 @@ impl PhoneNumber {
         if has_extension || !plans.is_valid_number(&number) {
             return Err(ContactError::InvalidPhoneNumber);
         }
-        Ok(Self(
-            plans.format(&number, PhoneNumberFormat::E164).into_owned(),
-        ))
+
+        let stored = plans.format(&number, PhoneNumberFormat::E164).into_owned();
+        // Reading a number drops its trunk prefix, and a few national numbers
+        // start with the digits of one, so that their stored form would read
+        // back as another number, and the group that holds it not load.
+        let reads_back = plans
+            .parse(&stored, None)
+            .is_ok_and(|read| read == number && plans.is_valid_number(&read));
+
+        if reads_back {
+            Ok(Self(stored))
+        } else {
+            Err(ContactError::InvalidPhoneNumber)
+        }
     }
 
     /// The number in E.164 form, `+` followed by digits only: the form to

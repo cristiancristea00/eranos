@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from types import TracebackType
 from typing import Self, final
 
+from eranos._awaiting import answered, granted
 from eranos._contact import Language
 from eranos._crossing import optional
 from eranos._currency_code import CurrencyCode, currency_of
@@ -49,11 +50,14 @@ class ExpenseGroup:
 
     Every call comes in two forms. The one named for the call blocks the calling thread while another call holds the
     group's lock; its twin, whose name ends in ``_async``, is a coroutine that waits for the lock without blocking the
-    event loop, and cancelling its task cancels the call, which leaves the group as it was::
+    event loop, and cancelling its task cancels the call::
 
         group = ExpenseGroup.create('Flat', CurrencyCode('EUR'))
         ana = group.add_member(Member.create(first_name='Ana'))
         bob = await group.add_member_async(Member.create(first_name='Bob'))
+
+    A call that raises ``asyncio.CancelledError`` left the group as it was. One the library completed first returns its
+    result, and the request to cancel stays in ``Task.cancelling()``.
 
     Reads share the lock and run together; a change takes it alone, after the reads in progress. A group is a context
     manager: leaving its block frees it, and every call after that raises ``RuntimeError``.
@@ -146,8 +150,8 @@ class ExpenseGroup:
         """
         Load the group saved as json, through the checks that adding its entries makes.
 
-        The load runs on a thread of its own and yields while it replays the entries; cancelling the call's task cancels
-        it. It refuses what load refuses.
+        The load parses json in one step, without yielding, and yields while it replays the entries; cancelling the call's
+        task cancels it. It refuses what load refuses.
 
         Args:
             json: The saved group, which save wrote.
@@ -158,7 +162,7 @@ class ExpenseGroup:
         """
         with library_errors():
             # The generated load names its result by the object's protocol; the object is always the class.
-            loaded = await generated.load_expense_group_async(json, None)
+            loaded = await answered(generated.load_expense_group_async, json)
         return cls(loaded)
 
     def __enter__(self) -> Self:
@@ -224,7 +228,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return ExpenseGroupReader(await self._generated().read_async(None))
+            return ExpenseGroupReader(await granted(self._generated().read_async))
 
     def write(self) -> ExpenseGroupWriter:
         """
@@ -251,7 +255,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return ExpenseGroupWriter(await self._generated().write_async(None))
+            return ExpenseGroupWriter(await granted(self._generated().write_async))
 
     def id(self) -> ExpenseGroupId:
         """
@@ -272,7 +276,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return ExpenseGroupId(await self._generated().id_async(None))
+            return ExpenseGroupId(await answered(self._generated().id_async))
 
     def categories(self) -> tuple[Category, ...]:
         """
@@ -293,7 +297,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return tuple(category_of(category) for category in await self._generated().categories_async(None))
+            return tuple(category_of(category) for category in await answered(self._generated().categories_async))
 
     def category(self, category_id: CategoryId) -> Category | None:
         """
@@ -325,7 +329,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().category_async(category_id, None), category_of)
+            return optional(await answered(self._generated().category_async, category_id), category_of)
 
     def add_category(self, category: Category) -> CategoryId:
         """
@@ -359,7 +363,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return CategoryId(await self._generated().add_category_async(generated_category(category), None))
+            return CategoryId(await answered(self._generated().add_category_async, generated_category(category)))
 
     def replace_category(self, category: Category) -> Category:
         """
@@ -393,7 +397,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return category_of(await self._generated().replace_category_async(generated_category(category), None))
+            return category_of(await answered(self._generated().replace_category_async, generated_category(category)))
 
     def remove_category(self, category_id: CategoryId) -> Category:
         """
@@ -426,7 +430,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return category_of(await self._generated().remove_category_async(category_id, None))
+            return category_of(await answered(self._generated().remove_category_async, category_id))
 
     def currency(self) -> CurrencyCode:
         """
@@ -447,7 +451,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return currency_of(await self._generated().currency_async(None))
+            return currency_of(await answered(self._generated().currency_async))
 
     def change_currency(self, currency: CurrencyCode, rates: Iterable[CurrencyRate]) -> None:
         """
@@ -477,7 +481,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().change_currency_async(currency.code, generated_rates(rates), None)
+            await answered(self._generated().change_currency_async, currency.code, generated_rates(rates))
 
     def expenses(self) -> tuple[Expense, ...]:
         """
@@ -498,7 +502,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return tuple(expense_of(expense) for expense in await self._generated().expenses_async(None))
+            return tuple(expense_of(expense) for expense in await answered(self._generated().expenses_async))
 
     def expense(self, expense_id: ExpenseId) -> Expense | None:
         """
@@ -530,7 +534,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().expense_async(expense_id, None), expense_of)
+            return optional(await answered(self._generated().expense_async, expense_id), expense_of)
 
     def expense_shares(self, expense_id: ExpenseId) -> ExpenseShares | None:
         """
@@ -562,7 +566,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().expense_shares_async(expense_id, None), expense_shares_of)
+            return optional(await answered(self._generated().expense_shares_async, expense_id), expense_shares_of)
 
     def add_expense(self, expense: Expense) -> ExpenseId:
         """
@@ -597,7 +601,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return ExpenseId(await self._generated().add_expense_async(generated_expense(expense), None))
+            return ExpenseId(await answered(self._generated().add_expense_async, generated_expense(expense)))
 
     def replace_expense(self, expense: Expense) -> Expense:
         """
@@ -630,7 +634,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return expense_of(await self._generated().replace_expense_async(generated_expense(expense), None))
+            return expense_of(await answered(self._generated().replace_expense_async, generated_expense(expense)))
 
     def remove_expense(self, expense_id: ExpenseId) -> Expense:
         """
@@ -663,7 +667,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return expense_of(await self._generated().remove_expense_async(expense_id, None))
+            return expense_of(await answered(self._generated().remove_expense_async, expense_id))
 
     def summary(self) -> Summary:
         """
@@ -684,7 +688,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return summary_of(await self._generated().summary_async(None))
+            return summary_of(await answered(self._generated().summary_async))
 
     def members(self) -> tuple[Member, ...]:
         """
@@ -705,7 +709,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return tuple(member_of(member) for member in await self._generated().members_async(None))
+            return tuple(member_of(member) for member in await answered(self._generated().members_async))
 
     def member(self, member_id: MemberId) -> Member | None:
         """
@@ -737,7 +741,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().member_async(member_id, None), member_of)
+            return optional(await answered(self._generated().member_async, member_id), member_of)
 
     def is_archived(self, member_id: MemberId) -> bool | None:
         """
@@ -769,7 +773,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return await self._generated().is_archived_async(member_id, None)
+            return await answered(self._generated().is_archived_async, member_id)
 
     def add_member(self, member: Member) -> MemberId:
         """
@@ -803,7 +807,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return MemberId(await self._generated().add_member_async(generated_member(member), None))
+            return MemberId(await answered(self._generated().add_member_async, generated_member(member)))
 
     def replace_member(self, member: Member) -> Member:
         """
@@ -836,7 +840,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return member_of(await self._generated().replace_member_async(generated_member(member), None))
+            return member_of(await answered(self._generated().replace_member_async, generated_member(member)))
 
     def archive_member(self, member_id: MemberId) -> None:
         """
@@ -863,7 +867,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().archive_member_async(member_id, None)
+            await answered(self._generated().archive_member_async, member_id)
 
     def unarchive_member(self, member_id: MemberId) -> None:
         """
@@ -890,7 +894,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().unarchive_member_async(member_id, None)
+            await answered(self._generated().unarchive_member_async, member_id)
 
     def remove_member(self, member_id: MemberId) -> Member:
         """
@@ -924,7 +928,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return member_of(await self._generated().remove_member_async(member_id, None))
+            return member_of(await answered(self._generated().remove_member_async, member_id))
 
     def name(self) -> str:
         """
@@ -945,7 +949,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return await self._generated().name_async(None)
+            return await answered(self._generated().name_async)
 
     def set_name(self, name: str) -> None:
         """
@@ -971,7 +975,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().set_name_async(name, None)
+            await answered(self._generated().set_name_async, name)
 
     def settlement(self, strategy: SettlementStrategy) -> SettlementPlan:
         """
@@ -1004,7 +1008,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return settlement_of(await self._generated().settlement_async(generated_strategy(strategy), None))
+            return settlement_of(await answered(self._generated().settlement_async, generated_strategy(strategy)))
 
     def transfers(self) -> tuple[Transfer, ...]:
         """
@@ -1025,7 +1029,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return tuple(transfer_of(transfer) for transfer in await self._generated().transfers_async(None))
+            return tuple(transfer_of(transfer) for transfer in await answered(self._generated().transfers_async))
 
     def transfer(self, transfer_id: TransferId) -> Transfer | None:
         """
@@ -1057,7 +1061,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().transfer_async(transfer_id, None), transfer_of)
+            return optional(await answered(self._generated().transfer_async, transfer_id), transfer_of)
 
     def transfer_amount(self, transfer_id: TransferId) -> Money | None:
         """
@@ -1089,7 +1093,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().transfer_amount_async(transfer_id, None), money_of)
+            return optional(await answered(self._generated().transfer_amount_async, transfer_id), money_of)
 
     def add_transfer(self, transfer: Transfer) -> TransferId:
         """
@@ -1123,7 +1127,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return TransferId(await self._generated().add_transfer_async(generated_transfer(transfer), None))
+            return TransferId(await answered(self._generated().add_transfer_async, generated_transfer(transfer)))
 
     def replace_transfer(self, transfer: Transfer) -> Transfer:
         """
@@ -1156,7 +1160,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return transfer_of(await self._generated().replace_transfer_async(generated_transfer(transfer), None))
+            return transfer_of(await answered(self._generated().replace_transfer_async, generated_transfer(transfer)))
 
     def remove_transfer(self, transfer_id: TransferId) -> Transfer:
         """
@@ -1189,7 +1193,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return transfer_of(await self._generated().remove_transfer_async(transfer_id, None))
+            return transfer_of(await answered(self._generated().remove_transfer_async, transfer_id))
 
     def note(self) -> str | None:
         """
@@ -1210,7 +1214,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return await self._generated().note_async(None)
+            return await answered(self._generated().note_async)
 
     def set_note(self, note: str | None) -> None:
         """
@@ -1231,7 +1235,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().set_note_async(note, None)
+            await answered(self._generated().set_note_async, note)
 
     def language(self) -> Language | None:
         """
@@ -1252,7 +1256,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return optional(await self._generated().language_async(None), Language)
+            return optional(await answered(self._generated().language_async), Language)
 
     def set_language(self, language: Language | None) -> None:
         """
@@ -1276,7 +1280,7 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            await self._generated().set_language_async(None if language is None else str(language), None)
+            await answered(self._generated().set_language_async, None if language is None else str(language))
 
     def save(self) -> str:
         """
@@ -1297,4 +1301,4 @@ class ExpenseGroup:
 
         """
         with library_errors():
-            return await self._generated().save_async(None)
+            return await answered(self._generated().save_async)

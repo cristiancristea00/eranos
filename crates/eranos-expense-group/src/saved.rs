@@ -53,9 +53,10 @@ struct ExpenseGroupView<'group> {
 /// Deserialising a `SavedExpenseGroup` and calling [`into_expense_group`](Self::into_expense_group)
 /// reports the refusal as a [`ExpenseGroupError`] instead, so an app can tell a
 /// file from a newer release ([`ExpenseGroupError::UnsupportedFormat`]) from a
-/// damaged one: the reader stops at a `format` that is not this version's,
-/// wherever the key stands, so a newer file reports its format whatever
-/// its shape. Each entry is checked on its own as it is read, since every
+/// damaged one: the reader stops at a `format` that is not this version's, so
+/// a newer file reports its format whatever the shape of the keys after it.
+/// Every version writes `format` first; in a file whose keys were reordered, a
+/// key before it that has another shape fails the read itself. Each entry is checked on its own as it is read, since every
 /// entity deserialises through its validating constructor: an entry that
 /// could never have been built fails the read itself.
 ///

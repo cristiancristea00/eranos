@@ -194,14 +194,14 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
 /// The payments that settle every balance by `strategy`.
 ///
 /// @param reader The group reader
-/// @param strategy The strategy
+/// @param strategy The strategy; a value that is no EranosSettlementStrategy ends the program
 /// @param settlement Receives the settlement on success, which the caller destroys, and nullptr on failure
 /// @return nullptr on success, or the error, which the caller destroys with eranosErrorDestroy: the library's refusal, such as one of the kind
 ///   ERANOS_ERROR_KIND_RELEASED after eranosExpenseGroupReaderRelease()
 [[nodiscard]] static inline EranosError *eranosExpenseGroupReaderSettlement(EranosExpenseGroupReader const *const reader,
                                                                             EranosSettlementStrategy const strategy,
                                                                             EranosSettlementPlan **const settlement) {
-    EranosExpenseGroupReader_settlement_result const result = EranosExpenseGroupReader_settlement(reader, strategy);
+    EranosExpenseGroupReader_settlement_result const result = EranosExpenseGroupReader_settlement(reader, eranosDetailCheckedStrategy(strategy));
     *settlement = result.is_ok ? result.ok : nullptr;
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }

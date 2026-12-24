@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -19,9 +18,21 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** Every call of the group, blocking and asynchronous, and every read of its read handle. */
 class ExpenseGroupTest {
+    /** How long a call that waits for good is given, far above what any call takes. */
+    private static final long LIMIT_SECONDS = 10;
+
+    /**
+     * How often a cancellation races with the library's answer, so that each of the two comes first
+     * in some round.
+     */
+    private static final int ROUNDS = 200;
+
     /**
      * A read that answered another way than the group holds would show an app entries, totals, or
      * plans the group does not have.
@@ -512,13 +523,69 @@ class ExpenseGroupTest {
         ExpenseGroup group = flat.group;
         ExpenseGroupReader reader = group.read();
         CompletableFuture<MemberId> adding = group.addMemberAsync(Member.builder("Carol").build());
-        assertTrue(adding.cancel(true));
+        adding.cancel(true);
+        assertThrows(CancellationException.class, adding::join);
         CompletableFuture<Void> renaming = group.setNameAsync("Home");
         reader.close();
         renaming.join();
         assertEquals("Home", group.name());
         assertEquals(2, group.members().size());
-        assertThrows(CancellationException.class, adding::join);
+    }
+
+    /**
+     * A lock granted to a future that was cancelled, or that timed out, would keep every later call
+     * of the group waiting until the handle is collected.
+     */
+    @Test
+    void aHandleGrantedToAFinishedFutureIsReleased() throws Exception {
+        final ExpenseGroup group = new Flat().group;
+        final ExpenseGroupReader reader = group.read();
+        final CompletableFuture<ExpenseGroupWriter> late =
+                group.writeAsync().orTimeout(1, TimeUnit.MILLISECONDS);
+        assertInstanceOf(
+                TimeoutException.class,
+                assertThrows(ExecutionException.class, late::get).getCause());
+        reader.close();
+
+        for (int round = 0; ROUNDS > round; round++) {
+            final CompletableFuture<ExpenseGroupWriter> writing = group.writeAsync();
+            final CompletableFuture<ExpenseGroupReader> reading = group.readAsync();
+            assertEquals(writing.cancel(true), writing.isCancelled());
+            assertEquals(reading.cancel(true), reading.isCancelled());
+            closeGranted(writing);
+            closeGranted(reading);
+        }
+
+        group.setNameAsync("Home").get(LIMIT_SECONDS, TimeUnit.SECONDS);
+        assertEquals("Home", group.name());
+    }
+
+    /**
+     * A change reported as cancelled although the group holds it would be made twice by an app that
+     * tries again, and one reported as made although the group lacks it would be lost.
+     */
+    @Test
+    void aCancelledFutureReturnsWhatItsCallChanged() throws EranosException {
+        final ExpenseGroup group = new Flat().group;
+
+        for (int round = 0; ROUNDS > round; round++) {
+            final Member member = Member.builder("Carol").build();
+            final ExpenseGroupReader reader = group.read();
+            final CompletableFuture<MemberId> adding = group.addMemberAsync(member);
+            reader.close();
+            adding.cancel(true);
+            final Optional<MemberId> added =
+                    adding.handle((id, _) -> Optional.ofNullable(id)).join();
+            assertEquals(added, group.member(member.id()).map(Member::id));
+        }
+    }
+
+    /** Closes the handle of {@code future} when its call was granted the lock before the cancel. */
+    private static void closeGranted(final CompletableFuture<? extends AutoCloseable> future)
+            throws Exception {
+        if (!future.isCancelled()) {
+            future.get(LIMIT_SECONDS, TimeUnit.SECONDS).close();
+        }
     }
 
     /**

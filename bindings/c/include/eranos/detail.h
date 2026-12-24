@@ -12,6 +12,8 @@
 #include "eranos/text.h"
 
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /// The view of @p text that the generated functions read: nullptr reads as empty text.
@@ -19,6 +21,13 @@
     char const *const bytes = nullptr == text ? "" : text;
     DiplomatStringView const view = {bytes, strlen(bytes)};
     return view;
+}
+
+/// Ends the program because it passed a value that is no enumerator of @p type, such as a number cast from a file: the library's functions
+/// take an enumeration by its enumerators alone, and any other value is undefined behaviour in them.
+[[noreturn]] static inline void eranosDetailRefuse(char const *const type) {
+    (void)fprintf(stderr, "eranos: the program passed a value that is no enumerator of %s\n", type);
+    abort();
 }
 
 /// Empties @p text before a call writes into it.
