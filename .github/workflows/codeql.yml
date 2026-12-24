@@ -1,0 +1,97 @@
+# CodeQL's code scanning, whose results are under the repository's Security tab.
+# GitHub's default setup would try to build the Swift and Kotlin packages
+# without the sources generated from the Rust, so the analysis is set up here.
+# Kotlin is left out until a CodeQL release reads Kotlin 2.5.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # New queries find old problems.
+    - cron: "47 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # On main a started analysis finishes, so its alerts are always up to date.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sources:
+    name: Analyse
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, c-cpp, java-kotlin, javascript-typescript, python, rust]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # CodeQL expands the macros and runs the build scripts with it.
+      - run: rustup toolchain install
+        if: matrix.language == 'rust'
+      # CodeQL asks Gradle for the package's dependencies.
+      - uses: actions/setup-java@v6.3.0
+        if: matrix.language == 'java-kotlin'
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  swift:
+    name: Analyse (swift)
+    # CodeQL reads Swift from the compiler's calls, on macOS alone, and only up
+    # to Swift 6.3, which the image's Xcode 26 has: the oldest release the
+    # package supports, so this build backs its floor too.
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The cache of the Swift package's job, which writes it.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: package-swift
+          save-if: false
+      # The XCFramework and the generated Swift, which the package builds on.
+      # They come before CodeQL, which would otherwise watch the Rust builds.
+      - run: cargo xtask test swift
+      - run: swift package --package-path bindings/swift clean
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: swift
+          build-mode: manual
+          config-file: ./.github/codeql/codeql-config.yml
+      - run: swift build --package-path bindings/swift --arch arm64
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:swift

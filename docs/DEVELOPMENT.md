@@ -380,6 +380,7 @@ requests from forks. Each can be dispatched by hand.
 | `coverage.yml` | the Rust tests' coverage page, kept for 7 days | `cargo xtask coverage`, weekly |
 | `audit.yml` | `cargo deny check advisories sources`, when the crates or the rules change | daily, and on a pull request a review of the dependencies it adds |
 | `workflows.yml` | actionlint, shellcheck, zizmor, and the check of `actions.lock`, when `.github` changes | |
+| `codeql.yml` | CodeQL on every language but Kotlin, whose release 2.5 it does not read yet; only on main and on every pull request | weekly |
 | `beta.yml` | clippy and the tests on the next Rust release, weekly and not on a push | |
 
 `.github/scripts/select-packages.sh` picks the packages of a push. On a branch

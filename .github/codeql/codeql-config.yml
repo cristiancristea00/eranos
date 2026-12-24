@@ -1,0 +1,17 @@
+# What CodeQL looks for: the default queries, and those of lower severity or
+# precision. Its maintainability queries stay out, since each language's linter
+# covers them.
+name: eranos
+
+queries:
+  - uses: security-extended
+
+# Code that no app runs: the tests, the examples, and the benchmarks.
+paths-ignore:
+  - "**/benches/**"
+  - "**/examples/**"
+  - "**/src/test/**"
+  - "**/tests.rs"
+  - "**/tests/**"
+  - bindings/swift/Tests/**
+  - bindings/typescript/test/**
