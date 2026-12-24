@@ -36,6 +36,7 @@ and the test suites in [TESTING.md](TESTING.md).
 ```sh
 cargo xtask gates                                # every commit gate, in order
 cargo xtask gates --rust                         # the gates up to the examples', with no binding's toolchain
+cargo xtask gates --language python              # every gate of one language's package, as CI runs them
 cargo xtask doctor                               # every tool the gates run, with its version or how to install it
 cargo xtask test python                          # one language's tests, after building what they read
 cargo xtask lint c                               # one language's format checks and linters, likewise
