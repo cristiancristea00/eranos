@@ -312,11 +312,10 @@ final class Expenses {
             final ExpenseGroup group, final ExpenseId id, final MemberId member)
             throws EranosException {
         return group.expenseShares(id)
-                .flatMap(
-                        shares ->
-                                shares.members().stream()
-                                        .filter(share -> share.member().equals(member))
-                                        .findFirst())
+                .flatMap(shares ->
+                        shares.members().stream()
+                                .filter(share -> share.member().equals(member))
+                                .findFirst())
                 .map(MemberShare::share);
     }
 
@@ -390,16 +389,11 @@ final class Expenses {
                 Optional.of(eur("30.00"))
                         .equals(
                                 group.expenseShares(museum)
-                                        .flatMap(
-                                                shares ->
-                                                        shares.members().stream()
-                                                                .filter(
-                                                                        share ->
-                                                                                share.member()
-                                                                                        .equals(
-                                                                                                people
-                                                                                                        .bob()))
-                                                                .findFirst())
+                                        .flatMap(shares ->
+                                                shares.members().stream()
+                                                        .filter(share ->
+                                                                share.member().equals(people.bob()))
+                                                        .findFirst())
                                         .map(MemberShare::paid)));
         check(Optional.of(eur("15.00")).equals(consumed(group, museum, people.dan())));
         check(4 == group.expense(museum).orElseThrow().members().size());

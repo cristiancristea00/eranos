@@ -102,12 +102,10 @@ final class ConvertingTest {
                 assertThrows(
                         IllegalStateException.class,
                         () ->
-                                Converting.callUnfailing(
-                                        () -> {
-                                            throw new eranos.internal.EranosException.ExpenseGroup(
-                                                    new eranos.internal.ExpenseGroupFailure.Busy(),
-                                                    "busy");
-                                        }));
+                                Converting.callUnfailing(() -> {
+                                    throw new eranos.internal.EranosException.ExpenseGroup(
+                                            new eranos.internal.ExpenseGroupFailure.Busy(), "busy");
+                                }));
         assertEquals("busy", call.getMessage());
         assertEquals(EranosException.ExpenseGroup.class, call.getCause().getClass());
 
@@ -115,24 +113,20 @@ final class ConvertingTest {
                 assertThrows(
                         IllegalStateException.class,
                         () ->
-                                Converting.runUnfailing(
-                                        () -> {
-                                            throw new eranos.internal.EranosException.ExpenseGroup(
-                                                    new eranos.internal.ExpenseGroupFailure.Busy(),
-                                                    "busy");
-                                        }));
+                                Converting.runUnfailing(() -> {
+                                    throw new eranos.internal.EranosException.ExpenseGroup(
+                                            new eranos.internal.ExpenseGroupFailure.Busy(), "busy");
+                                }));
         assertEquals("busy", run.getMessage());
 
         final EranosException.ExpenseGroup refused =
                 assertThrows(
                         EranosException.ExpenseGroup.class,
                         () ->
-                                Converting.run(
-                                        () -> {
-                                            throw new eranos.internal.EranosException.ExpenseGroup(
-                                                    new eranos.internal.ExpenseGroupFailure.Busy(),
-                                                    "busy");
-                                        }));
+                                Converting.run(() -> {
+                                    throw new eranos.internal.EranosException.ExpenseGroup(
+                                            new eranos.internal.ExpenseGroupFailure.Busy(), "busy");
+                                }));
         assertEquals(new ExpenseGroupFailure.Busy(), refused.failure());
     }
 }

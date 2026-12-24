@@ -3,7 +3,7 @@
 [versions]
 errorprone = "2.54.0"
 errorprone-plugin = "5.2.0"
-google-java-format = "1.36.1"
+google-java-format = "2.0.0"
 jacoco = "0.8.16"
 junit = "6.1.3"
 

@@ -15,11 +15,10 @@ public sealed interface ExpenseSplit {
      *     item that does not build
      */
     default List<MemberId> participants() throws EranosException {
-        return Converting.call(
-                () ->
-                        Eranos.expenseSplitParticipants(Conversions.generated(this)).stream()
-                                .map(MemberId::new)
-                                .toList());
+        return Converting.call(() ->
+                Eranos.expenseSplitParticipants(Conversions.generated(this)).stream()
+                        .map(MemberId::new)
+                        .toList());
     }
 
     /**

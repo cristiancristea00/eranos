@@ -59,11 +59,10 @@ public final class ExchangeRate {
      * @throws EranosException.Money with {@link MoneyFailure.Overflow} for a result out of range
      */
     public Money convert(final Money amount, final CurrencyCode currency) throws EranosException {
-        return Converting.call(
-                () ->
-                        Money.converted(
-                                Eranos.exchangeRateConvert(
-                                        text, amount.generated(), currency.numericCode())));
+        return Converting.call(() ->
+                Money.converted(
+                        Eranos.exchangeRateConvert(
+                                text, amount.generated(), currency.numericCode())));
     }
 
     @Override

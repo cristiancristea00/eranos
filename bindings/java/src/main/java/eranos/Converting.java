@@ -99,12 +99,11 @@ final class Converting {
      * @param action the call
      */
     static void runUnfailing(final Action action) {
-        callUnfailing(
-                () -> {
-                    action.run();
+        callUnfailing(() -> {
+            action.run();
 
-                    return null;
-                });
+            return null;
+        });
     }
 
     /**
@@ -190,31 +189,29 @@ final class Converting {
         // The stages whenComplete returns carry only what their actions throw, and the actions
         // throw nothing: every outcome, a failed conversion included, completes the future.
         final var _ =
-                future.whenComplete(
-                        (_, _) -> {
-                            if (!generated.isDone()) {
-                                cancellation.cancel();
-                            }
-                        });
+                future.whenComplete((_, _) -> {
+                    if (!generated.isDone()) {
+                        cancellation.cancel();
+                    }
+                });
         final var _ =
-                generated.whenComplete(
-                        (value, failure) -> {
-                            if (null != failure) {
-                                future.completeExceptionally(convertedCause(failure));
+                generated.whenComplete((value, failure) -> {
+                    if (null != failure) {
+                        future.completeExceptionally(convertedCause(failure));
 
-                                return;
-                            }
+                        return;
+                    }
 
-                            try {
-                                final Answer answer = conversion.apply(value);
+                    try {
+                        final Answer answer = conversion.apply(value);
 
-                                if (!future.complete(answer)) {
-                                    late.accept(answer);
-                                }
-                            } catch (final RuntimeException exception) {
-                                future.completeExceptionally(exception);
-                            }
-                        });
+                        if (!future.complete(answer)) {
+                            late.accept(answer);
+                        }
+                    } catch (final RuntimeException exception) {
+                        future.completeExceptionally(exception);
+                    }
+                });
     }
 
     /**

@@ -26,12 +26,11 @@ public final class Iban {
      *     check it failed
      */
     public static Iban parse(final String text) throws EranosException {
-        return Converting.call(
-                () -> {
-                    final eranos.internal.Iban iban = Eranos.ibanParse(text);
+        return Converting.call(() -> {
+            final eranos.internal.Iban iban = Eranos.ibanParse(text);
 
-                    return new Iban(iban.iban(), iban.countryCode());
-                });
+            return new Iban(iban.iban(), iban.countryCode());
+        });
     }
 
     /**

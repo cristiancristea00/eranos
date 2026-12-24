@@ -45,10 +45,8 @@ public record Summary(
         return members.stream()
                 .filter(totals -> totals.member().equals(id))
                 .findFirst()
-                .orElseGet(
-                        () ->
-                                new MemberSummary(
-                                        id, zero, zero, zero, zero, zero, new Balance.Settled()));
+                .orElseGet(() ->
+                        new MemberSummary(id, zero, zero, zero, zero, zero, new Balance.Settled()));
     }
 
     /**

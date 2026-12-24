@@ -356,11 +356,10 @@ public final class Main {
             // Parts: 125.00 over 2.5 parts is 50.00 per part.
             final Optional<Money> consumed =
                     group.expenseShares(food)
-                            .flatMap(
-                                    shares ->
-                                            shares.members().stream()
-                                                    .filter(share -> share.member().equals(mia))
-                                                    .findFirst())
+                            .flatMap(shares ->
+                                    shares.members().stream()
+                                            .filter(share -> share.member().equals(mia))
+                                            .findFirst())
                             .map(MemberShare::share);
             check(Optional.of(eur("25.00")).equals(consumed));
         }

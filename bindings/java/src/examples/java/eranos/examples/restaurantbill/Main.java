@@ -211,12 +211,11 @@ public final class Main {
     /** What {@code member} consumed of the expense that {@code shares} divides. */
     private static Optional<Money> consumed(
             final Optional<ExpenseShares> shares, final MemberId member) {
-        return shares.flatMap(
-                found ->
-                        found.members().stream()
-                                .filter(share -> share.member().equals(member))
-                                .findFirst()
-                                .map(MemberShare::share));
+        return shares.flatMap(found ->
+                found.members().stream()
+                        .filter(share -> share.member().equals(member))
+                        .findFirst()
+                        .map(MemberShare::share));
     }
 
     /**

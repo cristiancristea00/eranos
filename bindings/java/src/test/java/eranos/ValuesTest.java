@@ -125,24 +125,18 @@ final class ValuesTest {
                 final Money right = new Money(second, euro);
 
                 assertEquals(
-                        outcome(
-                                () ->
-                                        Converting.call(
-                                                () ->
-                                                        Money.converted(
-                                                                Eranos.moneyAdd(
-                                                                        left.generated(),
-                                                                        right.generated())))),
+                        outcome(() ->
+                                Converting.call(() ->
+                                        Money.converted(
+                                                Eranos.moneyAdd(
+                                                        left.generated(), right.generated())))),
                         outcome(() -> left.plus(right)));
                 assertEquals(
-                        outcome(
-                                () ->
-                                        Converting.call(
-                                                () ->
-                                                        Money.converted(
-                                                                Eranos.moneySubtract(
-                                                                        left.generated(),
-                                                                        right.generated())))),
+                        outcome(() ->
+                                Converting.call(() ->
+                                        Money.converted(
+                                                Eranos.moneySubtract(
+                                                        left.generated(), right.generated())))),
                         outcome(() -> left.minus(right)));
             }
         }

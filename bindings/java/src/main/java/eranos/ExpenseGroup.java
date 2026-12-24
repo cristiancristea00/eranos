@@ -836,10 +836,9 @@ public final class ExpenseGroup implements AutoCloseable {
      * @throws EranosException.Id for an identifier that is not one
      */
     public Optional<ExpenseShares> expenseShares(final ExpenseId id) throws EranosException {
-        return Converting.call(
-                () ->
-                        Optional.ofNullable(handle.expenseShares(id.value()))
-                                .map(ExpenseShares::converted));
+        return Converting.call(() ->
+                Optional.ofNullable(handle.expenseShares(id.value()))
+                        .map(ExpenseShares::converted));
     }
 
     /**
