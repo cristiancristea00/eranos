@@ -426,9 +426,10 @@ waits for. The audit fails once the entry is needless.
 - **`… is not set`** from the gates, or `SDK location not found` from Gradle:
   export the variables of [§ 1](#1-prerequisites).
 - **`the gates run on Node 24`**: put Node 24 first on `PATH`, as § 1 does.
-- **`the C tests run … lines and … functions of the C layer`**: `llvm-cov show
-  build/tests -instr-profile=build/tests.profdata include`, in the package's
-  directory, marks each unrun line.
+- **`the C tests run … lines and … functions of the C layer`**: the lines and
+  functions that no test ran follow. `llvm-cov show build/tests
+  -instr-profile=build/tests.profdata include`, in the package's directory,
+  shows them in the source.
 - **`the Swift port of … prints … at line …`**, or another language's port:
   `cargo xtask examples <example> --language <language>` runs the example and
   the port again.

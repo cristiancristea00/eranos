@@ -128,6 +128,10 @@ In the packages coverage is a gate, on the hand-written layer alone:
 | Python | lines and branches | coverage.py |
 | C and C++ | lines and functions, under `AddressSanitizer` and `UndefinedBehaviorSanitizer` | llvm-cov |
 
+A line or a function of the C and C++ layers counts as run when any copy of it
+ran, since each test file holds its own copies of the inline functions, and a
+template has one for each instantiation.
+
 Branches are not held in Kotlin and Java, where every class writes its
 equality as a chain of `&&` and `assertValue` compares each class with an
 equal value and with one that differs. In Python the last arm of an exhaustive
