@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, c-cpp, java-kotlin, javascript-typescript, python, rust]
+        language: [actions, java-kotlin, javascript-typescript, python, rust]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -59,6 +59,52 @@ jobs:
       - uses: github/codeql-action/analyze@v4.39.7
         with:
           category: /language:${{ matrix.language }}
+
+  c-cpp:
+    name: Analyse (c-cpp)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # The cache of the C and C++ packages' job, which holds diplomat-tool.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          shared-key: package-c
+          save-if: false
+      - uses: ./.github/actions/install-binding-tools
+        with:
+          tools: diplomat-tool
+      - name: Generate the Diplomat headers
+        working-directory: bindings
+        run: |
+          (cd c && diplomat-tool c generated --entry ../../crates/eranos-capi/src/lib.rs)
+          (cd cpp && diplomat-tool cpp generated --entry ../../crates/eranos-capi/src/lib.rs)
+      - uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: c-cpp
+          build-mode: manual
+          config-file: ./.github/codeql/codeql-config.yml
+      # Both layers are headers alone, which CodeQL reads through the programs
+      # that include them: the tests, which reach every function.
+      - name: Compile the tests
+        working-directory: bindings
+        run: |
+          for source in c/tests/*.c; do
+            gcc-14 -std=c23 -Ic/include -isystem c/generated -c -o "$RUNNER_TEMP/test.o" "$source"
+          done
+
+          for source in cpp/tests/*.cpp; do
+            g++-14 -std=c++23 -fno-exceptions -Icpp/include -isystem cpp/generated -c -o "$RUNNER_TEMP/test.o" "$source"
+          done
+      - uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:c-cpp
 
   swift:
     name: Analyse (swift)
