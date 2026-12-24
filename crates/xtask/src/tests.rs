@@ -31,13 +31,14 @@ pub(crate) const METADATA: &str = r#"{
     "version": 1
 }"#;
 
-/// A coverage summary as `llvm-cov export -summary-only` prints it, of a
-/// program whose tests ran every line and every function.
-const COVERED: &str = r#"{
-    "data": [{"files": [], "totals": {"functions": {"count": 2, "covered": 2}, "lines": {"count": 3, "covered": 3}}}],
-    "type": "llvm.coverage.json.export",
-    "version": "3.1.0"
-}"#;
+/// Line records as `llvm-cov export -format=lcov` prints them, of a program
+/// whose tests ran every line and every function.
+const COVERED: &str = "SF:/eranos/include/eranos.h
+FN:1,tests.c:eranosFirst
+FNDA:1,tests.c:eranosFirst
+DA:1,1
+end_of_record
+";
 
 /// What `cargo llvm-cov show-env --sh` prints, cut to two variables: where
 /// a program writes its coverage, and the wrapper that instruments a build.

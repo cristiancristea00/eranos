@@ -102,6 +102,10 @@ fn the_tests_build_with_warnings_as_errors_the_sanitizers_and_coverage() {
         lines[2],
         "cd bindings/cpp && /LLVM_HOME/bin/llvm-profdata merge -sparse build/tests.profraw -o build/tests.profdata"
     );
+    assert_eq!(
+        coverage(CPP_PACKAGE, "/LLVM_HOME").command_line(),
+        "cd bindings/cpp && /LLVM_HOME/bin/llvm-cov export -format=lcov build/tests -instr-profile=build/tests.profdata include"
+    );
     assert!(
         tests(C_PACKAGE, "/LLVM_HOME", &metadata)[0]
             .command_line()
@@ -260,21 +264,33 @@ fn the_formatted_headers_are_every_hand_written_header() {
     }
 }
 
+/// Line records of one header, as llvm-cov prints them.
+fn report(records: &[&str]) -> String {
+    format!("SF:/layer.h\n{}\nend_of_record\n", records.join("\n"))
+}
+
 /// Tests that ran less than the whole layer would let a function no test
-/// calls pass for a tested one; a summary with a line or a function unrun
-/// fails and says what ran of each.
+/// calls pass for a tested one; a line that no copy ran stops the gates,
+/// which say what ran of each and name the line.
 #[test]
-fn a_line_or_a_function_left_unrun_stops_the_gates() {
-    let partial = COVERED_PARTIAL;
-    let failure = check_coverage(C_PACKAGE, partial).unwrap_err();
+fn a_line_that_no_copy_ran_stops_the_gates() {
+    let partial = report(&[
+        "FN:1,values.c:eranosFirst",
+        "FN:3,values.c:eranosSecond",
+        "FNDA:1,values.c:eranosFirst",
+        "FNDA:2,values.c:eranosSecond",
+        "DA:1,1",
+        "DA:3,2",
+        "DA:4,0",
+    ]);
 
     assert_eq!(
-        failure.to_string(),
-        "the C tests run 2 of 3 lines and 2 of 2 functions of the C layer, which they cover whole"
+        check_coverage(C_PACKAGE, &partial).unwrap_err().to_string(),
+        "the C tests run 2 of 3 lines and 2 of 2 functions of the C layer, which they cover whole, and leave unrun:\n  the line /layer.h:4"
     );
 
     let mut recorder = Recorder::new();
-    recorder.coverage = partial.to_owned();
+    recorder.coverage = partial;
     let metadata = Metadata::parse(METADATA).unwrap();
 
     assert_matches!(
@@ -287,26 +303,95 @@ fn a_line_or_a_function_left_unrun_stops_the_gates() {
     );
 }
 
-/// A summary with a line of three left unrun.
-const COVERED_PARTIAL: &str = r#"{"data": [{"totals": {"functions": {"count": 2, "covered": 2}, "lines": {"count": 3, "covered": 2}}}]}"#;
-
-/// A summary the gates cannot read would otherwise pass for full coverage;
-/// it fails as what it is.
+/// A function no copy of which ran can lie on a line that ran, as a lambda
+/// does within the function that makes it; it stops the gates on its own,
+/// with its name.
 #[test]
-fn a_summary_that_is_not_llvm_covs_is_refused() {
-    for summary in ["", "{}", r#"{"data": []}"#, r#"{"data": [{"totals": {}}]}"#] {
+fn a_function_that_no_copy_ran_stops_the_gates() {
+    let partial = report(&[
+        "FN:1,values.cpp:first",
+        "FN:2,values.cpp:second",
+        "FN:2,entries.cpp:second",
+        "FNDA:1,values.cpp:first",
+        "FNDA:0,values.cpp:second",
+        "FNDA:0,entries.cpp:second",
+        "DA:1,1",
+        "DA:2,1",
+    ]);
+
+    assert_eq!(
+        check_coverage(CPP_PACKAGE, &partial)
+            .unwrap_err()
+            .to_string(),
+        "the C++ tests run 2 of 2 lines and 1 of 2 functions of the C++ layer, which they cover whole, and leave unrun:\n  the function second at /layer.h:2"
+    );
+}
+
+/// Each source file of the tests holds its own copy of the layer's
+/// functions, so a check that asked every copy to run, or one copy to run
+/// whole, would refuse tests that cover the layer between them; a function
+/// passes when one copy ran, whichever file holds it.
+#[test]
+fn a_function_that_one_copy_ran_passes() {
+    for ran in ["values.c", "entries.c"] {
+        let runs = |file| u8::from(ran == file);
+        let whole = report(&[
+            "FN:1,values.c:eranosFirst",
+            "FN:1,entries.c:eranosFirst",
+            &format!("FNDA:{},values.c:eranosFirst", runs("values.c")),
+            &format!("FNDA:{},entries.c:eranosFirst", runs("entries.c")),
+            "FNF:1",
+            "FNH:1",
+            "DA:1,1",
+            "BRDA:1,0,0,1",
+            "BRF:1",
+            "BRH:1",
+            "LF:2",
+            "LH:1",
+        ]);
+
+        assert_matches!(check_coverage(C_PACKAGE, &whole), Ok(()), "{ran}");
+    }
+}
+
+/// Records the gates cannot read, or a report of nothing, would otherwise
+/// pass for full coverage; each fails as what it is.
+#[test]
+fn line_records_of_another_form_are_refused() {
+    let function = "FN:1,first\nFNDA:1,first";
+
+    for output in [
+        // Nothing, no file, no function, and no line.
+        String::new(),
+        "\n".to_owned(),
+        "SF:/layer.h\nend_of_record\n".to_owned(),
+        report(&["DA:1,1"]),
+        report(&[function]),
+        // Another format, and a record the format does not have.
+        r#"{"data": []}"#.to_owned(),
+        report(&[function, "DA:1,1", "XX:1"]),
+        // A file that does not end, one within another, and records and an
+        // end outside any.
+        format!("SF:/layer.h\n{function}\nDA:1,1\n"),
+        format!("SF:/layer.h\n{function}\nDA:1,1\nSF:/other.h\nend_of_record\n"),
+        "DA:1,1\n".to_owned(),
+        format!("{}end_of_record\n", report(&[function, "DA:1,1"])),
+        // A line, a count, or a field that is not one, and the runs of a
+        // function the file does not have.
+        report(&["FN:one,first", "DA:1,1"]),
+        report(&["FN:1", "DA:1,1"]),
+        report(&["FN:1,first", "FNDA:-1,first", "DA:1,1"]),
+        report(&[function, "FNDA:1,second", "DA:1,1"]),
+        report(&[function, "DA:1"]),
+        report(&[function, "DA:one,1"]),
+        report(&[function, "DA:1,=="]),
+    ] {
         assert_matches!(
-            check_coverage(CPP_PACKAGE, summary),
-            Err(Failure::CoverageSummary(_)),
-            "{summary}"
+            check_coverage(CPP_PACKAGE, &output),
+            Err(Failure::CoverageRecords(_)),
+            "{output}"
         );
     }
-
-    let functions = r#"{"data": [{"totals": {"functions": {"count": 5, "covered": 4}, "lines": {"count": 3, "covered": 3}}}]}"#;
-    assert_matches!(
-        check_coverage(CPP_PACKAGE, functions),
-        Err(Failure::Coverage { package: "C++", .. })
-    );
 }
 
 /// Without an LLVM the gates would fail deep in the first build, or run

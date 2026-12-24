@@ -88,17 +88,18 @@ enum Failure {
     /// A package's tests leave a line or a function of its hand-written layer
     /// unrun.
     #[error(
-        "the {package} tests run {lines} lines and {functions} functions of the {package} layer, which they cover whole"
+        "the {package} tests run {lines} lines and {functions} functions of the {package} layer, which they cover whole, and leave unrun:{unrun}"
     )]
     Coverage {
         functions: String,
         lines: String,
         package: &'static str,
+        unrun: String,
     },
-    /// llvm-cov printed a coverage summary that is not the JSON the gates
-    /// read.
-    #[error("llvm-cov printed a coverage summary the gates cannot read: {0}")]
-    CoverageSummary(#[source] serde_json::Error),
+    /// llvm-cov printed line records of another form than the gates read, or
+    /// none.
+    #[error("llvm-cov printed line records the gates cannot read: {0}")]
+    CoverageRecords(String),
     /// A directory a gate writes into could not be created.
     #[error("{directory} could not be created: {source}")]
     Create {
