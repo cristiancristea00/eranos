@@ -157,17 +157,19 @@ fn the_ports_build_as_the_tests_do_on_the_library_whose_identifiers_count_up() {
 
 /// A lint that read the C++ package with exceptions on would hold its code
 /// to what only a build with them needs, such as that no exception escapes a
-/// `noexcept` function, and one on another standard would read another
-/// language; the linter reads each package in its builds' dialect.
+/// `noexcept` function, one on another standard would read another language,
+/// and one without `-pthread` would miss the POSIX declarations that glibc
+/// then leaves out; the linter reads each package in its builds' dialect, with
+/// that flag.
 #[test]
 fn the_lint_reads_each_package_in_its_builds_dialect() {
     for Dialect { dialect, package } in [
         Dialect {
-            dialect: " -- -std=c23 -Iinclude ",
+            dialect: " -- -std=c23 -pthread -Iinclude ",
             package: C_PACKAGE,
         },
         Dialect {
-            dialect: " -- -std=c++23 -fno-exceptions -Iinclude ",
+            dialect: " -- -std=c++23 -fno-exceptions -pthread -Iinclude ",
             package: CPP_PACKAGE,
         },
     ] {
