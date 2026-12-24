@@ -10,7 +10,7 @@
 #include <string.h>
 
 /// How many friends the festival's group holds: more open balances than the adaptive strategy settles exactly.
-static constexpr size_t FRIENDS = 21;
+static constexpr size_t FRIENDS = 21U;
 
 /// How many payments each strategy plans.
 typedef struct Counts {
@@ -38,7 +38,7 @@ typedef struct ExpenseRow {
 
 /// A table of expenses, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *expenseTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Expense", "Paid by", "Shared by", "Amount"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Expense", "Paid by", "Shared by", "Amount"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of expenses, its cells in the order of the table's headers.
@@ -60,7 +60,7 @@ typedef struct BalanceRow {
 
 /// A table of balances, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *balanceTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Member", "Paid", "Consumed", "Balance"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Member", "Paid", "Consumed", "Balance"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of balances, its cells in the order of the table's headers.
@@ -80,7 +80,7 @@ typedef struct PaymentRow {
 
 /// A table of payments, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *paymentTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of payments, its cells in the order of the table's headers.
@@ -102,7 +102,7 @@ typedef struct StrategyRow {
 
 /// A table of strategies, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *strategyTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Strategy", "Guarantee", "Cost", "Payments here"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Strategy", "Guarantee", "Cost", "Payments here"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of strategies, its cells in the order of the table's headers.
@@ -132,6 +132,7 @@ typedef struct Payment {
     case ERANOS_SETTLEMENT_STRATEGY_DIRECT:
         return "Direct";
     }
+
     unreachable();
 }
 
@@ -145,14 +146,17 @@ static void spend(EranosExpenseGroup *const group, char const *const name, char 
 /// Prints the expenses of @p group: who paid each, who shares it, and its amount.
 static void printExpenses(EranosExpenseGroup const *const group) {
     EranosExpenseList *const expenses = eranosExpenseGroupExpenses(group);
-    Table *const table = expenseTable(3);
+    Table *const table = expenseTable(3U);
     EranosText *const name = eranosTextCreate();
-    for (size_t index = 0; eranosExpenseListLength(expenses) > index; ++index) {
+
+    for (size_t index = 0U; eranosExpenseListLength(expenses) > index; ++index) {
         EranosExpense *const expense = eranosExpenseListGet(expenses, index);
         eranosExpenseName(expense, name);
+
         EranosSplit *const payers = eranosExpensePayers(expense);
         Members const paidBy = splitMembers(payers);
         Members const sharedBy = participants(expense);
+
         EranosMoney *total = nullptr;
         must(eranosExpenseTotal(expense, &total));
         addExpenseRow(table, &(ExpenseRow){
@@ -164,6 +168,7 @@ static void printExpenses(EranosExpenseGroup const *const group) {
         eranosSplitDestroy(payers);
         eranosExpenseDestroy(expense);
     }
+
     eranosTextDestroy(name);
     eranosExpenseListDestroy(expenses);
     tablePrint(table);
@@ -173,11 +178,13 @@ static void printExpenses(EranosExpenseGroup const *const group) {
 static void printBalances(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = balanceTable(1);
+    Table *const table = balanceTable(1U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         EranosMemberSummary *const found = totalsOf(summary, eranosTextData(text));
         eranosMemberFirstName(member, text);
         addBalanceRow(table, &(BalanceRow){
@@ -189,6 +196,7 @@ static void printBalances(EranosExpenseGroup const *const group) {
         eranosMemberSummaryDestroy(found);
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosMemberListDestroy(members);
@@ -197,10 +205,11 @@ static void printBalances(EranosExpenseGroup const *const group) {
 
 /// Prints @p payments: who pays whom, and how much.
 static void printPayments(EranosExpenseGroup const *const group, EranosPaymentList const *const payments) {
-    Table *const table = paymentTable(2);
+    Table *const table = paymentTable(2U);
     EranosText *const sender = eranosTextCreate();
     EranosText *const receiver = eranosTextCreate();
-    for (size_t index = 0; eranosPaymentListLength(payments) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(payments) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(payments, index);
         eranosPaymentSender(payment, sender);
         eranosPaymentReceiver(payment, receiver);
@@ -211,6 +220,7 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
                              });
         eranosPaymentDestroy(payment);
     }
+
     eranosTextDestroy(receiver);
     eranosTextDestroy(sender);
     tablePrint(table);
@@ -220,6 +230,7 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 [[nodiscard]] static EranosSettlementPlan *settlementOf(EranosExpenseGroup const *const group, EranosSettlementStrategy const strategy) {
     EranosSettlementPlan *settlement = nullptr;
     must(eranosExpenseGroupSettlement(group, strategy, &settlement));
+
     return settlement;
 }
 
@@ -227,7 +238,9 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 [[nodiscard]] static EranosPaymentList *planOf(EranosExpenseGroup const *const group, EranosSettlementStrategy const strategy) {
     EranosSettlementPlan *const settlement = settlementOf(group, strategy);
     EranosPaymentList *const payments = eranosSettlementPlanPayments(settlement);
+
     eranosSettlementPlanDestroy(settlement);
+
     return payments;
 }
 
@@ -235,26 +248,33 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 [[nodiscard]] static Payment paymentOf(EranosPayment *const payment) {
     EranosText *const text = eranosTextCreate();
     eranosPaymentSender(payment, text);
+
     Id const sender = idOf(text);
     eranosPaymentReceiver(payment, text);
+
     Id const receiver = idOf(text);
     EranosMoney *const amount = eranosPaymentAmount(payment);
     Payment const values = {.amount = eranosMoneyMinorUnits(amount), .sender = sender, .receiver = receiver};
+
     eranosMoneyDestroy(amount);
     eranosTextDestroy(text);
     eranosPaymentDestroy(payment);
+
     return values;
 }
 
 /// Whether @p left and @p right hold the same payments, in the same order.
 [[nodiscard]] static bool samePayments(EranosPaymentList const *const left, EranosPaymentList const *const right) {
     bool same = eranosPaymentListLength(left) == eranosPaymentListLength(right);
-    for (size_t index = 0; same && eranosPaymentListLength(left) > index; ++index) {
+
+    for (size_t index = 0U; same && eranosPaymentListLength(left) > index; ++index) {
         Payment const leftPayment = paymentOf(eranosPaymentListGet(left, index));
         Payment const rightPayment = paymentOf(eranosPaymentListGet(right, index));
+
         same = leftPayment.amount == rightPayment.amount && 0 == strcmp(leftPayment.sender.text, rightPayment.sender.text) &&
                0 == strcmp(leftPayment.receiver.text, rightPayment.receiver.text);
     }
+
     return same;
 }
 
@@ -288,6 +308,7 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
     section("6. Adaptive");
     EranosSettlementPlan *const settlement = settlementOf(group, ERANOS_SETTLEMENT_STRATEGY_ADAPTIVE);
     EranosPaymentList *const adaptive = eranosSettlementPlanPayments(settlement);
+
     printFormatted("The fewest payments while they are quick to find, greedy's beyond: up to 20 open\n"
                    "balances the minimum solver settles them, past that greedy does, and the plan\n"
                    "names the strategy whose plan it is. Six balances are well within the limit, so\n"
@@ -301,7 +322,8 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
         .greedy = eranosPaymentListLength(greedy),
         .direct = eranosPaymentListLength(direct),
     };
-    Table *const table = strategyTable(3);
+    Table *const table = strategyTable(3U);
+
     addStrategyRow(table, &(StrategyRow){
                               .strategy = lineOf("MinimumTransfers"),
                               .guarantee = lineOf("the fewest payments"),
@@ -332,6 +354,7 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
     eranosPaymentListDestroy(direct);
     eranosPaymentListDestroy(greedy);
     eranosPaymentListDestroy(minimum);
+
     return counts;
 }
 
@@ -339,18 +362,23 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 [[nodiscard]] static size_t openBalances(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     EranosMemberSummaryList *const members = eranosSummaryMembers(summary);
-    size_t open = 0;
-    for (size_t index = 0; eranosMemberSummaryListLength(members) > index; ++index) {
+    size_t open = 0U;
+
+    for (size_t index = 0U; eranosMemberSummaryListLength(members) > index; ++index) {
         EranosMemberSummary *const totals = eranosMemberSummaryListGet(members, index);
         EranosMoney *const net = eranosMemberSummaryNet(totals);
+
         if (0 != eranosMoneyMinorUnits(net)) {
             ++open;
         }
+
         eranosMoneyDestroy(net);
         eranosMemberSummaryDestroy(totals);
     }
+
     eranosMemberSummaryListDestroy(members);
     eranosSummaryDestroy(summary);
+
     return open;
 }
 
@@ -360,28 +388,36 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
     section("8. A larger group");
     EranosNewExpenseGroup *details = nullptr;
     must(eranosNewExpenseGroupCreate("Festival", "EUR", &details));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
+
     Id friends[FRIENDS] = {};
     EranosTextList *const everyone = eranosTextListCreate();
-    for (size_t index = 0; FRIENDS > index; ++index) {
-        Line const name = lineOf("Friend %zu", index + 1);
+
+    for (size_t index = 0U; FRIENDS > index; ++index) {
+        Line const name = lineOf("Friend %zu", index + 1U);
         friends[index] = addMember(group, name.text);
         must(eranosTextListPush(everyone, friends[index].text));
     }
+
     // Friend i buys a round of 0.21·i² EUR for all 21, so each share is i² cents with nothing to round, and friend i's
     // balance is 21·i² − 3311 cents: never zero, and never the opposite of another's.
     constexpr EranosCalendarDate DATE = {.year = 2026, .month = 9, .day = 18};
-    for (size_t index = 0; FRIENDS > index; ++index) {
+
+    for (size_t index = 0U; FRIENDS > index; ++index) {
         int64_t const number = (int64_t)index + 1;
         EranosMoney *const amount = minorUnitsOf((int64_t)FRIENDS * number * number, "EUR");
+
         (void)addExpense(group, expenseOf("Round", localCost(amount), soleSplit(friends[index]), eranosSplitCreateEqual(everyone), DATE));
     }
+
     size_t const open = openBalances(group);
     EranosSettlementPlan *const settlement = settlementOf(group, ERANOS_SETTLEMENT_STRATEGY_ADAPTIVE);
     EranosPaymentList *const adaptive = eranosSettlementPlanPayments(settlement);
     EranosPaymentList *const greedy = planOf(group, ERANOS_SETTLEMENT_STRATEGY_GREEDY);
+
     printFormatted("Twenty-one friends at a festival each bought one round for everyone, each round\n"
                    "at another price, so all %zu end with a balance and no two of them cancel out.\n"
                    "That is more than the 20 the adaptive strategy settles exactly, so it takes the\n"
@@ -390,12 +426,14 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
     check(FRIENDS == open, "every friend has a balance");
     check(ERANOS_SETTLEMENT_STRATEGY_GREEDY == eranosSettlementPlanStrategy(settlement), "the adaptive plan is greedy's");
     check(samePayments(adaptive, greedy), "the adaptive plan makes greedy's payments");
+
     size_t const payments = eranosPaymentListLength(adaptive);
     eranosPaymentListDestroy(greedy);
     eranosPaymentListDestroy(adaptive);
     eranosSettlementPlanDestroy(settlement);
     eranosTextListDestroy(everyone);
     eranosExpenseGroupDestroy(group);
+
     return payments;
 }
 
@@ -403,11 +441,13 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 static void settle(EranosExpenseGroup *const group) {
     EranosPaymentList *const plan = planOf(group, ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS);
     constexpr EranosCalendarDate DATE = {.year = 2026, .month = 9, .day = 27};
-    for (size_t index = 0; eranosPaymentListLength(plan) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(plan) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(plan, index);
         (void)addTransfer(group, eranosTransferCreateFromPayment(payment, DATE));
         eranosPaymentDestroy(payment);
     }
+
     eranosPaymentListDestroy(plan);
 }
 
@@ -417,18 +457,22 @@ static void settle(EranosExpenseGroup *const group) {
     EranosMemberSummary *const totals = totalsOf(summary, member.text);
     EranosBalance *const balance = eranosMemberSummaryBalance(totals);
     bool const zero = ERANOS_BALANCE_KIND_SETTLED == eranosBalanceKind(balance);
+
     eranosBalanceDestroy(balance);
     eranosMemberSummaryDestroy(totals);
     eranosSummaryDestroy(summary);
+
     return zero;
 }
 
 int main(void) {
     EranosNewExpenseGroup *details = nullptr;
     must(eranosNewExpenseGroupCreate("Ski week", "EUR", &details));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
+
     Id const ana = addMember(group, "Ana");
     Id const bob = addMember(group, "Bob");
     Id const carol = addMember(group, "Carol");
@@ -441,11 +485,11 @@ int main(void) {
               "into payments in four ways, and the app picks one.");
 
     section("1. What was spent");
-    spend(group, "Cabin", "12.00", dan, (Members){.count = 3, .ids = {dan, eva, filip}});
-    spend(group, "Lift passes", "9.00", bob, (Members){.count = 3, .ids = {bob, carol, filip}});
-    spend(group, "Groceries", "6.00", carol, (Members){.count = 2, .ids = {bob, dan}});
-    spend(group, "Coffee", "2.00", ana, (Members){.count = 2, .ids = {dan, eva}});
-    spend(group, "Snacks", "1.00", filip, (Members){.count = 1, .ids = {ana}});
+    spend(group, "Cabin", "12.00", dan, (Members){.count = 3U, .ids = {dan, eva, filip}});
+    spend(group, "Lift passes", "9.00", bob, (Members){.count = 3U, .ids = {bob, carol, filip}});
+    spend(group, "Groceries", "6.00", carol, (Members){.count = 2U, .ids = {bob, dan}});
+    spend(group, "Coffee", "2.00", ana, (Members){.count = 2U, .ids = {dan, eva}});
+    spend(group, "Snacks", "1.00", filip, (Members){.count = 1U, .ids = {ana}});
     printExpenses(group);
 
     section("2. Balances");
@@ -460,20 +504,26 @@ int main(void) {
     printLine("Each payment of the minimum plan, once made, is recorded as a transfer. Afterwards\n"
               "every balance is zero and a new settlement has nothing left to pay:");
     printBalances(group);
+
     EranosPaymentList *const remaining = planOf(group, ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS);
     printFormatted("Payments still needed: %zu.", eranosPaymentListLength(remaining));
     eranosPaymentListDestroy(remaining);
 
     // {Ana, Dan, Eva} and {Bob, Carol, Filip} each sum to zero, so four payments suffice, and the adaptive plan is that one;
     // greedy pays the largest amounts first and needs five; the unsimplified debts between pairs need seven.
-    check(4 == counts.adaptive && 4 == counts.minimum && 5 == counts.greedy && 7 == counts.direct,
+    check(4U == counts.adaptive && 4U == counts.minimum && 5U == counts.greedy && 7U == counts.direct,
           "the adaptive, minimum, greedy, and direct plans take 4, 4, 5, and 7 payments");
+
     // Greedy settles the festival's 21 balances in 19 payments.
-    check(19 == festivalPayments, "the festival's plan takes 19 payments");
+    check(19U == festivalPayments, "the festival's plan takes 19 payments");
+
     Id const everyone[] = {ana, bob, carol, dan, eva, filip};
-    for (size_t index = 0; 6 > index; ++index) {
+
+    for (size_t index = 0U; 6U > index; ++index) {
         check(settled(group, everyone[index]), "every member is settled");
     }
+
     eranosExpenseGroupDestroy(group);
+
     return EXIT_SUCCESS;
 }

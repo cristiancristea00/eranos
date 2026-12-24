@@ -33,8 +33,11 @@
 # bugprone-exception-escape, which reads throw expressions and so finds none
 # in a lint built without exceptions, as the tests and the ports are. No check
 # finds a function that could be noexcept, a parameter taken by value that
-# could be const, or a local of a template that could be const; those are kept
-# by reading.
+# could be const, a local of a template that could be const, a variable or a
+# member initialised otherwise than with braces, or a body that opens without
+# an access specifier; those are kept by reading.
+# readability-redundant-member-init refuses the empty braces of a member whose
+# type has a default constructor, so only the other members write their value.
 Checks: >
   -*,
   bugprone-*,

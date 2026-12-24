@@ -23,6 +23,7 @@
     eranosDetailClear(email);
     EranosEmail_parse_result const result = EranosEmail_parse(eranosDetailView(text), email);
     eranosDetailFinish(email);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -38,6 +39,7 @@ typedef struct EranosIban EranosIban;
 [[nodiscard]] static inline EranosError *eranosIbanParse(char const *const text, EranosIban **const iban) {
     EranosIban_parse_result const result = EranosIban_parse(eranosDetailView(text));
     *iban = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -80,6 +82,7 @@ static inline void eranosIbanDestroy(EranosIban *const iban) {
     eranosDetailClear(language);
     EranosLanguage_parse_result const result = EranosLanguage_parse(eranosDetailView(text), language);
     eranosDetailFinish(language);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -96,6 +99,7 @@ typedef struct EranosPhoneNumber EranosPhoneNumber;
 [[nodiscard]] static inline EranosError *eranosPhoneNumberParse(char const *const text, EranosPhoneNumber **const phoneNumber) {
     EranosPhoneNumber_parse_result const result = EranosPhoneNumber_parse(eranosDetailView(text));
     *phoneNumber = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -138,6 +142,7 @@ static inline void eranosPhoneNumberDestroy(EranosPhoneNumber *const phoneNumber
     eranosDetailClear(username);
     EranosUsername_parse_result const result = EranosUsername_parse(eranosDetailView(text), username);
     eranosDetailFinish(username);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

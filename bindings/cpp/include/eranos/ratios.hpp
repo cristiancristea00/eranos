@@ -69,13 +69,14 @@ class ExchangeRate final {
   private:
     friend constexpr ExchangeRate detail::exchangeRateOf(std::string text) noexcept;
 
-    inline constexpr explicit ExchangeRate(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit ExchangeRate(std::string text) noexcept : text{std::move(text)} {}
 
     std::string text;
 };
 
 /// A percentage, in basis points: 1250 for 12.5 %. The library checks it when a call carries it.
 struct Percentage final {
+  public:
     /// The percentage written @p text: "12.5%".
     ///
     /// @param text The percentage's text
@@ -109,6 +110,7 @@ struct Percentage final {
 
 /// A number of parts, in hundredths of a part: 50 for half a share. The library checks them when a call carries them.
 struct Parts final {
+  public:
     /// The parts written @p text: "0.5".
     ///
     /// @param text The parts' text
@@ -142,6 +144,7 @@ struct Parts final {
 
 /// A quantity of an item, in ten-thousandths of a unit: 10000 for one unit, 4520 for 0.452. The library checks it when a call carries it.
 struct Quantity final {
+  public:
     /// The quantity written @p text: "0.452".
     ///
     /// @param text The quantity's text
@@ -190,7 +193,7 @@ inline std::expected<ExchangeRate, Error> ExchangeRate::fromDouble(double const 
 
 inline std::expected<Money, Error> ExchangeRate::convert(Money const &amount, CurrencyCode const &currency) const noexcept {
     return detail::expectedOf(detail::EranosExchangeRate::convert(text, *detail::toDetail(amount), currency.code()))
-        .transform([](auto const &converted) noexcept { return detail::fromDetail(*converted); });
+        .transform([&currency](auto const &converted) noexcept { return detail::amountIn(currency, *converted); });
 }
 
 inline std::expected<Percentage, Error> Percentage::parse(std::string_view const text) noexcept {
@@ -241,11 +244,12 @@ inline std::string Quantity::toString() const noexcept { return detail::EranosQu
 
 /// The rate into a new group currency of an amount in another.
 struct CurrencyRate final {
+  public:
     /// The record of its fields.
     ///
     /// @param currency The ISO 4217 code of the currency the rate converts from.
     /// @param rate The rate, as a decimal.
-    inline CurrencyRate(CurrencyCode currency, ExchangeRate rate) noexcept : currency(std::move(currency)), rate(std::move(rate)) {}
+    inline constexpr CurrencyRate(CurrencyCode currency, ExchangeRate rate) noexcept : currency{std::move(currency)}, rate{std::move(rate)} {}
 
     /// The ISO 4217 code of the currency the rate converts from.
     CurrencyCode currency;

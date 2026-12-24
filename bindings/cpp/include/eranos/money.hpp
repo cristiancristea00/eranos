@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -23,17 +24,18 @@ namespace eranos {
 
 /// An amount: a whole number of minor units of a currency, cents for the euro.
 struct Money final {
+  public:
     /// The amount of @p minorUnits minor units of @p currency.
     ///
     /// @param minorUnits The amount in minor units: cents for the euro, none for the yen
     /// @param currency The currency
-    inline Money(std::int64_t const minorUnits, CurrencyCode currency) noexcept : minorUnits(minorUnits), currency(std::move(currency)) {}
+    inline constexpr Money(std::int64_t const minorUnits, CurrencyCode currency) noexcept : minorUnits{minorUnits}, currency{std::move(currency)} {}
 
     /// Zero in @p currency.
     ///
     /// @param currency The currency
     /// @return Zero minor units of the currency
-    [[nodiscard]] static inline Money zero(CurrencyCode currency) noexcept { return {0, std::move(currency)}; }
+    [[nodiscard]] static inline constexpr Money zero(CurrencyCode currency) noexcept { return {0, std::move(currency)}; }
 
     /// The amount written @p text in @p currency: "12.50", "12.5", or "-3".
     ///
@@ -52,7 +54,7 @@ struct Money final {
     [[nodiscard]] static std::expected<Money, Error> fromDouble(double const value, CurrencyCode const &currency) noexcept;
 
     /// The amount in minor units: cents for the euro, none for the yen.
-    std::int64_t minorUnits;
+    std::int64_t minorUnits{0};
 
     /// The currency.
     CurrencyCode currency;
@@ -72,17 +74,17 @@ struct Money final {
     /// Whether the amount is zero.
     ///
     /// @return Whether it is zero
-    [[nodiscard]] inline bool isZero() const noexcept { return 0 == minorUnits; }
+    [[nodiscard]] inline constexpr bool isZero() const noexcept { return 0 == minorUnits; }
 
     /// Whether the amount is above zero.
     ///
     /// @return Whether it is above zero
-    [[nodiscard]] inline bool isPositive() const noexcept { return 0 < minorUnits; }
+    [[nodiscard]] inline constexpr bool isPositive() const noexcept { return 0 < minorUnits; }
 
     /// Whether the amount is below zero.
     ///
     /// @return Whether it is below zero
-    [[nodiscard]] inline bool isNegative() const noexcept { return 0 > minorUnits; }
+    [[nodiscard]] inline constexpr bool isNegative() const noexcept { return 0 > minorUnits; }
 
     /// The amount as the library writes it, with the decimal places of its currency: "12.50 EUR".
     ///
@@ -100,32 +102,45 @@ struct Money final {
 namespace detail {
 
 [[nodiscard]] inline Money fromDetail(EranosMoney const &value) noexcept;
+[[nodiscard]] inline Money amountIn(CurrencyCode const &currency, EranosMoney const &value) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosMoney> toDetail(Money const &value) noexcept;
 
 } // namespace detail
 
 inline std::expected<Money, Error> Money::parse(std::string_view const text, CurrencyCode const &currency) noexcept {
-    return detail::expectedOf(detail::EranosMoney::parse(text, detail::toDetail(currency))).transform([](auto const &amount) noexcept {
-        return detail::fromDetail(*amount);
+    return detail::expectedOf(detail::EranosMoney::parse(text, *detail::toDetail(currency))).transform([&currency](auto const &amount) noexcept {
+        return detail::amountIn(currency, *amount);
     });
 }
 
 inline std::expected<Money, Error> Money::fromDouble(double const value, CurrencyCode const &currency) noexcept {
-    return detail::expectedOf(detail::EranosMoney::from_double(value, detail::toDetail(currency))).transform([](auto const &amount) noexcept {
-        return detail::fromDetail(*amount);
-    });
+    return detail::expectedOf(detail::EranosMoney::from_double(value, *detail::toDetail(currency)))
+        .transform([&currency](auto const &amount) noexcept { return detail::amountIn(currency, *amount); });
 }
 
 inline std::expected<Money, Error> Money::plus(Money const &other) const noexcept {
-    return detail::expectedOf(detail::toDetail(*this)->add(*detail::toDetail(other))).transform([](auto const &sum) noexcept {
-        return detail::fromDetail(*sum);
-    });
+    using Range = std::numeric_limits<std::int64_t>;
+    auto const isInRange{0 <= other.minorUnits ? Range::max() - other.minorUnits >= minorUnits : Range::min() - other.minorUnits <= minorUnits};
+
+    // The library adds the minor units of two amounts in one currency, as this does, and refuses every other sum, so only a refusal needs a call,
+    // which gives the error.
+    if (isInRange && currency == other.currency) [[likely]] {
+        return Money(minorUnits + other.minorUnits, currency);
+    }
+
+    return std::unexpected(detail::refusalOf(detail::toDetail(*this)->add(*detail::toDetail(other))));
 }
 
 inline std::expected<Money, Error> Money::minus(Money const &other) const noexcept {
-    return detail::expectedOf(detail::toDetail(*this)->subtract(*detail::toDetail(other))).transform([](auto const &difference) noexcept {
-        return detail::fromDetail(*difference);
-    });
+    using Range = std::numeric_limits<std::int64_t>;
+    auto const isInRange{0 <= other.minorUnits ? Range::min() + other.minorUnits <= minorUnits : Range::max() + other.minorUnits >= minorUnits};
+
+    // As in plus(), only a refusal needs a call.
+    if (isInRange && currency == other.currency) [[likely]] {
+        return Money(minorUnits - other.minorUnits, currency);
+    }
+
+    return std::unexpected(detail::refusalOf(detail::toDetail(*this)->subtract(*detail::toDetail(other))));
 }
 
 inline std::string Money::toString() const noexcept { return detail::toDetail(*this)->format(); }

@@ -17,15 +17,11 @@
 #include "EranosExpenseGroupWriterOutcome.h"
 #include "EranosExpenseListOutcome.h"
 #include "EranosExpenseOutcome.h"
-#include "EranosFoundCategoryOutcome.h"
-#include "EranosFoundExpenseOutcome.h"
-#include "EranosFoundExpenseSharesOutcome.h"
+#include "EranosExpenseSharesOutcome.h"
 #include "EranosFoundFlagOutcome.h"
-#include "EranosFoundMemberOutcome.h"
-#include "EranosFoundMoneyOutcome.h"
-#include "EranosFoundTransferOutcome.h"
 #include "EranosMemberListOutcome.h"
 #include "EranosMemberOutcome.h"
+#include "EranosMoneyOutcome.h"
 #include "EranosNewExpenseGroup.h"
 #include "EranosOptionalTextOutcome.h"
 #include "EranosSettlementPlanOutcome.h"
@@ -61,7 +57,8 @@ typedef struct EranosCategoryListCallback {
 static inline void eranosDetailRunCategoryListCallback(void const *const data, EranosCategoryListOutcome *const outcome) {
     EranosCategoryListCallback const *const callback = data;
     EranosError *const error = EranosCategoryListOutcome_error(outcome);
-    EranosCategoryList *const categories = EranosCategoryListOutcome_value(outcome);
+    EranosCategoryList *const categories = EranosCategoryListOutcome_take(outcome);
+
     EranosCategoryListOutcome_destroy(outcome);
     callback->run(callback->context, error, categories);
 }
@@ -79,7 +76,8 @@ typedef struct EranosCategoryCallback {
 static inline void eranosDetailRunCategoryCallback(void const *const data, EranosCategoryOutcome *const outcome) {
     EranosCategoryCallback const *const callback = data;
     EranosError *const error = EranosCategoryOutcome_error(outcome);
-    EranosCategory *const category = EranosCategoryOutcome_value(outcome);
+    EranosCategory *const category = EranosCategoryOutcome_take(outcome);
+
     EranosCategoryOutcome_destroy(outcome);
     callback->run(callback->context, error, category);
 }
@@ -94,11 +92,12 @@ typedef struct EranosFoundCategoryCallback {
 } EranosFoundCategoryCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundCategoryCallback(void const *const data, EranosFoundCategoryOutcome *const outcome) {
+static inline void eranosDetailRunFoundCategoryCallback(void const *const data, EranosCategoryOutcome *const outcome) {
     EranosFoundCategoryCallback const *const callback = data;
-    EranosError *const error = EranosFoundCategoryOutcome_error(outcome);
-    EranosCategory *const category = EranosFoundCategoryOutcome_value(outcome);
-    EranosFoundCategoryOutcome_destroy(outcome);
+    EranosError *const error = EranosCategoryOutcome_error(outcome);
+    EranosCategory *const category = EranosCategoryOutcome_take(outcome);
+
+    EranosCategoryOutcome_destroy(outcome);
     callback->run(callback->context, error, category);
 }
 
@@ -115,7 +114,8 @@ typedef struct EranosCurrencyDetailsCallback {
 static inline void eranosDetailRunCurrencyDetailsCallback(void const *const data, EranosCurrencyDetailsOutcome *const outcome) {
     EranosCurrencyDetailsCallback const *const callback = data;
     EranosError *const error = EranosCurrencyDetailsOutcome_error(outcome);
-    EranosCurrencyDetails *const currency = EranosCurrencyDetailsOutcome_value(outcome);
+    EranosCurrencyDetails *const currency = EranosCurrencyDetailsOutcome_take(outcome);
+
     EranosCurrencyDetailsOutcome_destroy(outcome);
     callback->run(callback->context, error, currency);
 }
@@ -133,7 +133,8 @@ typedef struct EranosExpenseListCallback {
 static inline void eranosDetailRunExpenseListCallback(void const *const data, EranosExpenseListOutcome *const outcome) {
     EranosExpenseListCallback const *const callback = data;
     EranosError *const error = EranosExpenseListOutcome_error(outcome);
-    EranosExpenseList *const expenses = EranosExpenseListOutcome_value(outcome);
+    EranosExpenseList *const expenses = EranosExpenseListOutcome_take(outcome);
+
     EranosExpenseListOutcome_destroy(outcome);
     callback->run(callback->context, error, expenses);
 }
@@ -151,7 +152,8 @@ typedef struct EranosExpenseCallback {
 static inline void eranosDetailRunExpenseCallback(void const *const data, EranosExpenseOutcome *const outcome) {
     EranosExpenseCallback const *const callback = data;
     EranosError *const error = EranosExpenseOutcome_error(outcome);
-    EranosExpense *const expense = EranosExpenseOutcome_value(outcome);
+    EranosExpense *const expense = EranosExpenseOutcome_take(outcome);
+
     EranosExpenseOutcome_destroy(outcome);
     callback->run(callback->context, error, expense);
 }
@@ -166,11 +168,12 @@ typedef struct EranosFoundExpenseCallback {
 } EranosFoundExpenseCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundExpenseCallback(void const *const data, EranosFoundExpenseOutcome *const outcome) {
+static inline void eranosDetailRunFoundExpenseCallback(void const *const data, EranosExpenseOutcome *const outcome) {
     EranosFoundExpenseCallback const *const callback = data;
-    EranosError *const error = EranosFoundExpenseOutcome_error(outcome);
-    EranosExpense *const expense = EranosFoundExpenseOutcome_value(outcome);
-    EranosFoundExpenseOutcome_destroy(outcome);
+    EranosError *const error = EranosExpenseOutcome_error(outcome);
+    EranosExpense *const expense = EranosExpenseOutcome_take(outcome);
+
+    EranosExpenseOutcome_destroy(outcome);
     callback->run(callback->context, error, expense);
 }
 
@@ -184,11 +187,12 @@ typedef struct EranosFoundExpenseSharesCallback {
 } EranosFoundExpenseSharesCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundExpenseSharesCallback(void const *const data, EranosFoundExpenseSharesOutcome *const outcome) {
+static inline void eranosDetailRunFoundExpenseSharesCallback(void const *const data, EranosExpenseSharesOutcome *const outcome) {
     EranosFoundExpenseSharesCallback const *const callback = data;
-    EranosError *const error = EranosFoundExpenseSharesOutcome_error(outcome);
-    EranosExpenseShares *const expenseShares = EranosFoundExpenseSharesOutcome_value(outcome);
-    EranosFoundExpenseSharesOutcome_destroy(outcome);
+    EranosError *const error = EranosExpenseSharesOutcome_error(outcome);
+    EranosExpenseShares *const expenseShares = EranosExpenseSharesOutcome_take(outcome);
+
+    EranosExpenseSharesOutcome_destroy(outcome);
     callback->run(callback->context, error, expenseShares);
 }
 
@@ -207,6 +211,7 @@ static inline void eranosDetailRunFoundFlagCallback(void const *const data, Eran
     EranosFoundFlagCallback const *const callback = data;
     EranosError *const error = EranosFoundFlagOutcome_error(outcome);
     EranosFoundFlagOutcome_value_result const archived = EranosFoundFlagOutcome_value(outcome);
+
     EranosFoundFlagOutcome_destroy(outcome);
     callback->run(callback->context, error, archived.is_ok ? &archived.ok : nullptr);
 }
@@ -225,6 +230,7 @@ static inline void eranosDetailRunExpenseGroupCallback(void const *const data, E
     EranosExpenseGroupCallback const *const callback = data;
     EranosError *const error = EranosExpenseGroupOutcome_error(outcome);
     EranosExpenseGroup *const group = EranosExpenseGroupOutcome_take(outcome);
+
     EranosExpenseGroupOutcome_destroy(outcome);
     callback->run(callback->context, error, group);
 }
@@ -243,6 +249,7 @@ static inline void eranosDetailRunExpenseGroupReaderCallback(void const *const d
     EranosExpenseGroupReaderCallback const *const callback = data;
     EranosError *const error = EranosExpenseGroupReaderOutcome_error(outcome);
     EranosExpenseGroupReader *const reader = EranosExpenseGroupReaderOutcome_take(outcome);
+
     EranosExpenseGroupReaderOutcome_destroy(outcome);
     callback->run(callback->context, error, reader);
 }
@@ -261,6 +268,7 @@ static inline void eranosDetailRunExpenseGroupWriterCallback(void const *const d
     EranosExpenseGroupWriterCallback const *const callback = data;
     EranosError *const error = EranosExpenseGroupWriterOutcome_error(outcome);
     EranosExpenseGroupWriter *const writer = EranosExpenseGroupWriterOutcome_take(outcome);
+
     EranosExpenseGroupWriterOutcome_destroy(outcome);
     callback->run(callback->context, error, writer);
 }
@@ -278,7 +286,8 @@ typedef struct EranosMemberListCallback {
 static inline void eranosDetailRunMemberListCallback(void const *const data, EranosMemberListOutcome *const outcome) {
     EranosMemberListCallback const *const callback = data;
     EranosError *const error = EranosMemberListOutcome_error(outcome);
-    EranosMemberList *const members = EranosMemberListOutcome_value(outcome);
+    EranosMemberList *const members = EranosMemberListOutcome_take(outcome);
+
     EranosMemberListOutcome_destroy(outcome);
     callback->run(callback->context, error, members);
 }
@@ -296,7 +305,8 @@ typedef struct EranosMemberCallback {
 static inline void eranosDetailRunMemberCallback(void const *const data, EranosMemberOutcome *const outcome) {
     EranosMemberCallback const *const callback = data;
     EranosError *const error = EranosMemberOutcome_error(outcome);
-    EranosMember *const member = EranosMemberOutcome_value(outcome);
+    EranosMember *const member = EranosMemberOutcome_take(outcome);
+
     EranosMemberOutcome_destroy(outcome);
     callback->run(callback->context, error, member);
 }
@@ -311,11 +321,12 @@ typedef struct EranosFoundMemberCallback {
 } EranosFoundMemberCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundMemberCallback(void const *const data, EranosFoundMemberOutcome *const outcome) {
+static inline void eranosDetailRunFoundMemberCallback(void const *const data, EranosMemberOutcome *const outcome) {
     EranosFoundMemberCallback const *const callback = data;
-    EranosError *const error = EranosFoundMemberOutcome_error(outcome);
-    EranosMember *const member = EranosFoundMemberOutcome_value(outcome);
-    EranosFoundMemberOutcome_destroy(outcome);
+    EranosError *const error = EranosMemberOutcome_error(outcome);
+    EranosMember *const member = EranosMemberOutcome_take(outcome);
+
+    EranosMemberOutcome_destroy(outcome);
     callback->run(callback->context, error, member);
 }
 
@@ -329,11 +340,12 @@ typedef struct EranosFoundMoneyCallback {
 } EranosFoundMoneyCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundMoneyCallback(void const *const data, EranosFoundMoneyOutcome *const outcome) {
+static inline void eranosDetailRunFoundMoneyCallback(void const *const data, EranosMoneyOutcome *const outcome) {
     EranosFoundMoneyCallback const *const callback = data;
-    EranosError *const error = EranosFoundMoneyOutcome_error(outcome);
-    EranosMoney *const money = EranosFoundMoneyOutcome_value(outcome);
-    EranosFoundMoneyOutcome_destroy(outcome);
+    EranosError *const error = EranosMoneyOutcome_error(outcome);
+    EranosMoney *const money = EranosMoneyOutcome_take(outcome);
+
+    EranosMoneyOutcome_destroy(outcome);
     callback->run(callback->context, error, money);
 }
 
@@ -351,8 +363,10 @@ static inline void eranosDetailRunOptionalTextCallback(void const *const data, E
     EranosOptionalTextCallback const *const callback = data;
     EranosError *const error = EranosOptionalTextOutcome_error(outcome);
     EranosText *text = nullptr;
+
     if (nullptr == error) {
         text = eranosTextCreate();
+
         if (!EranosOptionalTextOutcome_value(outcome, text).is_ok) {
             eranosTextDestroy(text);
             text = nullptr;
@@ -360,6 +374,7 @@ static inline void eranosDetailRunOptionalTextCallback(void const *const data, E
             eranosDetailFinish(text);
         }
     }
+
     EranosOptionalTextOutcome_destroy(outcome);
     callback->run(callback->context, error, text);
 }
@@ -377,7 +392,8 @@ typedef struct EranosSettlementPlanCallback {
 static inline void eranosDetailRunSettlementPlanCallback(void const *const data, EranosSettlementPlanOutcome *const outcome) {
     EranosSettlementPlanCallback const *const callback = data;
     EranosError *const error = EranosSettlementPlanOutcome_error(outcome);
-    EranosSettlementPlan *const settlement = EranosSettlementPlanOutcome_value(outcome);
+    EranosSettlementPlan *const settlement = EranosSettlementPlanOutcome_take(outcome);
+
     EranosSettlementPlanOutcome_destroy(outcome);
     callback->run(callback->context, error, settlement);
 }
@@ -395,7 +411,8 @@ typedef struct EranosSummaryCallback {
 static inline void eranosDetailRunSummaryCallback(void const *const data, EranosSummaryOutcome *const outcome) {
     EranosSummaryCallback const *const callback = data;
     EranosError *const error = EranosSummaryOutcome_error(outcome);
-    EranosSummary *const summary = EranosSummaryOutcome_value(outcome);
+    EranosSummary *const summary = EranosSummaryOutcome_take(outcome);
+
     EranosSummaryOutcome_destroy(outcome);
     callback->run(callback->context, error, summary);
 }
@@ -414,11 +431,13 @@ static inline void eranosDetailRunTextCallback(void const *const data, EranosTex
     EranosTextCallback const *const callback = data;
     EranosError *const error = EranosTextOutcome_error(outcome);
     EranosText *text = nullptr;
+
     if (nullptr == error) {
         text = eranosTextCreate();
         (void)EranosTextOutcome_value(outcome, text);
         eranosDetailFinish(text);
     }
+
     EranosTextOutcome_destroy(outcome);
     callback->run(callback->context, error, text);
 }
@@ -436,7 +455,8 @@ typedef struct EranosTransferListCallback {
 static inline void eranosDetailRunTransferListCallback(void const *const data, EranosTransferListOutcome *const outcome) {
     EranosTransferListCallback const *const callback = data;
     EranosError *const error = EranosTransferListOutcome_error(outcome);
-    EranosTransferList *const transfers = EranosTransferListOutcome_value(outcome);
+    EranosTransferList *const transfers = EranosTransferListOutcome_take(outcome);
+
     EranosTransferListOutcome_destroy(outcome);
     callback->run(callback->context, error, transfers);
 }
@@ -454,7 +474,8 @@ typedef struct EranosTransferCallback {
 static inline void eranosDetailRunTransferCallback(void const *const data, EranosTransferOutcome *const outcome) {
     EranosTransferCallback const *const callback = data;
     EranosError *const error = EranosTransferOutcome_error(outcome);
-    EranosTransfer *const transfer = EranosTransferOutcome_value(outcome);
+    EranosTransfer *const transfer = EranosTransferOutcome_take(outcome);
+
     EranosTransferOutcome_destroy(outcome);
     callback->run(callback->context, error, transfer);
 }
@@ -469,11 +490,12 @@ typedef struct EranosFoundTransferCallback {
 } EranosFoundTransferCallback;
 
 /// Reports @p outcome to the callback @p data points to, and destroys it.
-static inline void eranosDetailRunFoundTransferCallback(void const *const data, EranosFoundTransferOutcome *const outcome) {
+static inline void eranosDetailRunFoundTransferCallback(void const *const data, EranosTransferOutcome *const outcome) {
     EranosFoundTransferCallback const *const callback = data;
-    EranosError *const error = EranosFoundTransferOutcome_error(outcome);
-    EranosTransfer *const transfer = EranosFoundTransferOutcome_value(outcome);
-    EranosFoundTransferOutcome_destroy(outcome);
+    EranosError *const error = EranosTransferOutcome_error(outcome);
+    EranosTransfer *const transfer = EranosTransferOutcome_take(outcome);
+
+    EranosTransferOutcome_destroy(outcome);
     callback->run(callback->context, error, transfer);
 }
 
@@ -489,6 +511,7 @@ typedef struct EranosUnitCallback {
 static inline void eranosDetailRunUnitCallback(void const *const data, EranosUnitOutcome *const outcome) {
     EranosUnitCallback const *const callback = data;
     EranosError *const error = EranosUnitOutcome_error(outcome);
+
     EranosUnitOutcome_destroy(outcome);
     callback->run(callback->context, error);
 }
@@ -539,6 +562,7 @@ typedef struct EranosCurrencyRate EranosCurrencyRate;
                                                                   EranosCurrencyRate **const currencyRate) {
     EranosCurrencyRate_create_result const result = EranosCurrencyRate_create(eranosDetailView(currency), eranosDetailView(rate));
     *currencyRate = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -560,6 +584,7 @@ static inline void eranosCurrencyRateCurrency(EranosCurrencyRate const *const cu
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosCurrencyRateSetCurrency(EranosCurrencyRate *const currencyRate, char const *const currency) {
     EranosCurrencyRate_set_currency_result const result = EranosCurrencyRate_set_currency(currencyRate, eranosDetailView(currency));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -581,6 +606,7 @@ static inline void eranosCurrencyRateRate(EranosCurrencyRate const *const curren
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosCurrencyRateSetRate(EranosCurrencyRate *const currencyRate, char const *const rate) {
     EranosCurrencyRate_set_rate_result const result = EranosCurrencyRate_set_rate(currencyRate, eranosDetailView(rate));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -629,7 +655,7 @@ static inline void eranosCurrencyRateListPush(EranosCurrencyRateList *const list
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosCurrencyRate *eranosCurrencyRateListGet(EranosCurrencyRateList const *const list, size_t const index) {
-    return EranosCurrencyRateList_get(list, index);
+    return EranosCurrencyRate_copy(EranosCurrencyRateList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -660,6 +686,7 @@ typedef struct EranosExpenseGroup EranosExpenseGroup;
 [[nodiscard]] static inline EranosError *eranosExpenseGroupCreate(EranosNewExpenseGroup const *const details, EranosExpenseGroup **const group) {
     EranosExpenseGroup_create_result const result = EranosExpenseGroup_create(details);
     *group = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -673,6 +700,7 @@ typedef struct EranosExpenseGroup EranosExpenseGroup;
 [[nodiscard]] static inline EranosError *eranosExpenseGroupLoad(char const *const json, EranosExpenseGroup **const group) {
     EranosExpenseGroup_load_result const result = EranosExpenseGroup_load(eranosDetailView(json));
     *group = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -751,6 +779,7 @@ static inline void eranosExpenseGroupCategoriesAsync(EranosExpenseGroup const *c
                                                                     EranosCategory **const category) {
     EranosExpenseGroup_category_result const result = EranosExpenseGroup_category(group, eranosDetailView(id));
     *category = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -782,6 +811,7 @@ static inline void eranosExpenseGroupCategoryAsync(EranosExpenseGroup const *con
     eranosDetailClear(id);
     EranosExpenseGroup_add_category_result const result = EranosExpenseGroup_add_category(group, category, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -812,6 +842,7 @@ static inline void eranosExpenseGroupAddCategoryAsync(EranosExpenseGroup *const 
                                                                            EranosCategory **const previous) {
     EranosExpenseGroup_replace_category_result const result = EranosExpenseGroup_replace_category(group, category);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -843,6 +874,7 @@ static inline void eranosExpenseGroupReplaceCategoryAsync(EranosExpenseGroup *co
                                                                           EranosCategory **const removed) {
     EranosExpenseGroup_remove_category_result const result = EranosExpenseGroup_remove_category(group, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -895,6 +927,7 @@ static inline void eranosExpenseGroupCurrencyAsync(EranosExpenseGroup const *con
 [[nodiscard]] static inline EranosError *eranosExpenseGroupChangeCurrency(EranosExpenseGroup *const group, char const *const currency,
                                                                           EranosCurrencyRateList const *const rates) {
     EranosExpenseGroup_change_currency_result const result = EranosExpenseGroup_change_currency(group, eranosDetailView(currency), rates);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -951,6 +984,7 @@ static inline void eranosExpenseGroupExpensesAsync(EranosExpenseGroup const *con
                                                                    EranosExpense **const expense) {
     EranosExpenseGroup_expense_result const result = EranosExpenseGroup_expense(group, eranosDetailView(id));
     *expense = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -982,6 +1016,7 @@ static inline void eranosExpenseGroupExpenseAsync(EranosExpenseGroup const *cons
                                                                          EranosExpenseShares **const expenseShares) {
     EranosExpenseGroup_expense_shares_result const result = EranosExpenseGroup_expense_shares(group, eranosDetailView(id));
     *expenseShares = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1014,6 +1049,7 @@ static inline void eranosExpenseGroupExpenseSharesAsync(EranosExpenseGroup const
     eranosDetailClear(id);
     EranosExpenseGroup_add_expense_result const result = EranosExpenseGroup_add_expense(group, expense, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1044,6 +1080,7 @@ static inline void eranosExpenseGroupAddExpenseAsync(EranosExpenseGroup *const g
                                                                           EranosExpense **const previous) {
     EranosExpenseGroup_replace_expense_result const result = EranosExpenseGroup_replace_expense(group, expense);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1074,6 +1111,7 @@ static inline void eranosExpenseGroupReplaceExpenseAsync(EranosExpenseGroup *con
                                                                          EranosExpense **const removed) {
     EranosExpenseGroup_remove_expense_result const result = EranosExpenseGroup_remove_expense(group, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1151,6 +1189,7 @@ static inline void eranosExpenseGroupMembersAsync(EranosExpenseGroup const *cons
                                                                   EranosMember **const member) {
     EranosExpenseGroup_member_result const result = EranosExpenseGroup_member(group, eranosDetailView(id));
     *member = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1183,6 +1222,7 @@ static inline void eranosExpenseGroupMemberAsync(EranosExpenseGroup const *const
                                                                       bool *const archived) {
     EranosExpenseGroup_is_archived_result const result = EranosExpenseGroup_is_archived(group, eranosDetailView(id));
     *found = result.is_ok && eranosDetailPresentBool(result.ok.is_ok, &result.ok.ok, archived);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1214,6 +1254,7 @@ static inline void eranosExpenseGroupIsArchivedAsync(EranosExpenseGroup const *c
     eranosDetailClear(id);
     EranosExpenseGroup_add_member_result const result = EranosExpenseGroup_add_member(group, member, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1244,6 +1285,7 @@ static inline void eranosExpenseGroupAddMemberAsync(EranosExpenseGroup *const gr
                                                                          EranosMember **const previous) {
     EranosExpenseGroup_replace_member_result const result = EranosExpenseGroup_replace_member(group, member);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1271,6 +1313,7 @@ static inline void eranosExpenseGroupReplaceMemberAsync(EranosExpenseGroup *cons
 ///   that refused the call, or one of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupArchiveMember(EranosExpenseGroup *const group, char const *const id) {
     EranosExpenseGroup_archive_member_result const result = EranosExpenseGroup_archive_member(group, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1298,6 +1341,7 @@ static inline void eranosExpenseGroupArchiveMemberAsync(EranosExpenseGroup *cons
 ///   that refused the call, or one of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupUnarchiveMember(EranosExpenseGroup *const group, char const *const id) {
     EranosExpenseGroup_unarchive_member_result const result = EranosExpenseGroup_unarchive_member(group, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1328,6 +1372,7 @@ static inline void eranosExpenseGroupUnarchiveMemberAsync(EranosExpenseGroup *co
                                                                         EranosMember **const removed) {
     EranosExpenseGroup_remove_member_result const result = EranosExpenseGroup_remove_member(group, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1380,6 +1425,7 @@ static inline void eranosExpenseGroupNameAsync(EranosExpenseGroup const *const g
 ///   that refused the call, or one of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupSetName(EranosExpenseGroup *const group, char const *const name) {
     EranosExpenseGroup_set_name_result const result = EranosExpenseGroup_set_name(group, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1410,6 +1456,7 @@ static inline void eranosExpenseGroupSetNameAsync(EranosExpenseGroup *const grou
                                                                       EranosSettlementPlan **const settlement) {
     EranosExpenseGroup_settlement_result const result = EranosExpenseGroup_settlement(group, eranosDetailCheckedStrategy(strategy));
     *settlement = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1465,6 +1512,7 @@ static inline void eranosExpenseGroupTransfersAsync(EranosExpenseGroup const *co
                                                                     EranosTransfer **const transfer) {
     EranosExpenseGroup_transfer_result const result = EranosExpenseGroup_transfer(group, eranosDetailView(id));
     *transfer = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1496,6 +1544,7 @@ static inline void eranosExpenseGroupTransferAsync(EranosExpenseGroup const *con
                                                                           EranosMoney **const transferAmount) {
     EranosExpenseGroup_transfer_amount_result const result = EranosExpenseGroup_transfer_amount(group, eranosDetailView(id));
     *transferAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1528,6 +1577,7 @@ static inline void eranosExpenseGroupTransferAmountAsync(EranosExpenseGroup cons
     eranosDetailClear(id);
     EranosExpenseGroup_add_transfer_result const result = EranosExpenseGroup_add_transfer(group, transfer, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1558,6 +1608,7 @@ static inline void eranosExpenseGroupAddTransferAsync(EranosExpenseGroup *const 
                                                                            EranosTransfer **const previous) {
     EranosExpenseGroup_replace_transfer_result const result = EranosExpenseGroup_replace_transfer(group, transfer);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1589,6 +1640,7 @@ static inline void eranosExpenseGroupReplaceTransferAsync(EranosExpenseGroup *co
                                                                           EranosTransfer **const removed) {
     EranosExpenseGroup_remove_transfer_result const result = EranosExpenseGroup_remove_transfer(group, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1618,6 +1670,7 @@ static inline void eranosExpenseGroupRemoveTransferAsync(EranosExpenseGroup *con
     eranosDetailClear(note);
     bool const present = EranosExpenseGroup_note(group, note).is_ok;
     eranosDetailFinish(note);
+
     return present;
 }
 
@@ -1644,6 +1697,7 @@ static inline void eranosExpenseGroupNoteAsync(EranosExpenseGroup const *const g
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupSetNote(EranosExpenseGroup *const group, char const *const note) {
     EranosExpenseGroup_set_note_result const result = EranosExpenseGroup_set_note(group, eranosDetailView(note));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1693,6 +1747,7 @@ static inline void eranosExpenseGroupClearNoteAsync(EranosExpenseGroup *const gr
     eranosDetailClear(language);
     bool const present = EranosExpenseGroup_language(group, language).is_ok;
     eranosDetailFinish(language);
+
     return present;
 }
 
@@ -1719,6 +1774,7 @@ static inline void eranosExpenseGroupLanguageAsync(EranosExpenseGroup const *con
 ///   that is not a language tag, and of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupSetLanguage(EranosExpenseGroup *const group, char const *const language) {
     EranosExpenseGroup_set_language_result const result = EranosExpenseGroup_set_language(group, eranosDetailView(language));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1860,6 +1916,7 @@ typedef struct EranosNewExpenseGroup EranosNewExpenseGroup;
     EranosNewExpenseGroup_create_result const result =
         EranosNewExpenseGroup_create(eranosDetailView(id), eranosDetailView(name), eranosDetailView(currency));
     *newGroup = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1875,8 +1932,10 @@ typedef struct EranosNewExpenseGroup EranosNewExpenseGroup;
                                                                      EranosNewExpenseGroup **const newGroup) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosError *const error = eranosNewExpenseGroupCreateWithId(eranosTextData(id), name, currency, newGroup);
     eranosTextDestroy(id);
+
     return error;
 }
 
@@ -1898,6 +1957,7 @@ static inline void eranosNewExpenseGroupId(EranosNewExpenseGroup const *const ne
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosNewExpenseGroupSetId(EranosNewExpenseGroup *const newGroup, char const *const id) {
     EranosNewExpenseGroup_set_id_result const result = EranosNewExpenseGroup_set_id(newGroup, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1919,6 +1979,7 @@ static inline void eranosNewExpenseGroupName(EranosNewExpenseGroup const *const 
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosNewExpenseGroupSetName(EranosNewExpenseGroup *const newGroup, char const *const name) {
     EranosNewExpenseGroup_set_name_result const result = EranosNewExpenseGroup_set_name(newGroup, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1940,6 +2001,7 @@ static inline void eranosNewExpenseGroupCurrency(EranosNewExpenseGroup const *co
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosNewExpenseGroupSetCurrency(EranosNewExpenseGroup *const newGroup, char const *const currency) {
     EranosNewExpenseGroup_set_currency_result const result = EranosNewExpenseGroup_set_currency(newGroup, eranosDetailView(currency));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1952,6 +2014,7 @@ static inline void eranosNewExpenseGroupCurrency(EranosNewExpenseGroup const *co
     eranosDetailClear(note);
     bool const present = EranosNewExpenseGroup_note(newGroup, note).is_ok;
     eranosDetailFinish(note);
+
     return present;
 }
 
@@ -1963,6 +2026,7 @@ static inline void eranosNewExpenseGroupCurrency(EranosNewExpenseGroup const *co
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosNewExpenseGroupSetNote(EranosNewExpenseGroup *const newGroup, char const *const note) {
     EranosNewExpenseGroup_set_note_result const result = EranosNewExpenseGroup_set_note(newGroup, eranosDetailView(note));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -1980,6 +2044,7 @@ static inline void eranosNewExpenseGroupClearNote(EranosNewExpenseGroup *const n
     eranosDetailClear(language);
     bool const present = EranosNewExpenseGroup_language(newGroup, language).is_ok;
     eranosDetailFinish(language);
+
     return present;
 }
 
@@ -1992,6 +2057,7 @@ static inline void eranosNewExpenseGroupClearNote(EranosNewExpenseGroup *const n
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosNewExpenseGroupSetLanguage(EranosNewExpenseGroup *const newGroup, char const *const language) {
     EranosNewExpenseGroup_set_language_result const result = EranosNewExpenseGroup_set_language(newGroup, eranosDetailView(language));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

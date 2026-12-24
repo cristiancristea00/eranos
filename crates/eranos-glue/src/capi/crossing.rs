@@ -189,7 +189,7 @@ impl Crossing {
             Self::Choice(_) | Self::Plain(_) => quote!(#name.into()),
             Self::Integer(_) => quote!(#name),
             Self::List(_) | Self::Object(_) | Self::TextList => quote!(#name.0.clone()),
-            Self::Text => quote!(crate::text(#name)?),
+            Self::Text => quote!(crate::text(#name)?.to_owned()),
         }
     }
 }
@@ -355,6 +355,8 @@ pub(crate) fn parameter_crossing(kind: &Kind, core: &Core) -> syn::Result<Crossi
 pub(crate) struct Plan {
     /// The enums without data, each a C-like enum.
     pub(crate) choices: BTreeSet<String>,
+    /// The opaque types that a getter lends, by their names in the bridge.
+    pub(crate) lent: BTreeSet<String>,
     /// The lists of records, by their element's name, each `true` when a
     /// call takes one.
     pub(crate) lists: BTreeMap<String, bool>,
@@ -395,6 +397,11 @@ impl Plan {
         Ok(plan)
     }
 
+    /// Whether a getter lends the bridge's opaque type `object`.
+    pub(crate) fn lends(&self, object: &Ident) -> bool {
+        self.lent.contains(&object.to_string())
+    }
+
     /// Adds what `crossing` reaches, taken by a call if `taken`, and what its
     /// fields reach in turn. A record the library parses is never taken: C
     /// reads it, and sets a field that holds one from the value's text.
@@ -410,7 +417,9 @@ impl Plan {
             }
             Crossing::List(element) => {
                 mark(&mut self.lists, element, taken);
-                self.reach(&Crossing::Object(element.clone()), taken, core)
+                let record = Crossing::Object(element.clone());
+                self.lend(&record);
+                self.reach(&record, taken, core)
             }
             Crossing::Object(name) => {
                 let text = name.to_string();
@@ -425,7 +434,9 @@ impl Plan {
                     return Err(syn::Error::new_spanned(name, "the core holds no such item"));
                 };
                 for field in item.fields() {
-                    self.reach(&Value::of(&field.written, core)?.crossing, taken, core)?;
+                    let held = Value::of(&field.written, core)?.crossing;
+                    self.lend(&held);
+                    self.reach(&held, taken, core)?;
                 }
                 Ok(())
             }
@@ -433,6 +444,13 @@ impl Plan {
                 Ok(())
             }
         }
+    }
+
+    /// Notes that a getter lends what `crossing` carries, if an opaque type
+    /// holds it.
+    fn lend(&mut self, crossing: &Crossing) {
+        self.lent
+            .extend(crossing.opaque().map(|opaque| opaque.to_string()));
     }
 }
 

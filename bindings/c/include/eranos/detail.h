@@ -20,6 +20,7 @@
 [[nodiscard]] static inline DiplomatStringView eranosDetailView(char const *const text) {
     char const *const bytes = nullptr == text ? "" : text;
     DiplomatStringView const view = {bytes, strlen(bytes)};
+
     return view;
 }
 
@@ -31,12 +32,12 @@
 }
 
 /// Empties @p text before a call writes into it.
-static inline void eranosDetailClear(EranosText *const text) { text->len = 0; }
+static inline void eranosDetailClear(EranosText *const text) { text->len = 0U; }
 
 /// Ends @p text with a NUL after a call wrote into it. A buffer of the generated API grows or ends the program, as the library's own
 /// allocations do, so its growth never fails.
 static inline void eranosDetailFinish(EranosText *const text) {
-    (void)text->grow(text, text->len + 1);
+    (void)text->grow(text, text->len + 1U);
     text->buf[text->len] = '\0';
 }
 
@@ -48,6 +49,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 
@@ -56,6 +58,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 
@@ -64,6 +67,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 
@@ -72,6 +76,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 
@@ -80,6 +85,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 
@@ -88,6 +94,7 @@ static inline void eranosDetailFinish(EranosText *const text) {
     if (isOk) {
         *out = *value;
     }
+
     return isOk;
 }
 

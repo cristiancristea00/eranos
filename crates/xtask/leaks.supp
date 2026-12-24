@@ -1,0 +1,7 @@
+# What LeakSanitizer leaves out of its report for the C and C++ tests and
+# ports: nothing the library or a program allocates.
+#
+# On macOS, dyld keeps a thread's list of thread-local destructors in memory
+# that no pointer LeakSanitizer reads leads to. A group's worker thread that
+# is still ending when the program exits would be reported now and then.
+leak:dyld::ThreadLocalVariables::addTermFunc

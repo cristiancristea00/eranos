@@ -12,7 +12,6 @@
 #include "eranos/error.hpp"
 
 #include <compare>
-#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
@@ -25,13 +24,12 @@ namespace eranos {
 
 namespace detail {
 
-[[nodiscard]] inline CurrencyCode currencyOf(std::unique_ptr<EranosCurrencyDetails> details) noexcept;
-[[nodiscard]] inline EranosCurrencyDetails const &toDetail(CurrencyCode const &value) noexcept;
+[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrencyDetails const &details) noexcept;
+[[nodiscard]] inline std::unique_ptr<EranosCurrencyDetails> toDetail(CurrencyCode const &value) noexcept;
 
 } // namespace detail
 
-/// A currency of the ISO 4217 list, with what the library knows of it: only the library makes one, and it keeps the library's details, which an
-/// amount in it crosses with, so no amount looks its currency up.
+/// A currency of the ISO 4217 list, with what the library knows of it: only the library makes one.
 class CurrencyCode final {
   public:
     /// The currency of the ISO 4217 code @p code: "EUR".
@@ -85,38 +83,29 @@ class CurrencyCode final {
     }
 
   private:
-    friend CurrencyCode detail::currencyOf(std::unique_ptr<detail::EranosCurrencyDetails> details) noexcept;
-    friend detail::EranosCurrencyDetails const &detail::toDetail(CurrencyCode const &value) noexcept;
+    friend CurrencyCode detail::fromDetail(detail::EranosCurrencyDetails const &details) noexcept;
 
-    /// What the library knows of the currency, and the library's details it read them from, which an amount in the currency crosses with.
+    /// What the library knows of the currency.
     struct Fields final {
+      public:
         std::string code;
         std::string name;
-        std::int32_t numericCode;
-        std::uint8_t decimalPlaces;
-        std::shared_ptr<detail::EranosCurrencyDetails const> details;
+        std::int32_t numericCode{0};
+        std::uint8_t decimalPlaces{0U};
     };
 
-    inline explicit CurrencyCode(Fields fields) noexcept : fields(std::move(fields)) {}
+    inline constexpr explicit CurrencyCode(Fields fields) noexcept : fields{std::move(fields)} {}
 
-    Fields fields;
+    Fields fields{};
 };
 
 inline std::expected<CurrencyCode, Error> CurrencyCode::of(std::string_view const code) noexcept {
-    return detail::expectedOf(detail::EranosCurrencyDetails::of(code)).transform([](std::unique_ptr<detail::EranosCurrencyDetails> details) noexcept {
-        return detail::currencyOf(std::move(details));
+    return detail::expectedOf(detail::EranosCurrencyDetails::of(code)).transform([](auto const &details) noexcept {
+        return detail::fromDetail(*details);
     });
 }
 
-inline std::vector<CurrencyCode> CurrencyCode::all() noexcept {
-    auto const list = detail::EranosCurrencyDetailsList::all();
-    std::vector<CurrencyCode> result;
-    result.reserve(list->len());
-    for (std::size_t index = 0; index < list->len(); ++index) {
-        result.push_back(detail::currencyOf(list->get(index)));
-    }
-    return result;
-}
+inline std::vector<CurrencyCode> CurrencyCode::all() noexcept { return detail::recordsOf<CurrencyCode>(*detail::EranosCurrencyDetailsList::all()); }
 
 } // namespace eranos
 

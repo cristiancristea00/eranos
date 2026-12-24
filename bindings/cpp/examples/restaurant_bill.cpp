@@ -21,8 +21,9 @@ namespace {
 
 /// A row of the receipt: a line, who shared it, its quantity, its unit price, and its total.
 struct LineRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<5> HEADERS{"Item", "Shared by", "Quantity", "Unit price", "Line total"};
+    static inline constexpr Cells<5UZ> HEADERS{"Item", "Shared by", "Quantity", "Unit price", "Line total"};
 
     /// What was ordered.
     std::string name;
@@ -38,13 +39,14 @@ struct LineRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<5> cells() const noexcept { return {name, participants, quantity, unitPrice, lineTotal}; }
+    [[nodiscard]] inline constexpr Cells<5UZ> cells() const noexcept { return {name, participants, quantity, unitPrice, lineTotal}; }
 };
 
 /// A row of the table of discounts: a line, its quantity, its unit price, and its total before and after its discount.
 struct DiscountRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<6> HEADERS{"Item", "Quantity", "Unit price", "Before discount", "Discount", "Line total"};
+    static inline constexpr Cells<6UZ> HEADERS{"Item", "Quantity", "Unit price", "Before discount", "Discount", "Line total"};
 
     /// What was ordered.
     std::string name;
@@ -62,15 +64,16 @@ struct DiscountRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<6> cells() const noexcept {
+    [[nodiscard]] inline constexpr Cells<6UZ> cells() const noexcept {
         return {name, quantity, unitPrice, lineTotalBeforeDiscount, discountAmount, lineTotal};
     }
 };
 
 /// A row of the table of tips: what a friend ordered, and what they pay with the tip shared by consumption and equally.
 struct TipRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<6> HEADERS{"Member", "Ordered", "Tip by consumption", "Pays", "Tip shared equally", "Pays"};
+    static inline constexpr Cells<6UZ> HEADERS{"Member", "Ordered", "Tip by consumption", "Pays", "Tip shared equally", "Pays"};
 
     /// Their first name.
     std::string name;
@@ -88,7 +91,7 @@ struct TipRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<6> cells() const noexcept {
+    [[nodiscard]] inline constexpr Cells<6UZ> cells() const noexcept {
         return {name, subtotal, proportionalTip, proportionalTotal, equalTip, equalTotal};
     }
 };
@@ -98,8 +101,9 @@ struct TipRow final {
 
 /// The line @p name of @p units whole units at @p unitPrice euros, which @p split shares.
 [[nodiscard]] ExpenseItem line(std::string name, std::string_view const unitPrice, Split split, std::int64_t const units) noexcept {
-    ExpenseItem item(std::move(name), euros(unitPrice), std::move(split));
+    ExpenseItem item{std::move(name), euros(unitPrice), std::move(split)};
     item.quantity = must(Quantity::whole(units));
+
     return item;
 }
 
@@ -115,6 +119,7 @@ struct TipRow final {
 
 /// The second round: telemea weighed on a scale with 10 % off the line, three lemonades with 1.00 off each, and papanași on the house.
 struct SecondRound final {
+  public:
     /// The telemea, weighed on a scale.
     ExpenseItem telemea;
     /// The lemonades.
@@ -125,17 +130,21 @@ struct SecondRound final {
 
 /// The second round, shared by @p ana, @p bob, and @p carol.
 [[nodiscard]] SecondRound secondRound(MemberId const &ana, MemberId const &bob, MemberId const &carol) noexcept {
-    ExpenseItem telemea("Telemea", euros("42.00"), EqualSplit{{ana, bob}});
+    ExpenseItem telemea{"Telemea", euros("42.00"), EqualSplit{{ana, bob}}};
     // The scale reports the weight as a double.
     telemea.quantity = must(Quantity::fromDouble(0.35));
     telemea.discount = Discount(PercentageDiscountValue{must(Percentage::parse("10"))});
-    ExpenseItem lemonade("Lemonade", euros("3.00"), EqualSplit{{ana, bob, carol}});
+
+    ExpenseItem lemonade{"Lemonade", euros("3.00"), EqualSplit{{ana, bob, carol}}};
     lemonade.quantity = must(Quantity::whole(3));
-    Discount oneOffEach(FixedDiscountValue{euros("1.00")});
+
+    Discount oneOffEach{FixedDiscountValue{euros("1.00")}};
     oneOffEach.scope = DiscountScope::UNIT;
     lemonade.discount = oneOffEach;
-    ExpenseItem papanasi("Papanași", euros("9.00"), EqualSplit{{carol}});
+
+    ExpenseItem papanasi{"Papanași", euros("9.00"), EqualSplit{{carol}}};
     papanasi.discount = Discount(PercentageDiscountValue{must(Percentage::parse("100"))});
+
     return {.telemea = std::move(telemea), .lemonade = std::move(lemonade), .papanasi = std::move(papanasi)};
 }
 
@@ -155,12 +164,15 @@ struct SecondRound final {
 /// for being larger than its line.
 void printWeighedLinesAndDiscounts(MemberId const &ana, MemberId const &bob, MemberId const &carol) noexcept {
     section("4. Weighed lines and discounts");
-    auto const round = secondRound(ana, bob, carol);
-    printTable(std::vector<DiscountRow>{discountRow(round.telemea), discountRow(round.lemonade), discountRow(round.papanasi)}, 1);
-    ExpenseItem refused("Papanași", euros("9.00"), EqualSplit{{carol}});
+    auto const round{secondRound(ana, bob, carol)};
+    printTable(std::vector<DiscountRow>{discountRow(round.telemea), discountRow(round.lemonade), discountRow(round.papanasi)}, 1UZ);
+
+    ExpenseItem refused{"Papanași", euros("9.00"), EqualSplit{{carol}}};
     refused.discount = Discount(FixedDiscountValue{euros("10.00")});
-    auto const error = refusal(lineTotal(refused));
+
+    auto const error{refusal(lineTotal(refused))};
     check(error.has_value(), "the discount must be refused");
+
     std::println("The scale reports {0} kg as a double just below it; the quantity reads its shortest\n"
                  "form, {0}, so the telemea costs exactly {1} before its discount. Taking {2}\n"
                  "off a {3} line is refused when the item is built:\n"
@@ -181,32 +193,35 @@ void printWeighedLinesAndDiscounts(MemberId const &ana, MemberId const &bob, Mem
 /// How @p expense would divide if it were added to @p group, computed on a copy loaded from the group's saved form, so the
 /// group itself is unchanged.
 [[nodiscard]] ExpenseShares preview(ExpenseGroup const &group, Expense const &expense) noexcept {
-    auto copy = must(ExpenseGroup::load(group.save()));
-    auto const id = must(copy.addExpense(expense));
+    auto copy{must(ExpenseGroup::load(group.save()))};
+    auto const id{must(copy.addExpense(expense))};
+
     return must(copy.expenseShares(id)).value();
 }
 
 /// What @p member consumed of the expense that @p shares divides.
 [[nodiscard]] Money consumed(ExpenseShares const &shares, MemberId const &member) noexcept {
-    auto const found = std::ranges::find_if(shares.members, [&member](MemberShare const &share) noexcept { return member == share.member; });
+    auto const found{std::ranges::find_if(shares.members, [&member](MemberShare const &share) noexcept { return member == share.member; })};
     check(shares.members.end() != found, "every member ordered");
+
     return found->share;
 }
 
 /// Runs the example.
 void run() noexcept {
-    auto group = must(ExpenseGroup::create("Dinner at Caru' cu Bere", must(CurrencyCode::of("EUR"))));
-    auto const ana = must(group.addMember(Member("Ana")));
-    auto const bob = must(group.addMember(Member("Bob")));
-    auto const carol = must(group.addMember(Member("Carol")));
-    auto const day = must(CalendarDate::of(2026, 9, 23));
+    auto group{must(ExpenseGroup::create("Dinner at Caru' cu Bere", must(CurrencyCode::of("EUR"))))};
+    auto const ana{must(group.addMember(Member("Ana")))};
+    auto const bob{must(group.addMember(Member("Bob")))};
+    auto const carol{must(group.addMember(Member("Carol")))};
+    auto const day{must(CalendarDate::of(2026, 9, 23))};
 
     title(std::format("{}: an itemised bill", group.name()));
     printLine("Three friends share a Romanian dinner. Instead of splitting the whole bill evenly,\n"
               "every line of the receipt is split among the people who had it.");
 
     section("1. The receipt");
-    std::vector<LineRow> lines;
+    std::vector<LineRow> lines{};
+
     for (auto const &item : receipt(ana, bob, carol)) {
         lines.push_back({
             .name = item.name,
@@ -216,31 +231,39 @@ void run() noexcept {
             .lineTotal = must(lineTotal(item)).toString(),
         });
     }
-    printTable(lines, 2);
+
+    printTable(lines, 2UZ);
     printLine("The papanași are split by parts: Carol ate two of the three. The line totals add up\n"
               "to 54.00 EUR, and the expense's amount must match them exactly.");
 
     section("2. Who ordered what, and the tip");
     // The dinner, with its tip of 10 % shared by `distribution` when there is one.
-    auto const bill = [&](std::optional<TipDistribution> const distribution) noexcept {
-        Expense expense("Dinner", LocalCost{euros("54.00")}, EqualSplit{{ana}}, ItemisedExpenseSplit{receipt(ana, bob, carol)}, day);
-        if (distribution.has_value()) {
-            expense.tip = TipRule(PercentageTipValue{must(Percentage::parse("10"))}, *distribution);
-        }
-        return expense;
+    auto const bill{
+        [&](std::optional<TipDistribution> const distribution) noexcept {
+            Expense expense{"Dinner", LocalCost{euros("54.00")}, EqualSplit{{ana}}, ItemisedExpenseSplit{receipt(ana, bob, carol)}, day};
+
+            if (distribution.has_value()) {
+                expense.tip = TipRule(PercentageTipValue{must(Percentage::parse("10"))}, *distribution);
+            }
+
+            return expense;
+        },
     };
-    auto const ordered = preview(group, bill(std::nullopt));
-    auto const proportional = must(group.addExpense(bill(TipDistribution::PROPORTIONAL)));
-    auto const byConsumption = must(group.expenseShares(proportional)).value();
-    auto const even = preview(group, bill(TipDistribution::EQUAL));
+    auto const ordered{preview(group, bill(std::nullopt))};
+    auto const proportional{must(group.addExpense(bill(TipDistribution::PROPORTIONAL)))};
+    auto const byConsumption{must(group.expenseShares(proportional)).value()};
+    auto const even{preview(group, bill(TipDistribution::EQUAL))};
+
     std::println("Ana paid the bill plus a 10 % tip ({}). A tip can be shared in proportion to what\n"
                  "each person ordered, or equally; both are shown:",
                  byConsumption.tip.toString());
-    std::vector<TipRow> tips;
+    std::vector<TipRow> tips{};
+
     for (auto const &member : {ana, bob, carol}) {
-        auto const subtotal = consumed(ordered, member);
-        auto const proportionalTotal = consumed(byConsumption, member);
-        auto const equalTotal = consumed(even, member);
+        auto const subtotal{consumed(ordered, member)};
+        auto const proportionalTotal{consumed(byConsumption, member)};
+        auto const equalTotal{consumed(even, member)};
+
         tips.push_back({
             .name = firstName(group, member),
             .subtotal = subtotal.toString(),
@@ -250,14 +273,18 @@ void run() noexcept {
             .equalTotal = equalTotal.toString(),
         });
     }
-    printTable(tips, 1);
+
+    printTable(tips, 1UZ);
     printLine("By consumption, Carol, who ordered the most, adds the largest part of the tip;\n"
               "shared equally, everyone adds the same 1.80.");
 
     section("3. A total that does not match is refused");
-    auto const mismatch = refusal(
-        group.addExpense(Expense("Dinner", LocalCost{euros("55.00")}, EqualSplit{{ana}}, ItemisedExpenseSplit{receipt(ana, bob, carol)}, day)));
+    auto const mismatch{
+        refusal(
+            group.addExpense(Expense("Dinner", LocalCost{euros("55.00")}, EqualSplit{{ana}}, ItemisedExpenseSplit{receipt(ana, bob, carol)}, day))),
+    };
     check(mismatch.has_value(), "the mismatch is refused");
+
     std::println("An amount of 55.00 EUR with these lines is refused when the expense is built:\n"
                  "  error: {}",
                  message(mismatch));
@@ -278,5 +305,6 @@ void run() noexcept {
 
 int main() noexcept {
     eranos::examples::run();
+
     return EXIT_SUCCESS;
 }

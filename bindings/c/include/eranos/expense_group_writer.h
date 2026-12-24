@@ -34,6 +34,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(id);
     EranosExpenseGroupWriter_id_result const result = EranosExpenseGroupWriter_id(writer, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -47,6 +48,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                             EranosCategoryList **const categories) {
     EranosExpenseGroupWriter_categories_result const result = EranosExpenseGroupWriter_categories(writer);
     *categories = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -62,6 +64,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                           EranosCategory **const category) {
     EranosExpenseGroupWriter_category_result const result = EranosExpenseGroupWriter_category(writer, eranosDetailView(id));
     *category = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -75,6 +78,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                           EranosCurrencyDetails **const currency) {
     EranosExpenseGroupWriter_currency_result const result = EranosExpenseGroupWriter_currency(writer);
     *currency = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -88,6 +92,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                           EranosExpenseList **const expenses) {
     EranosExpenseGroupWriter_expenses_result const result = EranosExpenseGroupWriter_expenses(writer);
     *expenses = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -103,6 +108,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                          EranosExpense **const expense) {
     EranosExpenseGroupWriter_expense_result const result = EranosExpenseGroupWriter_expense(writer, eranosDetailView(id));
     *expense = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -118,6 +124,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                EranosExpenseShares **const expenseShares) {
     EranosExpenseGroupWriter_expense_shares_result const result = EranosExpenseGroupWriter_expense_shares(writer, eranosDetailView(id));
     *expenseShares = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -131,6 +138,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                          EranosSummary **const summary) {
     EranosExpenseGroupWriter_summary_result const result = EranosExpenseGroupWriter_summary(writer);
     *summary = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -144,6 +152,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                          EranosMemberList **const members) {
     EranosExpenseGroupWriter_members_result const result = EranosExpenseGroupWriter_members(writer);
     *members = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -159,6 +168,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                         EranosMember **const member) {
     EranosExpenseGroupWriter_member_result const result = EranosExpenseGroupWriter_member(writer, eranosDetailView(id));
     *member = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -175,6 +185,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                             bool *const found, bool *const archived) {
     EranosExpenseGroupWriter_is_archived_result const result = EranosExpenseGroupWriter_is_archived(writer, eranosDetailView(id));
     *found = result.is_ok && eranosDetailPresentBool(result.ok.is_ok, &result.ok.ok, archived);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -188,6 +199,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(name);
     EranosExpenseGroupWriter_name_result const result = EranosExpenseGroupWriter_name(writer, name);
     eranosDetailFinish(name);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -203,6 +215,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                             EranosSettlementPlan **const settlement) {
     EranosExpenseGroupWriter_settlement_result const result = EranosExpenseGroupWriter_settlement(writer, eranosDetailCheckedStrategy(strategy));
     *settlement = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -216,6 +229,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                            EranosTransferList **const transfers) {
     EranosExpenseGroupWriter_transfers_result const result = EranosExpenseGroupWriter_transfers(writer);
     *transfers = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -231,6 +245,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                           EranosTransfer **const transfer) {
     EranosExpenseGroupWriter_transfer_result const result = EranosExpenseGroupWriter_transfer(writer, eranosDetailView(id));
     *transfer = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -246,6 +261,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                 EranosMoney **const transferAmount) {
     EranosExpenseGroupWriter_transfer_amount_result const result = EranosExpenseGroupWriter_transfer_amount(writer, eranosDetailView(id));
     *transferAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -260,6 +276,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(note);
     EranosExpenseGroupWriter_note_result const result = EranosExpenseGroupWriter_note(writer, note);
     eranosDetailFinish(note);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -274,6 +291,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(language);
     EranosExpenseGroupWriter_language_result const result = EranosExpenseGroupWriter_language(writer, language);
     eranosDetailFinish(language);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -287,6 +305,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(json);
     EranosExpenseGroupWriter_save_result const result = EranosExpenseGroupWriter_save(writer, json);
     eranosDetailFinish(json);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -299,6 +318,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterSetName(EranosExpenseGroupWriter *const writer, char const *const name) {
     EranosExpenseGroupWriter_set_name_result const result = EranosExpenseGroupWriter_set_name(writer, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -314,6 +334,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                 EranosCurrencyRateList const *const rates) {
     EranosExpenseGroupWriter_change_currency_result const result =
         EranosExpenseGroupWriter_change_currency(writer, eranosDetailView(currency), rates);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -325,6 +346,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// eranosExpenseGroupWriterRelease(), or one of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterSetNote(EranosExpenseGroupWriter *const writer, char const *const note) {
     EranosExpenseGroupWriter_set_note_result const result = EranosExpenseGroupWriter_set_note(writer, eranosDetailView(note));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -335,6 +357,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// eranosExpenseGroupWriterRelease()
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterClearNote(EranosExpenseGroupWriter *const writer) {
     EranosExpenseGroupWriter_clear_note_result const result = EranosExpenseGroupWriter_clear_note(writer);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -347,6 +370,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterSetLanguage(EranosExpenseGroupWriter *const writer, char const *const language) {
     EranosExpenseGroupWriter_set_language_result const result = EranosExpenseGroupWriter_set_language(writer, eranosDetailView(language));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -357,6 +381,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// eranosExpenseGroupWriterRelease()
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterClearLanguage(EranosExpenseGroupWriter *const writer) {
     EranosExpenseGroupWriter_clear_language_result const result = EranosExpenseGroupWriter_clear_language(writer);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -372,6 +397,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(id);
     EranosExpenseGroupWriter_add_member_result const result = EranosExpenseGroupWriter_add_member(writer, member, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -386,6 +412,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                EranosMember const *const member, EranosMember **const previous) {
     EranosExpenseGroupWriter_replace_member_result const result = EranosExpenseGroupWriter_replace_member(writer, member);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -398,6 +425,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterArchiveMember(EranosExpenseGroupWriter *const writer, char const *const id) {
     EranosExpenseGroupWriter_archive_member_result const result = EranosExpenseGroupWriter_archive_member(writer, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -410,6 +438,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
 /// ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseGroupWriterUnarchiveMember(EranosExpenseGroupWriter *const writer, char const *const id) {
     EranosExpenseGroupWriter_unarchive_member_result const result = EranosExpenseGroupWriter_unarchive_member(writer, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -425,6 +454,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                               EranosMember **const removed) {
     EranosExpenseGroupWriter_remove_member_result const result = EranosExpenseGroupWriter_remove_member(writer, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -440,6 +470,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(id);
     EranosExpenseGroupWriter_add_category_result const result = EranosExpenseGroupWriter_add_category(writer, category, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -455,6 +486,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                  EranosCategory **const previous) {
     EranosExpenseGroupWriter_replace_category_result const result = EranosExpenseGroupWriter_replace_category(writer, category);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -470,6 +502,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                 EranosCategory **const removed) {
     EranosExpenseGroupWriter_remove_category_result const result = EranosExpenseGroupWriter_remove_category(writer, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -485,6 +518,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(id);
     EranosExpenseGroupWriter_add_expense_result const result = EranosExpenseGroupWriter_add_expense(writer, expense, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -499,6 +533,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                 EranosExpense const *const expense, EranosExpense **const previous) {
     EranosExpenseGroupWriter_replace_expense_result const result = EranosExpenseGroupWriter_replace_expense(writer, expense);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -514,6 +549,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                EranosExpense **const removed) {
     EranosExpenseGroupWriter_remove_expense_result const result = EranosExpenseGroupWriter_remove_expense(writer, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -529,6 +565,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
     eranosDetailClear(id);
     EranosExpenseGroupWriter_add_transfer_result const result = EranosExpenseGroupWriter_add_transfer(writer, transfer, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -544,6 +581,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                  EranosTransfer **const previous) {
     EranosExpenseGroupWriter_replace_transfer_result const result = EranosExpenseGroupWriter_replace_transfer(writer, transfer);
     *previous = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -559,6 +597,7 @@ static inline void eranosExpenseGroupWriterRelease(EranosExpenseGroupWriter *con
                                                                                 EranosTransfer **const removed) {
     EranosExpenseGroupWriter_remove_transfer_result const result = EranosExpenseGroupWriter_remove_transfer(writer, eranosDetailView(id));
     *removed = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

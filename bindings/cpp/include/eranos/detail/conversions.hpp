@@ -43,32 +43,33 @@ namespace eranos {
 
 /// What an error holds: its kind, its message, the failure, and what the failure holds.
 struct Error::Fields final {
-    ErrorKind kind;
+  public:
+    ErrorKind kind{ErrorKind::ID};
     std::string message;
-    std::optional<Failure> failure;
-    std::optional<Money> actual;
-    std::optional<std::int64_t> allowed;
-    std::optional<std::int64_t> balances;
-    std::optional<CategoryId> category;
-    std::optional<std::int64_t> column;
-    std::optional<CurrencyCode> currency;
-    std::optional<CategoryId> existing;
-    std::optional<Money> expectedAmount;
-    std::optional<CurrencyCode> expectedCurrency;
-    std::optional<std::int64_t> expectedLength;
-    std::optional<ExpenseId> expense;
-    std::optional<std::vector<ExpenseId>> expenses;
-    std::optional<std::int64_t> format;
-    std::optional<CurrencyCode> foundCurrency;
-    std::optional<std::int64_t> foundLength;
-    std::optional<CurrencyCode> left;
-    std::optional<std::int64_t> line;
-    std::optional<MemberId> member;
-    std::optional<IbanReason> reason;
-    std::optional<CurrencyCode> right;
-    std::optional<std::int64_t> totalBasisPoints;
-    std::optional<TransferId> transfer;
-    std::optional<std::vector<TransferId>> transfers;
+    std::optional<Failure> failure{std::nullopt};
+    std::optional<Money> actual{std::nullopt};
+    std::optional<std::int64_t> allowed{std::nullopt};
+    std::optional<std::int64_t> balances{std::nullopt};
+    std::optional<CategoryId> category{std::nullopt};
+    std::optional<std::int64_t> column{std::nullopt};
+    std::optional<CurrencyCode> currency{std::nullopt};
+    std::optional<CategoryId> existing{std::nullopt};
+    std::optional<Money> expectedAmount{std::nullopt};
+    std::optional<CurrencyCode> expectedCurrency{std::nullopt};
+    std::optional<std::int64_t> expectedLength{std::nullopt};
+    std::optional<ExpenseId> expense{std::nullopt};
+    std::optional<std::vector<ExpenseId>> expenses{std::nullopt};
+    std::optional<std::int64_t> format{std::nullopt};
+    std::optional<CurrencyCode> foundCurrency{std::nullopt};
+    std::optional<std::int64_t> foundLength{std::nullopt};
+    std::optional<CurrencyCode> left{std::nullopt};
+    std::optional<std::int64_t> line{std::nullopt};
+    std::optional<MemberId> member{std::nullopt};
+    std::optional<IbanReason> reason{std::nullopt};
+    std::optional<CurrencyCode> right{std::nullopt};
+    std::optional<std::int64_t> totalBasisPoints{std::nullopt};
+    std::optional<TransferId> transfer{std::nullopt};
+    std::optional<std::vector<TransferId>> transfers{std::nullopt};
 };
 
 inline ErrorKind Error::kind() const noexcept { return fields->kind; }
@@ -170,9 +171,10 @@ namespace eranos::detail {
 /// The value @p result holds, or the error it holds.
 template <typename Value>
 [[nodiscard]] inline std::expected<Value, Error> expectedOf(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept {
-    if (result.is_ok()) {
+    if (result.is_ok()) [[likely]] {
         return std::move(std::move(result).ok().value()); // NOLINT(bugprone-unchecked-optional-access): is_ok() says which side it holds.
     }
+
     return std::unexpected(
         errorOf(*std::move(result).err().value())); // NOLINT(bugprone-unchecked-optional-access): is_ok() says which side it holds.
 }
@@ -185,6 +187,11 @@ template <typename Value>
 /// The value of @p result, which holds no error: the call fails only for a value that the layer's types rule out, and its caller says which.
 template <typename Value> [[nodiscard]] inline Value known(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept {
     return std::move(std::move(result).ok().value()); // NOLINT(bugprone-unchecked-optional-access): the caller says why it holds a value.
+}
+
+/// The error of @p result, which holds no value: the layer makes the call only for what the library refuses, and its caller says how it knows.
+template <typename Value> [[nodiscard]] inline Error refusalOf(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept {
+    return errorOf(*std::move(result).err().value()); // NOLINT(bugprone-unchecked-optional-access): the caller says why it holds an error.
 }
 
 /// The value of @p result, of a synchronous group call that takes nothing the library could refuse: the call waits for the group's lock, so it
@@ -200,22 +207,26 @@ template <typename Record, typename Value, typename Set>
     if (!value) {
         return record;
     }
+
     return expectedOf(set(*record, *value)).transform([&record] noexcept { return std::move(record); });
 }
 
 /// The generated list @p List of @p records, or the error that the conversion of the first record it refuses reports.
 template <typename List, typename Record>
 [[nodiscard]] inline std::expected<std::unique_ptr<List>, Error> listOf(std::vector<Record> const &records) noexcept {
-    std::expected<std::unique_ptr<List>, Error> result = List::create();
+    auto list{List::create()};
+
     for (auto const &record : records) {
-        result = std::move(result).and_then([&record](std::unique_ptr<List> list) noexcept {
-            return toDetail(record).transform([&list](auto const &element) noexcept {
-                list->push(*element);
-                return std::move(list);
-            });
-        });
+        auto const element{toDetail(record)};
+
+        if (!element) [[unlikely]] {
+            return std::unexpected(element.error());
+        }
+
+        list->push(**element);
     }
-    return result;
+
+    return list;
 }
 
 /// @p text, absent when empty: the group holds no blank note and no blank language.
@@ -223,6 +234,7 @@ template <typename List, typename Record>
     if (text.empty()) {
         return std::nullopt;
     }
+
     return text;
 }
 
@@ -231,6 +243,7 @@ template <typename Identifier> [[nodiscard]] inline constexpr std::optional<Iden
     if (!text) {
         return std::nullopt;
     }
+
     return Identifier(std::move(*text));
 }
 
@@ -241,24 +254,43 @@ template <typename Value>
     if (!text) {
         return std::nullopt;
     }
+
     return make(std::move(*text));
 }
 
-/// The value of the generated object @p value, if present.
-template <typename Value, typename Detail> [[nodiscard]] inline std::optional<Value> optionalRecord(std::unique_ptr<Detail> const &value) noexcept {
-    if (!value) {
+/// The value of the generated object that @p value points to, if present: a smart pointer to one the caller owns, or a plain one to one that
+/// another object lends.
+template <typename Value, typename Pointer> [[nodiscard]] inline std::optional<Value> optionalRecord(Pointer const &value) noexcept {
+    if (nullptr == value) {
         return std::nullopt;
     }
+
     return fromDetail(*value);
 }
 
 /// The identifiers of the texts of @p list.
 template <typename Identifier> [[nodiscard]] inline std::vector<Identifier> identifiers(EranosTextList const &list) noexcept {
-    std::vector<Identifier> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
+    auto const count{list.len()};
+    std::vector<Identifier> result{};
+    result.reserve(count);
+
+    for (auto index{0UZ}; index < count; ++index) {
         result.emplace_back(*list.get(index)); // NOLINT(bugprone-unchecked-optional-access): the index is below len().
     }
+
+    return result;
+}
+
+/// The records of @p list, whose length one call reads.
+template <typename Record, typename List> [[nodiscard]] inline std::vector<Record> recordsOf(List const &list) noexcept {
+    auto const count{list.len()};
+    std::vector<Record> result{};
+    result.reserve(count);
+
+    for (auto index{0UZ}; index < count; ++index) {
+        result.push_back(fromDetail(*list.get(index)));
+    }
+
     return result;
 }
 
@@ -270,7 +302,7 @@ template <typename Identifier> [[nodiscard]] inline std::vector<Identifier> iden
 /// failure to allocate does.
 template <typename Value, typename Outcome, typename Convert>
 inline void complete(std::promise<std::expected<Value, Error>> &promise, Outcome &outcome, Convert const &convert) noexcept {
-    if (outcome.is_ok()) {
+    if (outcome.is_ok()) [[likely]] {
         promise.set_value(convert(outcome));
     } else {
         promise.set_value(std::unexpected(errorOf(*outcome.error())));
@@ -281,9 +313,11 @@ inline void complete(std::promise<std::expected<Value, Error>> &promise, Outcome
 /// @p convert makes of the call's outcome, or with the error the outcome holds.
 template <typename Value, typename Start, typename Convert>
 [[nodiscard]] inline std::future<std::expected<Value, Error>> launch(Start const &start, Convert convert) noexcept {
-    auto const promise = std::make_shared<std::promise<std::expected<Value, Error>>>();
-    auto future = promise->get_future();
-    start([promise, convert = std::move(convert)](auto const outcome) noexcept { complete(*promise, *outcome, convert); });
+    auto const promise{std::make_shared<std::promise<std::expected<Value, Error>>>()};
+    auto future{promise->get_future()};
+
+    start([promise, convert{std::move(convert)}](auto const outcome) noexcept { complete(*promise, *outcome, convert); });
+
     return future;
 }
 
@@ -292,43 +326,43 @@ template <typename Value, typename Start, typename Convert>
 template <typename Value, typename Argument, typename Start, typename Convert>
 [[nodiscard]] inline std::future<std::expected<Value, Error>> launch(std::expected<Argument, Error> const &argument, Start const &start,
                                                                      Convert convert) noexcept {
-    if (argument) {
+    if (argument) [[likely]] {
         return launch<Value>([&argument, &start](auto callback) noexcept { start(*argument, std::move(callback)); }, std::move(convert));
     }
-    std::promise<std::expected<Value, Error>> promise;
+
+    std::promise<std::expected<Value, Error>> promise{};
     promise.set_value(std::unexpected(argument.error()));
+
     return promise.get_future();
 }
 
-/// The currency of @p details, which the library made: the currency keeps them, so an amount in it crosses with them.
-[[nodiscard]] inline CurrencyCode currencyOf(std::unique_ptr<EranosCurrencyDetails> details) noexcept {
-    std::shared_ptr<EranosCurrencyDetails const> const shared = std::move(details);
+/// The currency of @p details, which the library made.
+[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrencyDetails const &details) noexcept {
     return CurrencyCode({
-        .code = shared->code(),
-        .name = shared->name(),
-        .numericCode = shared->numeric_code(),
-        .decimalPlaces = shared->decimal_places(),
-        .details = shared,
+        .code = details.code(),
+        .name = details.name(),
+        .numericCode = details.numeric_code(),
+        .decimalPlaces = details.decimal_places(),
     });
 }
 
-/// The currency of @p details, if present.
-[[nodiscard]] inline std::optional<CurrencyCode> optionalCurrency(std::unique_ptr<EranosCurrencyDetails> details) noexcept {
-    if (!details) {
-        return std::nullopt;
-    }
-    return currencyOf(std::move(details));
+/// The amount of @p value, which the library made.
+[[nodiscard]] inline Money fromDetail(EranosMoney const &value) noexcept { return {value.minor_units(), fromDetail(value.currency())}; }
+
+/// The amount of @p value, which the library made in @p currency: what it knows of the currency is what @p currency holds, so none of it is read
+/// again.
+[[nodiscard]] inline Money amountIn(CurrencyCode const &currency, EranosMoney const &value) noexcept { return {value.minor_units(), currency}; }
+
+/// The library's details of @p value.
+[[nodiscard]] inline std::unique_ptr<EranosCurrencyDetails> toDetail(CurrencyCode const &value) noexcept {
+    // A currency is one the library lists.
+    return known(EranosCurrencyDetails::of(value.code()));
 }
 
-/// The amount of @p value, which the library made.
-[[nodiscard]] inline Money fromDetail(EranosMoney const &value) noexcept { return {value.minor_units(), currencyOf(value.currency())}; }
-
-/// The library's details that @p value keeps, which an amount in it crosses with.
-[[nodiscard]] inline EranosCurrencyDetails const &toDetail(CurrencyCode const &value) noexcept { return *value.fields.details; }
-
-/// The generated amount of @p value, with the details its currency keeps.
+/// The generated amount of @p value.
 [[nodiscard]] inline std::unique_ptr<EranosMoney> toDetail(Money const &value) noexcept {
-    return EranosMoney::create(value.minorUnits, toDetail(value.currency));
+    // A currency is one the library lists.
+    return known(EranosMoney::create_in(value.minorUnits, value.currency.code()));
 }
 
 /// The rate written @p text, which the library wrote.
@@ -359,6 +393,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     if (!time) {
         return std::nullopt;
     }
+
     return timeOfDayOf(*time);
 }
 
@@ -413,38 +448,45 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     fields.balances = detail.balances();
     fields.category = optionalId<CategoryId>(detail.category());
     fields.column = detail.column();
-    fields.currency = optionalCurrency(detail.currency());
+    fields.currency = optionalRecord<CurrencyCode>(detail.currency());
     fields.existing = optionalId<CategoryId>(detail.existing());
     fields.expectedAmount = optionalRecord<Money>(detail.expected_amount());
-    fields.expectedCurrency = optionalCurrency(detail.expected_currency());
+    fields.expectedCurrency = optionalRecord<CurrencyCode>(detail.expected_currency());
     fields.expectedLength = detail.expected_length();
     fields.expense = optionalId<ExpenseId>(detail.expense());
-    auto const expenses = detail.expenses();
-    fields.expenses = expenses ? std::optional<std::vector<ExpenseId>>(identifiers<ExpenseId>(*expenses)) : std::nullopt;
+
+    auto const *const expenses{detail.expenses()};
+    fields.expenses = nullptr != expenses ? std::optional<std::vector<ExpenseId>>(identifiers<ExpenseId>(*expenses)) : std::nullopt;
     fields.format = detail.format();
-    fields.foundCurrency = optionalCurrency(detail.found_currency());
+    fields.foundCurrency = optionalRecord<CurrencyCode>(detail.found_currency());
     fields.foundLength = detail.found_length();
-    fields.left = optionalCurrency(detail.left());
+    fields.left = optionalRecord<CurrencyCode>(detail.left());
     fields.line = detail.line();
     fields.member = optionalId<MemberId>(detail.member());
     fields.reason = detail.reason().transform([](EranosIbanReason const value) noexcept { return fromDetail(value); });
-    fields.right = optionalCurrency(detail.right());
+    fields.right = optionalRecord<CurrencyCode>(detail.right());
     fields.totalBasisPoints = detail.total_basis_points();
     fields.transfer = optionalId<TransferId>(detail.transfer());
-    auto const transfers = detail.transfers();
-    fields.transfers = transfers ? std::optional<std::vector<TransferId>>(identifiers<TransferId>(*transfers)) : std::nullopt;
+
+    auto const *const transfers{detail.transfers()};
+    fields.transfers = nullptr != transfers ? std::optional<std::vector<TransferId>>(identifiers<TransferId>(*transfers)) : std::nullopt;
+
     return Error(std::make_shared<Error::Fields const>(std::move(fields)));
 }
 
 /// The generated list of the identifiers @p members, or the error of the first that is not text.
 [[nodiscard]] inline std::expected<std::unique_ptr<EranosTextList>, Error> toDetail(std::vector<MemberId> const &members) noexcept {
-    std::expected<std::unique_ptr<EranosTextList>, Error> result = EranosTextList::create();
+    auto list{EranosTextList::create()};
+
     for (auto const &member : members) {
-        result = std::move(result).and_then([&member](std::unique_ptr<EranosTextList> list) noexcept {
-            return expectedOf(list->push(member.value())).transform([&list] noexcept { return std::move(list); });
-        });
+        auto const pushed{expectedOf(list->push(member.value()))};
+
+        if (!pushed) [[unlikely]] {
+            return std::unexpected(pushed.error());
+        }
     }
-    return result;
+
+    return list;
 }
 
 /// The record of @p value.
@@ -467,7 +509,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline MemberAmount fromDetail(EranosMemberAmount const &value) noexcept {
-    return {MemberId(value.member()), detail::fromDetail(*value.amount())};
+    return {MemberId(value.member()), detail::fromDetail(value.amount())};
 }
 
 /// The generated record of @p value.
@@ -487,6 +529,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosSplitKind::Amounts:
         break;
     }
+
     return AmountsSplit{detail::fromDetail(*value.amounts_shares())};
 }
 
@@ -524,40 +567,22 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<MemberParts> fromDetail(EranosMemberPartsList const &list) noexcept {
-    std::vector<MemberParts> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<MemberParts> fromDetail(EranosMemberPartsList const &list) noexcept { return recordsOf<MemberParts>(list); }
 
 /// The records of @p list.
 [[nodiscard]] inline std::vector<MemberPercentage> fromDetail(EranosMemberPercentageList const &list) noexcept {
-    std::vector<MemberPercentage> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
+    return recordsOf<MemberPercentage>(list);
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<MemberAmount> fromDetail(EranosMemberAmountList const &list) noexcept {
-    std::vector<MemberAmount> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<MemberAmount> fromDetail(EranosMemberAmountList const &list) noexcept { return recordsOf<MemberAmount>(list); }
 
 /// The record of @p value.
 [[nodiscard]] inline ExpenseItem fromDetail(EranosExpenseItem const &value) noexcept {
-    ExpenseItem result(value.name(), detail::fromDetail(*value.unit_price()), detail::fromDetail(*value.split()));
+    ExpenseItem result{value.name(), detail::fromDetail(value.unit_price()), detail::fromDetail(value.split())};
     result.quantity = Quantity{value.quantity()};
     result.discount = optionalRecord<Discount>(value.discount());
+
     return result;
 }
 
@@ -569,16 +594,18 @@ template <typename Value, typename Argument, typename Start, typename Convert>
         })
         .transform([&value](std::unique_ptr<EranosExpenseItem> result) noexcept {
             result->set_quantity(value.quantity.tenThousandths);
+
             if (value.discount) {
                 result->set_discount(*detail::toDetail(*value.discount));
             }
+
             return result;
         });
 }
 
 /// The record of @p value.
 [[nodiscard]] inline Discount fromDetail(EranosDiscount const &value) noexcept {
-    return Discount(detail::fromDetail(*value.value()), detail::fromDetail(value.scope()));
+    return Discount(detail::fromDetail(value.value()), detail::fromDetail(value.scope()));
 }
 
 /// The generated record of @p value.
@@ -595,6 +622,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosDiscountValueKind::Fixed:
         break;
     }
+
     return FixedDiscountValue{detail::fromDetail(*value.amount())};
 }
 
@@ -622,6 +650,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosTipValueKind::Fixed:
         break;
     }
+
     return FixedTipValue{detail::fromDetail(*value.amount())};
 }
 
@@ -642,7 +671,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline TipRule fromDetail(EranosTipRule const &value) noexcept {
-    return TipRule(detail::fromDetail(*value.value()), detail::fromDetail(value.distribution()));
+    return TipRule(detail::fromDetail(value.value()), detail::fromDetail(value.distribution()));
 }
 
 /// The generated record of @p value.
@@ -654,12 +683,18 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 [[nodiscard]] inline Cost fromDetail(EranosCost const &value) noexcept {
     switch (value.kind()) {
     case EranosCostKind::Local:
-        return LocalCost{detail::fromDetail(*value.amount())};
+        return LocalCost{detail::fromDetail(value.amount())};
     case EranosCostKind::Converted:
         break;
     }
+
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the kind says the value is present.
-    return ConvertedCost{.amount = detail::fromDetail(*value.amount()), .rate = detail::exchangeRateOf(value.rate().value())};
+    return ConvertedCost{.amount = detail::fromDetail(value.amount()), .rate = detail::exchangeRateOf(value.rate().value())};
+}
+
+/// The currency that @p cost was entered in, in which the library answers with the tip and the total of its expense.
+[[nodiscard]] inline constexpr CurrencyCode const &currencyOf(Cost const &cost) noexcept {
+    return std::visit([](auto const &alternative) noexcept -> CurrencyCode const & { return alternative.amount.currency; }, cost);
 }
 
 /// The generated cost of @p value.
@@ -686,6 +721,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosExpenseSplitKind::Itemised:
         break;
     }
+
     return ItemisedExpenseSplit{detail::fromDetail(*value.items())};
 }
 
@@ -710,12 +746,19 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline Expense fromDetail(EranosExpense const &value) noexcept {
-    Expense result(ExpenseId(value.id()), value.name(), detail::fromDetail(*value.cost()), detail::fromDetail(*value.payers()),
-                   detail::fromDetail(*value.split()), detail::calendarDateOf(value.date()));
-    result.tip = detail::fromDetail(*value.tip());
+    Expense result{
+        ExpenseId(value.id()),
+        value.name(),
+        detail::fromDetail(value.cost()),
+        detail::fromDetail(value.payers()),
+        detail::fromDetail(value.split()),
+        detail::calendarDateOf(value.date()),
+        detail::fromDetail(value.tip()),
+        CategoryId(value.category()),
+    };
     result.time = detail::optionalTime(value.time());
-    result.category = CategoryId(value.category());
     result.note = value.note();
+
     return result;
 }
 
@@ -728,11 +771,21 @@ template <typename Value, typename Argument, typename Start, typename Convert>
                                                         detail::toDetail(value.date)));
             });
         })
-        .and_then([&value](std::unique_ptr<EranosExpense> result) noexcept {
-            result->set_tip(*detail::toDetail(value.tip));
+        .and_then([&value](std::unique_ptr<EranosExpense> result) noexcept -> std::expected<std::unique_ptr<EranosExpense>, Error> {
+            // The generated record starts at the no-tip rule and in the built-in category, so an expense that keeps either makes no object and no
+            // call for it.
+            if (TipRule::none() != value.tip) {
+                result->set_tip(*detail::toDetail(value.tip));
+            }
+
             if (value.time) {
                 result->set_time(detail::toDetail(*value.time));
             }
+
+            if (UNCATEGORISED == value.category.value()) {
+                return result;
+            }
+
             return expectedOf(result->set_category(value.category.value())).transform([&result] noexcept { return std::move(result); });
         })
         .and_then([&value](std::unique_ptr<EranosExpense> result) noexcept {
@@ -742,24 +795,10 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<Expense> fromDetail(EranosExpenseList const &list) noexcept {
-    std::vector<Expense> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<Expense> fromDetail(EranosExpenseList const &list) noexcept { return recordsOf<Expense>(list); }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<ExpenseItem> fromDetail(EranosExpenseItemList const &list) noexcept {
-    std::vector<ExpenseItem> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<ExpenseItem> fromDetail(EranosExpenseItemList const &list) noexcept { return recordsOf<ExpenseItem>(list); }
 
 /// The value of @p value.
 [[nodiscard]] inline constexpr TipDistribution fromDetail(EranosTipDistribution const value) noexcept {
@@ -769,6 +808,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosTipDistribution::Equal:
         break;
     }
+
     return TipDistribution::EQUAL;
 }
 
@@ -780,6 +820,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case TipDistribution::EQUAL:
         break;
     }
+
     return EranosTipDistribution::Equal;
 }
 
@@ -791,6 +832,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosDiscountScope::Unit:
         break;
     }
+
     return DiscountScope::UNIT;
 }
 
@@ -802,15 +844,17 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case DiscountScope::UNIT:
         break;
     }
+
     return EranosDiscountScope::Unit;
 }
 
 /// The record of @p value.
 [[nodiscard]] inline Transfer fromDetail(EranosTransfer const &value) noexcept {
-    Transfer result(TransferId(value.id()), MemberId(value.sender()), MemberId(value.receiver()), detail::fromDetail(*value.cost()),
-                    detail::calendarDateOf(value.date()));
+    Transfer result{TransferId(value.id()), MemberId(value.sender()), MemberId(value.receiver()), detail::fromDetail(value.cost()),
+                    detail::calendarDateOf(value.date())};
     result.time = detail::optionalTime(value.time());
     result.note = value.note();
+
     return result;
 }
 
@@ -822,20 +866,14 @@ template <typename Value, typename Argument, typename Start, typename Convert>
             if (value.time) {
                 result->set_time(detail::toDetail(*value.time));
             }
+
             return setIfPresent(std::move(result), value.note,
                                 [](EranosTransfer &record, std::string const &text) noexcept { return record.set_note(text); });
         });
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<Transfer> fromDetail(EranosTransferList const &list) noexcept {
-    std::vector<Transfer> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<Transfer> fromDetail(EranosTransferList const &list) noexcept { return recordsOf<Transfer>(list); }
 
 /// The alternative of @p value.
 [[nodiscard]] inline PaymentAccountDetails fromDetail(EranosPaymentAccountDetails const &value) noexcept {
@@ -845,6 +883,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosPaymentAccountDetailsKind::Username:
         break;
     }
+
     // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the kind says the value is present.
     return UsernamePaymentAccountDetails{detail::usernameOf(value.username().value())};
 }
@@ -868,7 +907,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline PaymentAccount fromDetail(EranosPaymentAccount const &value) noexcept {
-    return {value.name(), detail::fromDetail(*value.details())};
+    return {value.name(), detail::fromDetail(value.details())};
 }
 
 /// The generated record of @p value.
@@ -878,11 +917,12 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline Member fromDetail(EranosMember const &value) noexcept {
-    Member result(MemberId(value.id()), value.first_name());
+    Member result{MemberId(value.id()), value.first_name()};
     result.lastName = value.last_name();
     result.email = detail::optionalText<Email>(value.email(), detail::emailOf);
     result.phone = detail::optionalRecord<PhoneNumber>(value.phone());
-    result.accounts = detail::fromDetail(*value.accounts());
+    result.accounts = detail::fromDetail(value.accounts());
+
     return result;
 }
 
@@ -893,6 +933,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
             return expectedOf(EranosMember::create(value.id.value(), value.firstName))
                 .transform([&accounts](std::unique_ptr<EranosMember> result) noexcept {
                     result->set_accounts(*accounts);
+
                     return result;
                 });
         })
@@ -911,24 +952,10 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<PaymentAccount> fromDetail(EranosPaymentAccountList const &list) noexcept {
-    std::vector<PaymentAccount> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<PaymentAccount> fromDetail(EranosPaymentAccountList const &list) noexcept { return recordsOf<PaymentAccount>(list); }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<Member> fromDetail(EranosMemberList const &list) noexcept {
-    std::vector<Member> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<Member> fromDetail(EranosMemberList const &list) noexcept { return recordsOf<Member>(list); }
 
 /// The record of @p value.
 [[nodiscard]] inline Category fromDetail(EranosCategory const &value) noexcept { return {CategoryId(value.id()), value.name()}; }
@@ -939,14 +966,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<Category> fromDetail(EranosCategoryList const &list) noexcept {
-    std::vector<Category> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<Category> fromDetail(EranosCategoryList const &list) noexcept { return recordsOf<Category>(list); }
 
 /// The alternative of @p value.
 [[nodiscard]] inline Balance fromDetail(EranosBalance const &value) noexcept {
@@ -958,6 +978,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosBalanceKind::GetsBack:
         break;
     }
+
     return GetsBackBalance{detail::fromDetail(*value.amount())};
 }
 
@@ -981,100 +1002,63 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The record of @p value.
 [[nodiscard]] inline MemberSummary fromDetail(EranosMemberSummary const &value) noexcept {
-    return {MemberId(value.member()),
-            detail::fromDetail(*value.paid()),
-            detail::fromDetail(*value.share()),
-            detail::fromDetail(*value.sent()),
-            detail::fromDetail(*value.received()),
-            detail::fromDetail(*value.net()),
-            detail::fromDetail(*value.balance())};
+    return {MemberId(value.member()),           detail::fromDetail(value.paid()),     detail::fromDetail(value.share()),
+            detail::fromDetail(value.sent()),   detail::fromDetail(value.received()), detail::fromDetail(value.net()),
+            detail::fromDetail(value.balance())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline CategoryTotal fromDetail(EranosCategoryTotal const &value) noexcept {
-    return {CategoryId(value.category()), detail::fromDetail(*value.total())};
+    return {CategoryId(value.category()), detail::fromDetail(value.total())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline MemberCategoryTotals fromDetail(EranosMemberCategoryTotals const &value) noexcept {
-    return {MemberId(value.member()), detail::fromDetail(*value.totals())};
+    return {MemberId(value.member()), detail::fromDetail(value.totals())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline Summary fromDetail(EranosSummary const &value) noexcept {
-    return {detail::fromDetail(*value.total_spent()), detail::fromDetail(*value.members()), detail::fromDetail(*value.category_totals()),
-            detail::fromDetail(*value.member_category_totals())};
+    return {detail::fromDetail(value.total_spent()), detail::fromDetail(value.members()), detail::fromDetail(value.category_totals()),
+            detail::fromDetail(value.member_category_totals())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline MemberShare fromDetail(EranosMemberShare const &value) noexcept {
-    return {MemberId(value.member()), detail::fromDetail(*value.paid()), detail::fromDetail(*value.share())};
+    return {MemberId(value.member()), detail::fromDetail(value.paid()), detail::fromDetail(value.share())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline ExpenseShares fromDetail(EranosExpenseShares const &value) noexcept {
-    return {detail::fromDetail(*value.members()), detail::fromDetail(*value.total()), detail::fromDetail(*value.tip())};
+    return {detail::fromDetail(value.members()), detail::fromDetail(value.total()), detail::fromDetail(value.tip())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline Payment fromDetail(EranosPayment const &value) noexcept {
-    return {MemberId(value.sender()), MemberId(value.receiver()), detail::fromDetail(*value.amount())};
+    return {MemberId(value.sender()), MemberId(value.receiver()), detail::fromDetail(value.amount())};
 }
 
 /// The record of @p value.
 [[nodiscard]] inline SettlementPlan fromDetail(EranosSettlementPlan const &value) noexcept {
-    return {detail::fromDetail(*value.payments()), detail::fromDetail(value.strategy())};
+    return {detail::fromDetail(value.payments()), detail::fromDetail(value.strategy())};
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<CategoryTotal> fromDetail(EranosCategoryTotalList const &list) noexcept {
-    std::vector<CategoryTotal> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<CategoryTotal> fromDetail(EranosCategoryTotalList const &list) noexcept { return recordsOf<CategoryTotal>(list); }
 
 /// The records of @p list.
 [[nodiscard]] inline std::vector<MemberCategoryTotals> fromDetail(EranosMemberCategoryTotalsList const &list) noexcept {
-    std::vector<MemberCategoryTotals> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
+    return recordsOf<MemberCategoryTotals>(list);
 }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<MemberShare> fromDetail(EranosMemberShareList const &list) noexcept {
-    std::vector<MemberShare> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<MemberShare> fromDetail(EranosMemberShareList const &list) noexcept { return recordsOf<MemberShare>(list); }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<MemberSummary> fromDetail(EranosMemberSummaryList const &list) noexcept {
-    std::vector<MemberSummary> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<MemberSummary> fromDetail(EranosMemberSummaryList const &list) noexcept { return recordsOf<MemberSummary>(list); }
 
 /// The records of @p list.
-[[nodiscard]] inline std::vector<Payment> fromDetail(EranosPaymentList const &list) noexcept {
-    std::vector<Payment> result;
-    result.reserve(list.len());
-    for (std::size_t index = 0; index < list.len(); ++index) {
-        result.push_back(fromDetail(*list.get(index)));
-    }
-    return result;
-}
+[[nodiscard]] inline std::vector<Payment> fromDetail(EranosPaymentList const &list) noexcept { return recordsOf<Payment>(list); }
 
 /// The value of @p value.
 [[nodiscard]] inline constexpr SettlementStrategy fromDetail(EranosSettlementStrategy const value) noexcept {
@@ -1088,6 +1072,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case EranosSettlementStrategy::Direct:
         break;
     }
+
     return SettlementStrategy::DIRECT;
 }
 
@@ -1103,6 +1088,7 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     case SettlementStrategy::DIRECT:
         break;
     }
+
     return EranosSettlementStrategy::Direct;
 }
 
@@ -1119,10 +1105,12 @@ template <typename Value, typename Argument, typename Start, typename Convert>
 
 /// The generated list of @p records.
 [[nodiscard]] inline std::unique_ptr<EranosCurrencyRateList> toDetail(std::span<CurrencyRate const> const records) noexcept {
-    auto result = EranosCurrencyRateList::create();
+    auto result{EranosCurrencyRateList::create()};
+
     for (auto const &record : records) {
         result->push(*toDetail(record));
     }
+
     return result;
 }
 

@@ -60,6 +60,7 @@ static inline void eranosCurrencyDetailsName(EranosCurrencyDetails const *const 
 [[nodiscard]] static inline EranosError *eranosCurrencyDetailsOf(char const *const code, EranosCurrencyDetails **const details) {
     EranosCurrencyDetails_of_result const result = EranosCurrencyDetails_of(eranosDetailView(code));
     *details = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -97,7 +98,7 @@ typedef struct EranosCurrencyDetailsList EranosCurrencyDetailsList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosCurrencyDetails *eranosCurrencyDetailsListGet(EranosCurrencyDetailsList const *const list, size_t const index) {
-    return EranosCurrencyDetailsList_get(list, index);
+    return EranosCurrencyDetails_copy(EranosCurrencyDetailsList_get(list, index));
 }
 
 /// Every currency of the ISO 4217 list that the library knows, by code.

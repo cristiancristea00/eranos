@@ -23,6 +23,7 @@ namespace eranos {
 
 /// A bank account.
 struct IbanPaymentAccountDetails final {
+  public:
     /// The account's IBAN.
     Iban iban;
 
@@ -36,6 +37,7 @@ struct IbanPaymentAccountDetails final {
 
 /// A username in a payment app.
 struct UsernamePaymentAccountDetails final {
+  public:
     /// The username.
     Username username;
 
@@ -54,11 +56,12 @@ using PaymentAccountDetails = std::variant<IbanPaymentAccountDetails, UsernamePa
 
 /// An account a member can be paid into.
 struct PaymentAccount final {
+  public:
     /// The record of its fields.
     ///
     /// @param name The label.
     /// @param details The IBAN or the username.
-    inline constexpr PaymentAccount(std::string name, PaymentAccountDetails details) noexcept : name(std::move(name)), details(std::move(details)) {}
+    inline constexpr PaymentAccount(std::string name, PaymentAccountDetails details) noexcept : name{std::move(name)}, details{std::move(details)} {}
 
     /// The label.
     std::string name;
@@ -76,12 +79,13 @@ struct PaymentAccount final {
 
 /// A member of the group.
 struct Member final {
+  public:
     /// The record of its required fields under the identifier @p id, such as the key an app's own store gives the member; the others start absent,
     /// empty, or at their default. Member(std::string) generates the identifier instead.
     ///
     /// @param id The identifier, which the app gives: its own, or one MemberId::generate() makes.
     /// @param firstName The first name.
-    inline constexpr Member(MemberId id, std::string firstName) noexcept : id(std::move(id)), firstName(std::move(firstName)) {}
+    inline constexpr Member(MemberId id, std::string firstName) noexcept : id{std::move(id)}, firstName{std::move(firstName)} {}
 
     /// The record of its required fields under an identifier generated when it is called, which Member(MemberId, std::string) takes instead; the
     /// others start absent, empty, or at their default.
@@ -96,13 +100,13 @@ struct Member final {
     std::string firstName;
 
     /// The last name.
-    std::optional<std::string> lastName;
+    std::optional<std::string> lastName{std::nullopt};
 
     /// The email address.
-    std::optional<Email> email;
+    std::optional<Email> email{std::nullopt};
 
     /// The phone number.
-    std::optional<PhoneNumber> phone;
+    std::optional<PhoneNumber> phone{std::nullopt};
 
     /// Where the member can be paid, in the order they were given.
     std::vector<PaymentAccount> accounts;

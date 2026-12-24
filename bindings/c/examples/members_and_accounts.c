@@ -30,7 +30,7 @@ typedef struct MemberRow {
 
 /// A table of members, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *memberTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Member", "Email", "Phone", "Accounts"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Member", "Email", "Phone", "Accounts"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of members, its cells in the order of the table's headers.
@@ -50,7 +50,7 @@ typedef struct CheckRow {
 
 /// A table of checks, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *checkTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Input", "Checked as", "Result"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Input", "Checked as", "Result"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of checks, its cells in the order of the table's headers.
@@ -70,7 +70,7 @@ typedef struct BalanceRow {
 
 /// A table of balances, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *balanceTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Member", "Status", "Consumed", "Balance"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Member", "Status", "Consumed", "Balance"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of balances, its cells in the order of the table's headers.
@@ -83,6 +83,7 @@ static void addBalanceRow(Table *const table, BalanceRow const *const row) {
     if (!held) {
         return "not in the group";
     }
+
     return archived ? "archived" : "active";
 }
 
@@ -93,10 +94,13 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
 [[nodiscard]] static EranosError *ibanValue(char const *const text, EranosText *const value) {
     EranosIban *iban = nullptr;
     EranosError *const error = eranosIbanParse(text, &iban);
+
     if (nullptr != iban) {
         eranosIbanIban(iban, value);
     }
+
     eranosIbanDestroy(iban);
+
     return error;
 }
 
@@ -104,10 +108,13 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
 [[nodiscard]] static EranosError *phoneValue(char const *const text, EranosText *const value) {
     EranosPhoneNumber *phone = nullptr;
     EranosError *const error = eranosPhoneNumberParse(text, &phone);
+
     if (nullptr != phone) {
         eranosPhoneNumberE164(phone, value);
     }
+
     eranosPhoneNumberDestroy(phone);
+
     return error;
 }
 
@@ -116,6 +123,7 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
     EranosPaymentAccount *account = nullptr;
     must(eranosPaymentAccountCreate(name, details, &account));
     eranosPaymentAccountDetailsDestroy(details);
+
     return account;
 }
 
@@ -124,22 +132,28 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
     EranosPaymentAccountList *const accounts = eranosMemberAccounts(member);
     EranosText *const name = eranosTextCreate();
     EranosText *const text = eranosTextCreate();
-    Cell cell = {.lines = 0, .text = {}};
-    for (size_t index = 0; eranosPaymentAccountListLength(accounts) > index; ++index) {
+    Cell cell = {.lines = 0U, .text = {}};
+
+    for (size_t index = 0U; eranosPaymentAccountListLength(accounts) > index; ++index) {
         EranosPaymentAccount *const account = eranosPaymentAccountListGet(accounts, index);
         eranosPaymentAccountName(account, name);
+
         EranosPaymentAccountDetails *const details = eranosPaymentAccountDetails(account);
+
         if (!eranosPaymentAccountDetailsIban(details, text)) {
             (void)eranosPaymentAccountDetailsUsername(details, text);
         }
+
         Line const line = lineOf("%s: %s", eranosTextData(name), eranosTextData(text));
         cellAdd(&cell, line.text);
         eranosPaymentAccountDetailsDestroy(details);
         eranosPaymentAccountDestroy(account);
     }
+
     eranosTextDestroy(text);
     eranosTextDestroy(name);
     eranosPaymentAccountListDestroy(accounts);
+
     return cell.text;
 }
 
@@ -147,10 +161,12 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
 [[nodiscard]] static Line fullName(EranosMember const *const member) {
     EranosText *const first = eranosTextCreate();
     EranosText *const last = eranosTextCreate();
+
     eranosMemberFirstName(member, first);
     Line const line = eranosMemberLastName(member, last) ? lineOf("%s %s", eranosTextData(first), eranosTextData(last)) : textLine(first);
     eranosTextDestroy(last);
     eranosTextDestroy(first);
+
     return line;
 }
 
@@ -158,13 +174,16 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
 [[nodiscard]] static Line phoneOf(EranosMember const *const member) {
     EranosPhoneNumber *const phone = eranosMemberPhone(member);
     Line line = {};
+
     if (nullptr != phone) {
         EranosText *const international = eranosTextCreate();
         eranosPhoneNumberInternational(phone, international);
         line = textLine(international);
         eranosTextDestroy(international);
     }
+
     eranosPhoneNumberDestroy(phone);
+
     return line;
 }
 
@@ -172,15 +191,18 @@ typedef EranosError *(*Validation)(char const *text, EranosText *value);
 [[nodiscard]] static Line emailOf(EranosMember const *const member) {
     EranosText *const text = eranosTextCreate();
     Line const line = eranosMemberEmail(member, text) ? textLine(text) : lineOf("%s", "");
+
     eranosTextDestroy(text);
+
     return line;
 }
 
 /// Prints every member of @p group with their contact and account details.
 static void printMembers(EranosExpenseGroup const *const group) {
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = memberTable(4);
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+    Table *const table = memberTable(4U);
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         addMemberRow(table, &(MemberRow){
                                 .name = fullName(member),
@@ -190,6 +212,7 @@ static void printMembers(EranosExpenseGroup const *const group) {
                             });
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosMemberListDestroy(members);
 }
@@ -198,14 +221,17 @@ static void printMembers(EranosExpenseGroup const *const group) {
 static void printBalances(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = balanceTable(2);
+    Table *const table = balanceTable(2U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         bool held = false;
         bool archived = false;
         must(eranosExpenseGroupIsArchived(group, eranosTextData(text), &held, &archived));
+
         EranosMemberSummary *const found = totalsOf(summary, eranosTextData(text));
         eranosMemberFirstName(member, text);
         addBalanceRow(table, &(BalanceRow){
@@ -217,6 +243,7 @@ static void printBalances(EranosExpenseGroup const *const group) {
         eranosMemberSummaryDestroy(found);
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosMemberListDestroy(members);
@@ -228,32 +255,40 @@ static void printBalances(EranosExpenseGroup const *const group) {
     section("1. Members");
     EranosMember *member = nullptr;
     must(eranosMemberCreate("Ana", &member));
+
     EranosPaymentAccountDetails *iban = nullptr;
     must(eranosPaymentAccountDetailsCreateIban("ro49 aaaa 1b31 0075 9384 0000", &iban));
+
     EranosPaymentAccountDetails *username = nullptr;
     must(eranosPaymentAccountDetailsCreateUsername("@ana", &username));
+
     EranosPaymentAccount *const bank = accountOf("ING", iban);
     EranosPaymentAccount *const card = accountOf("Revolut", username);
     EranosPaymentAccountList *const accounts = eranosPaymentAccountListCreate();
+
     eranosPaymentAccountListPush(accounts, bank);
     eranosPaymentAccountListPush(accounts, card);
     eranosMemberSetAccounts(member, accounts);
     must(eranosMemberSetEmail(member, "ana@example.com"));
     must(eranosMemberSetLastName(member, "Popescu"));
     must(eranosMemberSetPhone(member, "+40 712 345 678"));
+
     EranosText *const id = eranosTextCreate();
     must(eranosExpenseGroupAddMember(group, member, id));
+
     Id const ana = idOf(id);
     eranosTextDestroy(id);
     eranosPaymentAccountListDestroy(accounts);
     eranosPaymentAccountDestroy(card);
     eranosPaymentAccountDestroy(bank);
     eranosMemberDestroy(member);
+
     Id const bob = addMember(group, "Bob");
     printMembers(group);
     printLine("The phone number was stored in E.164 form, +40712345678, and the table shows it\n"
               "grouped for reading; the IBAN was stored in its electronic form, uppercase and\n"
               "without spaces, the way banking apps accept it.");
+
     return (Flatmates){.ana = ana, .bob = bob};
 }
 
@@ -264,6 +299,7 @@ static void addValidated(Table *const table, char const *const kind, Validation 
     bool const valid = nullptr == refused;
     Line const message = messageLine(refused);
     Line const result = valid ? lineOf("valid: %s", eranosTextData(text)) : lineOf("refused: %s", message.text);
+
     eranosTextDestroy(text);
     addCheckRow(table, &(CheckRow){.input = lineOf("%s", input), .kind = lineOf("%s", kind), .result = result});
 }
@@ -276,7 +312,8 @@ static void validation(void) {
               "any single mistyped character. Emails are checked against the rules of RFC 5321\n"
               "and 5322, which refuse the doubled dots and stray commas of hurried typing, and\n"
               "phone numbers against their country's numbering plan, stored in E.164 form.");
-    Table *const table = checkTable(3);
+
+    Table *const table = checkTable(3U);
     addValidated(table, "IBAN", ibanValue, "ro49 aaaa 1b31 0075 9384 0000");
     addValidated(table, "IBAN", ibanValue, "RO49 AAAA 1B31 0075 9384 0001");
     addValidated(table, "IBAN", ibanValue, "RO49 AAAA 1B31 0075");
@@ -295,16 +332,19 @@ static void validation(void) {
 [[nodiscard]] static bool errorNames(EranosError const *const error, Id const member) {
     EranosText *const text = eranosTextCreate();
     bool const same = eranosErrorMember(error, text) && 0 == strcmp(eranosTextData(text), member.text);
+
     eranosTextDestroy(text);
+
     return same;
 }
 
 /// Adds the rent that Ana and Bob share, archives Bob, and shows what that allows and refuses.
 static void movingOut(EranosExpenseGroup *const group, Id const ana, Id const bob) {
     section("3. A flatmate moves out");
-    Members const both = {.count = 2, .ids = {ana, bob}};
+    Members const both = {.count = 2U, .ids = {ana, bob}};
     Id const rent = addExpense(group, expenseOf("Rent", localCost(amountOf("900.00", "EUR")), soleSplit(ana), equalSplit(&both),
                                                 (EranosCalendarDate){.year = 2026, .month = 9, .day = 1}));
+
     must(eranosExpenseGroupArchiveMember(group, bob.text));
     printLine("Bob shared September's rent, then moved out. He is archived, not removed: his\n"
               "history and his balance stay, and he can still pay Ana back.");
@@ -314,14 +354,18 @@ static void movingOut(EranosExpenseGroup *const group, Id const ana, Id const bo
                                                                  (EranosCalendarDate){.year = 2026, .month = 10, .day = 1}));
     check(isFailure(refused, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_ARCHIVED_MEMBER) && errorNames(refused, bob),
           "the archived member is refused");
+
     Line const refusedMessage = messageLine(refused);
     printFormatted("October's utilities cannot include him:\n"
                    "  error: %s",
                    refusedMessage.text);
+
     EranosMember *removed = nullptr;
     EranosError *const removal = eranosExpenseGroupRemoveMember(group, bob.text, &removed);
+
     check(isFailure(removal, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_MEMBER_IN_USE) && nullptr == removed,
           "the referenced member stays");
+
     Line const removalMessage = messageLine(removal);
     printFormatted("Nor can he be removed while the rent references him:\n"
                    "  error: %s",
@@ -331,10 +375,13 @@ static void movingOut(EranosExpenseGroup *const group, Id const ana, Id const bo
     EranosMemberSummary *const totals = totalsOf(summary, bob.text);
     EranosBalance *const balance = eranosMemberSummaryBalance(totals);
     EranosMoney *const owed = eranosBalanceAmount(balance);
+
     check(ERANOS_BALANCE_KIND_OWES == eranosBalanceKind(balance) && 45'000 == eranosMoneyMinorUnits(owed), "Bob owes 450.00 EUR");
+
     EranosExpense *expense = nullptr;
     must(eranosExpenseGroupExpense(group, rent.text, &expense));
     check(nullptr != expense, "the group keeps the rent");
+
     eranosExpenseDestroy(expense);
     eranosMoneyDestroy(owed);
     eranosBalanceDestroy(balance);
@@ -345,6 +392,7 @@ static void movingOut(EranosExpenseGroup *const group, Id const ana, Id const bo
 int main(void) {
     EranosNewExpenseGroup *details = nullptr;
     must(eranosNewExpenseGroupCreate("Flat 4B", "EUR", &details));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
@@ -352,9 +400,11 @@ int main(void) {
               "═══════════════════════════════════");
     printLine("Ana and Bob share a flat. A member needs only a first name; the last name,\n"
               "email, phone, and the accounts they can be paid to are optional.");
+
     Flatmates const flatmates = members(group);
     validation();
     movingOut(group, flatmates.ana, flatmates.bob);
     eranosExpenseGroupDestroy(group);
+
     return EXIT_SUCCESS;
 }

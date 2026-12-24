@@ -95,7 +95,7 @@ fn the_tests_build_with_warnings_as_errors_the_sanitizers_and_coverage() {
     assert_eq!(
         lines[1],
         format!(
-            "cd bindings/cpp && ASAN_OPTIONS='detect_leaks=1' LLVM_PROFILE_FILE='build/tests.profraw' {WORKSPACE}/bindings/cpp/build/tests"
+            "cd bindings/cpp && ASAN_OPTIONS='detect_leaks=1' LSAN_OPTIONS='print_suppressions=0:suppressions={WORKSPACE}/crates/xtask/leaks.supp' LLVM_PROFILE_FILE='build/tests.profraw' {WORKSPACE}/bindings/cpp/build/tests"
         )
     );
     assert_eq!(
@@ -133,7 +133,9 @@ fn the_ports_build_as_the_tests_do_on_the_library_whose_identifiers_count_up() {
     );
     assert_eq!(
         port(C_PACKAGE, "quickstart", &sequential).command_line(),
-        "ASAN_OPTIONS='detect_leaks=1' /eranos/target/sequential/c/quickstart"
+        format!(
+            "ASAN_OPTIONS='detect_leaks=1' LSAN_OPTIONS='print_suppressions=0:suppressions={WORKSPACE}/crates/xtask/leaks.supp' /eranos/target/sequential/c/quickstart"
+        )
     );
 
     let cpp = port_build(CPP_PACKAGE, "/LLVM_HOME", &sequential, "quickstart").command_line();

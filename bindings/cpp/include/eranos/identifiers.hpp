@@ -21,6 +21,14 @@
 
 namespace eranos {
 
+namespace detail {
+
+/// The text of the built-in category's identifier, the library's, written out so that CategoryId::uncategorised() is constexpr and a comparison
+/// with it makes no string; a test holds the two equal.
+inline constexpr std::string_view UNCATEGORISED{"00000000-0000-0000-0000-000000000000"};
+
+} // namespace detail
+
 // Every identifier writes its order out: the defaulted one holds a branch that no comparison takes, which the layer's coverage would report as
 // unrun. std::string compares its characters as unsigned char, even where char is signed, so the order is that of the text's bytes, the library's.
 
@@ -33,7 +41,7 @@ class ExpenseGroupId final {
     ///
     /// @param text The identifier's text, kept as it is: the library refuses text that is empty, longer than 64 bytes, with a control character, or
     ///   with whitespace at either end
-    inline constexpr explicit ExpenseGroupId(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit ExpenseGroupId(std::string text) noexcept : text{std::move(text)} {}
 
     /// A new identifier: a UUID v7 in lowercase hyphenated form. Every kind of identifier draws from the one generator of the library, and
     /// identifiers generated one after another are in increasing order.
@@ -82,7 +90,7 @@ class MemberId final {
     ///
     /// @param text The identifier's text, kept as it is: the library refuses text that is empty, longer than 64 bytes, with a control character, or
     ///   with whitespace at either end
-    inline constexpr explicit MemberId(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit MemberId(std::string text) noexcept : text{std::move(text)} {}
 
     /// A new identifier: a UUID v7 in lowercase hyphenated form. Every kind of identifier draws from the one generator of the library, and
     /// identifiers generated one after another are in increasing order.
@@ -131,7 +139,7 @@ class CategoryId final {
     ///
     /// @param text The identifier's text, kept as it is: the library refuses text that is empty, longer than 64 bytes, with a control character, or
     ///   with whitespace at either end
-    inline constexpr explicit CategoryId(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit CategoryId(std::string text) noexcept : text{std::move(text)} {}
 
     /// A new identifier: a UUID v7 in lowercase hyphenated form. Every kind of identifier draws from the one generator of the library, and
     /// identifiers generated one after another are in increasing order.
@@ -150,10 +158,7 @@ class CategoryId final {
     /// of the nil UUID, `00000000-0000-0000-0000-000000000000`.
     ///
     /// @return The identifier
-    [[nodiscard]] static inline constexpr CategoryId uncategorised() noexcept {
-        // The library's text, written out so that the function is constexpr; a test holds the two equal.
-        return CategoryId("00000000-0000-0000-0000-000000000000");
-    }
+    [[nodiscard]] static inline constexpr CategoryId uncategorised() noexcept { return CategoryId(std::string(detail::UNCATEGORISED)); }
 
     /// The identifier's text, as it was given or generated.
     ///
@@ -189,7 +194,7 @@ class ExpenseId final {
     ///
     /// @param text The identifier's text, kept as it is: the library refuses text that is empty, longer than 64 bytes, with a control character, or
     ///   with whitespace at either end
-    inline constexpr explicit ExpenseId(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit ExpenseId(std::string text) noexcept : text{std::move(text)} {}
 
     /// A new identifier: a UUID v7 in lowercase hyphenated form. Every kind of identifier draws from the one generator of the library, and
     /// identifiers generated one after another are in increasing order.
@@ -238,7 +243,7 @@ class TransferId final {
     ///
     /// @param text The identifier's text, kept as it is: the library refuses text that is empty, longer than 64 bytes, with a control character, or
     ///   with whitespace at either end
-    inline constexpr explicit TransferId(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit TransferId(std::string text) noexcept : text{std::move(text)} {}
 
     /// A new identifier: a UUID v7 in lowercase hyphenated form. Every kind of identifier draws from the one generator of the library, and
     /// identifiers generated one after another are in increasing order.
@@ -282,6 +287,7 @@ class TransferId final {
 
 /// The hash of an identifier: its text's.
 template <> struct std::hash<eranos::ExpenseGroupId> final {
+  public:
     /// The hash of @p identifier.
     ///
     /// @param identifier The identifier
@@ -293,6 +299,7 @@ template <> struct std::hash<eranos::ExpenseGroupId> final {
 
 /// The hash of an identifier: its text's.
 template <> struct std::hash<eranos::MemberId> final {
+  public:
     /// The hash of @p identifier.
     ///
     /// @param identifier The identifier
@@ -304,6 +311,7 @@ template <> struct std::hash<eranos::MemberId> final {
 
 /// The hash of an identifier: its text's.
 template <> struct std::hash<eranos::CategoryId> final {
+  public:
     /// The hash of @p identifier.
     ///
     /// @param identifier The identifier
@@ -315,6 +323,7 @@ template <> struct std::hash<eranos::CategoryId> final {
 
 /// The hash of an identifier: its text's.
 template <> struct std::hash<eranos::ExpenseId> final {
+  public:
     /// The hash of @p identifier.
     ///
     /// @param identifier The identifier
@@ -326,6 +335,7 @@ template <> struct std::hash<eranos::ExpenseId> final {
 
 /// The hash of an identifier: its text's.
 template <> struct std::hash<eranos::TransferId> final {
+  public:
     /// The hash of @p identifier.
     ///
     /// @param identifier The identifier

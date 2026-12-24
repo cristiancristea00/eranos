@@ -195,12 +195,22 @@ fn module(
         },
     );
     let items = items.iter().map(|named| &named.tokens);
+    // Only a getter that lends writes the conversion, and its lifetimes.
+    let lifetimes = used.contains("transparent_convert").then(|| {
+        quote! {
+            #[expect(
+                clippy::needless_lifetimes,
+                reason = "Diplomat reads the lifetime of what a function lends only where it is written"
+            )]
+        }
+    });
     syn::parse2(quote! {
         #[doc = "The types and functions of the C and C++ APIs; C names each type as it is here, and C++ puts it in the namespace `eranos::detail`."]
         #[expect(
             clippy::unnecessary_box_returns,
             reason = "the functions Diplomat writes hand out an opaque type only in a box"
         )]
+        #lifetimes
         #[diplomat::bridge]
         #[diplomat::attr(cpp, namespace = "eranos::detail")]
         pub mod ffi {
@@ -251,6 +261,35 @@ fn inside(text: &str) -> String {
             first.to_lowercase().chain(text.chars().skip(1)).collect()
         }
         _ => text.to_owned(),
+    }
+}
+
+/// What the bridge writes for an opaque type that a getter lends.
+#[derive(Default)]
+struct Lending {
+    /// The attribute by which Diplomat converts a reference to the core's
+    /// value into one to the object, which has the value's layout.
+    attribute: TokenStream,
+    /// The function that copies an object a getter lends, which may be none,
+    /// so that the C layer checks no pointer itself.
+    copy: TokenStream,
+}
+
+/// What the bridge writes for an opaque type that a getter lends, if
+/// `lent`, and nothing for any other.
+fn lending(lent: bool) -> Lending {
+    if !lent {
+        return Lending::default();
+    }
+    Lending {
+        attribute: quote!(#[diplomat::transparent_convert]),
+        copy: quote! {
+            #[doc = "A copy of `object`, which lives apart from what lends it, and none of none."]
+            #[must_use]
+            pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+                Some(Box::new(Self(object?.0.clone())))
+            }
+        },
     }
 }
 

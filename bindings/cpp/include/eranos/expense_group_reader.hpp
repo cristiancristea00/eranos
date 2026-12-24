@@ -150,9 +150,9 @@ class ExpenseGroupReader final {
   private:
     friend class ExpenseGroup;
 
-    inline constexpr explicit ExpenseGroupReader(std::unique_ptr<detail::EranosExpenseGroupReader> handle) noexcept : handle(std::move(handle)) {}
+    inline constexpr explicit ExpenseGroupReader(std::unique_ptr<detail::EranosExpenseGroupReader> handle) noexcept : handle{std::move(handle)} {}
 
-    std::unique_ptr<detail::EranosExpenseGroupReader> handle;
+    std::unique_ptr<detail::EranosExpenseGroupReader> handle{nullptr};
 };
 
 inline std::expected<ExpenseGroupId, Error> ExpenseGroupReader::id() const noexcept {
@@ -170,9 +170,7 @@ inline std::expected<std::optional<Category>, Error> ExpenseGroupReader::categor
 }
 
 inline std::expected<CurrencyCode, Error> ExpenseGroupReader::currency() const noexcept {
-    return detail::expectedOf(handle->currency()).transform([](std::unique_ptr<detail::EranosCurrencyDetails> details) noexcept {
-        return detail::currencyOf(std::move(details));
-    });
+    return detail::expectedOf(handle->currency()).transform([](auto const &details) noexcept { return detail::fromDetail(*details); });
 }
 
 inline std::expected<std::vector<Expense>, Error> ExpenseGroupReader::expenses() const noexcept {

@@ -47,16 +47,11 @@
 #include "eranos/detail/EranosExpenseListOutcome.hpp"
 #include "eranos/detail/EranosExpenseOutcome.hpp"
 #include "eranos/detail/EranosExpenseShares.hpp"
+#include "eranos/detail/EranosExpenseSharesOutcome.hpp"
 #include "eranos/detail/EranosExpenseSplit.hpp"
 #include "eranos/detail/EranosExpenseSplitKind.hpp"
 #include "eranos/detail/EranosFailure.hpp"
-#include "eranos/detail/EranosFoundCategoryOutcome.hpp"
-#include "eranos/detail/EranosFoundExpenseOutcome.hpp"
-#include "eranos/detail/EranosFoundExpenseSharesOutcome.hpp"
 #include "eranos/detail/EranosFoundFlagOutcome.hpp"
-#include "eranos/detail/EranosFoundMemberOutcome.hpp"
-#include "eranos/detail/EranosFoundMoneyOutcome.hpp"
-#include "eranos/detail/EranosFoundTransferOutcome.hpp"
 #include "eranos/detail/EranosIban.hpp"
 #include "eranos/detail/EranosIbanReason.hpp"
 #include "eranos/detail/EranosIdentifier.hpp"
@@ -78,6 +73,7 @@
 #include "eranos/detail/EranosMemberSummary.hpp"
 #include "eranos/detail/EranosMemberSummaryList.hpp"
 #include "eranos/detail/EranosMoney.hpp"
+#include "eranos/detail/EranosMoneyOutcome.hpp"
 #include "eranos/detail/EranosNewExpenseGroup.hpp"
 #include "eranos/detail/EranosOptionalTextOutcome.hpp"
 #include "eranos/detail/EranosParts.hpp"
@@ -198,6 +194,7 @@ template <typename Value>
 [[nodiscard]] inline std::expected<Value, Error> expectedOf(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept;
 [[nodiscard]] inline std::expected<void, Error> expectedOf(diplomat::result<std::monostate, std::unique_ptr<EranosError>> &&result) noexcept;
 template <typename Value> [[nodiscard]] inline Value known(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept;
+template <typename Value> [[nodiscard]] inline Error refusalOf(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept;
 template <typename Value> [[nodiscard]] inline Value waited(diplomat::result<Value, std::unique_ptr<EranosError>> &&result) noexcept;
 template <typename Record, typename Value, typename Set>
 [[nodiscard]] inline std::expected<std::unique_ptr<Record>, Error> setIfPresent(std::unique_ptr<Record> record, std::optional<Value> const &value,
@@ -206,8 +203,9 @@ template <typename Record, typename Value, typename Set>
 template <typename Identifier> [[nodiscard]] inline constexpr std::optional<Identifier> optionalId(std::optional<std::string> text) noexcept;
 template <typename Value>
 [[nodiscard]] inline constexpr std::optional<Value> optionalText(std::optional<std::string> text, Value (*const make)(std::string) noexcept) noexcept;
-template <typename Value, typename Detail> [[nodiscard]] inline std::optional<Value> optionalRecord(std::unique_ptr<Detail> const &value) noexcept;
+template <typename Value, typename Pointer> [[nodiscard]] inline std::optional<Value> optionalRecord(Pointer const &value) noexcept;
 template <typename Identifier> [[nodiscard]] inline std::vector<Identifier> identifiers(EranosTextList const &list) noexcept;
+template <typename Record, typename List> [[nodiscard]] inline std::vector<Record> recordsOf(List const &list) noexcept;
 [[nodiscard]] inline constexpr std::expected<void, Error> finished(EranosUnitOutcome const &outcome) noexcept;
 template <typename Value, typename Start, typename Convert>
 [[nodiscard]] inline std::future<std::expected<Value, Error>> launch(Start const &start, Convert convert) noexcept;

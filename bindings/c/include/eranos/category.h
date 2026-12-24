@@ -27,6 +27,7 @@ typedef struct EranosCategory EranosCategory;
 [[nodiscard]] static inline EranosError *eranosCategoryCreateWithId(char const *const id, char const *const name, EranosCategory **const category) {
     EranosCategory_create_result const result = EranosCategory_create(eranosDetailView(id), eranosDetailView(name));
     *category = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -40,8 +41,10 @@ typedef struct EranosCategory EranosCategory;
 [[nodiscard]] static inline EranosError *eranosCategoryCreate(char const *const name, EranosCategory **const category) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosError *const error = eranosCategoryCreateWithId(eranosTextData(id), name, category);
     eranosTextDestroy(id);
+
     return error;
 }
 
@@ -63,6 +66,7 @@ static inline void eranosCategoryId(EranosCategory const *const category, Eranos
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosCategorySetId(EranosCategory *const category, char const *const id) {
     EranosCategory_set_id_result const result = EranosCategory_set_id(category, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -84,6 +88,7 @@ static inline void eranosCategoryName(EranosCategory const *const category, Eran
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosCategorySetName(EranosCategory *const category, char const *const name) {
     EranosCategory_set_name_result const result = EranosCategory_set_name(category, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -117,7 +122,7 @@ typedef struct EranosCategoryList EranosCategoryList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosCategory *eranosCategoryListGet(EranosCategoryList const *const list, size_t const index) {
-    return EranosCategoryList_get(list, index);
+    return EranosCategory_copy(EranosCategoryList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.

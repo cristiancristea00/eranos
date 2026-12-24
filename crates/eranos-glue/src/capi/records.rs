@@ -2,6 +2,11 @@
 //! the core's values, since Diplomat carries text and lists only behind
 //! them.
 //!
+//! A getter lends the record or the list it hands out: a reference into the
+//! object it was read from, which costs the C++ layer no copy to read. A
+//! type that a getter lends has `copy`, for the C layer, whose callers own
+//! every object they receive.
+//!
 //! A record a call takes is mutable: a constructor of its required fields,
 //! and a getter and a setter of every field in its order, with a `clear_`
 //! method for an optional one. A record that only comes back has its
@@ -21,7 +26,9 @@ use quote::{ToTokens, format_ident, quote};
 
 use crate::capi::crossing::{Crossing, Parsed, Plan, Value, parsed};
 use crate::capi::items::{Core, Field, Mirrored, Shape, Variant};
-use crate::capi::{INVALID_TEXT, Named, capitalised, doc, doc_with_errors, eranos, inside, list};
+use crate::capi::{
+    INVALID_TEXT, Lending, Named, capitalised, doc, doc_with_errors, eranos, inside, lending, list,
+};
 
 /// A field of a record that starts at a value of its own when the record is
 /// created without it.
@@ -102,18 +109,18 @@ pub(crate) fn items(core: &Core, plan: &Plan) -> syn::Result<Vec<Named>> {
                 if plan.choices.contains(&name) {
                     items.push(choice(item, variants));
                 } else if plan.objects.contains_key(&name) {
-                    items.extend(data_enum(item, variants, core)?);
+                    items.extend(data_enum(item, variants, core, plan)?);
                 }
             }
             Shape::Record(fields) => {
                 if let Some(&taken) = plan.objects.get(&name) {
-                    items.push(record(item, fields, taken, core)?);
+                    items.push(record(item, fields, taken, core, plan)?);
                 }
             }
         }
     }
     for (element, &taken) in &plan.lists {
-        items.push(list_of(&format_ident!("{element}"), taken));
+        items.push(list_of(&format_ident!("{element}"), taken, plan));
     }
     Ok(items)
 }
@@ -124,7 +131,13 @@ pub(crate) fn items(core: &Core, plan: &Plan) -> syn::Result<Vec<Named>> {
 /// # Errors
 ///
 /// For a field whose type the bridge cannot carry.
-fn record(item: &Mirrored, fields: &[Field], taken: bool, core: &Core) -> syn::Result<Named> {
+fn record(
+    item: &Mirrored,
+    fields: &[Field],
+    taken: bool,
+    core: &Core,
+    plan: &Plan,
+) -> syn::Result<Named> {
     let (name, object) = (&item.name, eranos(&item.name));
     let values = fields
         .iter()
@@ -146,17 +159,20 @@ fn record(item: &Mirrored, fields: &[Field], taken: bool, core: &Core) -> syn::R
         .map(|typed| accessors(typed.field, typed.value, taken));
     let summary = doc(&[&item.doc]);
     let extras = extras(&object);
+    let Lending { attribute, copy } = lending(plan.lends(&object));
     Ok(Named {
         name: object.to_string(),
         tokens: quote! {
             #summary
             #opaque
+            #attribute
             #[derive(Debug)]
             pub struct #object(pub(crate) eranos_bindings::#name);
 
             impl #object {
                 #create
                 #parse
+                #copy
                 #(#accessors)*
                 #extras
             }
@@ -172,7 +188,7 @@ fn parse(parsed: &Parsed) -> TokenStream {
     quote! {
         #documentation
         pub fn parse(text: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::#helper(&crate::text(text)?)
+            eranos_bindings::#helper(crate::text(text)?)
                 .map(|value| Box::new(Self(value)))
                 .map_err(crate::failed)
         }
@@ -284,7 +300,7 @@ fn accessors(field: &Field, value: &Value, taken: bool) -> TokenStream {
 
 /// The getter of `field` of a record: text written into a `DiplomatWrite`,
 /// an integer as itself, a date, a time, or a C-like enum converted, and a
-/// record or a list as a copy in an opaque object of its own.
+/// record or a list lent.
 fn getter(field: &Field, value: &Value) -> TokenStream {
     let name = &field.name;
     let summary = doc(&[&field.doc]);
@@ -346,8 +362,8 @@ fn getter(field: &Field, value: &Value) -> TokenStream {
             quote! {
                 #summary
                 #[must_use]
-                pub fn #name(&self) -> Box<#opaque> {
-                    Box::new(#opaque(self.0.#name.clone()))
+                pub fn #name<'object>(&'object self) -> &'object #opaque {
+                    #opaque::transparent_convert(&self.0.#name)
                 }
             }
         }
@@ -356,8 +372,8 @@ fn getter(field: &Field, value: &Value) -> TokenStream {
             quote! {
                 #summary
                 #[must_use]
-                pub fn #name(&self) -> Option<Box<#opaque>> {
-                    self.0.#name.clone().map(|value| Box::new(#opaque(value)))
+                pub fn #name<'object>(&'object self) -> Option<&'object #opaque> {
+                    self.0.#name.as_ref().map(#opaque::transparent_convert)
                 }
             }
         }
@@ -367,8 +383,8 @@ fn getter(field: &Field, value: &Value) -> TokenStream {
 /// The setter of `field` of a record: text fails when it is not UTF-8, a
 /// record the library parses is set from the value's text, which fails also
 /// when the library refuses it, an integer is set in a constant function,
-/// and any other record or a list is copied into the field's own allocation
-/// where it has one.
+/// and required text, any other record, or a list is copied into the field's
+/// own allocation where it has one.
 fn setter(field: &Field, value: &Value) -> TokenStream {
     let name = &field.name;
     let setter = format_ident!("set_{name}");
@@ -384,7 +400,7 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
             let helper = format_ident!("{}", parsed.helper);
             (
                 quote!(#name: &DiplomatStr),
-                quote!(eranos_bindings::#helper(&crate::text(#name)?).map_err(crate::failed)?),
+                quote!(eranos_bindings::#helper(crate::text(#name)?).map_err(crate::failed)?),
             )
         },
     );
@@ -404,12 +420,17 @@ fn setter(field: &Field, value: &Value) -> TokenStream {
         };
     }
     match (&value.crossing, value.optional) {
-        (Crossing::Text, _) => {
+        (Crossing::Text, optional) => {
             let documentation = doc_with_errors(&summary, INVALID_TEXT);
+            let assignment = if optional {
+                quote!(self.0.#name = #assigned)
+            } else {
+                quote!(crate::text(#name)?.clone_into(&mut self.0.#name))
+            };
             quote! {
                 #documentation
                 pub fn #setter(&mut self, #parameter) -> Result<(), Box<EranosError>> {
-                    self.0.#name = #assigned;
+                    #assignment;
                     Ok(())
                 }
             }
@@ -499,7 +520,12 @@ fn choice(item: &Mirrored, variants: &[Variant]) -> Named {
 /// # Errors
 ///
 /// For a field whose type the bridge cannot carry, and an optional field.
-fn data_enum(item: &Mirrored, variants: &[Variant], core: &Core) -> syn::Result<Vec<Named>> {
+fn data_enum(
+    item: &Mirrored,
+    variants: &[Variant],
+    core: &Core,
+    plan: &Plan,
+) -> syn::Result<Vec<Named>> {
     let (name, object) = (&item.name, eranos(&item.name));
     let kind = format_ident!("{object}Kind");
     let kinds = variants.iter().map(|variant| {
@@ -550,6 +576,7 @@ fn data_enum(item: &Mirrored, variants: &[Variant], core: &Core) -> syn::Result<
         .collect::<Vec<_>>();
     let summary = doc(&[&item.doc]);
     let extras = extras(&object);
+    let Lending { attribute, copy } = lending(plan.lends(&object));
     Ok(vec![
         Named {
             name: kind.to_string(),
@@ -566,11 +593,13 @@ fn data_enum(item: &Mirrored, variants: &[Variant], core: &Core) -> syn::Result<
             tokens: quote! {
                 #summary
                 #[diplomat::opaque]
+                #attribute
                 #[derive(Debug)]
                 pub struct #object(pub(crate) eranos_bindings::#name);
 
                 impl #object {
                     #(#constructors)*
+                    #copy
 
                     #which
                     #[must_use]
@@ -660,7 +689,7 @@ fn create_parsed_variant(
     Ok(quote! {
         #documentation
         pub fn #method(#value: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::#helper(&crate::text(#value)?)
+            eranos_bindings::#helper(crate::text(#value)?)
                 .map(|eranos_bindings::#record { #(#fields),* }| {
                     Box::new(Self(eranos_bindings::#name::#variant_name { #(#fields),* }))
                 })
@@ -773,7 +802,8 @@ struct GetterParts {
     found: TokenStream,
     /// Whether the getter is `#[must_use]`.
     must_use: bool,
-    /// The getter's parameters, in their parentheses.
+    /// The getter's parameters, in their parentheses, after the lifetime of
+    /// what it lends.
     receiver: TokenStream,
     /// The type the getter answers, inside the `Option` of a field some
     /// variants lack: none for text every variant holds, which it writes.
@@ -783,7 +813,7 @@ struct GetterParts {
 /// The getter `getter` of the enum with data `item` of `variants`: absent
 /// in the variants that do not hold its field, text written into a
 /// `DiplomatWrite`, an integer as itself, a date, a time, or a C-like enum
-/// converted, and a record or a list as a copy.
+/// converted, and a record or a list lent.
 fn variant_getter(item: &Mirrored, variants: &[Variant], getter: &Getter<'_>) -> TokenStream {
     let (name, field) = (&getter.name, &getter.field.name);
     let holding = getter
@@ -857,10 +887,10 @@ fn variant_getter(item: &Mirrored, variants: &[Variant], getter: &Getter<'_>) ->
             let opaque = getter.crossing.opaque();
             GetterParts {
                 constant: false,
-                found: wrap(quote!(Box::new(#opaque(#field.clone())))),
+                found: wrap(quote!(#opaque::transparent_convert(#field))),
                 must_use: true,
-                receiver: quote!((&self)),
-                answered: Some(quote!(Box<#opaque>)),
+                receiver: quote!(<'object>(&'object self)),
+                answered: Some(quote!(&'object #opaque)),
             }
         }
     };
@@ -940,7 +970,7 @@ fn listed(items: &[String]) -> String {
 
 /// The opaque list of copies of the core's record `element`: mutable, with
 /// `create` and `push`, when a call takes one, `taken`.
-fn list_of(element: &Ident, taken: bool) -> Named {
+fn list_of(element: &Ident, taken: bool, plan: &Plan) -> Named {
     let (object, list) = (eranos(element), list(element));
     let summary = doc(&[&format!("A list of `{object}` records.")]);
     let (opaque, create) = if taken {
@@ -963,16 +993,19 @@ fn list_of(element: &Ident, taken: bool) -> Named {
         (quote!(#[diplomat::opaque]), TokenStream::new())
     };
     let extras = extras(&list);
+    let Lending { attribute, copy } = lending(plan.lends(&list));
     Named {
         name: list.to_string(),
         tokens: quote! {
             #summary
             #opaque
+            #attribute
             #[derive(Debug)]
             pub struct #list(pub(crate) Vec<eranos_bindings::#element>);
 
             impl #list {
                 #create
+                #copy
 
                 #[doc = "How many records the list holds."]
                 #[must_use]
@@ -986,12 +1019,10 @@ fn list_of(element: &Ident, taken: bool) -> Named {
                     self.0.is_empty()
                 }
 
-                #[doc = "A copy of the record at `index`, absent past the end."]
+                #[doc = "The record at `index`, absent past the end."]
                 #[must_use]
-                pub fn get(&self, index: usize) -> Option<Box<#object>> {
-                    self.0
-                        .get(index)
-                        .map(|element| Box::new(#object(element.clone())))
+                pub fn get<'object>(&'object self, index: usize) -> Option<&'object #object> {
+                    self.0.get(index).map(#object::transparent_convert)
                 }
 
                 #extras
@@ -1022,7 +1053,7 @@ fn extras(object: &Ident) -> TokenStream {
             /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
             /// kind `InvalidText` for text that is not UTF-8.
             pub fn of(code: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-                eranos_bindings::currency_details(&crate::text(code)?)
+                eranos_bindings::currency_details(crate::text(code)?)
                     .map(|details| Box::new(Self(details)))
                     .map_err(crate::failed)
             }
@@ -1149,7 +1180,7 @@ fn extras(object: &Ident) -> TokenStream {
             ///
             /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
             pub fn member(&self, member: &DiplomatStr) -> Result<Box<EranosMemberSummary>, Box<EranosError>> {
-                Ok(Box::new(EranosMemberSummary(self.0.member(&crate::text(member)?))))
+                Ok(Box::new(EranosMemberSummary(self.0.member(crate::text(member)?))))
             }
 
             /// The spending in the category with the identifier `category`: zero for a category
@@ -1159,7 +1190,7 @@ fn extras(object: &Ident) -> TokenStream {
             ///
             /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
             pub fn category_total(&self, category: &DiplomatStr) -> Result<Box<EranosMoney>, Box<EranosError>> {
-                Ok(Box::new(EranosMoney(self.0.category_total(&crate::text(category)?))))
+                Ok(Box::new(EranosMoney(self.0.category_total(crate::text(category)?))))
             }
 
             /// The share of the member with the identifier `member` of the spending in the category
@@ -1174,7 +1205,7 @@ fn extras(object: &Ident) -> TokenStream {
                 category: &DiplomatStr,
             ) -> Result<Box<EranosMoney>, Box<EranosError>> {
                 Ok(Box::new(EranosMoney(
-                    self.0.member_category_total(&crate::text(member)?, &crate::text(category)?),
+                    self.0.member_category_total(crate::text(member)?, crate::text(category)?),
                 )))
             }
         },

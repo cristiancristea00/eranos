@@ -43,6 +43,7 @@ static inline void eranosIdentifierUncategorised(EranosText *const identifier) {
     eranosDetailClear(identifier);
     EranosIdentifier_parse_result const result = EranosIdentifier_parse(eranosDetailView(text), identifier);
     eranosDetailFinish(identifier);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -62,6 +63,7 @@ typedef struct EranosTextList EranosTextList;
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosTextListPush(EranosTextList *const list, char const *const text) {
     EranosTextList_push_result const result = EranosTextList_push(list, eranosDetailView(text));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -87,6 +89,7 @@ typedef struct EranosTextList EranosTextList;
     eranosDetailClear(text);
     bool const present = EranosTextList_get(list, index, text).is_ok;
     eranosDetailFinish(text);
+
     return present;
 }
 

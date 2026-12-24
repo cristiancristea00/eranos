@@ -34,6 +34,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
     eranosDetailClear(id);
     EranosExpenseGroupReader_id_result const result = EranosExpenseGroupReader_id(reader, id);
     eranosDetailFinish(id);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -47,6 +48,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                             EranosCategoryList **const categories) {
     EranosExpenseGroupReader_categories_result const result = EranosExpenseGroupReader_categories(reader);
     *categories = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -62,6 +64,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                           EranosCategory **const category) {
     EranosExpenseGroupReader_category_result const result = EranosExpenseGroupReader_category(reader, eranosDetailView(id));
     *category = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -75,6 +78,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                           EranosCurrencyDetails **const currency) {
     EranosExpenseGroupReader_currency_result const result = EranosExpenseGroupReader_currency(reader);
     *currency = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -88,6 +92,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                           EranosExpenseList **const expenses) {
     EranosExpenseGroupReader_expenses_result const result = EranosExpenseGroupReader_expenses(reader);
     *expenses = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -103,6 +108,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                          EranosExpense **const expense) {
     EranosExpenseGroupReader_expense_result const result = EranosExpenseGroupReader_expense(reader, eranosDetailView(id));
     *expense = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -118,6 +124,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                                EranosExpenseShares **const expenseShares) {
     EranosExpenseGroupReader_expense_shares_result const result = EranosExpenseGroupReader_expense_shares(reader, eranosDetailView(id));
     *expenseShares = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -131,6 +138,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                          EranosSummary **const summary) {
     EranosExpenseGroupReader_summary_result const result = EranosExpenseGroupReader_summary(reader);
     *summary = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -144,6 +152,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                          EranosMemberList **const members) {
     EranosExpenseGroupReader_members_result const result = EranosExpenseGroupReader_members(reader);
     *members = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -159,6 +168,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                         EranosMember **const member) {
     EranosExpenseGroupReader_member_result const result = EranosExpenseGroupReader_member(reader, eranosDetailView(id));
     *member = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -175,6 +185,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                             bool *const found, bool *const archived) {
     EranosExpenseGroupReader_is_archived_result const result = EranosExpenseGroupReader_is_archived(reader, eranosDetailView(id));
     *found = result.is_ok && eranosDetailPresentBool(result.ok.is_ok, &result.ok.ok, archived);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -188,6 +199,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
     eranosDetailClear(name);
     EranosExpenseGroupReader_name_result const result = EranosExpenseGroupReader_name(reader, name);
     eranosDetailFinish(name);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -203,6 +215,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                             EranosSettlementPlan **const settlement) {
     EranosExpenseGroupReader_settlement_result const result = EranosExpenseGroupReader_settlement(reader, eranosDetailCheckedStrategy(strategy));
     *settlement = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -216,6 +229,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                            EranosTransferList **const transfers) {
     EranosExpenseGroupReader_transfers_result const result = EranosExpenseGroupReader_transfers(reader);
     *transfers = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -231,6 +245,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                           EranosTransfer **const transfer) {
     EranosExpenseGroupReader_transfer_result const result = EranosExpenseGroupReader_transfer(reader, eranosDetailView(id));
     *transfer = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -246,6 +261,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
                                                                                 EranosMoney **const transferAmount) {
     EranosExpenseGroupReader_transfer_amount_result const result = EranosExpenseGroupReader_transfer_amount(reader, eranosDetailView(id));
     *transferAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -260,6 +276,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
     eranosDetailClear(note);
     EranosExpenseGroupReader_note_result const result = EranosExpenseGroupReader_note(reader, note);
     eranosDetailFinish(note);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -274,6 +291,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
     eranosDetailClear(language);
     EranosExpenseGroupReader_language_result const result = EranosExpenseGroupReader_language(reader, language);
     eranosDetailFinish(language);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -287,6 +305,7 @@ static inline void eranosExpenseGroupReaderRelease(EranosExpenseGroupReader *con
     eranosDetailClear(json);
     EranosExpenseGroupReader_save_result const result = EranosExpenseGroupReader_save(reader, json);
     eranosDetailFinish(json);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

@@ -44,13 +44,16 @@ pub(crate) enum Failure {
     Library(eranos_bindings::EranosError),
 }
 
-/// The text the bytes `bytes` hold.
+/// The text the bytes `bytes` hold, copied for an asynchronous call, which
+/// outlives them.
 ///
 /// # Errors
 ///
 /// [`Failure::InvalidText`] for bytes that are not UTF-8.
 pub(crate) fn decoded(bytes: &DiplomatStr) -> Result<String, Failure> {
-    String::from_utf8(bytes.to_vec()).map_err(|_| Failure::InvalidText)
+    str::from_utf8(bytes)
+        .map(str::to_owned)
+        .map_err(|_| Failure::InvalidText)
 }
 
 /// The text the bytes `bytes` hold, for a synchronous call.
@@ -58,8 +61,8 @@ pub(crate) fn decoded(bytes: &DiplomatStr) -> Result<String, Failure> {
 /// # Errors
 ///
 /// The error of the kind `InvalidText` for bytes that are not UTF-8.
-pub(crate) fn text(bytes: &DiplomatStr) -> Result<String, Box<error::ffi::EranosError>> {
-    decoded(bytes).map_err(|failure| Box::new(failure.into()))
+pub(crate) fn text(bytes: &DiplomatStr) -> Result<&str, Box<error::ffi::EranosError>> {
+    str::from_utf8(bytes).map_err(|_| Box::new(Failure::InvalidText.into()))
 }
 
 /// The error of the library's `error`, for a synchronous call.

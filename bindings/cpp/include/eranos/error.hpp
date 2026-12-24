@@ -168,9 +168,9 @@ class Error final {
     /// What an error holds.
     struct Fields;
 
-    inline explicit Error(std::shared_ptr<Fields const> fields) noexcept : fields(std::move(fields)) {}
+    inline explicit Error(std::shared_ptr<Fields const> fields) noexcept : fields{std::move(fields)} {}
 
-    std::shared_ptr<Fields const> fields;
+    std::shared_ptr<Fields const> fields{nullptr};
 };
 
 } // namespace eranos

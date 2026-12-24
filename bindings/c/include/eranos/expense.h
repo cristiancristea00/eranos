@@ -119,6 +119,7 @@ typedef struct EranosCost EranosCost;
 [[nodiscard]] static inline EranosError *eranosCostCreateConverted(EranosMoney const *const amount, char const *const rate, EranosCost **const cost) {
     EranosCost_create_converted_result const result = EranosCost_create_converted(amount, eranosDetailView(rate));
     *cost = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -132,7 +133,7 @@ typedef struct EranosCost EranosCost;
 ///
 /// @param cost The cost
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosMoney *eranosCostAmount(EranosCost const *const cost) { return EranosCost_amount(cost); }
+[[nodiscard]] static inline EranosMoney *eranosCostAmount(EranosCost const *const cost) { return EranosMoney_copy(EranosCost_amount(cost)); }
 
 /// The rate into the group currency, as a decimal. Present in the kind ERANOS_COST_KIND_CONVERTED alone. Writes it, if present; absent otherwise.
 ///
@@ -143,6 +144,7 @@ typedef struct EranosCost EranosCost;
     eranosDetailClear(rate);
     bool const present = EranosCost_rate(cost, rate).is_ok;
     eranosDetailFinish(rate);
+
     return present;
 }
 
@@ -177,6 +179,7 @@ typedef struct EranosExpense EranosExpense;
                                                                    EranosCalendarDate const date, EranosExpense **const expense) {
     EranosExpense_create_result const result = EranosExpense_create(eranosDetailView(id), eranosDetailView(name), cost, payers, split, date);
     *expense = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -196,8 +199,10 @@ typedef struct EranosExpense EranosExpense;
                                                              EranosExpense **const expense) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosError *const error = eranosExpenseCreateWithId(eranosTextData(id), name, cost, payers, split, date, expense);
     eranosTextDestroy(id);
+
     return error;
 }
 
@@ -219,6 +224,7 @@ static inline void eranosExpenseId(EranosExpense const *const expense, EranosTex
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseSetId(EranosExpense *const expense, char const *const id) {
     EranosExpense_set_id_result const result = EranosExpense_set_id(expense, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -240,6 +246,7 @@ static inline void eranosExpenseName(EranosExpense const *const expense, EranosT
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseSetName(EranosExpense *const expense, char const *const name) {
     EranosExpense_set_name_result const result = EranosExpense_set_name(expense, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -247,7 +254,7 @@ static inline void eranosExpenseName(EranosExpense const *const expense, EranosT
 ///
 /// @param expense The expense
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosCost *eranosExpenseCost(EranosExpense const *const expense) { return EranosExpense_cost(expense); }
+[[nodiscard]] static inline EranosCost *eranosExpenseCost(EranosExpense const *const expense) { return EranosCost_copy(EranosExpense_cost(expense)); }
 
 /// Sets what it cost.
 ///
@@ -259,7 +266,9 @@ static inline void eranosExpenseSetCost(EranosExpense *const expense, EranosCost
 ///
 /// @param expense The expense
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosSplit *eranosExpensePayers(EranosExpense const *const expense) { return EranosExpense_payers(expense); }
+[[nodiscard]] static inline EranosSplit *eranosExpensePayers(EranosExpense const *const expense) {
+    return EranosSplit_copy(EranosExpense_payers(expense));
+}
 
 /// Sets who paid the total, amount and tip, and how much each.
 ///
@@ -273,7 +282,9 @@ static inline void eranosExpenseSetPayers(EranosExpense *const expense, EranosSp
 ///
 /// @param expense The expense
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosExpenseSplit *eranosExpenseSplit(EranosExpense const *const expense) { return EranosExpense_split(expense); }
+[[nodiscard]] static inline EranosExpenseSplit *eranosExpenseSplit(EranosExpense const *const expense) {
+    return EranosExpenseSplit_copy(EranosExpense_split(expense));
+}
 
 /// Sets how the amount is shared.
 ///
@@ -299,7 +310,9 @@ static inline void eranosExpenseSetDate(EranosExpense *const expense, EranosCale
 ///
 /// @param expense The expense
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosTipRule *eranosExpenseTip(EranosExpense const *const expense) { return EranosExpense_tip(expense); }
+[[nodiscard]] static inline EranosTipRule *eranosExpenseTip(EranosExpense const *const expense) {
+    return EranosTipRule_copy(EranosExpense_tip(expense));
+}
 
 /// Sets the tip on top of the amount: the no-tip rule, which eranosTipRuleNone() makes, for an expense without one.
 ///
@@ -314,6 +327,7 @@ static inline void eranosExpenseSetTip(EranosExpense *const expense, EranosTipRu
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosExpenseTime(EranosExpense const *const expense, EranosTimeOfDay *const time) {
     EranosExpense_time_result const result = EranosExpense_time(expense);
+
     return eranosDetailPresentTimeOfDay(result.is_ok, &result.ok, time);
 }
 
@@ -346,6 +360,7 @@ static inline void eranosExpenseCategory(EranosExpense const *const expense, Era
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseSetCategory(EranosExpense *const expense, char const *const category) {
     EranosExpense_set_category_result const result = EranosExpense_set_category(expense, eranosDetailView(category));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -358,6 +373,7 @@ static inline void eranosExpenseCategory(EranosExpense const *const expense, Era
     eranosDetailClear(note);
     bool const present = EranosExpense_note(expense, note).is_ok;
     eranosDetailFinish(note);
+
     return present;
 }
 
@@ -369,6 +385,7 @@ static inline void eranosExpenseCategory(EranosExpense const *const expense, Era
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseSetNote(EranosExpense *const expense, char const *const note) {
     EranosExpense_set_note_result const result = EranosExpense_set_note(expense, eranosDetailView(note));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -386,6 +403,7 @@ static inline void eranosExpenseClearNote(EranosExpense *const expense) { Eranos
 [[nodiscard]] static inline EranosError *eranosExpenseTipAmount(EranosExpense const *const expense, EranosMoney **const tipAmount) {
     EranosExpense_tip_amount_result const result = EranosExpense_tip_amount(expense);
     *tipAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -398,6 +416,7 @@ static inline void eranosExpenseClearNote(EranosExpense *const expense) { Eranos
 [[nodiscard]] static inline EranosError *eranosExpenseTotal(EranosExpense const *const expense, EranosMoney **const total) {
     EranosExpense_total_result const result = EranosExpense_total(expense);
     *total = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -410,6 +429,7 @@ static inline void eranosExpenseClearNote(EranosExpense *const expense) { Eranos
 [[nodiscard]] static inline EranosError *eranosExpenseMembers(EranosExpense const *const expense, EranosTextList **const members) {
     EranosExpense_participants_result const result = EranosExpense_participants(expense);
     *members = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -443,7 +463,7 @@ typedef struct EranosExpenseList EranosExpenseList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosExpense *eranosExpenseListGet(EranosExpenseList const *const list, size_t const index) {
-    return EranosExpenseList_get(list, index);
+    return EranosExpense_copy(EranosExpenseList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -487,7 +507,7 @@ typedef struct EranosExpenseSplit EranosExpenseSplit;
 /// @param expenseSplit The expense split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
 [[nodiscard]] static inline EranosExpenseItemList *eranosExpenseSplitItems(EranosExpenseSplit const *const expenseSplit) {
-    return EranosExpenseSplit_items(expenseSplit);
+    return EranosExpenseItemList_copy(EranosExpenseSplit_items(expenseSplit));
 }
 
 /// How the amount divides. Present in the kind ERANOS_EXPENSE_SPLIT_KIND_WHOLE alone.
@@ -495,7 +515,7 @@ typedef struct EranosExpenseSplit EranosExpenseSplit;
 /// @param expenseSplit The expense split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
 [[nodiscard]] static inline EranosSplit *eranosExpenseSplitSplit(EranosExpenseSplit const *const expenseSplit) {
-    return EranosExpenseSplit_split(expenseSplit);
+    return EranosSplit_copy(EranosExpenseSplit_split(expenseSplit));
 }
 
 /// The identifiers of every member who shares the cost, each once and in the order of their identifiers.
@@ -508,6 +528,7 @@ typedef struct EranosExpenseSplit EranosExpenseSplit;
                                                                         EranosTextList **const participants) {
     EranosExpenseSplit_participants_result const result = EranosExpenseSplit_participants(expenseSplit);
     *participants = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -536,6 +557,7 @@ typedef struct EranosExpenseItem EranosExpenseItem;
                                                                  EranosSplit const *const split, EranosExpenseItem **const item) {
     EranosExpenseItem_create_result const result = EranosExpenseItem_create(eranosDetailView(name), unitPrice, split);
     *item = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -557,6 +579,7 @@ static inline void eranosExpenseItemName(EranosExpenseItem const *const item, Er
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosExpenseItemSetName(EranosExpenseItem *const item, char const *const name) {
     EranosExpenseItem_set_name_result const result = EranosExpenseItem_set_name(item, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -565,7 +588,7 @@ static inline void eranosExpenseItemName(EranosExpenseItem const *const item, Er
 /// @param item The item
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosExpenseItemUnitPrice(EranosExpenseItem const *const item) {
-    return EranosExpenseItem_unit_price(item);
+    return EranosMoney_copy(EranosExpenseItem_unit_price(item));
 }
 
 /// Sets the price of one unit, in the expense's currency.
@@ -580,7 +603,9 @@ static inline void eranosExpenseItemSetUnitPrice(EranosExpenseItem *const item, 
 ///
 /// @param item The item
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosSplit *eranosExpenseItemSplit(EranosExpenseItem const *const item) { return EranosExpenseItem_split(item); }
+[[nodiscard]] static inline EranosSplit *eranosExpenseItemSplit(EranosExpenseItem const *const item) {
+    return EranosSplit_copy(EranosExpenseItem_split(item));
+}
 
 /// Sets how the line's total divides.
 ///
@@ -610,7 +635,7 @@ static inline void eranosExpenseItemSetQuantity(EranosExpenseItem *const item, i
 /// @param item The item
 /// @return A copy of the value, which the caller destroys, or nullptr for an item without a discount
 [[nodiscard]] static inline EranosDiscount *eranosExpenseItemDiscount(EranosExpenseItem const *const item) {
-    return EranosExpenseItem_discount(item);
+    return EranosDiscount_copy(EranosExpenseItem_discount(item));
 }
 
 /// Sets the discount off the line or off each unit.
@@ -636,6 +661,7 @@ static inline void eranosExpenseItemClearDiscount(EranosExpenseItem *const item)
                                                                                   EranosMoney **const lineTotalBeforeDiscount) {
     EranosExpenseItem_line_total_before_discount_result const result = EranosExpenseItem_line_total_before_discount(item);
     *lineTotalBeforeDiscount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -648,6 +674,7 @@ static inline void eranosExpenseItemClearDiscount(EranosExpenseItem *const item)
 [[nodiscard]] static inline EranosError *eranosExpenseItemDiscountAmount(EranosExpenseItem const *const item, EranosMoney **const discountAmount) {
     EranosExpenseItem_discount_amount_result const result = EranosExpenseItem_discount_amount(item);
     *discountAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -663,6 +690,7 @@ static inline void eranosExpenseItemClearDiscount(EranosExpenseItem *const item)
 [[nodiscard]] static inline EranosError *eranosExpenseItemLineTotal(EranosExpenseItem const *const item, EranosMoney **const lineTotal) {
     EranosExpenseItem_line_total_result const result = EranosExpenseItem_line_total(item);
     *lineTotal = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -711,7 +739,7 @@ static inline void eranosExpenseItemListPush(EranosExpenseItemList *const list, 
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosExpenseItem *eranosExpenseItemListGet(EranosExpenseItemList const *const list, size_t const index) {
-    return EranosExpenseItemList_get(list, index);
+    return EranosExpenseItem_copy(EranosExpenseItemList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -739,7 +767,9 @@ typedef struct EranosDiscount EranosDiscount;
 ///
 /// @param discount The discount
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosDiscountValue *eranosDiscountValue(EranosDiscount const *const discount) { return EranosDiscount_value(discount); }
+[[nodiscard]] static inline EranosDiscountValue *eranosDiscountValue(EranosDiscount const *const discount) {
+    return EranosDiscountValue_copy(EranosDiscount_value(discount));
+}
 
 /// Sets how the discount is expressed.
 ///
@@ -804,7 +834,7 @@ typedef struct EranosDiscountValue EranosDiscountValue;
 /// @param discountValue The discount value
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
 [[nodiscard]] static inline EranosMoney *eranosDiscountValueAmount(EranosDiscountValue const *const discountValue) {
-    return EranosDiscountValue_amount(discountValue);
+    return EranosMoney_copy(EranosDiscountValue_amount(discountValue));
 }
 
 /// The percentage, in basis points: 1 000 for 10 %. Present in the kind ERANOS_DISCOUNT_VALUE_KIND_PERCENTAGE alone.
@@ -814,6 +844,7 @@ typedef struct EranosDiscountValue EranosDiscountValue;
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosDiscountValueBasisPoints(EranosDiscountValue const *const discountValue, int32_t *const basisPoints) {
     EranosDiscountValue_basis_points_result const result = EranosDiscountValue_basis_points(discountValue);
+
     return eranosDetailPresentInt32(result.is_ok, &result.ok, basisPoints);
 }
 
@@ -847,7 +878,9 @@ typedef struct EranosTipRule EranosTipRule;
 ///
 /// @param tip The tip
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosTipValue *eranosTipRuleValue(EranosTipRule const *const tip) { return EranosTipRule_value(tip); }
+[[nodiscard]] static inline EranosTipValue *eranosTipRuleValue(EranosTipRule const *const tip) {
+    return EranosTipValue_copy(EranosTipRule_value(tip));
+}
 
 /// Sets how the tip is expressed.
 ///
@@ -907,7 +940,9 @@ typedef struct EranosTipValue EranosTipValue;
 ///
 /// @param tipValue The tip value
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
-[[nodiscard]] static inline EranosMoney *eranosTipValueAmount(EranosTipValue const *const tipValue) { return EranosTipValue_amount(tipValue); }
+[[nodiscard]] static inline EranosMoney *eranosTipValueAmount(EranosTipValue const *const tipValue) {
+    return EranosMoney_copy(EranosTipValue_amount(tipValue));
+}
 
 /// The tip's share of the amount, in basis points. Present in the kind ERANOS_TIP_VALUE_KIND_PERCENTAGE alone.
 ///
@@ -916,6 +951,7 @@ typedef struct EranosTipValue EranosTipValue;
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosTipValueBasisPoints(EranosTipValue const *const tipValue, int32_t *const basisPoints) {
     EranosTipValue_basis_points_result const result = EranosTipValue_basis_points(tipValue);
+
     return eranosDetailPresentInt32(result.is_ok, &result.ok, basisPoints);
 }
 

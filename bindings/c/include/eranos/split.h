@@ -46,6 +46,7 @@ typedef struct EranosMemberAmount EranosMemberAmount;
                                                                   EranosMemberAmount **const memberAmount) {
     EranosMemberAmount_create_result const result = EranosMemberAmount_create(eranosDetailView(member), amount);
     *memberAmount = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -67,6 +68,7 @@ static inline void eranosMemberAmountMember(EranosMemberAmount const *const memb
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberAmountSetMember(EranosMemberAmount *const memberAmount, char const *const member) {
     EranosMemberAmount_set_member_result const result = EranosMemberAmount_set_member(memberAmount, eranosDetailView(member));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -75,7 +77,7 @@ static inline void eranosMemberAmountMember(EranosMemberAmount const *const memb
 /// @param memberAmount The member amount
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberAmountAmount(EranosMemberAmount const *const memberAmount) {
-    return EranosMemberAmount_amount(memberAmount);
+    return EranosMoney_copy(EranosMemberAmount_amount(memberAmount));
 }
 
 /// Sets the amount.
@@ -131,7 +133,7 @@ static inline void eranosMemberAmountListPush(EranosMemberAmountList *const list
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberAmount *eranosMemberAmountListGet(EranosMemberAmountList const *const list, size_t const index) {
-    return EranosMemberAmountList_get(list, index);
+    return EranosMemberAmount_copy(EranosMemberAmountList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -157,6 +159,7 @@ typedef struct EranosMemberParts EranosMemberParts;
                                                                  EranosMemberParts **const memberParts) {
     EranosMemberParts_create_result const result = EranosMemberParts_create(eranosDetailView(member), hundredths);
     *memberParts = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -178,6 +181,7 @@ static inline void eranosMemberPartsMember(EranosMemberParts const *const member
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberPartsSetMember(EranosMemberParts *const memberParts, char const *const member) {
     EranosMemberParts_set_member_result const result = EranosMemberParts_set_member(memberParts, eranosDetailView(member));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -242,7 +246,7 @@ static inline void eranosMemberPartsListPush(EranosMemberPartsList *const list, 
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberParts *eranosMemberPartsListGet(EranosMemberPartsList const *const list, size_t const index) {
-    return EranosMemberPartsList_get(list, index);
+    return EranosMemberParts_copy(EranosMemberPartsList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -268,6 +272,7 @@ typedef struct EranosMemberPercentage EranosMemberPercentage;
                                                                       EranosMemberPercentage **const memberPercentage) {
     EranosMemberPercentage_create_result const result = EranosMemberPercentage_create(eranosDetailView(member), basisPoints);
     *memberPercentage = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -289,6 +294,7 @@ static inline void eranosMemberPercentageMember(EranosMemberPercentage const *co
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberPercentageSetMember(EranosMemberPercentage *const memberPercentage, char const *const member) {
     EranosMemberPercentage_set_member_result const result = EranosMemberPercentage_set_member(memberPercentage, eranosDetailView(member));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -355,7 +361,7 @@ static inline void eranosMemberPercentageListPush(EranosMemberPercentageList *co
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberPercentage *eranosMemberPercentageListGet(EranosMemberPercentageList const *const list, size_t const index) {
-    return EranosMemberPercentageList_get(list, index);
+    return EranosMemberPercentage_copy(EranosMemberPercentageList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -411,27 +417,31 @@ typedef struct EranosSplit EranosSplit;
 /// @param split The split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
 [[nodiscard]] static inline EranosMemberAmountList *eranosSplitAmountsShares(EranosSplit const *const split) {
-    return EranosSplit_amounts_shares(split);
+    return EranosMemberAmountList_copy(EranosSplit_amounts_shares(split));
 }
 
 /// The identifiers of the members who share the amount. Present in the kind ERANOS_SPLIT_KIND_EQUAL alone.
 ///
 /// @param split The split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
-[[nodiscard]] static inline EranosTextList *eranosSplitEqualMembers(EranosSplit const *const split) { return EranosSplit_members(split); }
+[[nodiscard]] static inline EranosTextList *eranosSplitEqualMembers(EranosSplit const *const split) {
+    return EranosTextList_copy(EranosSplit_members(split));
+}
 
 /// Each member's parts. Present in the kind ERANOS_SPLIT_KIND_PARTS alone.
 ///
 /// @param split The split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
-[[nodiscard]] static inline EranosMemberPartsList *eranosSplitPartsShares(EranosSplit const *const split) { return EranosSplit_parts_shares(split); }
+[[nodiscard]] static inline EranosMemberPartsList *eranosSplitPartsShares(EranosSplit const *const split) {
+    return EranosMemberPartsList_copy(EranosSplit_parts_shares(split));
+}
 
 /// Each member's percentage. Present in the kind ERANOS_SPLIT_KIND_PERCENTAGES alone.
 ///
 /// @param split The split
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
 [[nodiscard]] static inline EranosMemberPercentageList *eranosSplitPercentagesShares(EranosSplit const *const split) {
-    return EranosSplit_percentages_shares(split);
+    return EranosMemberPercentageList_copy(EranosSplit_percentages_shares(split));
 }
 
 /// The identifiers of the members the split divides among, in the order it lists them.
@@ -443,6 +453,7 @@ typedef struct EranosSplit EranosSplit;
 [[nodiscard]] static inline EranosError *eranosSplitMembers(EranosSplit const *const split, EranosTextList **const members) {
     EranosSplit_participants_result const result = EranosSplit_participants(split);
     *members = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

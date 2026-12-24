@@ -10,6 +10,10 @@
     clippy::unnecessary_box_returns,
     reason = "the functions Diplomat writes hand out an opaque type only in a box"
 )]
+#[expect(
+    clippy::needless_lifetimes,
+    reason = "Diplomat reads the lifetime of what a function lends only where it is written"
+)]
 #[diplomat::bridge]
 #[diplomat::attr(cpp, namespace = "eranos::detail")]
 pub mod ffi {
@@ -36,7 +40,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Calendar` for text that is not a date, and of the kind `InvalidText` for text
         /// that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Self, Box<EranosError>> {
-            eranos_bindings::calendar_date_parse(&crate::text(text)?)
+            eranos_bindings::calendar_date_parse(crate::text(text)?)
                 .map(Into::into)
                 .map_err(crate::failed)
         }
@@ -75,7 +79,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Calendar` for text that is not a time, and of the kind `InvalidText` for text
         /// that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Self, Box<EranosError>> {
-            eranos_bindings::time_of_day_parse(&crate::text(text)?)
+            eranos_bindings::time_of_day_parse(crate::text(text)?)
                 .map(Into::into)
                 .map_err(crate::failed)
         }
@@ -98,6 +102,7 @@ pub mod ffi {
 
     /// A list of text: identifiers, for the most part.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosTextList(pub(crate) Vec<String>);
 
@@ -114,8 +119,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn push(&mut self, text: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.push(crate::text(text)?);
+            self.0.push(crate::text(text)?.to_owned());
             Ok(())
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// How many texts the list holds.
@@ -138,6 +149,7 @@ pub mod ffi {
 
     /// An amount: a whole number of minor units of a currency, cents for the euro.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMoney(pub(crate) eranos_bindings::Money);
 
@@ -153,6 +165,33 @@ pub mod ffi {
             }))
         }
 
+        /// `minor_units` of the currency of the ISO 4217 code `code`, whose details the library
+        /// looks up.
+        ///
+        /// # Errors
+        ///
+        /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
+        /// kind `InvalidText` for text that is not UTF-8.
+        pub fn create_in(
+            minor_units: i64,
+            code: &DiplomatStr,
+        ) -> Result<Box<Self>, Box<EranosError>> {
+            eranos_bindings::currency_details(crate::text(code)?)
+                .map(|currency| {
+                    Box::new(Self(eranos_bindings::Money {
+                        minor_units,
+                        currency,
+                    }))
+                })
+                .map_err(crate::failed)
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The amount in minor units: cents for the euro, none for the yen.
         #[must_use]
         pub const fn minor_units(&self) -> i64 {
@@ -161,8 +200,8 @@ pub mod ffi {
 
         /// The currency, with what ISO 4217 says of it.
         #[must_use]
-        pub fn currency(&self) -> Box<EranosCurrencyDetails> {
-            Box::new(EranosCurrencyDetails(self.0.currency.clone()))
+        pub fn currency<'object>(&'object self) -> &'object EranosCurrencyDetails {
+            EranosCurrencyDetails::transparent_convert(&self.0.currency)
         }
 
         /// The amount written `text` in `currency`, whose details come from the library, as for
@@ -176,7 +215,7 @@ pub mod ffi {
             text: &DiplomatStr,
             currency: &EranosCurrencyDetails,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::money_parse(&crate::text(text)?, &currency.0.code)
+            eranos_bindings::money_parse(crate::text(text)?, &currency.0.code)
                 .map(|money| Box::new(Self(money)))
                 .map_err(crate::failed)
         }
@@ -245,7 +284,7 @@ pub mod ffi {
             write: &mut DiplomatWrite,
         ) -> Result<(), Box<EranosError>> {
             let text =
-                eranos_bindings::exchange_rate_parse(&crate::text(text)?).map_err(crate::failed)?;
+                eranos_bindings::exchange_rate_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
             Ok(())
         }
@@ -277,9 +316,9 @@ pub mod ffi {
             currency: &DiplomatStr,
         ) -> Result<Box<EranosMoney>, Box<EranosError>> {
             eranos_bindings::exchange_rate_convert(
-                &crate::text(rate)?,
+                crate::text(rate)?,
                 &amount.0,
-                &crate::text(currency)?,
+                crate::text(currency)?,
             )
             .map(|money| Box::new(EranosMoney(money)))
             .map_err(crate::failed)
@@ -300,7 +339,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Money` for text that is not a percentage, and of the kind
         /// `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<i32, Box<EranosError>> {
-            eranos_bindings::percentage_parse(&crate::text(text)?).map_err(crate::failed)
+            eranos_bindings::percentage_parse(crate::text(text)?).map_err(crate::failed)
         }
 
         /// The percentage of the double `value`, a number of per cent, in basis points: 12.345 is
@@ -345,7 +384,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Money` for text that is not a number of parts, and of the
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<i32, Box<EranosError>> {
-            eranos_bindings::parts_parse(&crate::text(text)?).map_err(crate::failed)
+            eranos_bindings::parts_parse(crate::text(text)?).map_err(crate::failed)
         }
 
         /// The parts of the double `value`, in hundredths: 1.005 is 101. The library writes the
@@ -391,7 +430,7 @@ pub mod ffi {
         /// four decimal places, or a quantity out of range, and of the kind `InvalidText` for text
         /// that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<i64, Box<EranosError>> {
-            eranos_bindings::quantity_parse(&crate::text(text)?).map_err(crate::failed)
+            eranos_bindings::quantity_parse(crate::text(text)?).map_err(crate::failed)
         }
 
         /// The quantity of `units` whole units, in ten-thousandths: 3 is 30000.
@@ -458,7 +497,7 @@ pub mod ffi {
             write: &mut DiplomatWrite,
         ) -> Result<(), Box<EranosError>> {
             let text =
-                eranos_bindings::identifier_parse(&crate::text(text)?).map_err(crate::failed)?;
+                eranos_bindings::identifier_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
             Ok(())
         }
@@ -488,7 +527,7 @@ pub mod ffi {
             write: &mut DiplomatWrite,
         ) -> Result<(), Box<EranosError>> {
             let text =
-                eranos_bindings::language_parse(&crate::text(text)?).map_err(crate::failed)?;
+                eranos_bindings::language_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
             Ok(())
         }
@@ -510,7 +549,7 @@ pub mod ffi {
             text: &DiplomatStr,
             write: &mut DiplomatWrite,
         ) -> Result<(), Box<EranosError>> {
-            let text = eranos_bindings::email_parse(&crate::text(text)?).map_err(crate::failed)?;
+            let text = eranos_bindings::email_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
             Ok(())
         }
@@ -533,7 +572,7 @@ pub mod ffi {
             write: &mut DiplomatWrite,
         ) -> Result<(), Box<EranosError>> {
             let text =
-                eranos_bindings::username_parse(&crate::text(text)?).map_err(crate::failed)?;
+                eranos_bindings::username_parse(crate::text(text)?).map_err(crate::failed)?;
             crate::write_text(write, &text);
             Ok(())
         }

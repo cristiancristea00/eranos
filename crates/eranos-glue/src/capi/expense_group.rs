@@ -3,10 +3,9 @@
 //! group's worker thread and reports its outcome to a callback there; the
 //! read handle's form of every read; the write handle's form of every call;
 //! the cancellation of asynchronous calls;
-//! and the outcome of each kind of answer, which a callback receives. A
-//! lookup, which may find nothing, has an outcome of its own, apart from
-//! that of a call that always returns a record of its type, so that only
-//! the lookup's holds an `Option`. The group's synchronous form of a call
+//! and the outcome of each kind of answer, which a callback receives, and
+//! which hands a record or a list over by moving it out, so no form copies
+//! an answer. The group's synchronous form of a call
 //! that cannot fail returns its answer itself, as the core's form does
 //! outside wasm, and a `Result` only for text it checks. A
 //! synchronous form hands a lookup's flag over as a `DiplomatOption`, since
@@ -408,7 +407,7 @@ fn lent(argument: &Argument<'_>) -> TokenStream {
         Crossing::Choice(_) | Crossing::Plain(_) => quote!(#name.into()),
         Crossing::Integer(_) => quote!(#name),
         Crossing::List(_) | Crossing::Object(_) | Crossing::TextList => quote!(&#name.0),
-        Crossing::Text => quote!(&crate::text(#name)?),
+        Crossing::Text => quote!(crate::text(#name)?),
     };
     if matches!(argument.parameter.kind, Kind::OptionalText) {
         quote!(Some(#lent))
@@ -514,6 +513,13 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
         )
     });
     let outcome = outcome_name(answer);
+    // A record or a list that the call always returns starts present, and is
+    // absent once it is taken.
+    let made = if let Answer::List(_) | Answer::Record(_) = answer {
+        quote!(|outcome| #outcome(outcome.map(Some)))
+    } else {
+        quote!(#outcome)
+    };
     let documentation = doc(&[&format!(
         "The asynchronous form of `{}`: it runs on the group's worker thread, in the order of the calls, and reports its outcome to `callback` there. Cancelling `cancellation` stops the call at its next yield, or at once while it waits for the lock, or, while the call is queued behind earlier calls, when its turn comes, and reports the kind `Cancelled`, leaving the group as it was.",
         form.name
@@ -538,33 +544,39 @@ fn asynchronous(call: &Call, answer: &Answer, form: &Form<'_>) -> TokenStream {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                #outcome,
+                #made,
             );
         }
     }
 }
 
-/// The name of the outcome of a call that answers `answer`: a lookup's names
-/// what it finds, apart from the outcome of a call that always returns a
-/// record of that type.
+/// The name of the outcome of a call that answers `answer`: a lookup shares
+/// the outcome of a call that always returns a record of its type.
 fn outcome_name(answer: &Answer) -> Ident {
     match answer {
         Answer::Flag => format_ident!("EranosFlagOutcome"),
-        Answer::Found(record) => format_ident!("EranosFound{record}Outcome"),
         Answer::FoundFlag => format_ident!("EranosFoundFlagOutcome"),
         Answer::List(element) => format_ident!("Eranos{element}ListOutcome"),
         Answer::Nothing => format_ident!("EranosUnitOutcome"),
         Answer::OptionalText => format_ident!("EranosOptionalTextOutcome"),
-        Answer::Record(record) => format_ident!("Eranos{record}Outcome"),
+        Answer::Found(record) | Answer::Record(record) => {
+            format_ident!("Eranos{record}Outcome")
+        }
         Answer::Text => format_ident!("EranosTextOutcome"),
     }
 }
 
 /// The outcome of a call that answers `answer`, which holds the call's
-/// failure or a copy of its answer, in an `Option` only for an answer that
-/// may be absent: a lookup's record or flag, and optional text.
+/// failure or its answer: in an `Option` for an answer that may be absent, a
+/// lookup's or optional text, and for a record or a list, which is absent
+/// once it is taken.
 fn outcome(answer: &Answer) -> Named {
     let name = outcome_name(answer);
+    let opaque = if let Answer::Found(_) | Answer::List(_) | Answer::Record(_) = answer {
+        quote!(opaque_mut)
+    } else {
+        quote!(opaque)
+    };
     let Holding {
         answer,
         returns,
@@ -577,7 +589,7 @@ fn outcome(answer: &Answer) -> Named {
         name: name.to_string(),
         tokens: quote! {
             #summary
-            #[diplomat::opaque]
+            #[diplomat::#opaque]
             #[derive(Debug)]
             pub struct #name(pub(crate) Result<#answer, crate::Failure>);
 
@@ -614,9 +626,9 @@ struct Holding {
 }
 
 /// What the outcome of a call that answers `answer` holds, and its method
-/// that hands a copy over, absent when the call failed, and for a lookup
+/// that hands the answer over, absent when the call failed, and for a lookup
 /// when it found none: none for nothing, the flag, the text written into a
-/// `DiplomatWrite`, and a record or a list in an opaque object.
+/// `DiplomatWrite`, and a record or a list moved into an opaque object.
 fn holding(answer: &Answer) -> Holding {
     match answer {
         Answer::Flag => Holding {
@@ -633,7 +645,17 @@ fn holding(answer: &Answer) -> Holding {
                 }
             },
         },
-        Answer::Found(record) => copied(record, true),
+        Answer::Found(record) | Answer::Record(record) => {
+            let object = eranos(record);
+            taken(
+                &quote!(eranos_bindings::#record),
+                &object,
+                format!("an `{object}`, or finds none"),
+                &format!(
+                    "Takes the `{object}` the call returned, if it succeeded, found one, and it was not taken before."
+                ),
+            )
+        }
         Answer::FoundFlag => Holding {
             answer: quote!(Option<bool>),
             returns: "an answer about something it may not find".to_owned(),
@@ -650,20 +672,12 @@ fn holding(answer: &Answer) -> Holding {
         },
         Answer::List(element) => {
             let list = list(element);
-            Holding {
-                answer: quote!(Vec<eranos_bindings::#element>),
-                returns: format!("an `{list}`"),
-                value: quote! {
-                    #[doc = "A copy of the list the call returned, if it succeeded."]
-                    #[must_use]
-                    pub fn value(&self) -> Option<Box<#list>> {
-                        self.0
-                            .as_ref()
-                            .ok()
-                            .map(|list| Box::new(#list(list.clone())))
-                    }
-                },
-            }
+            taken(
+                &quote!(Vec<eranos_bindings::#element>),
+                &list,
+                format!("an `{list}`"),
+                "Takes the list the call returned, if it succeeded and it was not taken before.",
+            )
         }
         Answer::Nothing => Holding {
             answer: quote!(()),
@@ -680,7 +694,6 @@ fn holding(answer: &Answer) -> Holding {
                 }
             },
         },
-        Answer::Record(record) => copied(record, false),
         Answer::Text => Holding {
             answer: quote!(String),
             returns: "text".to_owned(),
@@ -694,41 +707,23 @@ fn holding(answer: &Answer) -> Holding {
     }
 }
 
-/// What the outcome of a call that answers a copy of `record` holds: for a
-/// lookup, which `lookup` says the call is, the record in an `Option`, since
-/// a lookup may find none, and the record itself otherwise.
-fn copied(record: &Ident, lookup: bool) -> Holding {
-    let object = eranos(record);
-    let found = lookup.then(|| quote!(.and_then(Option::as_ref)));
-    let value = |copy: String| {
-        quote! {
-            #[doc = #copy]
-            #[must_use]
-            pub fn value(&self) -> Option<Box<#object>> {
+/// What the outcome of a call that returns `returns` holds: the core's
+/// `answer`, until its method `take`, which `summary` documents, moves it
+/// into the opaque object `object`.
+fn taken(answer: &TokenStream, object: &Ident, returns: String, summary: &str) -> Holding {
+    Holding {
+        answer: quote!(Option<#answer>),
+        returns,
+        value: quote! {
+            #[doc = #summary]
+            pub fn take(&mut self) -> Option<Box<#object>> {
                 self.0
-                    .as_ref()
+                    .as_mut()
                     .ok()
-                    #found
-                    .map(|value| Box::new(#object(value.clone())))
+                    .and_then(Option::take)
+                    .map(|value| Box::new(#object(value)))
             }
-        }
-    };
-    if lookup {
-        Holding {
-            answer: quote!(Option<eranos_bindings::#record>),
-            returns: format!("an `{object}` it may not find"),
-            value: value(format!(
-                "A copy of the `{object}` the call found, if it succeeded and found one."
-            )),
-        }
-    } else {
-        Holding {
-            answer: quote!(eranos_bindings::#record),
-            returns: format!("an `{object}`"),
-            value: value(format!(
-                "A copy of the `{object}` the call returned, if it succeeded."
-            )),
-        }
+        },
     }
 }
 
@@ -810,7 +805,7 @@ fn group_item(methods: &[TokenStream]) -> Named {
                 /// of the kind `ExpenseGroup` for a format this release cannot read, of the module whose
                 /// rule an entry breaks, and of the kind `InvalidText` for text that is not UTF-8.
                 pub fn load(json: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-                    eranos_bindings::ExpenseGroupHandle::load(&crate::text(json)?)
+                    eranos_bindings::ExpenseGroupHandle::load(crate::text(json)?)
                         .map(|handle| Box::new(Self::from(handle)))
                         .map_err(crate::failed)
                 }

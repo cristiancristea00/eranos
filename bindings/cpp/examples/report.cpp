@@ -22,11 +22,13 @@
 namespace eranos::examples {
 namespace {
 
+using namespace std::string_literals;
+
 /// The bits of a byte that tell whether it continues a character in UTF-8.
-constexpr unsigned CONTINUATION_MASK = 0xC0U;
+constexpr auto CONTINUATION_MASK{0xC0U};
 
 /// Those bits in a byte that continues a character.
-constexpr unsigned CONTINUATION = 0x80U;
+constexpr auto CONTINUATION{0x80U};
 
 /// How many characters @p text holds: the reports' characters are each one column wide.
 [[nodiscard]] inline constexpr std::size_t widthOf(std::string_view const text) noexcept {
@@ -37,22 +39,27 @@ constexpr unsigned CONTINUATION = 0x80U;
 
 /// @p piece, @p count times over.
 [[nodiscard]] inline constexpr std::string repeated(std::string_view const piece, std::size_t const count) noexcept {
-    std::string text;
-    for (std::size_t index = 0; count > index; ++index) {
+    std::string text{};
+
+    for (auto index{0UZ}; count > index; ++index) {
         text += piece;
     }
+
     return text;
 }
 
 /// The lines of @p text, an empty text holding one empty line.
 [[nodiscard]] inline constexpr std::vector<std::string> linesOf(std::string_view const text) noexcept {
-    std::vector<std::string> lines;
-    std::size_t start = 0;
-    for (std::size_t end = text.find('\n'); std::string_view::npos != end; end = text.find('\n', start)) {
+    std::vector<std::string> lines{};
+    auto start{0UZ};
+
+    for (auto end{text.find('\n')}; std::string_view::npos != end; end = text.find('\n', start)) {
         lines.emplace_back(text.substr(start, end - start));
-        start = end + 1;
+        start = end + 1UZ;
     }
+
     lines.emplace_back(text.substr(start));
+
     return lines;
 }
 
@@ -66,6 +73,7 @@ constexpr unsigned CONTINUATION = 0x80U;
 
 /// The corners and the joints of a table's border.
 struct Border final {
+  public:
     /// Where it starts.
     std::string_view left;
     /// Where it crosses a line between two columns.
@@ -76,31 +84,40 @@ struct Border final {
 
 /// The border @p border over columns of @p widths.
 [[nodiscard]] inline constexpr std::string borderOf(std::vector<std::size_t> const &widths, Border const border) noexcept {
-    std::string line(border.left);
-    for (std::size_t column = 0; widths.size() > column; ++column) {
-        line += repeated("─", widths.at(column) + 2);
-        line += widths.size() == column + 1 ? border.right : border.middle;
+    std::string line{border.left};
+
+    for (auto column{0UZ}; widths.size() > column; ++column) {
+        line += repeated("─", widths.at(column) + 2UZ);
+        line += widths.size() == column + 1UZ ? border.right : border.middle;
     }
+
     return line;
 }
 
 /// The lines of @p row, each of its cells' lines on a line of its own, over columns of @p widths.
 [[nodiscard]] std::vector<std::string> rowLines(std::vector<std::vector<std::string>> const &row, std::vector<std::size_t> const &widths,
                                                 std::size_t const numbersFrom) noexcept {
-    std::size_t height = 1;
+    auto height{1UZ};
+
     for (auto const &lines : row) {
         height = std::max(height, lines.size());
     }
-    std::vector<std::string> output;
-    for (std::size_t index = 0; height > index; ++index) {
-        std::string line = "│";
-        for (std::size_t column = 0; row.size() > column; ++column) {
-            std::string const text = row.at(column).size() > index ? row.at(column).at(index) : "";
+
+    std::vector<std::string> output{};
+
+    for (auto index{0UZ}; height > index; ++index) {
+        auto line{"│"s};
+
+        for (auto column{0UZ}; row.size() > column; ++column) {
+            auto const text{row.at(column).size() > index ? row.at(column).at(index) : ""};
             std::string const padding(widths.at(column) - widthOf(text), ' ');
+
             line += std::format(" {} │", (numbersFrom <= column ? padding + text : text + padding));
         }
+
         output.push_back(line);
     }
+
     return output;
 }
 
@@ -109,13 +126,13 @@ struct Border final {
 void stopWith(Error const &error) noexcept { stop(std::format("the library refused a call the example makes: {}", error.message())); }
 
 void must(std::expected<void, Error> const &result) noexcept {
-    if (!result) {
+    if (!result) [[unlikely]] {
         stopWith(result.error());
     }
 }
 
 void check(bool const holds, std::string_view const claim) noexcept {
-    if (!holds) {
+    if (!holds) [[unlikely]] {
         stop(std::format("the report is not the example's: {}", claim));
     }
 }
@@ -128,50 +145,64 @@ void section(std::string_view const text) noexcept { std::println("\n{}\n{}", te
 
 void printCells(std::span<std::string_view const> const headers, std::vector<std::vector<std::string_view>> const &rows,
                 std::size_t const numbersFrom) noexcept {
-    auto const cellsOf = [](std::span<std::string_view const> const row) noexcept {
-        std::vector<std::vector<std::string>> cells;
-        cells.reserve(row.size());
-        for (auto const text : row) {
-            cells.push_back(linesOf(text));
-        }
-        return cells;
+    auto const cellsOf{
+        [](std::span<std::string_view const> const row) noexcept {
+            std::vector<std::vector<std::string>> cells{};
+            cells.reserve(row.size());
+
+            for (auto const text : row) {
+                cells.push_back(linesOf(text));
+            }
+
+            return cells;
+        },
     };
     std::vector<std::vector<std::vector<std::string>>> table{cellsOf(headers)};
-    table.reserve(rows.size() + 1);
+    table.reserve(rows.size() + 1UZ);
+
     for (auto const &row : rows) {
         table.push_back(cellsOf(row));
     }
-    std::vector<std::size_t> widths(headers.size(), 0);
+
+    std::vector<std::size_t> widths(headers.size(), 0UZ);
+
     for (auto const &row : table) {
-        for (std::size_t column = 0; row.size() > column; ++column) {
+        for (auto column{0UZ}; row.size() > column; ++column) {
             for (auto const &line : row.at(column)) {
                 widths.at(column) = std::max(widths.at(column), widthOf(line));
             }
         }
     }
+
     std::vector<std::string> output{borderOf(widths, {.left = "╭", .middle = "┬", .right = "╮"})};
-    for (std::size_t row = 0; table.size() > row; ++row) {
+
+    for (auto row{0UZ}; table.size() > row; ++row) {
         for (auto &line : rowLines(table.at(row), widths, numbersFrom)) {
             output.push_back(std::move(line));
         }
-        if (0 == row) {
+
+        if (0UZ == row) {
             output.push_back(borderOf(widths, {.left = "├", .middle = "┼", .right = "┤"}));
         }
     }
+
     output.push_back(borderOf(widths, {.left = "╰", .middle = "┴", .right = "╯"}));
     printLine(cell(output));
 }
 
 std::string firstName(ExpenseGroup const &group, MemberId const &member) noexcept {
-    auto const found = must(group.member(member));
+    auto const found{must(group.member(member))};
+
     return found.has_value() ? found->firstName : "?";
 }
 
 std::string names(ExpenseGroup const &group, std::vector<MemberId> const &members) noexcept {
-    std::string text;
-    for (std::size_t index = 0; members.size() > index; ++index) {
-        text += (0 == index ? "" : ", ") + firstName(group, members.at(index));
+    std::string text{};
+
+    for (auto index{0UZ}; members.size() > index; ++index) {
+        text += (0UZ == index ? "" : ", ") + firstName(group, members.at(index));
     }
+
     return text;
 }
 

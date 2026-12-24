@@ -37,6 +37,7 @@ enum class SettlementStrategy : std::uint8_t {
 
 /// The member owes the others `amount`.
 struct OwesBalance final {
+  public:
     /// What the member owes the others.
     Money amount;
 
@@ -50,6 +51,7 @@ struct OwesBalance final {
 
 /// The member owes nothing and is owed nothing.
 struct SettledBalance final {
+  public:
     /// Whether every field of two alternatives is equal.
     ///
     /// @return Whether they are equal
@@ -58,6 +60,7 @@ struct SettledBalance final {
 
 /// The others owe the member `amount`.
 struct GetsBackBalance final {
+  public:
     /// What the others owe the member.
     Money amount;
 
@@ -74,6 +77,7 @@ using Balance = std::variant<OwesBalance, SettledBalance, GetsBackBalance>;
 
 /// Where a member stands: what they paid, consumed, sent, and received.
 struct MemberSummary final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
@@ -83,9 +87,9 @@ struct MemberSummary final {
     /// @param received What the member received in transfers.
     /// @param net What the member is owed, less what they owe: positive when they get money back.
     /// @param balance Where the member stands.
-    inline MemberSummary(MemberId member, Money paid, Money share, Money sent, Money received, Money net, Balance balance) noexcept
-        : member(std::move(member)), paid(std::move(paid)), share(std::move(share)), sent(std::move(sent)), received(std::move(received)),
-          net(std::move(net)), balance(std::move(balance)) {}
+    inline constexpr MemberSummary(MemberId member, Money paid, Money share, Money sent, Money received, Money net, Balance balance) noexcept
+        : member{std::move(member)}, paid{std::move(paid)}, share{std::move(share)}, sent{std::move(sent)}, received{std::move(received)},
+          net{std::move(net)}, balance{std::move(balance)} {}
 
     /// The member's identifier.
     MemberId member;
@@ -118,11 +122,12 @@ struct MemberSummary final {
 
 /// What the expenses of one category add up to.
 struct CategoryTotal final {
+  public:
     /// The record of its fields.
     ///
     /// @param category The category's identifier.
     /// @param total The total.
-    inline CategoryTotal(CategoryId category, Money total) noexcept : category(std::move(category)), total(std::move(total)) {}
+    inline constexpr CategoryTotal(CategoryId category, Money total) noexcept : category{std::move(category)}, total{std::move(total)} {}
 
     /// The category's identifier.
     CategoryId category;
@@ -140,12 +145,13 @@ struct CategoryTotal final {
 
 /// A member's share of each category.
 struct MemberCategoryTotals final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
     /// @param totals The member's total in every category they have a share in.
     inline constexpr MemberCategoryTotals(MemberId member, std::vector<CategoryTotal> totals) noexcept
-        : member(std::move(member)), totals(std::move(totals)) {}
+        : member{std::move(member)}, totals{std::move(totals)} {}
 
     /// The member's identifier.
     MemberId member;
@@ -163,16 +169,17 @@ struct MemberCategoryTotals final {
 
 /// The group's totals.
 struct Summary final {
+  public:
     /// The record of its fields.
     ///
     /// @param totalSpent What the expenses add up to.
     /// @param members Where every member stands.
     /// @param categoryTotals The total of every category.
     /// @param memberCategoryTotals The totals per category of every member.
-    inline Summary(Money totalSpent, std::vector<MemberSummary> members, std::vector<CategoryTotal> categoryTotals,
-                   std::vector<MemberCategoryTotals> memberCategoryTotals) noexcept
-        : totalSpent(std::move(totalSpent)), members(std::move(members)), categoryTotals(std::move(categoryTotals)),
-          memberCategoryTotals(std::move(memberCategoryTotals)) {}
+    inline constexpr Summary(Money totalSpent, std::vector<MemberSummary> members, std::vector<CategoryTotal> categoryTotals,
+                             std::vector<MemberCategoryTotals> memberCategoryTotals) noexcept
+        : totalSpent{std::move(totalSpent)}, members{std::move(members)}, categoryTotals{std::move(categoryTotals)},
+          memberCategoryTotals{std::move(memberCategoryTotals)} {}
 
     /// What the expenses add up to.
     Money totalSpent;
@@ -190,12 +197,15 @@ struct Summary final {
     ///
     /// @param id The member's identifier
     /// @return The member's totals
-    [[nodiscard]] inline MemberSummary member(MemberId const &id) const noexcept {
-        auto const found = std::ranges::find(members, id, &MemberSummary::member);
-        if (members.end() != found) {
+    [[nodiscard]] inline constexpr MemberSummary member(MemberId const &id) const noexcept {
+        auto const found{std::ranges::find(members, id, &MemberSummary::member)};
+
+        if (members.end() != found) [[likely]] {
             return *found;
         }
-        Money const zero = Money::zero(totalSpent.currency);
+
+        auto const zero{Money::zero(totalSpent.currency)};
+
         return {id, zero, zero, zero, zero, zero, SettledBalance{}};
     }
 
@@ -203,8 +213,9 @@ struct Summary final {
     ///
     /// @param id The category's identifier
     /// @return The spending
-    [[nodiscard]] inline Money categoryTotal(CategoryId const &id) const noexcept {
-        auto const found = std::ranges::find(categoryTotals, id, &CategoryTotal::category);
+    [[nodiscard]] inline constexpr Money categoryTotal(CategoryId const &id) const noexcept {
+        auto const found{std::ranges::find(categoryTotals, id, &CategoryTotal::category)};
+
         return categoryTotals.end() == found ? Money::zero(totalSpent.currency) : found->total;
     }
 
@@ -214,12 +225,15 @@ struct Summary final {
     /// @param member The member's identifier
     /// @param category The category's identifier
     /// @return The member's share of the spending
-    [[nodiscard]] inline Money memberCategoryTotal(MemberId const &member, CategoryId const &category) const noexcept {
-        auto const own = std::ranges::find(memberCategoryTotals, member, &MemberCategoryTotals::member);
+    [[nodiscard]] inline constexpr Money memberCategoryTotal(MemberId const &member, CategoryId const &category) const noexcept {
+        auto const own{std::ranges::find(memberCategoryTotals, member, &MemberCategoryTotals::member)};
+
         if (memberCategoryTotals.end() == own) {
             return Money::zero(totalSpent.currency);
         }
-        auto const found = std::ranges::find(own->totals, category, &CategoryTotal::category);
+
+        auto const found{std::ranges::find(own->totals, category, &CategoryTotal::category)};
+
         return own->totals.end() == found ? Money::zero(totalSpent.currency) : found->total;
     }
 
@@ -233,13 +247,14 @@ struct Summary final {
 
 /// A member's part of an expense.
 struct MemberShare final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
     /// @param paid What the member paid of it.
     /// @param share The member's share of it.
-    inline MemberShare(MemberId member, Money paid, Money share) noexcept
-        : member(std::move(member)), paid(std::move(paid)), share(std::move(share)) {}
+    inline constexpr MemberShare(MemberId member, Money paid, Money share) noexcept
+        : member{std::move(member)}, paid{std::move(paid)}, share{std::move(share)} {}
 
     /// The member's identifier.
     MemberId member;
@@ -260,13 +275,14 @@ struct MemberShare final {
 
 /// An expense's shares, in the group currency.
 struct ExpenseShares final {
+  public:
     /// The record of its fields.
     ///
     /// @param members Every member's part.
     /// @param total The amount with the tip.
     /// @param tip The tip.
-    inline ExpenseShares(std::vector<MemberShare> members, Money total, Money tip) noexcept
-        : members(std::move(members)), total(std::move(total)), tip(std::move(tip)) {}
+    inline constexpr ExpenseShares(std::vector<MemberShare> members, Money total, Money tip) noexcept
+        : members{std::move(members)}, total{std::move(total)}, tip{std::move(tip)} {}
 
     /// Every member's part.
     std::vector<MemberShare> members;
@@ -287,13 +303,14 @@ struct ExpenseShares final {
 
 /// A payment of a settlement.
 struct Payment final {
+  public:
     /// The record of its fields.
     ///
     /// @param sender The identifier of the member who pays.
     /// @param receiver The identifier of the member who is paid.
     /// @param amount What is paid.
-    inline Payment(MemberId sender, MemberId receiver, Money amount) noexcept
-        : sender(std::move(sender)), receiver(std::move(receiver)), amount(std::move(amount)) {}
+    inline constexpr Payment(MemberId sender, MemberId receiver, Money amount) noexcept
+        : sender{std::move(sender)}, receiver{std::move(receiver)}, amount{std::move(amount)} {}
 
     /// The identifier of the member who pays.
     MemberId sender;
@@ -314,18 +331,19 @@ struct Payment final {
 
 /// A plan of payments that settles every balance.
 struct SettlementPlan final {
+  public:
     /// The record of its fields.
     ///
     /// @param payments The payments.
     /// @param strategy The strategy that made the plan: the one asked for, or, for the adaptive strategy, the one whose plan it chose.
     inline constexpr SettlementPlan(std::vector<Payment> payments, SettlementStrategy const strategy) noexcept
-        : payments(std::move(payments)), strategy(strategy) {}
+        : payments{std::move(payments)}, strategy{strategy} {}
 
     /// The payments.
     std::vector<Payment> payments;
 
     /// The strategy that made the plan: the one asked for, or, for the adaptive strategy, the one whose plan it chose.
-    SettlementStrategy strategy;
+    SettlementStrategy strategy{SettlementStrategy::ADAPTIVE};
 
     /// Whether every field of two records is equal.
     ///

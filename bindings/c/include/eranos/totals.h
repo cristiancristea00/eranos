@@ -95,7 +95,9 @@ typedef struct EranosBalance EranosBalance;
 ///
 /// @param balance The balance
 /// @return A copy of the value, which the caller destroys, or nullptr in every other kind
-[[nodiscard]] static inline EranosMoney *eranosBalanceAmount(EranosBalance const *const balance) { return EranosBalance_amount(balance); }
+[[nodiscard]] static inline EranosMoney *eranosBalanceAmount(EranosBalance const *const balance) {
+    return EranosMoney_copy(EranosBalance_amount(balance));
+}
 
 /// Writes the balance as the library does: "owes 12.00 EUR", "settled", or "gets back 12.00 EUR".
 ///
@@ -134,7 +136,7 @@ static inline void eranosCategoryTotalCategory(EranosCategoryTotal const *const 
 /// @param categoryTotal The category total
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosCategoryTotalTotal(EranosCategoryTotal const *const categoryTotal) {
-    return EranosCategoryTotal_total(categoryTotal);
+    return EranosMoney_copy(EranosCategoryTotal_total(categoryTotal));
 }
 
 /// Destroys @p categoryTotal; destroying nullptr does nothing, as free() does.
@@ -171,7 +173,7 @@ typedef struct EranosCategoryTotalList EranosCategoryTotalList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosCategoryTotal *eranosCategoryTotalListGet(EranosCategoryTotalList const *const list, size_t const index) {
-    return EranosCategoryTotalList_get(list, index);
+    return EranosCategoryTotal_copy(EranosCategoryTotalList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -191,7 +193,7 @@ typedef struct EranosExpenseShares EranosExpenseShares;
 /// @param expenseShares The expense shares
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMemberShareList *eranosExpenseSharesMembers(EranosExpenseShares const *const expenseShares) {
-    return EranosExpenseShares_members(expenseShares);
+    return EranosMemberShareList_copy(EranosExpenseShares_members(expenseShares));
 }
 
 /// The amount with the tip.
@@ -199,7 +201,7 @@ typedef struct EranosExpenseShares EranosExpenseShares;
 /// @param expenseShares The expense shares
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosExpenseSharesTotal(EranosExpenseShares const *const expenseShares) {
-    return EranosExpenseShares_total(expenseShares);
+    return EranosMoney_copy(EranosExpenseShares_total(expenseShares));
 }
 
 /// The tip.
@@ -207,7 +209,7 @@ typedef struct EranosExpenseShares EranosExpenseShares;
 /// @param expenseShares The expense shares
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosExpenseSharesTip(EranosExpenseShares const *const expenseShares) {
-    return EranosExpenseShares_tip(expenseShares);
+    return EranosMoney_copy(EranosExpenseShares_tip(expenseShares));
 }
 
 /// Destroys @p expenseShares; destroying nullptr does nothing, as free() does.
@@ -237,7 +239,7 @@ static inline void eranosMemberCategoryTotalsMember(EranosMemberCategoryTotals c
 /// @param memberCategoryTotals The member category totals
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosCategoryTotalList *eranosMemberCategoryTotalsTotals(EranosMemberCategoryTotals const *const memberCategoryTotals) {
-    return EranosMemberCategoryTotals_totals(memberCategoryTotals);
+    return EranosCategoryTotalList_copy(EranosMemberCategoryTotals_totals(memberCategoryTotals));
 }
 
 /// Destroys @p memberCategoryTotals; destroying nullptr does nothing, as free() does.
@@ -275,7 +277,7 @@ typedef struct EranosMemberCategoryTotalsList EranosMemberCategoryTotalsList;
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberCategoryTotals *eranosMemberCategoryTotalsListGet(EranosMemberCategoryTotalsList const *const list,
                                                                                           size_t const index) {
-    return EranosMemberCategoryTotalsList_get(list, index);
+    return EranosMemberCategoryTotals_copy(EranosMemberCategoryTotalsList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -305,7 +307,7 @@ static inline void eranosMemberShareMember(EranosMemberShare const *const member
 /// @param memberShare The member share
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSharePaid(EranosMemberShare const *const memberShare) {
-    return EranosMemberShare_paid(memberShare);
+    return EranosMoney_copy(EranosMemberShare_paid(memberShare));
 }
 
 /// The member's share of it.
@@ -313,7 +315,7 @@ static inline void eranosMemberShareMember(EranosMemberShare const *const member
 /// @param memberShare The member share
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberShareShare(EranosMemberShare const *const memberShare) {
-    return EranosMemberShare_share(memberShare);
+    return EranosMoney_copy(EranosMemberShare_share(memberShare));
 }
 
 /// Destroys @p memberShare; destroying nullptr does nothing, as free() does.
@@ -348,7 +350,7 @@ typedef struct EranosMemberShareList EranosMemberShareList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberShare *eranosMemberShareListGet(EranosMemberShareList const *const list, size_t const index) {
-    return EranosMemberShareList_get(list, index);
+    return EranosMemberShare_copy(EranosMemberShareList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -378,7 +380,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSummaryPaid(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_paid(memberSummary);
+    return EranosMoney_copy(EranosMemberSummary_paid(memberSummary));
 }
 
 /// The member's share of the expenses: what they consumed.
@@ -386,7 +388,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSummaryShare(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_share(memberSummary);
+    return EranosMoney_copy(EranosMemberSummary_share(memberSummary));
 }
 
 /// What the member sent in transfers.
@@ -394,7 +396,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSummarySent(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_sent(memberSummary);
+    return EranosMoney_copy(EranosMemberSummary_sent(memberSummary));
 }
 
 /// What the member received in transfers.
@@ -402,7 +404,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSummaryReceived(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_received(memberSummary);
+    return EranosMoney_copy(EranosMemberSummary_received(memberSummary));
 }
 
 /// What the member is owed, less what they owe: positive when they get money back.
@@ -410,7 +412,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMoney *eranosMemberSummaryNet(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_net(memberSummary);
+    return EranosMoney_copy(EranosMemberSummary_net(memberSummary));
 }
 
 /// Where the member stands.
@@ -418,7 +420,7 @@ static inline void eranosMemberSummaryMember(EranosMemberSummary const *const me
 /// @param memberSummary The member summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosBalance *eranosMemberSummaryBalance(EranosMemberSummary const *const memberSummary) {
-    return EranosMemberSummary_balance(memberSummary);
+    return EranosBalance_copy(EranosMemberSummary_balance(memberSummary));
 }
 
 /// Destroys @p memberSummary; destroying nullptr does nothing, as free() does.
@@ -455,7 +457,7 @@ typedef struct EranosMemberSummaryList EranosMemberSummaryList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMemberSummary *eranosMemberSummaryListGet(EranosMemberSummaryList const *const list, size_t const index) {
-    return EranosMemberSummaryList_get(list, index);
+    return EranosMemberSummary_copy(EranosMemberSummaryList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -494,7 +496,9 @@ static inline void eranosPaymentReceiver(EranosPayment const *const payment, Era
 ///
 /// @param payment The payment
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosMoney *eranosPaymentAmount(EranosPayment const *const payment) { return EranosPayment_amount(payment); }
+[[nodiscard]] static inline EranosMoney *eranosPaymentAmount(EranosPayment const *const payment) {
+    return EranosMoney_copy(EranosPayment_amount(payment));
+}
 
 /// Destroys @p payment; destroying nullptr does nothing, as free() does.
 ///
@@ -526,7 +530,7 @@ typedef struct EranosPaymentList EranosPaymentList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosPayment *eranosPaymentListGet(EranosPaymentList const *const list, size_t const index) {
-    return EranosPaymentList_get(list, index);
+    return EranosPayment_copy(EranosPaymentList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -546,7 +550,7 @@ typedef struct EranosSettlementPlan EranosSettlementPlan;
 /// @param settlement The settlement
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosPaymentList *eranosSettlementPlanPayments(EranosSettlementPlan const *const settlement) {
-    return EranosSettlementPlan_payments(settlement);
+    return EranosPaymentList_copy(EranosSettlementPlan_payments(settlement));
 }
 
 /// The strategy that made the plan: the one asked for, or, for the adaptive strategy, the one whose plan it chose.
@@ -573,14 +577,16 @@ typedef struct EranosSummary EranosSummary;
 ///
 /// @param summary The summary
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosMoney *eranosSummaryTotalSpent(EranosSummary const *const summary) { return EranosSummary_total_spent(summary); }
+[[nodiscard]] static inline EranosMoney *eranosSummaryTotalSpent(EranosSummary const *const summary) {
+    return EranosMoney_copy(EranosSummary_total_spent(summary));
+}
 
 /// Where every member stands.
 ///
 /// @param summary The summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMemberSummaryList *eranosSummaryMembers(EranosSummary const *const summary) {
-    return EranosSummary_members(summary);
+    return EranosMemberSummaryList_copy(EranosSummary_members(summary));
 }
 
 /// The total of every category.
@@ -588,7 +594,7 @@ typedef struct EranosSummary EranosSummary;
 /// @param summary The summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosCategoryTotalList *eranosSummaryCategoryTotals(EranosSummary const *const summary) {
-    return EranosSummary_category_totals(summary);
+    return EranosCategoryTotalList_copy(EranosSummary_category_totals(summary));
 }
 
 /// The totals per category of every member.
@@ -596,7 +602,7 @@ typedef struct EranosSummary EranosSummary;
 /// @param summary The summary
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosMemberCategoryTotalsList *eranosSummaryMemberCategoryTotals(EranosSummary const *const summary) {
-    return EranosSummary_member_category_totals(summary);
+    return EranosMemberCategoryTotalsList_copy(EranosSummary_member_category_totals(summary));
 }
 
 /// The totals of the member with the identifier `member`: all zero, and settled, for a member without entries.
@@ -610,6 +616,7 @@ typedef struct EranosSummary EranosSummary;
                                                              EranosMemberSummary **const memberSummary) {
     EranosSummary_member_result const result = EranosSummary_member(summary, eranosDetailView(member));
     *memberSummary = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -624,6 +631,7 @@ typedef struct EranosSummary EranosSummary;
                                                                     EranosMoney **const total) {
     EranosSummary_category_total_result const result = EranosSummary_category_total(summary, eranosDetailView(category));
     *total = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -641,6 +649,7 @@ typedef struct EranosSummary EranosSummary;
     EranosSummary_member_category_total_result const result =
         EranosSummary_member_category_total(summary, eranosDetailView(member), eranosDetailView(category));
     *total = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

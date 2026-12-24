@@ -39,6 +39,7 @@ typedef struct EranosPaymentAccount EranosPaymentAccount;
                                                                     EranosPaymentAccount **const account) {
     EranosPaymentAccount_create_result const result = EranosPaymentAccount_create(eranosDetailView(name), details);
     *account = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -60,6 +61,7 @@ static inline void eranosPaymentAccountName(EranosPaymentAccount const *const ac
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosPaymentAccountSetName(EranosPaymentAccount *const account, char const *const name) {
     EranosPaymentAccount_set_name_result const result = EranosPaymentAccount_set_name(account, eranosDetailView(name));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -68,7 +70,7 @@ static inline void eranosPaymentAccountName(EranosPaymentAccount const *const ac
 /// @param account The account
 /// @return A copy of the value, which the caller destroys
 [[nodiscard]] static inline EranosPaymentAccountDetails *eranosPaymentAccountDetails(EranosPaymentAccount const *const account) {
-    return EranosPaymentAccount_details(account);
+    return EranosPaymentAccountDetails_copy(EranosPaymentAccount_details(account));
 }
 
 /// Sets the IBAN or the username.
@@ -101,6 +103,7 @@ typedef struct EranosPaymentAccountDetails EranosPaymentAccountDetails;
                                                                                EranosPaymentAccountDetails **const accountDetails) {
     EranosPaymentAccountDetails_create_iban_result const result = EranosPaymentAccountDetails_create_iban(eranosDetailView(iban));
     *accountDetails = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -114,6 +117,7 @@ typedef struct EranosPaymentAccountDetails EranosPaymentAccountDetails;
                                                                                    EranosPaymentAccountDetails **const accountDetails) {
     EranosPaymentAccountDetails_create_username_result const result = EranosPaymentAccountDetails_create_username(eranosDetailView(username));
     *accountDetails = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -135,6 +139,7 @@ typedef struct EranosPaymentAccountDetails EranosPaymentAccountDetails;
     eranosDetailClear(iban);
     bool const present = EranosPaymentAccountDetails_iban(accountDetails, iban).is_ok;
     eranosDetailFinish(iban);
+
     return present;
 }
 
@@ -149,6 +154,7 @@ typedef struct EranosPaymentAccountDetails EranosPaymentAccountDetails;
     eranosDetailClear(countryCode);
     bool const present = EranosPaymentAccountDetails_country_code(accountDetails, countryCode).is_ok;
     eranosDetailFinish(countryCode);
+
     return present;
 }
 
@@ -162,6 +168,7 @@ typedef struct EranosPaymentAccountDetails EranosPaymentAccountDetails;
     eranosDetailClear(username);
     bool const present = EranosPaymentAccountDetails_username(accountDetails, username).is_ok;
     eranosDetailFinish(username);
+
     return present;
 }
 
@@ -212,7 +219,7 @@ static inline void eranosPaymentAccountListPush(EranosPaymentAccountList *const 
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosPaymentAccount *eranosPaymentAccountListGet(EranosPaymentAccountList const *const list, size_t const index) {
-    return EranosPaymentAccountList_get(list, index);
+    return EranosPaymentAccount_copy(EranosPaymentAccountList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
@@ -239,6 +246,7 @@ typedef struct EranosMember EranosMember;
 [[nodiscard]] static inline EranosError *eranosMemberCreateWithId(char const *const id, char const *const firstName, EranosMember **const member) {
     EranosMember_create_result const result = EranosMember_create(eranosDetailView(id), eranosDetailView(firstName));
     *member = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -252,8 +260,10 @@ typedef struct EranosMember EranosMember;
 [[nodiscard]] static inline EranosError *eranosMemberCreate(char const *const firstName, EranosMember **const member) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosError *const error = eranosMemberCreateWithId(eranosTextData(id), firstName, member);
     eranosTextDestroy(id);
+
     return error;
 }
 
@@ -275,6 +285,7 @@ static inline void eranosMemberId(EranosMember const *const member, EranosText *
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberSetId(EranosMember *const member, char const *const id) {
     EranosMember_set_id_result const result = EranosMember_set_id(member, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -296,6 +307,7 @@ static inline void eranosMemberFirstName(EranosMember const *const member, Erano
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberSetFirstName(EranosMember *const member, char const *const firstName) {
     EranosMember_set_first_name_result const result = EranosMember_set_first_name(member, eranosDetailView(firstName));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -308,6 +320,7 @@ static inline void eranosMemberFirstName(EranosMember const *const member, Erano
     eranosDetailClear(lastName);
     bool const present = EranosMember_last_name(member, lastName).is_ok;
     eranosDetailFinish(lastName);
+
     return present;
 }
 
@@ -319,6 +332,7 @@ static inline void eranosMemberFirstName(EranosMember const *const member, Erano
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberSetLastName(EranosMember *const member, char const *const lastName) {
     EranosMember_set_last_name_result const result = EranosMember_set_last_name(member, eranosDetailView(lastName));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -336,6 +350,7 @@ static inline void eranosMemberClearLastName(EranosMember *const member) { Erano
     eranosDetailClear(email);
     bool const present = EranosMember_email(member, email).is_ok;
     eranosDetailFinish(email);
+
     return present;
 }
 
@@ -347,6 +362,7 @@ static inline void eranosMemberClearLastName(EranosMember *const member) { Erano
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberSetEmail(EranosMember *const member, char const *const email) {
     EranosMember_set_email_result const result = EranosMember_set_email(member, eranosDetailView(email));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -359,7 +375,9 @@ static inline void eranosMemberClearEmail(EranosMember *const member) { EranosMe
 ///
 /// @param member The member
 /// @return A copy of the value, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosPhoneNumber *eranosMemberPhone(EranosMember const *const member) { return EranosMember_phone(member); }
+[[nodiscard]] static inline EranosPhoneNumber *eranosMemberPhone(EranosMember const *const member) {
+    return EranosPhoneNumber_copy(EranosMember_phone(member));
+}
 
 /// Sets the phone number. The library parses the number, which it writes in E.164 form, and fills its international form.
 ///
@@ -369,6 +387,7 @@ static inline void eranosMemberClearEmail(EranosMember *const member) { EranosMe
 ///   that is not a phone number, and of the kind ERANOS_ERROR_KIND_INVALID_TEXT for text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosMemberSetPhone(EranosMember *const member, char const *const phone) {
     EranosMember_set_phone_result const result = EranosMember_set_phone(member, eranosDetailView(phone));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -381,7 +400,9 @@ static inline void eranosMemberClearPhone(EranosMember *const member) { EranosMe
 ///
 /// @param member The member
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosPaymentAccountList *eranosMemberAccounts(EranosMember const *const member) { return EranosMember_accounts(member); }
+[[nodiscard]] static inline EranosPaymentAccountList *eranosMemberAccounts(EranosMember const *const member) {
+    return EranosPaymentAccountList_copy(EranosMember_accounts(member));
+}
 
 /// Sets where the member can be paid, in the order they were given.
 ///
@@ -421,7 +442,7 @@ typedef struct EranosMemberList EranosMemberList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosMember *eranosMemberListGet(EranosMemberList const *const list, size_t const index) {
-    return EranosMemberList_get(list, index);
+    return EranosMember_copy(EranosMemberList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.

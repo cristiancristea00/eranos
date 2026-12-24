@@ -58,7 +58,9 @@ typedef struct EranosMoney EranosMoney;
 ///
 /// @param money The money
 /// @return A copy of the currency details, which the caller destroys
-[[nodiscard]] static inline EranosCurrencyDetails *eranosMoneyCurrency(EranosMoney const *const money) { return EranosMoney_currency(money); }
+[[nodiscard]] static inline EranosCurrencyDetails *eranosMoneyCurrency(EranosMoney const *const money) {
+    return EranosCurrencyDetails_copy(EranosMoney_currency(money));
+}
 
 /// The amount written @p text in @p currency, whose details come from the library, as for eranosMoneyCreate(): "12.50", "12.5", or "-3".
 ///
@@ -71,6 +73,7 @@ typedef struct EranosMoney EranosMoney;
                                                           EranosMoney **const money) {
     EranosMoney_parse_result const result = EranosMoney_parse(eranosDetailView(text), currency);
     *money = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -87,6 +90,7 @@ typedef struct EranosMoney EranosMoney;
                                                                EranosMoney **const money) {
     EranosMoney_from_double_result const result = EranosMoney_from_double(value, currency);
     *money = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -110,6 +114,7 @@ static inline void eranosMoneyFormat(EranosMoney const *const money, EranosText 
 [[nodiscard]] static inline EranosError *eranosMoneyAdd(EranosMoney const *const money, EranosMoney const *const other, EranosMoney **const sum) {
     EranosMoney_add_result const result = EranosMoney_add(money, other);
     *sum = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -124,6 +129,7 @@ static inline void eranosMoneyFormat(EranosMoney const *const money, EranosText 
                                                              EranosMoney **const difference) {
     EranosMoney_subtract_result const result = EranosMoney_subtract(money, other);
     *difference = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

@@ -27,6 +27,12 @@
 
 namespace eranos {
 
+namespace detail {
+
+[[nodiscard]] inline Expense fromDetail(EranosExpense const &value) noexcept;
+
+} // namespace detail
+
 /// How a tip is shared among the participants.
 enum class TipDistribution : std::uint8_t {
     /// In proportion to each participant's share of the amount.
@@ -45,8 +51,9 @@ enum class DiscountScope : std::uint8_t {
 
 /// A percentage of what the discount reduces, at most 100 %.
 struct PercentageDiscountValue final {
+  public:
     /// The percentage, in basis points: 1 000 for 10 %.
-    Percentage percentage;
+    Percentage percentage{};
 
     /// Whether every field of two alternatives is equal.
     ///
@@ -58,6 +65,7 @@ struct PercentageDiscountValue final {
 
 /// A fixed amount in the item's currency, at most what the discount reduces.
 struct FixedDiscountValue final {
+  public:
     /// The amount.
     Money amount;
 
@@ -74,12 +82,13 @@ using DiscountValue = std::variant<PercentageDiscountValue, FixedDiscountValue>;
 
 /// A discount off a line of an itemised bill.
 struct Discount final {
+  public:
     /// The record of its fields; the scope starts at the line, DiscountScope::LINE, unless it is given another.
     ///
     /// @param value How the discount is expressed.
     /// @param scope What the discount is taken off.
     inline constexpr explicit Discount(DiscountValue value, DiscountScope const scope = DiscountScope::LINE) noexcept
-        : value(std::move(value)), scope(scope) {}
+        : value{std::move(value)}, scope{scope} {}
 
     /// How the discount is expressed.
     DiscountValue value;
@@ -97,13 +106,14 @@ struct Discount final {
 
 /// A line of an itemised bill: `quantity` units of `name` at `unitPrice`, which `split` divides.
 struct ExpenseItem final {
+  public:
     /// The record of its required fields; the others start absent, empty, or at their default.
     ///
     /// @param name What was bought.
     /// @param unitPrice The price of one unit, in the expense's currency.
     /// @param split How the line's total divides.
-    inline ExpenseItem(std::string name, Money unitPrice, Split split) noexcept
-        : name(std::move(name)), unitPrice(std::move(unitPrice)), split(std::move(split)) {}
+    inline constexpr ExpenseItem(std::string name, Money unitPrice, Split split) noexcept
+        : name{std::move(name)}, unitPrice{std::move(unitPrice)}, split{std::move(split)} {}
 
     /// What was bought.
     std::string name;
@@ -118,7 +128,7 @@ struct ExpenseItem final {
     Quantity quantity{};
 
     /// The discount off the line or off each unit: none, for a line at full price, until it is given one.
-    std::optional<Discount> discount;
+    std::optional<Discount> discount{std::nullopt};
 
     /// Whether every field of two records is equal.
     ///
@@ -130,8 +140,9 @@ struct ExpenseItem final {
 
 /// A percentage of the expense's amount.
 struct PercentageTipValue final {
+  public:
     /// The tip's share of the amount, in basis points.
-    Percentage percentage;
+    Percentage percentage{};
 
     /// Whether every field of two alternatives is equal.
     ///
@@ -143,6 +154,7 @@ struct PercentageTipValue final {
 
 /// A fixed amount in the expense's currency.
 struct FixedTipValue final {
+  public:
     /// The tip.
     Money amount;
 
@@ -159,12 +171,13 @@ using TipValue = std::variant<PercentageTipValue, FixedTipValue>;
 
 /// A tip on top of an expense's amount.
 struct TipRule final {
+  public:
     /// The record of its fields; the distribution starts in proportion to each share, TipDistribution::PROPORTIONAL, unless it is given another.
     ///
     /// @param value How the tip is expressed.
     /// @param distribution How the tip is shared among the participants.
     inline constexpr explicit TipRule(TipValue value, TipDistribution const distribution = TipDistribution::PROPORTIONAL) noexcept
-        : value(std::move(value)), distribution(distribution) {}
+        : value{std::move(value)}, distribution{distribution} {}
 
     /// The no-tip rule, which an expense without a tip has: 0 % of the amount, shared proportionally.
     ///
@@ -178,7 +191,7 @@ struct TipRule final {
     TipValue value;
 
     /// How the tip is shared among the participants.
-    TipDistribution distribution;
+    TipDistribution distribution{TipDistribution::PROPORTIONAL};
 
     /// Whether every field of two records is equal.
     ///
@@ -190,6 +203,7 @@ struct TipRule final {
 
 /// An amount in the group currency.
 struct LocalCost final {
+  public:
     /// The amount.
     Money amount;
 
@@ -203,6 +217,7 @@ struct LocalCost final {
 
 /// An amount in another currency than the group's, converted at `rate`.
 struct ConvertedCost final {
+  public:
     /// The amount, in its own currency.
     Money amount;
     /// The rate into the group currency, as a decimal.
@@ -221,6 +236,7 @@ using Cost = std::variant<LocalCost, ConvertedCost>;
 
 /// The whole amount is divided by one split.
 struct WholeExpenseSplit final {
+  public:
     /// How the amount divides.
     Split split;
 
@@ -234,6 +250,7 @@ struct WholeExpenseSplit final {
 
 /// Every line is divided by its own split; the lines add up to the amount.
 struct ItemisedExpenseSplit final {
+  public:
     /// The lines of the bill.
     std::vector<ExpenseItem> items;
 
@@ -250,6 +267,7 @@ using ExpenseSplit = std::variant<WholeExpenseSplit, ItemisedExpenseSplit>;
 
 /// An expense: what was bought, what it cost, who paid, and how it divides.
 struct Expense final {
+  public:
     /// The record of its required fields under the identifier @p id, such as the key an app's own store gives it; the others start absent, empty,
     /// or at their default: the tip at TipRule::none() and the category at CategoryId::uncategorised().
     /// Expense(std::string, Cost, Split, ExpenseSplit, CalendarDate) generates the identifier instead.
@@ -260,8 +278,8 @@ struct Expense final {
     /// @param payers Who paid the total, amount and tip, and how much each.
     /// @param split How the amount is shared.
     /// @param date The day it was bought.
-    inline Expense(ExpenseId id, std::string name, Cost cost, Split payers, ExpenseSplit split, CalendarDate const date) noexcept
-        : id(std::move(id)), name(std::move(name)), cost(std::move(cost)), payers(std::move(payers)), split(std::move(split)), date(date) {}
+    inline constexpr Expense(ExpenseId id, std::string name, Cost cost, Split payers, ExpenseSplit split, CalendarDate const date) noexcept
+        : id{std::move(id)}, name{std::move(name)}, cost{std::move(cost)}, payers{std::move(payers)}, split{std::move(split)}, date{date} {}
 
     /// The record of its required fields under an identifier generated when it is called, which
     /// Expense(ExpenseId, std::string, Cost, Split, ExpenseSplit, CalendarDate) takes instead; the others start absent, empty, or at their default:
@@ -297,13 +315,13 @@ struct Expense final {
     TipRule tip{TipRule::none()};
 
     /// The time of day it was bought.
-    std::optional<TimeOfDay> time;
+    std::optional<TimeOfDay> time{std::nullopt};
 
     /// The category's identifier: the built-in one's, CategoryId::uncategorised(), until it is given another.
     CategoryId category{CategoryId::uncategorised()};
 
     /// A note on it.
-    std::optional<std::string> note;
+    std::optional<std::string> note{std::nullopt};
 
     /// Whether every field of two records is equal.
     ///
@@ -311,6 +329,17 @@ struct Expense final {
     /// @param right Another record
     /// @return Whether they are equal
     [[nodiscard]] friend constexpr bool operator==(Expense const &left, Expense const &right) noexcept = default;
+
+  private:
+    friend Expense detail::fromDetail(detail::EranosExpense const &value) noexcept;
+
+    /// The record of its required fields with its tip and its category, for the conversion from the library's record, which holds both. Without it,
+    /// each expense read would allocate the text of the built-in category's identifier, which is too long for a string to hold in place, only to
+    /// replace it.
+    inline constexpr Expense(ExpenseId id, std::string name, Cost cost, Split payers, ExpenseSplit split, CalendarDate const date, TipRule tip,
+                             CategoryId category) noexcept
+        : id{std::move(id)}, name{std::move(name)}, cost{std::move(cost)}, payers{std::move(payers)}, split{std::move(split)}, date{date},
+          tip{std::move(tip)}, category{std::move(category)} {}
 };
 
 /// The line total of an item before its discount: its unit price times its quantity, rounded half away from zero to the currency's minor unit, as
@@ -378,6 +407,7 @@ namespace detail {
 [[nodiscard]] inline TipRule fromDetail(EranosTipRule const &value) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosTipRule> toDetail(TipRule const &value) noexcept;
 [[nodiscard]] inline Cost fromDetail(EranosCost const &value) noexcept;
+[[nodiscard]] inline constexpr CurrencyCode const &currencyOf(Cost const &cost) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosCost> toDetail(LocalCost const &value) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosCost> toDetail(ConvertedCost const &value) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosCost> toDetail(Cost const &value) noexcept;
@@ -385,7 +415,6 @@ namespace detail {
 [[nodiscard]] inline std::expected<std::unique_ptr<EranosExpenseSplit>, Error> toDetail(WholeExpenseSplit const &value) noexcept;
 [[nodiscard]] inline std::expected<std::unique_ptr<EranosExpenseSplit>, Error> toDetail(ItemisedExpenseSplit const &value) noexcept;
 [[nodiscard]] inline std::expected<std::unique_ptr<EranosExpenseSplit>, Error> toDetail(ExpenseSplit const &value) noexcept;
-[[nodiscard]] inline Expense fromDetail(EranosExpense const &value) noexcept;
 [[nodiscard]] inline std::expected<std::unique_ptr<EranosExpense>, Error> toDetail(Expense const &value) noexcept;
 [[nodiscard]] inline std::vector<Expense> fromDetail(EranosExpenseList const &list) noexcept;
 [[nodiscard]] inline std::vector<ExpenseItem> fromDetail(EranosExpenseItemList const &list) noexcept;
@@ -401,32 +430,39 @@ inline std::expected<Money, Error> lineTotalBeforeDiscount(ExpenseItem const &it
         .and_then([](std::unique_ptr<detail::EranosExpenseItem> const &converted) noexcept {
             return detail::expectedOf(converted->line_total_before_discount());
         })
-        .transform([](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::fromDetail(*amount); });
+        .transform(
+            [&item](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::amountIn(item.unitPrice.currency, *amount); });
 }
 
 inline std::expected<Money, Error> discountAmount(ExpenseItem const &item) noexcept {
     return detail::toDetail(item)
         .and_then(
             [](std::unique_ptr<detail::EranosExpenseItem> const &converted) noexcept { return detail::expectedOf(converted->discount_amount()); })
-        .transform([](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::fromDetail(*amount); });
+        .transform(
+            [&item](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::amountIn(item.unitPrice.currency, *amount); });
 }
 
 inline std::expected<Money, Error> lineTotal(ExpenseItem const &item) noexcept {
     return detail::toDetail(item)
         .and_then([](std::unique_ptr<detail::EranosExpenseItem> const &converted) noexcept { return detail::expectedOf(converted->line_total()); })
-        .transform([](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::fromDetail(*amount); });
+        .transform(
+            [&item](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::amountIn(item.unitPrice.currency, *amount); });
 }
 
 inline std::expected<Money, Error> tipAmount(Expense const &expense) noexcept {
     return detail::toDetail(expense)
         .and_then([](std::unique_ptr<detail::EranosExpense> const &converted) noexcept { return detail::expectedOf(converted->tip_amount()); })
-        .transform([](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::fromDetail(*amount); });
+        .transform([&expense](std::unique_ptr<detail::EranosMoney> const &amount) noexcept {
+            return detail::amountIn(detail::currencyOf(expense.cost), *amount);
+        });
 }
 
 inline std::expected<Money, Error> total(Expense const &expense) noexcept {
     return detail::toDetail(expense)
         .and_then([](std::unique_ptr<detail::EranosExpense> const &converted) noexcept { return detail::expectedOf(converted->total()); })
-        .transform([](std::unique_ptr<detail::EranosMoney> const &amount) noexcept { return detail::fromDetail(*amount); });
+        .transform([&expense](std::unique_ptr<detail::EranosMoney> const &amount) noexcept {
+            return detail::amountIn(detail::currencyOf(expense.cost), *amount);
+        });
 }
 
 inline std::expected<std::vector<MemberId>, Error> members(Expense const &expense) noexcept {

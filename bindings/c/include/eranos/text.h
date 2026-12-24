@@ -16,8 +16,9 @@ typedef DiplomatWrite EranosText;
 ///
 /// @return The text, which the caller destroys with eranosTextDestroy()
 [[nodiscard]] static inline EranosText *eranosTextCreate(void) {
-    EranosText *const text = diplomat_buffer_write_create(1);
+    EranosText *const text = diplomat_buffer_write_create(1U);
     text->buf[0] = '\0';
+
     return text;
 }
 

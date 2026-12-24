@@ -24,6 +24,7 @@ namespace eranos {
 
 /// A transfer: money one member paid another.
 struct Transfer final {
+  public:
     /// The record of its required fields under the identifier @p id, such as the key an app's own store gives it; the others start absent, empty,
     /// or at their default. Transfer(MemberId, MemberId, Cost, CalendarDate) generates the identifier instead.
     ///
@@ -32,8 +33,8 @@ struct Transfer final {
     /// @param receiver The identifier of the member who was paid.
     /// @param cost What was paid.
     /// @param date The day it was paid.
-    inline Transfer(TransferId id, MemberId sender, MemberId receiver, Cost cost, CalendarDate const date) noexcept
-        : id(std::move(id)), sender(std::move(sender)), receiver(std::move(receiver)), cost(std::move(cost)), date(date) {}
+    inline constexpr Transfer(TransferId id, MemberId sender, MemberId receiver, Cost cost, CalendarDate const date) noexcept
+        : id{std::move(id)}, sender{std::move(sender)}, receiver{std::move(receiver)}, cost{std::move(cost)}, date{date} {}
 
     /// The record of its required fields under an identifier generated when it is called, which
     /// Transfer(TransferId, MemberId, MemberId, Cost, CalendarDate) takes instead; the others start absent, empty, or at their default.
@@ -51,7 +52,7 @@ struct Transfer final {
     /// @param id The identifier, which the app gives: its own, or one TransferId::generate() makes.
     /// @param payment The payment.
     /// @param date The day it was paid.
-    inline Transfer(TransferId id, Payment const &payment, CalendarDate const date) noexcept
+    inline constexpr Transfer(TransferId id, Payment const &payment, CalendarDate const date) noexcept
         : Transfer(std::move(id), payment.sender, payment.receiver, LocalCost{payment.amount}, date) {}
 
     /// The transfer that records @p payment of a settlement, made on @p date, under an identifier generated when it is called, which
@@ -77,10 +78,10 @@ struct Transfer final {
     CalendarDate date;
 
     /// The time of day it was paid.
-    std::optional<TimeOfDay> time;
+    std::optional<TimeOfDay> time{std::nullopt};
 
     /// A note on the transfer.
-    std::optional<std::string> note;
+    std::optional<std::string> note{std::nullopt};
 
     /// Whether every field of two records is equal.
     ///

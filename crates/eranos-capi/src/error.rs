@@ -3,6 +3,10 @@
 
 /// The types and functions of the C and C++ APIs; C names each type as it is here, and C++ puts it in the
 /// namespace `eranos::detail`.
+#[expect(
+    clippy::needless_lifetimes,
+    reason = "Diplomat reads the lifetime of what a function lends only where it is written"
+)]
 #[diplomat::bridge]
 #[diplomat::attr(cpp, namespace = "eranos::detail")]
 pub mod ffi {
@@ -247,12 +251,12 @@ pub mod ffi {
         /// What the amounts add up to. Present for the failures `AmountsDoNotAddUp`,
         /// `ItemsDoNotAddUp`.
         #[must_use]
-        pub fn actual(&self) -> Option<Box<EranosMoney>> {
+        pub fn actual<'object>(&'object self) -> Option<&'object EranosMoney> {
             self.0
                 .payload
                 .actual
-                .clone()
-                .map(|money| Box::new(EranosMoney(money)))
+                .as_ref()
+                .map(EranosMoney::transparent_convert)
         }
 
         /// How many decimal places the currency has. Present for the failure `TooManyDecimals`.
@@ -284,12 +288,12 @@ pub mod ffi {
         /// more decimal places than the value allows. Present for the failures `DuplicateExchangeRate`,
         /// `MissingExchangeRate`, `TooManyDecimals`.
         #[must_use]
-        pub fn currency(&self) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .payload
                 .currency
-                .clone()
-                .map(|currency| Box::new(EranosCurrencyDetails(currency)))
+                .as_ref()
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// The category that has the name. Present for the failure `DuplicateCategoryName`. Writes
@@ -300,22 +304,22 @@ pub mod ffi {
 
         /// The amount being split. Present for the failures `AmountsDoNotAddUp`, `ItemsDoNotAddUp`.
         #[must_use]
-        pub fn expected_amount(&self) -> Option<Box<EranosMoney>> {
+        pub fn expected_amount<'object>(&'object self) -> Option<&'object EranosMoney> {
             self.0
                 .payload
                 .expected_amount
-                .clone()
-                .map(|money| Box::new(EranosMoney(money)))
+                .as_ref()
+                .map(EranosMoney::transparent_convert)
         }
 
         /// The expense's currency. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn expected_currency(&self) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn expected_currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .payload
                 .expected_currency
-                .clone()
-                .map(|currency| Box::new(EranosCurrencyDetails(currency)))
+                .as_ref()
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// How many characters the country's IBANs have. Present for the failure `WrongLength`.
@@ -332,12 +336,12 @@ pub mod ffi {
 
         /// The expenses that name the member. Present for the failure `MemberInUse`.
         #[must_use]
-        pub fn expenses(&self) -> Option<Box<EranosTextList>> {
+        pub fn expenses<'object>(&'object self) -> Option<&'object EranosTextList> {
             self.0
                 .payload
                 .expenses
-                .clone()
-                .map(|list| Box::new(EranosTextList(list)))
+                .as_ref()
+                .map(EranosTextList::transparent_convert)
         }
 
         /// The format the saved group names. Present for the failure `UnsupportedFormat`.
@@ -348,12 +352,12 @@ pub mod ffi {
 
         /// The currency of the amount inside it. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn found_currency(&self) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn found_currency<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .payload
                 .found_currency
-                .clone()
-                .map(|currency| Box::new(EranosCurrencyDetails(currency)))
+                .as_ref()
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// How many characters the IBAN has. Present for the failure `WrongLength`.
@@ -364,12 +368,12 @@ pub mod ffi {
 
         /// The currency of the first amount. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn left(&self) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn left<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .payload
                 .left
-                .clone()
-                .map(|currency| Box::new(EranosCurrencyDetails(currency)))
+                .as_ref()
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// The line of the saved group where the text stops being one, from 1. Present for the
@@ -395,12 +399,12 @@ pub mod ffi {
 
         /// The currency of the second amount. Present for the failure `CurrencyMismatch`.
         #[must_use]
-        pub fn right(&self) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn right<'object>(&'object self) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .payload
                 .right
-                .clone()
-                .map(|currency| Box::new(EranosCurrencyDetails(currency)))
+                .as_ref()
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// What the percentages add up to, in basis points. Present for the failure
@@ -418,12 +422,12 @@ pub mod ffi {
 
         /// The transfers that name the member. Present for the failure `MemberInUse`.
         #[must_use]
-        pub fn transfers(&self) -> Option<Box<EranosTextList>> {
+        pub fn transfers<'object>(&'object self) -> Option<&'object EranosTextList> {
             self.0
                 .payload
                 .transfers
-                .clone()
-                .map(|list| Box::new(EranosTextList(list)))
+                .as_ref()
+                .map(EranosTextList::transparent_convert)
         }
     }
 }

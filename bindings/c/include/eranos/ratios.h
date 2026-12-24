@@ -23,6 +23,7 @@
     eranosDetailClear(exchangeRate);
     EranosExchangeRate_parse_result const result = EranosExchangeRate_parse(eranosDetailView(text), exchangeRate);
     eranosDetailFinish(exchangeRate);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -37,6 +38,7 @@
     eranosDetailClear(exchangeRate);
     EranosExchangeRate_from_double_result const result = EranosExchangeRate_from_double(value, exchangeRate);
     eranosDetailFinish(exchangeRate);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -53,6 +55,7 @@
                                                                    char const *const currency, EranosMoney **const converted) {
     EranosExchangeRate_convert_result const result = EranosExchangeRate_convert(eranosDetailView(rate), amount, eranosDetailView(currency));
     *converted = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -65,6 +68,7 @@
 [[nodiscard]] static inline EranosError *eranosPartsParse(char const *const text, int32_t *const hundredths) {
     EranosParts_parse_result const result = EranosParts_parse(eranosDetailView(text));
     *hundredths = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -78,6 +82,7 @@
 [[nodiscard]] static inline EranosError *eranosPartsFromDouble(double const value, int32_t *const hundredths) {
     EranosParts_from_double_result const result = EranosParts_from_double(value);
     *hundredths = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -99,6 +104,7 @@ static inline void eranosPartsFormat(int32_t const hundredths, EranosText *const
 ///   that is not positive
 [[nodiscard]] static inline EranosError *eranosPartsCheck(int32_t const hundredths) {
     EranosParts_check_result const result = EranosParts_check(hundredths);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -111,6 +117,7 @@ static inline void eranosPartsFormat(int32_t const hundredths, EranosText *const
 [[nodiscard]] static inline EranosError *eranosPercentageParse(char const *const text, int32_t *const basisPoints) {
     EranosPercentage_parse_result const result = EranosPercentage_parse(eranosDetailView(text));
     *basisPoints = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -125,6 +132,7 @@ static inline void eranosPartsFormat(int32_t const hundredths, EranosText *const
 [[nodiscard]] static inline EranosError *eranosPercentageFromDouble(double const value, int32_t *const basisPoints) {
     EranosPercentage_from_double_result const result = EranosPercentage_from_double(value);
     *basisPoints = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -146,6 +154,7 @@ static inline void eranosPercentageFormat(int32_t const basisPoints, EranosText 
 ///   negative number
 [[nodiscard]] static inline EranosError *eranosPercentageCheck(int32_t const basisPoints) {
     EranosPercentage_check_result const result = EranosPercentage_check(basisPoints);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -162,6 +171,7 @@ static constexpr int64_t ERANOS_QUANTITY_ONE = 10'000;
 [[nodiscard]] static inline EranosError *eranosQuantityParse(char const *const text, int64_t *const tenThousandths) {
     EranosQuantity_parse_result const result = EranosQuantity_parse(eranosDetailView(text));
     *tenThousandths = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -174,6 +184,7 @@ static constexpr int64_t ERANOS_QUANTITY_ONE = 10'000;
 [[nodiscard]] static inline EranosError *eranosQuantityFromWhole(int64_t const units, int64_t *const tenThousandths) {
     EranosQuantity_from_whole_result const result = EranosQuantity_from_whole(units);
     *tenThousandths = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -187,6 +198,7 @@ static constexpr int64_t ERANOS_QUANTITY_ONE = 10'000;
 [[nodiscard]] static inline EranosError *eranosQuantityFromDouble(double const value, int64_t *const tenThousandths) {
     EranosQuantity_from_double_result const result = EranosQuantity_from_double(value);
     *tenThousandths = result.is_ok ? result.ok : 0;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -208,6 +220,7 @@ static inline void eranosQuantityFormat(int64_t const tenThousandths, EranosText
 ///   that is not positive
 [[nodiscard]] static inline EranosError *eranosQuantityCheck(int64_t const tenThousandths) {
     EranosQuantity_check_result const result = EranosQuantity_check(tenThousandths);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

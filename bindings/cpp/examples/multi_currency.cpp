@@ -20,8 +20,9 @@ namespace {
 /// A row of the table of entries: an expense or a transfer, who paid it, and its amount as entered and in the group
 /// currency.
 struct EntryRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<5> HEADERS{"Entry", "Paid by", "Entered as", "Rate", "In the group currency"};
+    static inline constexpr Cells<5UZ> HEADERS{"Entry", "Paid by", "Entered as", "Rate", "In the group currency"};
 
     /// What it was.
     std::string name;
@@ -37,13 +38,14 @@ struct EntryRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<5> cells() const noexcept { return {name, payer, original, rate, converted}; }
+    [[nodiscard]] inline constexpr Cells<5UZ> cells() const noexcept { return {name, payer, original, rate, converted}; }
 };
 
 /// A row of the table of balances: what a member paid, consumed, sent, and received, and their balance.
 struct BalanceRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<6> HEADERS{"Member", "Paid", "Consumed", "Sent", "Received", "Balance"};
+    static inline constexpr Cells<6UZ> HEADERS{"Member", "Paid", "Consumed", "Sent", "Received", "Balance"};
 
     /// Their first name.
     std::string name;
@@ -61,7 +63,7 @@ struct BalanceRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<6> cells() const noexcept { return {name, paid, consumed, sent, received, balance}; }
+    [[nodiscard]] inline constexpr Cells<6UZ> cells() const noexcept { return {name, paid, consumed, sent, received, balance}; }
 };
 
 /// The amount @p text of @p code.
@@ -70,22 +72,24 @@ struct BalanceRow final {
 }
 
 /// The amount of @p cost, as entered.
-[[nodiscard]] Money amountOf(Cost const &cost) noexcept {
+[[nodiscard]] inline constexpr Money amountOf(Cost const &cost) noexcept {
     return std::visit([](auto const &alternative) noexcept { return alternative.amount; }, cost);
 }
 
 /// The rate @p cost was entered at: 1 for a cost in the group currency.
 [[nodiscard]] ExchangeRate rateOf(Cost const &cost) noexcept {
-    auto const *const converted = std::get_if<ConvertedCost>(&cost);
+    auto const *const converted{std::get_if<ConvertedCost>(&cost)};
+
     return nullptr == converted ? must(ExchangeRate::parse("1")) : converted->rate;
 }
 
 /// Prints every expense and transfer, as entered and in the group currency.
 void printEntries(ExpenseGroup const &group) noexcept {
-    Money const zero(0, group.currency());
-    std::vector<EntryRow> rows;
+    Money const zero{0, group.currency()};
+    std::vector<EntryRow> rows{};
+
     for (auto const &expense : group.expenses()) {
-        auto const shares = must(group.expenseShares(expense.id));
+        auto const shares{must(group.expenseShares(expense.id))};
         rows.push_back({
             .name = expense.name,
             .payer = names(group, must(members(expense.payers))),
@@ -94,8 +98,9 @@ void printEntries(ExpenseGroup const &group) noexcept {
             .converted = shares.has_value() ? shares->total.toString() : zero.toString(),
         });
     }
+
     for (auto const &transfer : group.transfers()) {
-        auto const converted = must(group.transferAmount(transfer.id));
+        auto const converted{must(group.transferAmount(transfer.id))};
         rows.push_back({
             .name = std::format("Transfer to {}", firstName(group, transfer.receiver)),
             .payer = firstName(group, transfer.sender),
@@ -104,15 +109,17 @@ void printEntries(ExpenseGroup const &group) noexcept {
             .converted = converted.has_value() ? converted->toString() : zero.toString(),
         });
     }
-    printTable(rows, 2);
+
+    printTable(rows, 2UZ);
 }
 
 /// Prints what each member paid, consumed, sent, and received, and their balance.
 void printBalances(ExpenseGroup const &group) noexcept {
-    auto const summary = group.summary();
-    std::vector<BalanceRow> rows;
+    auto const summary{group.summary()};
+    std::vector<BalanceRow> rows{};
+
     for (auto const &member : group.members()) {
-        auto const found = summary.member(member.id);
+        auto const found{summary.member(member.id)};
         rows.push_back({
             .name = member.firstName,
             .paid = found.paid.toString(),
@@ -122,7 +129,8 @@ void printBalances(ExpenseGroup const &group) noexcept {
             .balance = toString(found.balance),
         });
     }
-    printTable(rows, 1);
+
+    printTable(rows, 1UZ);
 }
 
 /// Adds the fuel in RON, the dinner in HUF, and the ferry in EUR, which Ana and Bob share.
@@ -146,8 +154,8 @@ void expenses(ExpenseGroup &group, MemberId const &ana, MemberId const &bob) noe
 /// Adds Ana's repayment to Bob, in cash and in RON.
 void repayment(ExpenseGroup &group, MemberId const &ana, MemberId const &bob) noexcept {
     section("3. A repayment in cash, in another currency");
-    Transfer transfer(ana, bob, ConvertedCost{.amount = amountOf("100.00", "RON"), .rate = must(ExchangeRate::parse("0.2"))},
-                      must(CalendarDate::of(2026, 8, 4)));
+    Transfer transfer{ana, bob, ConvertedCost{.amount = amountOf("100.00", "RON"), .rate = must(ExchangeRate::parse("0.2"))},
+                      must(CalendarDate::of(2026, 8, 4))};
     transfer.note = "Cash at the border";
     static_cast<void>(must(group.addTransfer(transfer)));
     std::println("Ana pays Bob 100.00 RON in cash, which at 0.2 is exactly the 20.00 EUR she owed.\n"
@@ -166,6 +174,7 @@ void newCurrency(ExpenseGroup &group) noexcept {
                                                                  CurrencyRate(must(CurrencyCode::of("EUR")), must(ExchangeRate::parse("5"))),
                                                                  CurrencyRate(must(CurrencyCode::of("HUF")), must(ExchangeRate::parse("0.0125"))),
                                                              }));
+
     printEntries(group);
     std::println("In {}, the trip cost {}, and everyone is still settled:", group.currency().code(), group.summary().totalSpent.toString());
     printBalances(group);
@@ -173,9 +182,9 @@ void newCurrency(ExpenseGroup &group) noexcept {
 
 /// Runs the example.
 void run() noexcept {
-    auto group = must(ExpenseGroup::create("Danube road trip", must(CurrencyCode::of("EUR"))));
-    auto const ana = must(group.addMember(Member("Ana")));
-    auto const bob = must(group.addMember(Member("Bob")));
+    auto group{must(ExpenseGroup::create("Danube road trip", must(CurrencyCode::of("EUR"))))};
+    auto const ana{must(group.addMember(Member("Ana")))};
+    auto const bob{must(group.addMember(Member("Bob")))};
 
     std::println("{}: expenses in several currencies\n"
                  "════════════════════════════════════════════════",
@@ -197,8 +206,9 @@ void run() noexcept {
     check(Balance(SettledBalance{}) == group.summary().member(bob).balance, "Bob is settled");
 
     newCurrency(group);
+
     // 400 RON of fuel, 300 of dinner, 300 of ferry; still settled.
-    auto const summary = group.summary();
+    auto const summary{group.summary()};
     check(amountOf("1000.00", "RON") == summary.totalSpent, "the trip cost 1000.00 RON");
     check(Balance(SettledBalance{}) == summary.member(bob).balance, "Bob is still settled");
 }
@@ -208,5 +218,6 @@ void run() noexcept {
 
 int main() noexcept {
     eranos::examples::run();
+
     return EXIT_SUCCESS;
 }

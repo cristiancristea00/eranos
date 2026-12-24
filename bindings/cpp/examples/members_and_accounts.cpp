@@ -20,6 +20,7 @@ namespace {
 
 /// The two flatmates.
 struct Flatmates final {
+  public:
     /// Who holds every detail.
     MemberId ana;
     /// Who moves out.
@@ -28,8 +29,9 @@ struct Flatmates final {
 
 /// A row of the table of members: a member's name, contact details, and accounts.
 struct MemberRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<4> HEADERS{"Member", "Email", "Phone", "Accounts"};
+    static inline constexpr Cells<4UZ> HEADERS{"Member", "Email", "Phone", "Accounts"};
 
     /// Their first and last name.
     std::string name;
@@ -43,13 +45,14 @@ struct MemberRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<4> cells() const noexcept { return {name, email, phone, accounts}; }
+    [[nodiscard]] inline constexpr Cells<4UZ> cells() const noexcept { return {name, email, phone, accounts}; }
 };
 
 /// A row of the table of checks: a text, what it was checked as, and what validation made of it.
 struct CheckRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<3> HEADERS{"Input", "Checked as", "Result"};
+    static inline constexpr Cells<3UZ> HEADERS{"Input", "Checked as", "Result"};
 
     /// The text checked.
     std::string_view input;
@@ -61,13 +64,14 @@ struct CheckRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<3> cells() const noexcept { return {input, kind, result}; }
+    [[nodiscard]] inline constexpr Cells<3UZ> cells() const noexcept { return {input, kind, result}; }
 };
 
 /// A row of the table of balances: whether a member is active, what they consumed, and their balance.
 struct BalanceRow final {
+  public:
     /// The headers of the table's columns, in the order it prints them.
-    static inline constexpr Cells<4> HEADERS{"Member", "Status", "Consumed", "Balance"};
+    static inline constexpr Cells<4UZ> HEADERS{"Member", "Status", "Consumed", "Balance"};
 
     /// Their first name.
     std::string name;
@@ -81,12 +85,13 @@ struct BalanceRow final {
     /// The row's cells, in the order of the table's headers.
     ///
     /// @return The cells
-    [[nodiscard]] inline constexpr Cells<4> cells() const noexcept { return {name, status, consumed, balance}; }
+    [[nodiscard]] inline constexpr Cells<4UZ> cells() const noexcept { return {name, status, consumed, balance}; }
 };
 
 /// An account with its label and its details.
 [[nodiscard]] std::string describe(PaymentAccount const &account) noexcept {
-    auto const *const iban = std::get_if<IbanPaymentAccountDetails>(&account.details);
+    auto const *const iban{std::get_if<IbanPaymentAccountDetails>(&account.details)};
+
     return std::format("{}: {}", account.name,
                        (nullptr == iban ? std::get<UsernamePaymentAccountDetails>(account.details).username.toString() : iban->iban.toString()));
 }
@@ -95,7 +100,8 @@ struct BalanceRow final {
 /// "refused: " and the library's message.
 template <typename Parse, typename Shown>
 [[nodiscard]] CheckRow validated(std::string_view const input, std::string_view const kind, Parse const &parse, Shown const &shown) noexcept {
-    auto const parsed = parse(input);
+    auto const parsed{parse(input)};
+
     return {
         .input = input,
         .kind = kind,
@@ -105,13 +111,16 @@ template <typename Parse, typename Shown>
 
 /// Prints every member of @p group with their contact and account details.
 void printMembers(ExpenseGroup const &group) noexcept {
-    std::vector<MemberRow> rows;
+    std::vector<MemberRow> rows{};
+
     for (auto const &member : group.members()) {
-        std::vector<std::string> accounts;
+        std::vector<std::string> accounts{};
         accounts.reserve(member.accounts.size());
+
         for (auto const &account : member.accounts) {
             accounts.push_back(describe(account));
         }
+
         rows.push_back({
             .name = member.lastName.has_value() ? std::format("{} {}", member.firstName, *member.lastName) : member.firstName,
             .email = member.email.has_value() ? member.email->toString() : "",
@@ -119,15 +128,17 @@ void printMembers(ExpenseGroup const &group) noexcept {
             .accounts = cell(accounts),
         });
     }
-    printTable(rows, 4);
+
+    printTable(rows, 4UZ);
 }
 
 /// Prints whether each member of @p group is active or archived, what they consumed, and their balance.
 void printBalances(ExpenseGroup const &group) noexcept {
-    auto const summary = group.summary();
-    std::vector<BalanceRow> rows;
+    auto const summary{group.summary()};
+    std::vector<BalanceRow> rows{};
+
     for (auto const &member : group.members()) {
-        auto const found = summary.member(member.id);
+        auto const found{summary.member(member.id)};
         rows.push_back({
             .name = member.firstName,
             .status = must(group.isArchived(member.id))
@@ -137,13 +148,14 @@ void printBalances(ExpenseGroup const &group) noexcept {
             .balance = toString(found.balance),
         });
     }
-    printTable(rows, 2);
+
+    printTable(rows, 2UZ);
 }
 
 /// Adds Ana, with every detail, and Bob, with a first name only, to @p group, and prints them.
 [[nodiscard]] Flatmates members(ExpenseGroup &group) noexcept {
     section("1. Members");
-    Member first("Ana");
+    Member first{"Ana"};
     first.accounts = {
         PaymentAccount("ING", IbanPaymentAccountDetails{must(Iban::parse("ro49 aaaa 1b31 0075 9384 0000"))}),
         PaymentAccount("Revolut", UsernamePaymentAccountDetails{must(Username::parse("@ana"))}),
@@ -151,12 +163,15 @@ void printBalances(ExpenseGroup const &group) noexcept {
     first.email = must(Email::parse("ana@example.com"));
     first.lastName = "Popescu";
     first.phone = must(PhoneNumber::parse("+40 712 345 678"));
-    auto const ana = must(group.addMember(first));
-    auto const bob = must(group.addMember(Member("Bob")));
+
+    auto const ana{must(group.addMember(first))};
+    auto const bob{must(group.addMember(Member("Bob")))};
+
     printMembers(group);
     printLine("The phone number was stored in E.164 form, +40712345678, and the table shows it\n"
               "grouped for reading; the IBAN was stored in its electronic form, uppercase and\n"
               "without spaces, the way banking apps accept it.");
+
     return {.ana = ana, .bob = bob};
 }
 
@@ -168,21 +183,29 @@ void validation() noexcept {
               "any single mistyped character. Emails are checked against the rules of RFC 5321\n"
               "and 5322, which refuse the doubled dots and stray commas of hurried typing, and\n"
               "phone numbers against their country's numbering plan, stored in E.164 form.");
-    auto const iban = [](std::string_view const input) noexcept {
-        return validated(
-            input, "IBAN", [](std::string_view const text) noexcept { return Iban::parse(text); },
-            [](Iban const &parsed) noexcept { return parsed.toString(); });
+
+    auto const iban{
+        [](std::string_view const input) noexcept {
+            return validated(
+                input, "IBAN", [](std::string_view const text) noexcept { return Iban::parse(text); },
+                [](Iban const &parsed) noexcept { return parsed.toString(); });
+        },
     };
-    auto const email = [](std::string_view const input) noexcept {
-        return validated(
-            input, "email", [](std::string_view const text) noexcept { return Email::parse(text); },
-            [](Email const &parsed) noexcept { return parsed.toString(); });
+    auto const email{
+        [](std::string_view const input) noexcept {
+            return validated(
+                input, "email", [](std::string_view const text) noexcept { return Email::parse(text); },
+                [](Email const &parsed) noexcept { return parsed.toString(); });
+        },
     };
-    auto const phone = [](std::string_view const input) noexcept {
-        return validated(
-            input, "phone", [](std::string_view const text) noexcept { return PhoneNumber::parse(text); },
-            [](PhoneNumber const &parsed) noexcept { return parsed.e164(); });
+    auto const phone{
+        [](std::string_view const input) noexcept {
+            return validated(
+                input, "phone", [](std::string_view const text) noexcept { return PhoneNumber::parse(text); },
+                [](PhoneNumber const &parsed) noexcept { return parsed.e164(); });
+        },
     };
+
     printTable<CheckRow>(
         {
             iban("ro49 aaaa 1b31 0075 9384 0000"),
@@ -197,26 +220,33 @@ void validation() noexcept {
             phone("+40 612 345 678"),
             phone("+44 (0)20 7946 0958"),
         },
-        3);
+        3UZ);
 }
 
 /// Adds the rent that Ana and Bob share, archives Bob, and shows what that allows and refuses.
 void movingOut(ExpenseGroup &group, Flatmates const &flatmates) noexcept {
     section("3. A flatmate moves out");
     WholeExpenseSplit const both{EqualSplit{{flatmates.ana, flatmates.bob}}};
-    auto const rent =
-        must(group.addExpense(Expense("Rent", LocalCost{euros("900.00")}, EqualSplit{{flatmates.ana}}, both, must(CalendarDate::of(2026, 9, 1)))));
+    auto const rent{
+        must(group.addExpense(Expense("Rent", LocalCost{euros("900.00")}, EqualSplit{{flatmates.ana}}, both, must(CalendarDate::of(2026, 9, 1))))),
+    };
+
     must(group.archiveMember(flatmates.bob));
+
     printLine("Bob shared September's rent, then moved out. He is archived, not removed: his\n"
               "history and his balance stay, and he can still pay Ana back.");
     printBalances(group);
 
-    auto const refused = refusal(
-        group.addExpense(Expense("Utilities", LocalCost{euros("60.00")}, EqualSplit{{flatmates.ana}}, both, must(CalendarDate::of(2026, 10, 1)))));
+    auto const refused{
+        refusal(group.addExpense(
+            Expense("Utilities", LocalCost{euros("60.00")}, EqualSplit{{flatmates.ana}}, both, must(CalendarDate::of(2026, 10, 1))))),
+    };
     check(refused.has_value(), "the archived member is refused");
+
     std::println("October's utilities cannot include him:\n  error: {}", message(refused));
-    auto const removal = refusal(group.removeMember(flatmates.bob));
+    auto const removal{refusal(group.removeMember(flatmates.bob))};
     check(removal.has_value(), "the referenced member stays");
+
     std::println("Nor can he be removed while the rent references him:\n  error: {}", message(removal));
 
     check(Failure::EXPENSE_GROUP_ARCHIVED_MEMBER == refused->failure() && flatmates.bob == refused->member(), "the refusal names Bob");
@@ -227,12 +257,13 @@ void movingOut(ExpenseGroup &group, Flatmates const &flatmates) noexcept {
 
 /// Runs the example.
 void run() noexcept {
-    auto group = must(ExpenseGroup::create("Flat 4B", must(CurrencyCode::of("EUR"))));
+    auto group{must(ExpenseGroup::create("Flat 4B", must(CurrencyCode::of("EUR"))))};
     printLine("Flat 4B: members and their accounts\n"
               "═══════════════════════════════════");
     printLine("Ana and Bob share a flat. A member needs only a first name; the last name,\n"
               "email, phone, and the accounts they can be paid to are optional.");
-    auto const flatmates = members(group);
+
+    auto const flatmates{members(group)};
     validation();
     movingOut(group, flatmates);
 }
@@ -242,5 +273,6 @@ void run() noexcept {
 
 int main() noexcept {
     eranos::examples::run();
+
     return EXIT_SUCCESS;
 }

@@ -23,6 +23,7 @@ typedef struct EranosCalendarDate EranosCalendarDate;
 [[nodiscard]] static inline EranosError *eranosCalendarDateParse(char const *const text, EranosCalendarDate *const calendarDate) {
     EranosCalendarDate_parse_result const result = EranosCalendarDate_parse(eranosDetailView(text));
     *calendarDate = result.is_ok ? result.ok : (EranosCalendarDate){};
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -44,6 +45,7 @@ static inline void eranosCalendarDateFormat(EranosCalendarDate const calendarDat
 ///   the calendar does not have
 [[nodiscard]] static inline EranosError *eranosCalendarDateCheck(EranosCalendarDate const calendarDate) {
     EranosCalendarDate_check_result const result = EranosCalendarDate_check(calendarDate);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -56,6 +58,7 @@ static inline void eranosCalendarDateFormat(EranosCalendarDate const calendarDat
 [[nodiscard]] static inline EranosError *eranosTimeOfDayParse(char const *const text, EranosTimeOfDay *const timeOfDay) {
     EranosTimeOfDay_parse_result const result = EranosTimeOfDay_parse(eranosDetailView(text));
     *timeOfDay = result.is_ok ? result.ok : (EranosTimeOfDay){};
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -77,6 +80,7 @@ static inline void eranosTimeOfDayFormat(EranosTimeOfDay const timeOfDay, Eranos
 ///   the day does not have
 [[nodiscard]] static inline EranosError *eranosTimeOfDayCheck(EranosTimeOfDay const timeOfDay) {
     EranosTimeOfDay_check_result const result = EranosTimeOfDay_check(timeOfDay);
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 

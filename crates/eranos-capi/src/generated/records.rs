@@ -7,6 +7,10 @@
     clippy::unnecessary_box_returns,
     reason = "the functions Diplomat writes hand out an opaque type only in a box"
 )]
+#[expect(
+    clippy::needless_lifetimes,
+    reason = "Diplomat reads the lifetime of what a function lends only where it is written"
+)]
 #[diplomat::bridge]
 #[diplomat::attr(cpp, namespace = "eranos::detail")]
 pub mod ffi {
@@ -16,6 +20,7 @@ pub mod ffi {
 
     /// Where a member stands with the group.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosBalance(pub(crate) eranos_bindings::Balance);
 
@@ -42,6 +47,12 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// Which kind of `EranosBalance` it is.
         #[must_use]
         pub const fn kind(&self) -> EranosBalanceKind {
@@ -55,11 +66,11 @@ pub mod ffi {
         /// In `Owes`, what the member owes; in `GetsBack`, what the member gets back. Present in
         /// the kinds `Owes` and `GetsBack` alone.
         #[must_use]
-        pub fn amount(&self) -> Option<Box<EranosMoney>> {
+        pub fn amount<'object>(&'object self) -> Option<&'object EranosMoney> {
             match &self.0 {
                 eranos_bindings::Balance::Owes { amount, .. }
                 | eranos_bindings::Balance::GetsBack { amount, .. } => {
-                    Some(Box::new(EranosMoney(amount.clone())))
+                    Some(EranosMoney::transparent_convert(amount))
                 }
                 eranos_bindings::Balance::Settled => None,
             }
@@ -85,6 +96,7 @@ pub mod ffi {
 
     /// A label the group gives expenses.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCategory(pub(crate) eranos_bindings::Category);
 
@@ -97,9 +109,15 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn create(id: &DiplomatStr, name: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Category {
-                id: crate::text(id)?,
-                name: crate::text(name)?,
+                id: crate::text(id)?.to_owned(),
+                name: crate::text(name)?.to_owned(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The identifier, which the app gives: its own, or one `identifier_generate` returns.
@@ -113,7 +131,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.id = crate::text(id)?;
+            crate::text(id)?.clone_into(&mut self.0.id);
             Ok(())
         }
 
@@ -128,7 +146,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.name = crate::text(name)?;
+            crate::text(name)?.clone_into(&mut self.0.name);
             Ok(())
         }
     }
@@ -151,21 +169,26 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosCategory>> {
-            self.0
-                .get(index)
-                .map(|element| Box::new(EranosCategory(element.clone())))
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCategory> {
+            self.0.get(index).map(EranosCategory::transparent_convert)
         }
     }
 
     /// What the expenses of a category add up to, in the group currency.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCategoryTotal(pub(crate) eranos_bindings::CategoryTotal);
 
     impl EranosCategoryTotal {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The category, as its identifier.
         pub fn category(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.category);
@@ -173,17 +196,24 @@ pub mod ffi {
 
         /// The total.
         #[must_use]
-        pub fn total(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.total.clone()))
+        pub fn total<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.total)
         }
     }
 
     /// A list of `EranosCategoryTotal` records.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCategoryTotalList(pub(crate) Vec<eranos_bindings::CategoryTotal>);
 
     impl EranosCategoryTotalList {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -196,18 +226,19 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosCategoryTotal>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCategoryTotal> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosCategoryTotal(element.clone())))
+                .map(EranosCategoryTotal::transparent_convert)
         }
     }
 
     /// What an entry cost: an amount in the group currency, or one in another currency with its
     /// exchange rate into the group currency.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCost(pub(crate) eranos_bindings::Cost);
 
@@ -231,8 +262,14 @@ pub mod ffi {
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Cost::Converted {
                 amount: amount.0.clone(),
-                rate: crate::text(rate)?,
+                rate: crate::text(rate)?.to_owned(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// Which kind of `EranosCost` it is.
@@ -246,11 +283,11 @@ pub mod ffi {
 
         /// In `Local`, the amount; in `Converted`, the amount, in its own currency.
         #[must_use]
-        pub fn amount(&self) -> Box<EranosMoney> {
+        pub fn amount<'object>(&'object self) -> &'object EranosMoney {
             match &self.0 {
                 eranos_bindings::Cost::Local { amount, .. }
                 | eranos_bindings::Cost::Converted { amount, .. } => {
-                    Box::new(EranosMoney(amount.clone()))
+                    EranosMoney::transparent_convert(amount)
                 }
             }
         }
@@ -278,10 +315,17 @@ pub mod ffi {
 
     /// What ISO 4217 says of a currency.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCurrencyDetails(pub(crate) eranos_bindings::CurrencyDetails);
 
     impl EranosCurrencyDetails {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The three-letter code: "EUR".
         pub fn code(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.code);
@@ -311,7 +355,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn of(code: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::currency_details(&crate::text(code)?)
+            eranos_bindings::currency_details(crate::text(code)?)
                 .map(|details| Box::new(Self(details)))
                 .map_err(crate::failed)
         }
@@ -335,12 +379,12 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosCurrencyDetails>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCurrencyDetails> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosCurrencyDetails(element.clone())))
+                .map(EranosCurrencyDetails::transparent_convert)
         }
 
         /// Every currency of the ISO 4217 list that the library knows, by code.
@@ -352,6 +396,7 @@ pub mod ffi {
 
     /// The rate of a currency into another: one of the rates a currency change takes.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosCurrencyRate(pub(crate) eranos_bindings::CurrencyRate);
 
@@ -367,9 +412,15 @@ pub mod ffi {
             rate: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::CurrencyRate {
-                currency: crate::text(currency)?,
-                rate: crate::text(rate)?,
+                currency: crate::text(currency)?.to_owned(),
+                rate: crate::text(rate)?.to_owned(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The ISO 4217 code of the currency the rate converts from.
@@ -383,7 +434,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.currency = crate::text(currency)?;
+            crate::text(currency)?.clone_into(&mut self.0.currency);
             Ok(())
         }
 
@@ -398,7 +449,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_rate(&mut self, rate: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.rate = crate::text(rate)?;
+            crate::text(rate)?.clone_into(&mut self.0.rate);
             Ok(())
         }
     }
@@ -432,17 +483,18 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosCurrencyRate>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosCurrencyRate> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosCurrencyRate(element.clone())))
+                .map(EranosCurrencyRate::transparent_convert)
         }
     }
 
     /// A discount off a line of an itemised bill.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosDiscount(pub(crate) eranos_bindings::Discount);
 
@@ -457,10 +509,16 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How the discount is expressed.
         #[must_use]
-        pub fn value(&self) -> Box<EranosDiscountValue> {
-            Box::new(EranosDiscountValue(self.0.value.clone()))
+        pub fn value<'object>(&'object self) -> &'object EranosDiscountValue {
+            EranosDiscountValue::transparent_convert(&self.0.value)
         }
 
         /// Sets how the discount is expressed.
@@ -492,6 +550,7 @@ pub mod ffi {
 
     /// How a discount is expressed.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosDiscountValue(pub(crate) eranos_bindings::DiscountValue);
 
@@ -512,6 +571,12 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// Which kind of `EranosDiscountValue` it is.
         #[must_use]
         pub const fn kind(&self) -> EranosDiscountValueKind {
@@ -525,10 +590,10 @@ pub mod ffi {
 
         /// The amount. Present in the kind `Fixed` alone.
         #[must_use]
-        pub fn amount(&self) -> Option<Box<EranosMoney>> {
+        pub fn amount<'object>(&'object self) -> Option<&'object EranosMoney> {
             match &self.0 {
                 eranos_bindings::DiscountValue::Fixed { amount, .. } => {
-                    Some(Box::new(EranosMoney(amount.clone())))
+                    Some(EranosMoney::transparent_convert(amount))
                 }
                 eranos_bindings::DiscountValue::Percentage { .. } => None,
             }
@@ -557,6 +622,7 @@ pub mod ffi {
 
     /// Something bought for the group.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosExpense(pub(crate) eranos_bindings::Expense);
 
@@ -576,8 +642,8 @@ pub mod ffi {
             date: EranosCalendarDate,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Expense {
-                id: crate::text(id)?,
-                name: crate::text(name)?,
+                id: crate::text(id)?.to_owned(),
+                name: crate::text(name)?.to_owned(),
                 cost: cost.0.clone(),
                 payers: payers.0.clone(),
                 split: split.0.clone(),
@@ -587,6 +653,12 @@ pub mod ffi {
                 category: eranos_bindings::category_id_uncategorised(),
                 note: None,
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The identifier, which the app gives: its own, or one `identifier_generate` returns.
@@ -600,7 +672,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.id = crate::text(id)?;
+            crate::text(id)?.clone_into(&mut self.0.id);
             Ok(())
         }
 
@@ -615,14 +687,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.name = crate::text(name)?;
+            crate::text(name)?.clone_into(&mut self.0.name);
             Ok(())
         }
 
         /// What it cost.
         #[must_use]
-        pub fn cost(&self) -> Box<EranosCost> {
-            Box::new(EranosCost(self.0.cost.clone()))
+        pub fn cost<'object>(&'object self) -> &'object EranosCost {
+            EranosCost::transparent_convert(&self.0.cost)
         }
 
         /// Sets what it cost.
@@ -632,8 +704,8 @@ pub mod ffi {
 
         /// Who paid the total, amount plus tip, and how much each.
         #[must_use]
-        pub fn payers(&self) -> Box<EranosSplit> {
-            Box::new(EranosSplit(self.0.payers.clone()))
+        pub fn payers<'object>(&'object self) -> &'object EranosSplit {
+            EranosSplit::transparent_convert(&self.0.payers)
         }
 
         /// Sets who paid the total, amount plus tip, and how much each.
@@ -643,8 +715,8 @@ pub mod ffi {
 
         /// How the amount is shared.
         #[must_use]
-        pub fn split(&self) -> Box<EranosExpenseSplit> {
-            Box::new(EranosExpenseSplit(self.0.split.clone()))
+        pub fn split<'object>(&'object self) -> &'object EranosExpenseSplit {
+            EranosExpenseSplit::transparent_convert(&self.0.split)
         }
 
         /// Sets how the amount is shared.
@@ -666,8 +738,8 @@ pub mod ffi {
         /// The tip on top of the amount: the no-tip rule, `tip_rule_none`, for an expense without
         /// one.
         #[must_use]
-        pub fn tip(&self) -> Box<EranosTipRule> {
-            Box::new(EranosTipRule(self.0.tip.clone()))
+        pub fn tip<'object>(&'object self) -> &'object EranosTipRule {
+            EranosTipRule::transparent_convert(&self.0.tip)
         }
 
         /// Sets the tip on top of the amount: the no-tip rule, `tip_rule_none`, for an expense
@@ -705,7 +777,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_category(&mut self, category: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.category = crate::text(category)?;
+            crate::text(category)?.clone_into(&mut self.0.category);
             Ok(())
         }
 
@@ -720,7 +792,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?);
+            self.0.note = Some(crate::text(note)?.to_owned());
             Ok(())
         }
 
@@ -768,6 +840,7 @@ pub mod ffi {
 
     /// A line of an itemised bill.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosExpenseItem(pub(crate) eranos_bindings::ExpenseItem);
 
@@ -784,12 +857,18 @@ pub mod ffi {
             split: &EranosSplit,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::ExpenseItem {
-                name: crate::text(name)?,
+                name: crate::text(name)?.to_owned(),
                 unit_price: unit_price.0.clone(),
                 split: split.0.clone(),
                 quantity: 10000,
                 discount: None,
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// What was bought.
@@ -803,14 +882,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.name = crate::text(name)?;
+            crate::text(name)?.clone_into(&mut self.0.name);
             Ok(())
         }
 
         /// The price of one unit, in the expense's currency.
         #[must_use]
-        pub fn unit_price(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.unit_price.clone()))
+        pub fn unit_price<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.unit_price)
         }
 
         /// Sets the price of one unit, in the expense's currency.
@@ -820,8 +899,8 @@ pub mod ffi {
 
         /// How the line total divides.
         #[must_use]
-        pub fn split(&self) -> Box<EranosSplit> {
-            Box::new(EranosSplit(self.0.split.clone()))
+        pub fn split<'object>(&'object self) -> &'object EranosSplit {
+            EranosSplit::transparent_convert(&self.0.split)
         }
 
         /// Sets how the line total divides.
@@ -842,11 +921,11 @@ pub mod ffi {
 
         /// The discount off the line or off each unit.
         #[must_use]
-        pub fn discount(&self) -> Option<Box<EranosDiscount>> {
+        pub fn discount<'object>(&'object self) -> Option<&'object EranosDiscount> {
             self.0
                 .discount
-                .clone()
-                .map(|value| Box::new(EranosDiscount(value)))
+                .as_ref()
+                .map(EranosDiscount::transparent_convert)
         }
 
         /// Sets the discount off the line or off each unit.
@@ -904,6 +983,7 @@ pub mod ffi {
 
     /// A list of `EranosExpenseItem` records.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosExpenseItemList(pub(crate) Vec<eranos_bindings::ExpenseItem>);
 
@@ -919,6 +999,12 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -931,12 +1017,12 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosExpenseItem>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosExpenseItem> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosExpenseItem(element.clone())))
+                .map(EranosExpenseItem::transparent_convert)
         }
     }
 
@@ -958,12 +1044,10 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosExpense>> {
-            self.0
-                .get(index)
-                .map(|element| Box::new(EranosExpense(element.clone())))
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosExpense> {
+            self.0.get(index).map(EranosExpense::transparent_convert)
         }
     }
 
@@ -975,25 +1059,26 @@ pub mod ffi {
     impl EranosExpenseShares {
         /// What every member paid and consumed.
         #[must_use]
-        pub fn members(&self) -> Box<EranosMemberShareList> {
-            Box::new(EranosMemberShareList(self.0.members.clone()))
+        pub fn members<'object>(&'object self) -> &'object EranosMemberShareList {
+            EranosMemberShareList::transparent_convert(&self.0.members)
         }
 
         /// The total: the amount and the tip.
         #[must_use]
-        pub fn total(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.total.clone()))
+        pub fn total<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.total)
         }
 
         /// The tip.
         #[must_use]
-        pub fn tip(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.tip.clone()))
+        pub fn tip<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.tip)
         }
     }
 
     /// How an expense's cost is shared: as a whole, or item by item.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosExpenseSplit(pub(crate) eranos_bindings::ExpenseSplit);
 
@@ -1014,6 +1099,12 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// Which kind of `EranosExpenseSplit` it is.
         #[must_use]
         pub const fn kind(&self) -> EranosExpenseSplitKind {
@@ -1025,10 +1116,10 @@ pub mod ffi {
 
         /// The lines of the bill. Present in the kind `Itemised` alone.
         #[must_use]
-        pub fn items(&self) -> Option<Box<EranosExpenseItemList>> {
+        pub fn items<'object>(&'object self) -> Option<&'object EranosExpenseItemList> {
             match &self.0 {
                 eranos_bindings::ExpenseSplit::Itemised { items, .. } => {
-                    Some(Box::new(EranosExpenseItemList(items.clone())))
+                    Some(EranosExpenseItemList::transparent_convert(items))
                 }
                 eranos_bindings::ExpenseSplit::Whole { .. } => None,
             }
@@ -1036,10 +1127,10 @@ pub mod ffi {
 
         /// How the amount divides. Present in the kind `Whole` alone.
         #[must_use]
-        pub fn split(&self) -> Option<Box<EranosSplit>> {
+        pub fn split<'object>(&'object self) -> Option<&'object EranosSplit> {
             match &self.0 {
                 eranos_bindings::ExpenseSplit::Whole { split, .. } => {
-                    Some(Box::new(EranosSplit(split.clone())))
+                    Some(EranosSplit::transparent_convert(split))
                 }
                 eranos_bindings::ExpenseSplit::Itemised { .. } => None,
             }
@@ -1081,7 +1172,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `PaymentAccount` for text that is not an IBAN, and of the
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::iban_parse(&crate::text(text)?)
+            eranos_bindings::iban_parse(crate::text(text)?)
                 .map(|value| Box::new(Self(value)))
                 .map_err(crate::failed)
         }
@@ -1099,6 +1190,7 @@ pub mod ffi {
 
     /// A person in the group.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMember(pub(crate) eranos_bindings::Member);
 
@@ -1114,13 +1206,19 @@ pub mod ffi {
             first_name: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Member {
-                id: crate::text(id)?,
-                first_name: crate::text(first_name)?,
+                id: crate::text(id)?.to_owned(),
+                first_name: crate::text(first_name)?.to_owned(),
                 last_name: None,
                 email: None,
                 phone: None,
                 accounts: Vec::new(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The identifier, which the app gives: its own, or one `identifier_generate` returns.
@@ -1134,7 +1232,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.id = crate::text(id)?;
+            crate::text(id)?.clone_into(&mut self.0.id);
             Ok(())
         }
 
@@ -1149,7 +1247,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_first_name(&mut self, first_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.first_name = crate::text(first_name)?;
+            crate::text(first_name)?.clone_into(&mut self.0.first_name);
             Ok(())
         }
 
@@ -1164,7 +1262,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_last_name(&mut self, last_name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.last_name = Some(crate::text(last_name)?);
+            self.0.last_name = Some(crate::text(last_name)?.to_owned());
             Ok(())
         }
 
@@ -1185,7 +1283,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_email(&mut self, email: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.email = Some(crate::text(email)?);
+            self.0.email = Some(crate::text(email)?.to_owned());
             Ok(())
         }
 
@@ -1196,11 +1294,11 @@ pub mod ffi {
 
         /// The phone number, in E.164 form and in international form.
         #[must_use]
-        pub fn phone(&self) -> Option<Box<EranosPhoneNumber>> {
+        pub fn phone<'object>(&'object self) -> Option<&'object EranosPhoneNumber> {
             self.0
                 .phone
-                .clone()
-                .map(|value| Box::new(EranosPhoneNumber(value)))
+                .as_ref()
+                .map(EranosPhoneNumber::transparent_convert)
         }
 
         /// Sets the phone number, in E.164 form and in international form.
@@ -1214,7 +1312,7 @@ pub mod ffi {
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn set_phone(&mut self, phone: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0.phone = Some(
-                eranos_bindings::phone_number_parse(&crate::text(phone)?).map_err(crate::failed)?,
+                eranos_bindings::phone_number_parse(crate::text(phone)?).map_err(crate::failed)?,
             );
             Ok(())
         }
@@ -1226,8 +1324,8 @@ pub mod ffi {
 
         /// Where the member can be paid, in the order they were given.
         #[must_use]
-        pub fn accounts(&self) -> Box<EranosPaymentAccountList> {
-            Box::new(EranosPaymentAccountList(self.0.accounts.clone()))
+        pub fn accounts<'object>(&'object self) -> &'object EranosPaymentAccountList {
+            EranosPaymentAccountList::transparent_convert(&self.0.accounts)
         }
 
         /// Sets where the member can be paid, in the order they were given.
@@ -1238,6 +1336,7 @@ pub mod ffi {
 
     /// An exact amount one member pays.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberAmount(pub(crate) eranos_bindings::MemberAmount);
 
@@ -1253,9 +1352,15 @@ pub mod ffi {
             amount: &EranosMoney,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberAmount {
-                member: crate::text(member)?,
+                member: crate::text(member)?.to_owned(),
                 amount: amount.0.clone(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The member, as their identifier.
@@ -1269,14 +1374,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.member = crate::text(member)?;
+            crate::text(member)?.clone_into(&mut self.0.member);
             Ok(())
         }
 
         /// The amount.
         #[must_use]
-        pub fn amount(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.amount.clone()))
+        pub fn amount<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.amount)
         }
 
         /// Sets the amount.
@@ -1287,6 +1392,7 @@ pub mod ffi {
 
     /// A list of `EranosMemberAmount` records.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberAmountList(pub(crate) Vec<eranos_bindings::MemberAmount>);
 
@@ -1302,6 +1408,12 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1314,21 +1426,28 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberAmount>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosMemberAmount> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberAmount(element.clone())))
+                .map(EranosMemberAmount::transparent_convert)
         }
     }
 
     /// What one member's shares add up to in each category.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberCategoryTotals(pub(crate) eranos_bindings::MemberCategoryTotals);
 
     impl EranosMemberCategoryTotals {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The member, as their identifier.
         pub fn member(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.member);
@@ -1336,19 +1455,26 @@ pub mod ffi {
 
         /// The member's total in every category they have a share in.
         #[must_use]
-        pub fn totals(&self) -> Box<EranosCategoryTotalList> {
-            Box::new(EranosCategoryTotalList(self.0.totals.clone()))
+        pub fn totals<'object>(&'object self) -> &'object EranosCategoryTotalList {
+            EranosCategoryTotalList::transparent_convert(&self.0.totals)
         }
     }
 
     /// A list of `EranosMemberCategoryTotals` records.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberCategoryTotalsList(
         pub(crate) Vec<eranos_bindings::MemberCategoryTotals>,
     );
 
     impl EranosMemberCategoryTotalsList {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1361,12 +1487,15 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberCategoryTotals>> {
+        pub fn get<'object>(
+            &'object self,
+            index: usize,
+        ) -> Option<&'object EranosMemberCategoryTotals> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberCategoryTotals(element.clone())))
+                .map(EranosMemberCategoryTotals::transparent_convert)
         }
     }
 
@@ -1388,17 +1517,16 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMember>> {
-            self.0
-                .get(index)
-                .map(|element| Box::new(EranosMember(element.clone())))
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosMember> {
+            self.0.get(index).map(EranosMember::transparent_convert)
         }
     }
 
     /// The parts one member pays in proportion to.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberParts(pub(crate) eranos_bindings::MemberParts);
 
@@ -1414,9 +1542,15 @@ pub mod ffi {
             hundredths: i32,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberParts {
-                member: crate::text(member)?,
+                member: crate::text(member)?.to_owned(),
                 hundredths,
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The member, as their identifier.
@@ -1430,7 +1564,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.member = crate::text(member)?;
+            crate::text(member)?.clone_into(&mut self.0.member);
             Ok(())
         }
 
@@ -1448,6 +1582,7 @@ pub mod ffi {
 
     /// A list of `EranosMemberParts` records.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberPartsList(pub(crate) Vec<eranos_bindings::MemberParts>);
 
@@ -1463,6 +1598,12 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1475,17 +1616,18 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberParts>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosMemberParts> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberParts(element.clone())))
+                .map(EranosMemberParts::transparent_convert)
         }
     }
 
     /// The percentage one member pays.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberPercentage(pub(crate) eranos_bindings::MemberPercentage);
 
@@ -1501,9 +1643,15 @@ pub mod ffi {
             basis_points: i32,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::MemberPercentage {
-                member: crate::text(member)?,
+                member: crate::text(member)?.to_owned(),
                 basis_points,
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The member, as their identifier.
@@ -1517,7 +1665,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_member(&mut self, member: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.member = crate::text(member)?;
+            crate::text(member)?.clone_into(&mut self.0.member);
             Ok(())
         }
 
@@ -1535,6 +1683,7 @@ pub mod ffi {
 
     /// A list of `EranosMemberPercentage` records.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberPercentageList(pub(crate) Vec<eranos_bindings::MemberPercentage>);
 
@@ -1550,6 +1699,12 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1562,21 +1717,31 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberPercentage>> {
+        pub fn get<'object>(
+            &'object self,
+            index: usize,
+        ) -> Option<&'object EranosMemberPercentage> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberPercentage(element.clone())))
+                .map(EranosMemberPercentage::transparent_convert)
         }
     }
 
     /// What one member paid of an expense and what their share of it is.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberShare(pub(crate) eranos_bindings::MemberShare);
 
     impl EranosMemberShare {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The member, as their identifier.
         pub fn member(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.member);
@@ -1584,23 +1749,30 @@ pub mod ffi {
 
         /// What the member paid, tip included.
         #[must_use]
-        pub fn paid(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.paid.clone()))
+        pub fn paid<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.paid)
         }
 
         /// The member's share, tip included.
         #[must_use]
-        pub fn share(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.share.clone()))
+        pub fn share<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.share)
         }
     }
 
     /// A list of `EranosMemberShare` records.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberShareList(pub(crate) Vec<eranos_bindings::MemberShare>);
 
     impl EranosMemberShareList {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1613,21 +1785,28 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberShare>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosMemberShare> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberShare(element.clone())))
+                .map(EranosMemberShare::transparent_convert)
         }
     }
 
     /// A member's totals, in the group currency.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberSummary(pub(crate) eranos_bindings::MemberSummary);
 
     impl EranosMemberSummary {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The member, as their identifier.
         pub fn member(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.member);
@@ -1635,47 +1814,54 @@ pub mod ffi {
 
         /// What the member paid for expenses.
         #[must_use]
-        pub fn paid(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.paid.clone()))
+        pub fn paid<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.paid)
         }
 
         /// The member's share of the expenses: what they consumed.
         #[must_use]
-        pub fn share(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.share.clone()))
+        pub fn share<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.share)
         }
 
         /// What the member sent in transfers.
         #[must_use]
-        pub fn sent(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.sent.clone()))
+        pub fn sent<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.sent)
         }
 
         /// What the member received in transfers.
         #[must_use]
-        pub fn received(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.received.clone()))
+        pub fn received<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.received)
         }
 
         /// What the member is owed, less what they owe: positive when they get money back.
         #[must_use]
-        pub fn net(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.net.clone()))
+        pub fn net<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.net)
         }
 
         /// Where the member stands.
         #[must_use]
-        pub fn balance(&self) -> Box<EranosBalance> {
-            Box::new(EranosBalance(self.0.balance.clone()))
+        pub fn balance<'object>(&'object self) -> &'object EranosBalance {
+            EranosBalance::transparent_convert(&self.0.balance)
         }
     }
 
     /// A list of `EranosMemberSummary` records.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosMemberSummaryList(pub(crate) Vec<eranos_bindings::MemberSummary>);
 
     impl EranosMemberSummaryList {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -1688,12 +1874,12 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosMemberSummary>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosMemberSummary> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosMemberSummary(element.clone())))
+                .map(EranosMemberSummary::transparent_convert)
         }
     }
 
@@ -1715,9 +1901,9 @@ pub mod ffi {
             currency: &DiplomatStr,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::NewExpenseGroup {
-                id: crate::text(id)?,
-                name: crate::text(name)?,
-                currency: crate::text(currency)?,
+                id: crate::text(id)?.to_owned(),
+                name: crate::text(name)?.to_owned(),
+                currency: crate::text(currency)?.to_owned(),
                 note: None,
                 language: None,
             })))
@@ -1734,7 +1920,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.id = crate::text(id)?;
+            crate::text(id)?.clone_into(&mut self.0.id);
             Ok(())
         }
 
@@ -1749,7 +1935,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.name = crate::text(name)?;
+            crate::text(name)?.clone_into(&mut self.0.name);
             Ok(())
         }
 
@@ -1764,7 +1950,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_currency(&mut self, currency: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.currency = crate::text(currency)?;
+            crate::text(currency)?.clone_into(&mut self.0.currency);
             Ok(())
         }
 
@@ -1779,7 +1965,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?);
+            self.0.note = Some(crate::text(note)?.to_owned());
             Ok(())
         }
 
@@ -1800,7 +1986,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_language(&mut self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.language = Some(crate::text(language)?);
+            self.0.language = Some(crate::text(language)?.to_owned());
             Ok(())
         }
 
@@ -1812,10 +1998,17 @@ pub mod ffi {
 
     /// One payment of a settlement: `sender` pays `amount` to `receiver`.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPayment(pub(crate) eranos_bindings::Payment);
 
     impl EranosPayment {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// The member who pays, as their identifier.
         pub fn sender(&self, write: &mut DiplomatWrite) {
             crate::write_text(write, &self.0.sender);
@@ -1828,13 +2021,14 @@ pub mod ffi {
 
         /// The amount, in the group currency.
         #[must_use]
-        pub fn amount(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.amount.clone()))
+        pub fn amount<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.amount)
         }
     }
 
     /// A place to send a member money: a bank account or a payment-app username, with a label.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPaymentAccount(pub(crate) eranos_bindings::PaymentAccount);
 
@@ -1850,9 +2044,15 @@ pub mod ffi {
             details: &EranosPaymentAccountDetails,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::PaymentAccount {
-                name: crate::text(name)?,
+                name: crate::text(name)?.to_owned(),
                 details: details.0.clone(),
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The label: "Main account".
@@ -1866,14 +2066,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.name = crate::text(name)?;
+            crate::text(name)?.clone_into(&mut self.0.name);
             Ok(())
         }
 
         /// The IBAN or the username.
         #[must_use]
-        pub fn details(&self) -> Box<EranosPaymentAccountDetails> {
-            Box::new(EranosPaymentAccountDetails(self.0.details.clone()))
+        pub fn details<'object>(&'object self) -> &'object EranosPaymentAccountDetails {
+            EranosPaymentAccountDetails::transparent_convert(&self.0.details)
         }
 
         /// Sets the IBAN or the username.
@@ -1884,6 +2084,7 @@ pub mod ffi {
 
     /// Where a member can be paid, without its label.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPaymentAccountDetails(pub(crate) eranos_bindings::PaymentAccountDetails);
 
@@ -1898,7 +2099,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `PaymentAccount` for text that is not an IBAN, and of the
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn create_iban(iban: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::iban_parse(&crate::text(iban)?)
+            eranos_bindings::iban_parse(crate::text(iban)?)
                 .map(|eranos_bindings::Iban { iban, country_code }| {
                     Box::new(Self(eranos_bindings::PaymentAccountDetails::Iban {
                         iban,
@@ -1916,9 +2117,15 @@ pub mod ffi {
         pub fn create_username(username: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(
                 eranos_bindings::PaymentAccountDetails::Username {
-                    username: crate::text(username)?,
+                    username: crate::text(username)?.to_owned(),
                 },
             )))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// Which kind of `EranosPaymentAccountDetails` it is.
@@ -1979,6 +2186,7 @@ pub mod ffi {
 
     /// A list of `EranosPaymentAccount` records.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPaymentAccountList(pub(crate) Vec<eranos_bindings::PaymentAccount>);
 
@@ -1994,6 +2202,12 @@ pub mod ffi {
             self.0.push(element.0.clone());
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -2006,21 +2220,28 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosPaymentAccount>> {
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosPaymentAccount> {
             self.0
                 .get(index)
-                .map(|element| Box::new(EranosPaymentAccount(element.clone())))
+                .map(EranosPaymentAccount::transparent_convert)
         }
     }
 
     /// A list of `EranosPayment` records.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPaymentList(pub(crate) Vec<eranos_bindings::Payment>);
 
     impl EranosPaymentList {
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How many records the list holds.
         #[must_use]
         pub const fn len(&self) -> usize {
@@ -2033,17 +2254,16 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosPayment>> {
-            self.0
-                .get(index)
-                .map(|element| Box::new(EranosPayment(element.clone())))
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosPayment> {
+            self.0.get(index).map(EranosPayment::transparent_convert)
         }
     }
 
     /// A phone number, in the two forms the library writes it in.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosPhoneNumber(pub(crate) eranos_bindings::PhoneNumber);
 
@@ -2055,9 +2275,15 @@ pub mod ffi {
         /// [`EranosError`] of the kind `Contact` for text that is not a phone number, and of the
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn parse(text: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::phone_number_parse(&crate::text(text)?)
+            eranos_bindings::phone_number_parse(crate::text(text)?)
                 .map(|value| Box::new(Self(value)))
                 .map_err(crate::failed)
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The number in E.164 form: "+40712345678".
@@ -2079,8 +2305,8 @@ pub mod ffi {
     impl EranosSettlementPlan {
         /// The payments, ordered by payer and then by recipient.
         #[must_use]
-        pub fn payments(&self) -> Box<EranosPaymentList> {
-            Box::new(EranosPaymentList(self.0.payments.clone()))
+        pub fn payments<'object>(&'object self) -> &'object EranosPaymentList {
+            EranosPaymentList::transparent_convert(&self.0.payments)
         }
 
         /// The strategy that produced them: the one asked for, or, for the adaptive strategy, the
@@ -2109,6 +2335,7 @@ pub mod ffi {
 
     /// How an amount divides among members.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosSplit(pub(crate) eranos_bindings::Split);
 
@@ -2145,6 +2372,12 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// Which kind of `EranosSplit` it is.
         #[must_use]
         pub const fn kind(&self) -> EranosSplitKind {
@@ -2158,10 +2391,10 @@ pub mod ffi {
 
         /// The amount of every member. Present in the kind `Amounts` alone.
         #[must_use]
-        pub fn amounts_shares(&self) -> Option<Box<EranosMemberAmountList>> {
+        pub fn amounts_shares<'object>(&'object self) -> Option<&'object EranosMemberAmountList> {
             match &self.0 {
                 eranos_bindings::Split::Amounts { shares, .. } => {
-                    Some(Box::new(EranosMemberAmountList(shares.clone())))
+                    Some(EranosMemberAmountList::transparent_convert(shares))
                 }
                 eranos_bindings::Split::Equal { .. }
                 | eranos_bindings::Split::Parts { .. }
@@ -2171,10 +2404,10 @@ pub mod ffi {
 
         /// The members, as identifiers. Present in the kind `Equal` alone.
         #[must_use]
-        pub fn members(&self) -> Option<Box<EranosTextList>> {
+        pub fn members<'object>(&'object self) -> Option<&'object EranosTextList> {
             match &self.0 {
                 eranos_bindings::Split::Equal { members, .. } => {
-                    Some(Box::new(EranosTextList(members.clone())))
+                    Some(EranosTextList::transparent_convert(members))
                 }
                 eranos_bindings::Split::Parts { .. }
                 | eranos_bindings::Split::Percentages { .. }
@@ -2184,10 +2417,10 @@ pub mod ffi {
 
         /// The parts of every member. Present in the kind `Parts` alone.
         #[must_use]
-        pub fn parts_shares(&self) -> Option<Box<EranosMemberPartsList>> {
+        pub fn parts_shares<'object>(&'object self) -> Option<&'object EranosMemberPartsList> {
             match &self.0 {
                 eranos_bindings::Split::Parts { shares, .. } => {
-                    Some(Box::new(EranosMemberPartsList(shares.clone())))
+                    Some(EranosMemberPartsList::transparent_convert(shares))
                 }
                 eranos_bindings::Split::Equal { .. }
                 | eranos_bindings::Split::Percentages { .. }
@@ -2197,10 +2430,12 @@ pub mod ffi {
 
         /// The percentage of every member. Present in the kind `Percentages` alone.
         #[must_use]
-        pub fn percentages_shares(&self) -> Option<Box<EranosMemberPercentageList>> {
+        pub fn percentages_shares<'object>(
+            &'object self,
+        ) -> Option<&'object EranosMemberPercentageList> {
             match &self.0 {
                 eranos_bindings::Split::Percentages { shares, .. } => {
-                    Some(Box::new(EranosMemberPercentageList(shares.clone())))
+                    Some(EranosMemberPercentageList::transparent_convert(shares))
                 }
                 eranos_bindings::Split::Equal { .. }
                 | eranos_bindings::Split::Parts { .. }
@@ -2242,28 +2477,28 @@ pub mod ffi {
     impl EranosSummary {
         /// What the group spent.
         #[must_use]
-        pub fn total_spent(&self) -> Box<EranosMoney> {
-            Box::new(EranosMoney(self.0.total_spent.clone()))
+        pub fn total_spent<'object>(&'object self) -> &'object EranosMoney {
+            EranosMoney::transparent_convert(&self.0.total_spent)
         }
 
         /// The totals of every member.
         #[must_use]
-        pub fn members(&self) -> Box<EranosMemberSummaryList> {
-            Box::new(EranosMemberSummaryList(self.0.members.clone()))
+        pub fn members<'object>(&'object self) -> &'object EranosMemberSummaryList {
+            EranosMemberSummaryList::transparent_convert(&self.0.members)
         }
 
         /// The total of every category.
         #[must_use]
-        pub fn category_totals(&self) -> Box<EranosCategoryTotalList> {
-            Box::new(EranosCategoryTotalList(self.0.category_totals.clone()))
+        pub fn category_totals<'object>(&'object self) -> &'object EranosCategoryTotalList {
+            EranosCategoryTotalList::transparent_convert(&self.0.category_totals)
         }
 
         /// The totals per category of every member.
         #[must_use]
-        pub fn member_category_totals(&self) -> Box<EranosMemberCategoryTotalsList> {
-            Box::new(EranosMemberCategoryTotalsList(
-                self.0.member_category_totals.clone(),
-            ))
+        pub fn member_category_totals<'object>(
+            &'object self,
+        ) -> &'object EranosMemberCategoryTotalsList {
+            EranosMemberCategoryTotalsList::transparent_convert(&self.0.member_category_totals)
         }
 
         /// The totals of the member with the identifier `member`: all zero, and settled, for a
@@ -2277,7 +2512,7 @@ pub mod ffi {
             member: &DiplomatStr,
         ) -> Result<Box<EranosMemberSummary>, Box<EranosError>> {
             Ok(Box::new(EranosMemberSummary(
-                self.0.member(&crate::text(member)?),
+                self.0.member(crate::text(member)?),
             )))
         }
 
@@ -2292,7 +2527,7 @@ pub mod ffi {
             category: &DiplomatStr,
         ) -> Result<Box<EranosMoney>, Box<EranosError>> {
             Ok(Box::new(EranosMoney(
-                self.0.category_total(&crate::text(category)?),
+                self.0.category_total(crate::text(category)?),
             )))
         }
 
@@ -2308,8 +2543,8 @@ pub mod ffi {
             category: &DiplomatStr,
         ) -> Result<Box<EranosMoney>, Box<EranosError>> {
             Ok(Box::new(EranosMoney(self.0.member_category_total(
-                &crate::text(member)?,
-                &crate::text(category)?,
+                crate::text(member)?,
+                crate::text(category)?,
             ))))
         }
     }
@@ -2326,6 +2561,7 @@ pub mod ffi {
 
     /// A tip on top of an expense, covered by its payers.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosTipRule(pub(crate) eranos_bindings::TipRule);
 
@@ -2340,10 +2576,16 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// How the tip is expressed.
         #[must_use]
-        pub fn value(&self) -> Box<EranosTipValue> {
-            Box::new(EranosTipValue(self.0.value.clone()))
+        pub fn value<'object>(&'object self) -> &'object EranosTipValue {
+            EranosTipValue::transparent_convert(&self.0.value)
         }
 
         /// Sets how the tip is expressed.
@@ -2372,6 +2614,7 @@ pub mod ffi {
 
     /// How a tip is expressed.
     #[diplomat::opaque]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosTipValue(pub(crate) eranos_bindings::TipValue);
 
@@ -2390,6 +2633,12 @@ pub mod ffi {
             }))
         }
 
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
+        }
+
         /// Which kind of `EranosTipValue` it is.
         #[must_use]
         pub const fn kind(&self) -> EranosTipValueKind {
@@ -2401,10 +2650,10 @@ pub mod ffi {
 
         /// The amount. Present in the kind `Fixed` alone.
         #[must_use]
-        pub fn amount(&self) -> Option<Box<EranosMoney>> {
+        pub fn amount<'object>(&'object self) -> Option<&'object EranosMoney> {
             match &self.0 {
                 eranos_bindings::TipValue::Fixed { amount, .. } => {
-                    Some(Box::new(EranosMoney(amount.clone())))
+                    Some(EranosMoney::transparent_convert(amount))
                 }
                 eranos_bindings::TipValue::Percentage { .. } => None,
             }
@@ -2431,6 +2680,7 @@ pub mod ffi {
 
     /// Money one member paid another, such as a repayment.
     #[diplomat::opaque_mut]
+    #[diplomat::transparent_convert]
     #[derive(Debug)]
     pub struct EranosTransfer(pub(crate) eranos_bindings::Transfer);
 
@@ -2449,14 +2699,20 @@ pub mod ffi {
             date: EranosCalendarDate,
         ) -> Result<Box<Self>, Box<EranosError>> {
             Ok(Box::new(Self(eranos_bindings::Transfer {
-                id: crate::text(id)?,
-                sender: crate::text(sender)?,
-                receiver: crate::text(receiver)?,
+                id: crate::text(id)?.to_owned(),
+                sender: crate::text(sender)?.to_owned(),
+                receiver: crate::text(receiver)?.to_owned(),
                 cost: cost.0.clone(),
                 date: date.into(),
                 time: None,
                 note: None,
             })))
+        }
+
+        /// A copy of `object`, which lives apart from what lends it, and none of none.
+        #[must_use]
+        pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+            Some(Box::new(Self(object?.0.clone())))
         }
 
         /// The identifier, which the app gives: its own, or one `identifier_generate` returns.
@@ -2470,7 +2726,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.id = crate::text(id)?;
+            crate::text(id)?.clone_into(&mut self.0.id);
             Ok(())
         }
 
@@ -2485,7 +2741,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_sender(&mut self, sender: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.sender = crate::text(sender)?;
+            crate::text(sender)?.clone_into(&mut self.0.sender);
             Ok(())
         }
 
@@ -2500,14 +2756,14 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_receiver(&mut self, receiver: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.receiver = crate::text(receiver)?;
+            crate::text(receiver)?.clone_into(&mut self.0.receiver);
             Ok(())
         }
 
         /// What was paid.
         #[must_use]
-        pub fn cost(&self) -> Box<EranosCost> {
-            Box::new(EranosCost(self.0.cost.clone()))
+        pub fn cost<'object>(&'object self) -> &'object EranosCost {
+            EranosCost::transparent_convert(&self.0.cost)
         }
 
         /// Sets what was paid.
@@ -2553,7 +2809,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&mut self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.note = Some(crate::text(note)?);
+            self.0.note = Some(crate::text(note)?.to_owned());
             Ok(())
         }
 
@@ -2581,12 +2837,10 @@ pub mod ffi {
             self.0.is_empty()
         }
 
-        /// A copy of the record at `index`, absent past the end.
+        /// The record at `index`, absent past the end.
         #[must_use]
-        pub fn get(&self, index: usize) -> Option<Box<EranosTransfer>> {
-            self.0
-                .get(index)
-                .map(|element| Box::new(EranosTransfer(element.clone())))
+        pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosTransfer> {
+            self.0.get(index).map(EranosTransfer::transparent_convert)
         }
     }
 }

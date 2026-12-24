@@ -21,7 +21,7 @@ typedef struct ExpenseRow {
 
 /// A table of expenses, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *expenseTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Expense", "Paid by", "Shared by", "Amount"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Expense", "Paid by", "Shared by", "Amount"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of expenses, its cells in the order of the table's headers.
@@ -43,7 +43,7 @@ typedef struct MemberRow {
 
 /// A table of members, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *memberTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Member", "Paid", "Consumed", "Balance"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Member", "Paid", "Consumed", "Balance"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of members, its cells in the order of the table's headers.
@@ -63,7 +63,7 @@ typedef struct PaymentRow {
 
 /// A table of payments, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *paymentTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of payments, its cells in the order of the table's headers.
@@ -77,14 +77,17 @@ static void addPaymentRow(Table *const table, PaymentRow const *const row) {
 /// Prints the expenses of @p group: who paid each, who shares it, and its amount.
 static void printExpenses(EranosExpenseGroup const *const group) {
     EranosExpenseList *const expenses = eranosExpenseGroupExpenses(group);
-    Table *const table = expenseTable(3);
+    Table *const table = expenseTable(3U);
     EranosText *const name = eranosTextCreate();
-    for (size_t index = 0; eranosExpenseListLength(expenses) > index; ++index) {
+
+    for (size_t index = 0U; eranosExpenseListLength(expenses) > index; ++index) {
         EranosExpense *const expense = eranosExpenseListGet(expenses, index);
         eranosExpenseName(expense, name);
+
         EranosSplit *const payers = eranosExpensePayers(expense);
         Members const paidBy = splitMembers(payers);
         Members const sharedBy = participants(expense);
+
         EranosMoney *total = nullptr;
         must(eranosExpenseTotal(expense, &total));
         addExpenseRow(table, &(ExpenseRow){
@@ -96,6 +99,7 @@ static void printExpenses(EranosExpenseGroup const *const group) {
         eranosSplitDestroy(payers);
         eranosExpenseDestroy(expense);
     }
+
     eranosTextDestroy(name);
     eranosExpenseListDestroy(expenses);
     tablePrint(table);
@@ -104,11 +108,13 @@ static void printExpenses(EranosExpenseGroup const *const group) {
 /// Prints what each member of @p group paid and consumed in @p summary, and their balance.
 static void printMembers(EranosExpenseGroup const *const group, EranosSummary const *const summary) {
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = memberTable(1);
+    Table *const table = memberTable(1U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         EranosMemberSummary *const totals = totalsOf(summary, eranosTextData(text));
         eranosMemberFirstName(member, text);
         addMemberRow(table, &(MemberRow){
@@ -120,6 +126,7 @@ static void printMembers(EranosExpenseGroup const *const group, EranosSummary co
         eranosMemberSummaryDestroy(totals);
         eranosMemberDestroy(member);
     }
+
     eranosTextDestroy(text);
     eranosMemberListDestroy(members);
     tablePrint(table);
@@ -127,10 +134,11 @@ static void printMembers(EranosExpenseGroup const *const group, EranosSummary co
 
 /// Prints @p payments: who pays whom, and how much.
 static void printPayments(EranosExpenseGroup const *const group, EranosPaymentList const *const payments) {
-    Table *const table = paymentTable(2);
+    Table *const table = paymentTable(2U);
     EranosText *const sender = eranosTextCreate();
     EranosText *const receiver = eranosTextCreate();
-    for (size_t index = 0; eranosPaymentListLength(payments) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(payments) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(payments, index);
         eranosPaymentSender(payment, sender);
         eranosPaymentReceiver(payment, receiver);
@@ -141,6 +149,7 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
                              });
         eranosPaymentDestroy(payment);
     }
+
     eranosTextDestroy(receiver);
     eranosTextDestroy(sender);
     tablePrint(table);
@@ -149,9 +158,11 @@ static void printPayments(EranosExpenseGroup const *const group, EranosPaymentLi
 int main(void) {
     EranosNewExpenseGroup *details = nullptr;
     must(eranosNewExpenseGroupCreate("Weekend in Sinaia", "EUR", &details));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
+
     EranosText *const text = eranosTextCreate();
     eranosExpenseGroupName(group, text);
     title(eranosTextData(text));
@@ -164,15 +175,17 @@ int main(void) {
     Id const ana = addMember(group, "Ana");
     Id const bob = addMember(group, "Bob");
     Id const carol = addMember(group, "Carol");
-    Members const everyone = {.count = 3, .ids = {ana, bob, carol}};
+    Members const everyone = {.count = 3U, .ids = {ana, bob, carol}};
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
     Line const joined = names(group, &everyone);
+
     printFormatted("%zu people joined the group: %s.", eranosMemberListLength(members), joined.text);
     eranosMemberListDestroy(members);
 
     section("2. Expenses");
     printLine("Each expense records who paid and who shares it. Here everyone shares everything\n"
               "equally.");
+
     constexpr EranosCalendarDate FRIDAY = {.year = 2026, .month = 9, .day = 25};
     (void)addExpense(group, expenseOf("Cabin", localCost(euros("240.00")), soleSplit(ana), equalSplit(&everyone), FRIDAY));
     (void)addExpense(group, expenseOf("Groceries", localCost(euros("60.00")), soleSplit(bob), equalSplit(&everyone), FRIDAY));
@@ -181,18 +194,22 @@ int main(void) {
     section("3. Who paid and who consumed");
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     Line const spent = moneyLine(eranosSummaryTotalSpent(summary));
+
     printFormatted("The group spent %s in total. A member's share of an expense is what they consumed,\n"
                    "and their balance is what they paid minus what they consumed.",
                    spent.text);
     printMembers(group, summary);
+
     EranosMemberSummary *const anaTotals = totalsOf(summary, ana.text);
     Line const paid = moneyLine(eranosMemberSummaryPaid(anaTotals));
     Line const consumed = moneyLine(eranosMemberSummaryShare(anaTotals));
+
     printFormatted("Ana paid %s but consumed only %s, so the others owe her the difference.", paid.text, consumed.text);
 
     section("4. Settling up");
     EranosSettlementPlan *settlement = nullptr;
     must(eranosExpenseGroupSettlement(group, ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS, &settlement));
+
     EranosPaymentList *const payments = eranosSettlementPlanPayments(settlement);
     printFormatted("The fewest payments that bring every balance to zero (%zu in total):", eranosPaymentListLength(payments));
     printPayments(group, payments);
@@ -201,10 +218,13 @@ int main(void) {
     // Everyone's share is 100.00: Ana gets back 140.00 from Bob (40.00) and Carol (100.00).
     EranosMoney *const total = eranosSummaryTotalSpent(summary);
     check(30'000 == eranosMoneyMinorUnits(total), "the group spent 300.00 EUR");
+
     EranosBalance *const balance = eranosMemberSummaryBalance(anaTotals);
     EranosMoney *const owed = eranosBalanceAmount(balance);
+
     check(ERANOS_BALANCE_KIND_GETS_BACK == eranosBalanceKind(balance) && 14'000 == eranosMoneyMinorUnits(owed), "Ana gets back 140.00 EUR");
-    check(2 == eranosPaymentListLength(payments), "two payments settle the group");
+    check(2U == eranosPaymentListLength(payments), "two payments settle the group");
+
     eranosMoneyDestroy(owed);
     eranosBalanceDestroy(balance);
     eranosMoneyDestroy(total);
@@ -214,5 +234,6 @@ int main(void) {
     eranosSummaryDestroy(summary);
     eranosTextDestroy(text);
     eranosExpenseGroupDestroy(group);
+
     return EXIT_SUCCESS;
 }

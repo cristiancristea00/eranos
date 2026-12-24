@@ -77,16 +77,17 @@ class CalendarDate final {
 
     /// The year, the month, and the day.
     struct Fields final {
-        std::int32_t year;
-        std::int32_t month;
-        std::int32_t day;
+      public:
+        std::int32_t year{0};
+        std::int32_t month{0};
+        std::int32_t day{0};
 
         [[nodiscard]] friend constexpr bool operator==(Fields const &left, Fields const &right) noexcept = default;
     };
 
-    inline constexpr explicit CalendarDate(Fields const fields) noexcept : fields(fields) {}
+    inline constexpr explicit CalendarDate(Fields const fields) noexcept : fields{fields} {}
 
-    Fields fields;
+    Fields fields{};
 };
 
 /// A time of day, to the minute, which the library checks when it is made.
@@ -134,15 +135,16 @@ class TimeOfDay final {
 
     /// The hour and the minute.
     struct Fields final {
-        std::int32_t hour;
-        std::int32_t minute;
+      public:
+        std::int32_t hour{0};
+        std::int32_t minute{0};
 
         [[nodiscard]] friend constexpr bool operator==(Fields const &left, Fields const &right) noexcept = default;
     };
 
-    inline constexpr explicit TimeOfDay(Fields const fields) noexcept : fields(fields) {}
+    inline constexpr explicit TimeOfDay(Fields const fields) noexcept : fields{fields} {}
 
-    Fields fields;
+    Fields fields{};
 };
 
 namespace detail {
@@ -155,6 +157,7 @@ namespace detail {
 
 inline std::expected<CalendarDate, Error> CalendarDate::of(std::int32_t const year, std::int32_t const month, std::int32_t const day) noexcept {
     detail::EranosCalendarDate const date{.year = year, .month = month, .day = day};
+
     return detail::expectedOf(date.check()).transform([date] noexcept { return detail::calendarDateOf(date); });
 }
 
@@ -166,6 +169,7 @@ inline std::string CalendarDate::toString() const noexcept { return detail::toDe
 
 inline std::expected<TimeOfDay, Error> TimeOfDay::of(std::int32_t const hour, std::int32_t const minute) noexcept {
     detail::EranosTimeOfDay const time{.hour = hour, .minute = minute};
+
     return detail::expectedOf(time.check()).transform([time] noexcept { return detail::timeOfDayOf(time); });
 }
 

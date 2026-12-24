@@ -30,9 +30,10 @@ namespace eranos::examples {
 /// @param result The call's result
 /// @return Its value
 template <typename Value> [[nodiscard]] inline Value must(std::expected<Value, Error> result) noexcept {
-    if (!result) {
+    if (!result) [[unlikely]] {
         stopWith(result.error());
     }
+
     return std::move(*result);
 }
 
@@ -87,12 +88,14 @@ void printCells(std::span<std::string_view const> const headers, std::vector<std
 /// @param rows The rows
 /// @param numbersFrom The first column aligned to the right
 template <TableRow Row> inline void printTable(std::vector<Row> const &rows, std::size_t const numbersFrom) noexcept {
-    std::vector<std::vector<std::string_view>> cells;
+    std::vector<std::vector<std::string_view>> cells{};
     cells.reserve(rows.size());
+
     for (auto const &row : rows) {
-        auto const own = row.cells();
+        auto const own{row.cells()};
         cells.emplace_back(own.begin(), own.end());
     }
+
     printCells(Row::HEADERS, cells, numbersFrom);
 }
 
@@ -101,10 +104,12 @@ template <TableRow Row> inline void printTable(std::vector<Row> const &rows, std
 /// @param lines The lines
 /// @return The cell
 [[nodiscard]] inline constexpr std::string cell(std::vector<std::string> const &lines) noexcept {
-    std::string text;
-    for (std::size_t index = 0; lines.size() > index; ++index) {
-        text += (0 == index ? "" : "\n") + lines.at(index);
+    std::string text{};
+
+    for (auto index{0UZ}; lines.size() > index; ++index) {
+        text += (0UZ == index ? "" : "\n") + lines.at(index);
     }
+
     return text;
 }
 
@@ -127,9 +132,10 @@ template <TableRow Row> inline void printTable(std::vector<Row> const &rows, std
 /// @param result The call's result
 /// @return The refusal
 template <typename Value> [[nodiscard]] inline std::optional<Error> refusal(std::expected<Value, Error> const &result) noexcept {
-    if (result) {
+    if (result) [[unlikely]] {
         return std::nullopt;
     }
+
     return result.error();
 }
 

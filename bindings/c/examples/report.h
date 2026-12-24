@@ -10,10 +10,10 @@
 #include <stdint.h>
 
 /// The most bytes a line of a report holds, its NUL included: every value, message, and cell of the examples fits.
-static constexpr size_t LINE_SIZE = 512;
+static constexpr size_t LINE_SIZE = 512U;
 
 /// The most members a split or an expense of the examples names, each once.
-static constexpr size_t MEMBERS_SIZE = 8;
+static constexpr size_t MEMBERS_SIZE = 8U;
 
 /// A line of text, ended by a NUL.
 typedef struct Line {
@@ -22,7 +22,7 @@ typedef struct Line {
 } Line;
 
 /// How many bytes an identifier's text holds, its NUL included: the library refuses an identifier longer than 64 bytes of UTF-8.
-static constexpr size_t ID_SIZE = 65;
+static constexpr size_t ID_SIZE = 65U;
 
 /// An identifier the app gave or the library generated, as its text.
 typedef struct Id {

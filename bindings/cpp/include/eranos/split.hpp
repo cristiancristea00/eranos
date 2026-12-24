@@ -24,17 +24,18 @@ namespace eranos {
 
 /// A member's parts in a split, in hundredths of a part.
 struct MemberParts final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
     /// @param parts The parts, in hundredths: 100 for one part.
-    inline constexpr MemberParts(MemberId member, Parts const parts) noexcept : member(std::move(member)), parts(parts) {}
+    inline constexpr MemberParts(MemberId member, Parts const parts) noexcept : member{std::move(member)}, parts{parts} {}
 
     /// The member's identifier.
     MemberId member;
 
     /// The parts, in hundredths: 100 for one part.
-    Parts parts;
+    Parts parts{};
 
     /// Whether every field of two records is equal.
     ///
@@ -46,17 +47,18 @@ struct MemberParts final {
 
 /// A member's percentage in a split, in basis points.
 struct MemberPercentage final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
     /// @param percentage The percentage, in basis points: 10000 for 100 %.
-    inline constexpr MemberPercentage(MemberId member, Percentage const percentage) noexcept : member(std::move(member)), percentage(percentage) {}
+    inline constexpr MemberPercentage(MemberId member, Percentage const percentage) noexcept : member{std::move(member)}, percentage{percentage} {}
 
     /// The member's identifier.
     MemberId member;
 
     /// The percentage, in basis points: 10000 for 100 %.
-    Percentage percentage;
+    Percentage percentage{};
 
     /// Whether every field of two records is equal.
     ///
@@ -68,11 +70,12 @@ struct MemberPercentage final {
 
 /// A member's exact amount in a split.
 struct MemberAmount final {
+  public:
     /// The record of its fields.
     ///
     /// @param member The member's identifier.
     /// @param amount The amount.
-    inline MemberAmount(MemberId member, Money amount) noexcept : member(std::move(member)), amount(std::move(amount)) {}
+    inline constexpr MemberAmount(MemberId member, Money amount) noexcept : member{std::move(member)}, amount{std::move(amount)} {}
 
     /// The member's identifier.
     MemberId member;
@@ -90,6 +93,7 @@ struct MemberAmount final {
 
 /// Every member pays the same.
 struct EqualSplit final {
+  public:
     /// The identifiers of the members who share the amount.
     std::vector<MemberId> members;
 
@@ -103,6 +107,7 @@ struct EqualSplit final {
 
 /// Every member pays in proportion to their parts.
 struct PartsSplit final {
+  public:
     /// Each member's parts.
     std::vector<MemberParts> shares;
 
@@ -116,6 +121,7 @@ struct PartsSplit final {
 
 /// Every member pays a percentage; the percentages add up to 100 %.
 struct PercentagesSplit final {
+  public:
     /// Each member's percentage.
     std::vector<MemberPercentage> shares;
 
@@ -129,6 +135,7 @@ struct PercentagesSplit final {
 
 /// Every member pays an exact amount; the amounts add up to what they divide.
 struct AmountsSplit final {
+  public:
     /// Each member's amount.
     std::vector<MemberAmount> shares;
 

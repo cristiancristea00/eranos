@@ -161,7 +161,7 @@ fn every_crossing_has_its_parameter_and_its_owned_value() {
         },
         Case {
             crossing: Crossing::Text,
-            owned: quote!(crate::text(value)?),
+            owned: quote!(crate::text(value)?.to_owned()),
             parameter: quote!(value: &DiplomatStr),
         },
         Case {
@@ -293,6 +293,7 @@ fn the_plan_holds_what_the_calls_reach() {
         plan,
         Plan {
             choices: ["TipDistribution".to_owned()].into(),
+            lent: plan.lent.clone(),
             lists: names(&[
                 Reached {
                     name: "Balance",
@@ -367,6 +368,35 @@ fn the_plan_holds_what_the_calls_reach() {
             ]),
         }
     );
+}
+
+/// A getter lends what a field or a list holds, the hand-written amount and
+/// list of text too, and not what a call alone answers, which would leave
+/// that type with a conversion and a copy that nothing calls.
+#[test]
+fn the_plan_lends_what_a_field_or_a_list_holds() {
+    let plan = Plan::of(&core()).unwrap();
+    assert_eq!(
+        plan.lent.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "EranosAccount",
+            "EranosBalance",
+            "EranosBalanceList",
+            "EranosCost",
+            "EranosCurrencyDetails",
+            "EranosExpense",
+            "EranosExpenseItem",
+            "EranosExpenseItemList",
+            "EranosMoney",
+            "EranosMoneyList",
+            "EranosPhoneNumber",
+            "EranosSplit",
+            "EranosTextList",
+            "EranosTipRule",
+        ]
+    );
+    assert!(plan.lends(&format_ident!("EranosMoney")));
+    assert!(!plan.lends(&format_ident!("EranosSummary")));
 }
 
 /// A core without the records the constructor, the templates, and the

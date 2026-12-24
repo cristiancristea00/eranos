@@ -289,9 +289,9 @@ class ExpenseGroupWriter final {
   private:
     friend class ExpenseGroup;
 
-    inline constexpr explicit ExpenseGroupWriter(std::unique_ptr<detail::EranosExpenseGroupWriter> handle) noexcept : handle(std::move(handle)) {}
+    inline constexpr explicit ExpenseGroupWriter(std::unique_ptr<detail::EranosExpenseGroupWriter> handle) noexcept : handle{std::move(handle)} {}
 
-    std::unique_ptr<detail::EranosExpenseGroupWriter> handle;
+    std::unique_ptr<detail::EranosExpenseGroupWriter> handle{nullptr};
 };
 
 inline std::expected<ExpenseGroupId, Error> ExpenseGroupWriter::id() const noexcept {
@@ -309,9 +309,7 @@ inline std::expected<std::optional<Category>, Error> ExpenseGroupWriter::categor
 }
 
 inline std::expected<CurrencyCode, Error> ExpenseGroupWriter::currency() const noexcept {
-    return detail::expectedOf(handle->currency()).transform([](std::unique_ptr<detail::EranosCurrencyDetails> details) noexcept {
-        return detail::currencyOf(std::move(details));
-    });
+    return detail::expectedOf(handle->currency()).transform([](auto const &details) noexcept { return detail::fromDetail(*details); });
 }
 
 inline std::expected<std::vector<Expense>, Error> ExpenseGroupWriter::expenses() const noexcept {

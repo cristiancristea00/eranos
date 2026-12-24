@@ -31,6 +31,7 @@ typedef struct EranosError EranosError;
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorFailure(EranosError const *const error, EranosFailure *const failure) {
     EranosError_failure_result const result = EranosError_failure(error);
+
     return eranosDetailPresentFailure(result.is_ok, &result.ok, failure);
 }
 
@@ -48,7 +49,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosMoney *eranosErrorActual(EranosError const *const error) { return EranosError_actual(error); }
+[[nodiscard]] static inline EranosMoney *eranosErrorActual(EranosError const *const error) { return EranosMoney_copy(EranosError_actual(error)); }
 
 /// How many decimal places the currency has. Present for the failure ERANOS_FAILURE_MONEY_TOO_MANY_DECIMALS.
 ///
@@ -57,6 +58,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorAllowed(EranosError const *const error, int64_t *const allowed) {
     EranosError_allowed_result const result = EranosError_allowed(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, allowed);
 }
 
@@ -67,6 +69,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorBalances(EranosError const *const error, int64_t *const balances) {
     EranosError_balances_result const result = EranosError_balances(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, balances);
 }
 
@@ -80,6 +83,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
     eranosDetailClear(category);
     bool const present = EranosError_category(error, category).is_ok;
     eranosDetailFinish(category);
+
     return present;
 }
 
@@ -90,6 +94,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorColumn(EranosError const *const error, int64_t *const column) {
     EranosError_column_result const result = EranosError_column(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, column);
 }
 
@@ -98,7 +103,9 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorCurrency(EranosError const *const error) { return EranosError_currency(error); }
+[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorCurrency(EranosError const *const error) {
+    return EranosCurrencyDetails_copy(EranosError_currency(error));
+}
 
 /// The category that has the name. Present for the failure ERANOS_FAILURE_EXPENSE_GROUP_DUPLICATE_CATEGORY_NAME. Writes it, if present; absent
 /// otherwise.
@@ -110,6 +117,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
     eranosDetailClear(existing);
     bool const present = EranosError_existing(error, existing).is_ok;
     eranosDetailFinish(existing);
+
     return present;
 }
 
@@ -117,14 +125,16 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosMoney *eranosErrorExpectedAmount(EranosError const *const error) { return EranosError_expected_amount(error); }
+[[nodiscard]] static inline EranosMoney *eranosErrorExpectedAmount(EranosError const *const error) {
+    return EranosMoney_copy(EranosError_expected_amount(error));
+}
 
 /// The expense's currency. Present for the failure ERANOS_FAILURE_EXPENSE_CURRENCY_MISMATCH.
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
 [[nodiscard]] static inline EranosCurrencyDetails *eranosErrorExpectedCurrency(EranosError const *const error) {
-    return EranosError_expected_currency(error);
+    return EranosCurrencyDetails_copy(EranosError_expected_currency(error));
 }
 
 /// How many characters the country's IBANs have. Present for the failure ERANOS_FAILURE_PAYMENT_ACCOUNT_INVALID_IBAN with the reason
@@ -135,6 +145,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorExpectedLength(EranosError const *const error, int64_t *const expectedLength) {
     EranosError_expected_length_result const result = EranosError_expected_length(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, expectedLength);
 }
 
@@ -148,6 +159,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
     eranosDetailClear(expense);
     bool const present = EranosError_expense(error, expense).is_ok;
     eranosDetailFinish(expense);
+
     return present;
 }
 
@@ -155,7 +167,9 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosTextList *eranosErrorExpenses(EranosError const *const error) { return EranosError_expenses(error); }
+[[nodiscard]] static inline EranosTextList *eranosErrorExpenses(EranosError const *const error) {
+    return EranosTextList_copy(EranosError_expenses(error));
+}
 
 /// The format the saved group names. Present for the failure ERANOS_FAILURE_EXPENSE_GROUP_UNSUPPORTED_FORMAT.
 ///
@@ -164,6 +178,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorFormat(EranosError const *const error, int64_t *const format) {
     EranosError_format_result const result = EranosError_format(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, format);
 }
 
@@ -172,7 +187,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
 [[nodiscard]] static inline EranosCurrencyDetails *eranosErrorFoundCurrency(EranosError const *const error) {
-    return EranosError_found_currency(error);
+    return EranosCurrencyDetails_copy(EranosError_found_currency(error));
 }
 
 /// How many characters the IBAN has. Present for the failure ERANOS_FAILURE_PAYMENT_ACCOUNT_INVALID_IBAN with the reason
@@ -183,6 +198,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorFoundLength(EranosError const *const error, int64_t *const foundLength) {
     EranosError_found_length_result const result = EranosError_found_length(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, foundLength);
 }
 
@@ -190,7 +206,9 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorLeft(EranosError const *const error) { return EranosError_left(error); }
+[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorLeft(EranosError const *const error) {
+    return EranosCurrencyDetails_copy(EranosError_left(error));
+}
 
 /// The line of the saved group where the text stops being one, from 1. Present for the kind ERANOS_ERROR_KIND_INVALID_JSON.
 ///
@@ -199,6 +217,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorLine(EranosError const *const error, int64_t *const line) {
     EranosError_line_result const result = EranosError_line(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, line);
 }
 
@@ -213,6 +232,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
     eranosDetailClear(member);
     bool const present = EranosError_member(error, member).is_ok;
     eranosDetailFinish(member);
+
     return present;
 }
 
@@ -223,6 +243,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorReason(EranosError const *const error, EranosIbanReason *const reason) {
     EranosError_reason_result const result = EranosError_reason(error);
+
     return eranosDetailPresentIbanReason(result.is_ok, &result.ok, reason);
 }
 
@@ -230,7 +251,9 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorRight(EranosError const *const error) { return EranosError_right(error); }
+[[nodiscard]] static inline EranosCurrencyDetails *eranosErrorRight(EranosError const *const error) {
+    return EranosCurrencyDetails_copy(EranosError_right(error));
+}
 
 /// What the percentages add up to, in basis points. Present for the failure ERANOS_FAILURE_EXPENSE_PERCENTAGES_DO_NOT_ADD_UP.
 ///
@@ -239,6 +262,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosErrorTotalBasisPoints(EranosError const *const error, int64_t *const totalBasisPoints) {
     EranosError_total_basis_points_result const result = EranosError_total_basis_points(error);
+
     return eranosDetailPresentInt64(result.is_ok, &result.ok, totalBasisPoints);
 }
 
@@ -252,6 +276,7 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
     eranosDetailClear(transfer);
     bool const present = EranosError_transfer(error, transfer).is_ok;
     eranosDetailFinish(transfer);
+
     return present;
 }
 
@@ -259,7 +284,9 @@ static inline void eranosErrorMessage(EranosError const *const error, EranosText
 ///
 /// @param error The error
 /// @return A copy of what the failure holds, which the caller destroys, or nullptr when it holds none
-[[nodiscard]] static inline EranosTextList *eranosErrorTransfers(EranosError const *const error) { return EranosError_transfers(error); }
+[[nodiscard]] static inline EranosTextList *eranosErrorTransfers(EranosError const *const error) {
+    return EranosTextList_copy(EranosError_transfers(error));
+}
 
 /// Destroys @p error; destroying nullptr does nothing, as free() does.
 ///

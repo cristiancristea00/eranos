@@ -49,7 +49,7 @@ typedef struct DetailRow {
 } DetailRow;
 
 /// A table of the group's details, its columns from @p numbersFrom on aligned to the right.
-[[nodiscard]] static Table *detailTable(size_t const numbersFrom) { return tableCreate(2, (char const *const[]){"Detail", "Value"}, numbersFrom); }
+[[nodiscard]] static Table *detailTable(size_t const numbersFrom) { return tableCreate(2U, (char const *const[]){"Detail", "Value"}, numbersFrom); }
 
 /// Adds @p row to @p table, a table of the group's details, its cells in the order of the table's headers.
 static void addDetailRow(Table *const table, DetailRow const *const row) { tableAdd(table, (Line const[]){row->detail, row->value}); }
@@ -68,7 +68,7 @@ typedef struct MemberRow {
 
 /// A table of members, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *memberTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Member", "Email", "Phone", "Accounts"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Member", "Email", "Phone", "Accounts"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of members, its cells in the order of the table's headers.
@@ -88,7 +88,7 @@ typedef struct CheckRow {
 
 /// A table of checks, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *checkTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Input", "Checked as", "Result"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Input", "Checked as", "Result"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of checks, its cells in the order of the table's headers.
@@ -104,7 +104,7 @@ typedef struct RefusalRow {
 
 /// A table of refusals, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *refusalTable(size_t const numbersFrom) {
-    return tableCreate(2, (char const *const[]){"Change", "Refused with"}, numbersFrom);
+    return tableCreate(2U, (char const *const[]){"Change", "Refused with"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of refusals, its cells in the order of the table's headers.
@@ -126,7 +126,7 @@ typedef struct ShareRow {
 
 /// A table of shares, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *shareTable(size_t const numbersFrom) {
-    return tableCreate(5, (char const *const[]){"Expense", "Split", "Member", "Paid", "Consumed"}, numbersFrom);
+    return tableCreate(5U, (char const *const[]){"Expense", "Split", "Member", "Paid", "Consumed"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of shares, its cells in the order of the table's headers.
@@ -150,7 +150,7 @@ typedef struct ItemRow {
 
 /// A table of a receipt's lines, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *itemTable(size_t const numbersFrom) {
-    return tableCreate(5, (char const *const[]){"Item", "Shared by", "Quantity", "Unit price", "Line total"}, numbersFrom);
+    return tableCreate(5U, (char const *const[]){"Item", "Shared by", "Quantity", "Unit price", "Line total"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of a receipt's lines, its cells in the order of the table's headers.
@@ -175,7 +175,7 @@ typedef struct EntryRow {
 
 /// A table of entries, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *entryTable(size_t const numbersFrom) {
-    return tableCreate(5, (char const *const[]){"Entry", "Paid by", "Entered as", "Rate", "In the group currency"}, numbersFrom);
+    return tableCreate(5U, (char const *const[]){"Entry", "Paid by", "Entered as", "Rate", "In the group currency"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of entries, its cells in the order of the table's headers.
@@ -192,7 +192,7 @@ typedef struct EditRow {
 } EditRow;
 
 /// A table of edits, its columns from @p numbersFrom on aligned to the right.
-[[nodiscard]] static Table *editTable(size_t const numbersFrom) { return tableCreate(2, (char const *const[]){"Entry", "Edit"}, numbersFrom); }
+[[nodiscard]] static Table *editTable(size_t const numbersFrom) { return tableCreate(2U, (char const *const[]){"Entry", "Edit"}, numbersFrom); }
 
 /// Adds @p row to @p table, a table of edits, its cells in the order of the table's headers.
 static void addEditRow(Table *const table, EditRow const *const row) { tableAdd(table, (Line const[]){row->entry, row->edit}); }
@@ -215,7 +215,7 @@ typedef struct BalanceRow {
 
 /// A table of balances, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *balanceTable(size_t const numbersFrom) {
-    return tableCreate(6, (char const *const[]){"Member", "Paid", "Consumed", "Sent", "Received", "Balance"}, numbersFrom);
+    return tableCreate(6U, (char const *const[]){"Member", "Paid", "Consumed", "Sent", "Received", "Balance"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of balances, its cells in the order of the table's headers.
@@ -235,7 +235,7 @@ typedef struct StatusRow {
 
 /// A table of statuses, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *statusTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Member", "Status", "Balance"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Member", "Status", "Balance"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of statuses, its cells in the order of the table's headers.
@@ -246,6 +246,7 @@ static void addStatusRow(Table *const table, StatusRow const *const row) { table
     if (!held) {
         return "not in the group";
     }
+
     return archived ? "archived" : "active";
 }
 
@@ -261,7 +262,7 @@ typedef struct CategoryRow {
 
 /// A table of categories, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *categoryTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Category", "Expenses", "Total"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Category", "Expenses", "Total"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of categories, its cells in the order of the table's headers.
@@ -285,7 +286,7 @@ typedef struct MemberCategoryRow {
 
 /// A table of each member's consumption per category, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *memberCategoryTable(size_t const numbersFrom) {
-    return tableCreate(5, (char const *const[]){"Member", "Food", "Lodging", "Getting around", "Uncategorised"}, numbersFrom);
+    return tableCreate(5U, (char const *const[]){"Member", "Food", "Lodging", "Getting around", "Uncategorised"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of each member's consumption per category, its cells in the order of the table's
@@ -306,7 +307,7 @@ typedef struct StrategyRow {
 
 /// A table of strategies, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *strategyTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Strategy", "Computed by", "Payments"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Strategy", "Computed by", "Payments"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of strategies, its cells in the order of the table's headers.
@@ -326,7 +327,7 @@ typedef struct PaymentRow {
 
 /// A table of payments, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *paymentTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"From", "To", "Amount"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of payments, its cells in the order of the table's headers.
@@ -344,7 +345,7 @@ typedef struct LoadRow {
 
 /// A table of loads, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *loadTable(size_t const numbersFrom) {
-    return tableCreate(2, (char const *const[]){"Change to the file", "Message"}, numbersFrom);
+    return tableCreate(2U, (char const *const[]){"Change to the file", "Message"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of loads, its cells in the order of the table's headers.
@@ -364,7 +365,7 @@ typedef struct CurrencyRow {
 
 /// A table of currencies, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *currencyTable(size_t const numbersFrom) {
-    return tableCreate(4, (char const *const[]){"Code", "Name", "Numeric code", "Decimal places"}, numbersFrom);
+    return tableCreate(4U, (char const *const[]){"Code", "Name", "Numeric code", "Decimal places"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of currencies, its cells in the order of the table's headers.
@@ -381,7 +382,7 @@ typedef struct ValueRow {
 } ValueRow;
 
 /// A table of values, its columns from @p numbersFrom on aligned to the right.
-[[nodiscard]] static Table *valueTable(size_t const numbersFrom) { return tableCreate(2, (char const *const[]){"Input", "Result"}, numbersFrom); }
+[[nodiscard]] static Table *valueTable(size_t const numbersFrom) { return tableCreate(2U, (char const *const[]){"Input", "Result"}, numbersFrom); }
 
 /// Adds @p row to @p table, a table of values, its cells in the order of the table's headers.
 static void addValueRow(Table *const table, ValueRow const *const row) { tableAdd(table, (Line const[]){row->input, row->result}); }
@@ -407,7 +408,9 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static Line zeroOf(EranosExpenseGroup const *const group) {
     EranosCurrencyDetails *const currency = eranosExpenseGroupCurrency(group);
     EranosMoney *const zero = eranosMoneyCreate(0, currency);
+
     eranosCurrencyDetailsDestroy(currency);
+
     return moneyLine(zero);
 }
 
@@ -415,19 +418,24 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static Line totalSpent(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     Line const line = moneyLine(eranosSummaryTotalSpent(summary));
+
     eranosSummaryDestroy(summary);
+
     return line;
 }
 
 /// The rate @p cost was entered at: 1 for a cost in the group currency; destroys @p cost.
 [[nodiscard]] static Line rateLine(EranosCost *const cost) {
     EranosText *const text = eranosTextCreate();
+
     if (!eranosCostRate(cost, text)) {
         must(eranosExchangeRateParse("1", text));
     }
+
     Line const line = textLine(text);
     eranosTextDestroy(text);
     eranosCostDestroy(cost);
+
     return line;
 }
 
@@ -435,6 +443,7 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static Line costAmount(EranosCost *const cost) {
     Line const line = moneyLine(eranosCostAmount(cost));
     eranosCostDestroy(cost);
+
     return line;
 }
 
@@ -442,8 +451,10 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static Id builtInCategory(void) {
     EranosText *const text = eranosTextCreate();
     eranosIdentifierUncategorised(text);
+
     Id const id = idOf(text);
     eranosTextDestroy(text);
+
     return id;
 }
 
@@ -452,8 +463,10 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
     Line const leftCurrency = currencyLine(eranosMoneyCurrency(left));
     Line const rightCurrency = currencyLine(eranosMoneyCurrency(right));
     bool const same = 0 == strcmp(leftCurrency.text, rightCurrency.text) && eranosMoneyMinorUnits(left) == eranosMoneyMinorUnits(right);
+
     eranosMoneyDestroy(right);
     eranosMoneyDestroy(left);
+
     return same;
 }
 
@@ -461,6 +474,7 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static bool isMinorUnits(EranosMoney *const money, int64_t const minorUnits) {
     bool const same = nullptr != money && minorUnits == eranosMoneyMinorUnits(money);
     eranosMoneyDestroy(money);
+
     return same;
 }
 
@@ -468,8 +482,10 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static bool isBalance(EranosBalance *const balance, EranosBalanceKind const kind, int64_t const minorUnits) {
     EranosMoney *const amount = eranosBalanceAmount(balance);
     bool const same = kind == eranosBalanceKind(balance) && (nullptr == amount || minorUnits == eranosMoneyMinorUnits(amount));
+
     eranosMoneyDestroy(amount);
     eranosBalanceDestroy(balance);
+
     return same;
 }
 
@@ -480,9 +496,11 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
     EranosText *const leftText = eranosTextCreate();
     EranosText *const rightText = eranosTextCreate();
     bool same = eranosMemberSummaryListLength(leftMembers) == eranosMemberSummaryListLength(rightMembers);
-    for (size_t index = 0; same && eranosMemberSummaryListLength(leftMembers) > index; ++index) {
+
+    for (size_t index = 0U; same && eranosMemberSummaryListLength(leftMembers) > index; ++index) {
         EranosMemberSummary *const leftTotals = eranosMemberSummaryListGet(leftMembers, index);
         EranosMemberSummary *const rightTotals = eranosMemberSummaryListGet(rightMembers, index);
+
         eranosMemberSummaryMember(leftTotals, leftText);
         eranosMemberSummaryMember(rightTotals, rightText);
         same = 0 == strcmp(eranosTextData(leftText), eranosTextData(rightText)) &&
@@ -494,10 +512,12 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
         eranosMemberSummaryDestroy(rightTotals);
         eranosMemberSummaryDestroy(leftTotals);
     }
+
     eranosTextDestroy(rightText);
     eranosTextDestroy(leftText);
     eranosMemberSummaryListDestroy(rightMembers);
     eranosMemberSummaryListDestroy(leftMembers);
+
     return same;
 }
 
@@ -506,9 +526,11 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
     EranosText *const leftText = eranosTextCreate();
     EranosText *const rightText = eranosTextCreate();
     bool same = eranosCategoryTotalListLength(left) == eranosCategoryTotalListLength(right);
-    for (size_t index = 0; same && eranosCategoryTotalListLength(left) > index; ++index) {
+
+    for (size_t index = 0U; same && eranosCategoryTotalListLength(left) > index; ++index) {
         EranosCategoryTotal *const leftTotal = eranosCategoryTotalListGet(left, index);
         EranosCategoryTotal *const rightTotal = eranosCategoryTotalListGet(right, index);
+
         eranosCategoryTotalCategory(leftTotal, leftText);
         eranosCategoryTotalCategory(rightTotal, rightText);
         same = 0 == strcmp(eranosTextData(leftText), eranosTextData(rightText)) &&
@@ -516,8 +538,10 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
         eranosCategoryTotalDestroy(rightTotal);
         eranosCategoryTotalDestroy(leftTotal);
     }
+
     eranosTextDestroy(rightText);
     eranosTextDestroy(leftText);
+
     return same;
 }
 
@@ -527,14 +551,17 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
     EranosCategoryTotalList *const rightCategories = eranosSummaryCategoryTotals(right);
     bool const same = sameAmount(eranosSummaryTotalSpent(left), eranosSummaryTotalSpent(right)) && sameMembers(left, right) &&
                       sameCategories(leftCategories, rightCategories);
+
     eranosCategoryTotalListDestroy(rightCategories);
     eranosCategoryTotalListDestroy(leftCategories);
+
     return same;
 }
 
 /// The summary of @p group, which the caller destroys.
 [[nodiscard]] static EranosSummary *summaryOf(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
+
     return summary;
 }
 
@@ -542,7 +569,9 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 [[nodiscard]] static EranosMemberSummary *memberTotals(EranosExpenseGroup const *const group, Id const member) {
     EranosSummary *const summary = summaryOf(group);
     EranosMemberSummary *const totals = totalsOf(summary, member.text);
+
     eranosSummaryDestroy(summary);
+
     return totals;
 }
 
@@ -550,11 +579,13 @@ static void addValueRow(Table *const table, ValueRow const *const row) { tableAd
 static void printBalances(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = summaryOf(group);
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = balanceTable(1);
+    Table *const table = balanceTable(1U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         EranosMemberSummary *const found = totalsOf(summary, eranosTextData(text));
         eranosMemberFirstName(member, text);
         addBalanceRow(table, &(BalanceRow){
@@ -568,6 +599,7 @@ static void printBalances(EranosExpenseGroup const *const group) {
         eranosMemberSummaryDestroy(found);
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosMemberListDestroy(members);
@@ -578,17 +610,22 @@ static void printBalances(EranosExpenseGroup const *const group) {
 [[nodiscard]] static size_t expensesIn(EranosExpenseGroup const *const group, char const *const category) {
     EranosExpenseList *const expenses = eranosExpenseGroupExpenses(group);
     EranosText *const text = eranosTextCreate();
-    size_t count = 0;
-    for (size_t index = 0; eranosExpenseListLength(expenses) > index; ++index) {
+    size_t count = 0U;
+
+    for (size_t index = 0U; eranosExpenseListLength(expenses) > index; ++index) {
         EranosExpense *const expense = eranosExpenseListGet(expenses, index);
         eranosExpenseCategory(expense, text);
+
         if (0 == strcmp(eranosTextData(text), category)) {
             ++count;
         }
+
         eranosExpenseDestroy(expense);
     }
+
     eranosTextDestroy(text);
     eranosExpenseListDestroy(expenses);
+
     return count;
 }
 
@@ -596,14 +633,18 @@ static void printBalances(EranosExpenseGroup const *const group) {
 [[nodiscard]] static Line categoryName(EranosExpenseGroup const *const group, char const *const id) {
     EranosCategory *category = nullptr;
     must(eranosExpenseGroupCategory(group, id, &category));
+
     if (nullptr == category) {
         return lineOf("%s", "?");
     }
+
     EranosText *const text = eranosTextCreate();
     eranosCategoryName(category, text);
+
     Line const line = textLine(text);
     eranosTextDestroy(text);
     eranosCategoryDestroy(category);
+
     return line;
 }
 
@@ -611,9 +652,10 @@ static void printBalances(EranosExpenseGroup const *const group) {
 static void printCategories(EranosExpenseGroup const *const group) {
     EranosSummary *const summary = summaryOf(group);
     EranosCategoryTotalList *const totals = eranosSummaryCategoryTotals(summary);
-    Table *const table = categoryTable(1);
+    Table *const table = categoryTable(1U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosCategoryTotalListLength(totals) > index; ++index) {
+
+    for (size_t index = 0U; eranosCategoryTotalListLength(totals) > index; ++index) {
         EranosCategoryTotal *const total = eranosCategoryTotalListGet(totals, index);
         eranosCategoryTotalCategory(total, text);
         addCategoryRow(table, &(CategoryRow){
@@ -623,6 +665,7 @@ static void printCategories(EranosExpenseGroup const *const group) {
                               });
         eranosCategoryTotalDestroy(total);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosCategoryTotalListDestroy(totals);
@@ -634,10 +677,13 @@ static void printCategories(EranosExpenseGroup const *const group) {
     if (nullptr == hidden) {
         return true;
     }
+
     EranosMoney *const amount = eranosCostAmount(cost);
     Line const currency = currencyLine(eranosMoneyCurrency(amount));
     bool const shown = 0 != strcmp(currency.text, hidden);
+
     eranosMoneyDestroy(amount);
+
     return shown;
 }
 
@@ -646,17 +692,22 @@ static void addExpenseEntries(EranosExpenseGroup const *const group, char const 
     Line const zero = zeroOf(group);
     EranosExpenseList *const expenses = eranosExpenseGroupExpenses(group);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosExpenseListLength(expenses) > index; ++index) {
+
+    for (size_t index = 0U; eranosExpenseListLength(expenses) > index; ++index) {
         EranosExpense *const expense = eranosExpenseListGet(expenses, index);
         EranosCost *const cost = eranosExpenseCost(expense);
+
         if (isShown(hidden, cost)) {
             eranosExpenseId(expense, text);
             EranosExpenseShares *shares = nullptr;
             must(eranosExpenseGroupExpenseShares(group, eranosTextData(text), &shares));
+
             Line const converted = nullptr == shares ? zero : moneyLine(eranosExpenseSharesTotal(shares));
             eranosExpenseName(expense, text);
+
             EranosSplit *const payers = eranosExpensePayers(expense);
             Members const paidBy = splitMembers(payers);
+
             EranosMoney *total = nullptr;
             must(eranosExpenseTotal(expense, &total));
             addEntryRow(table, &(EntryRow){
@@ -669,9 +720,11 @@ static void addExpenseEntries(EranosExpenseGroup const *const group, char const 
             eranosSplitDestroy(payers);
             eranosExpenseSharesDestroy(shares);
         }
+
         eranosCostDestroy(cost);
         eranosExpenseDestroy(expense);
     }
+
     eranosTextDestroy(text);
     eranosExpenseListDestroy(expenses);
 }
@@ -681,15 +734,19 @@ static void addTransferEntries(EranosExpenseGroup const *const group, char const
     Line const zero = zeroOf(group);
     EranosTransferList *const transfers = eranosExpenseGroupTransfers(group);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosTransferListLength(transfers) > index; ++index) {
+
+    for (size_t index = 0U; eranosTransferListLength(transfers) > index; ++index) {
         EranosTransfer *const transfer = eranosTransferListGet(transfers, index);
         EranosCost *const cost = eranosTransferCost(transfer);
+
         if (isShown(hidden, cost)) {
             eranosTransferId(transfer, text);
             EranosMoney *amount = nullptr;
             must(eranosExpenseGroupTransferAmount(group, eranosTextData(text), &amount));
+
             Line const converted = nullptr == amount ? zero : moneyLine(amount);
             eranosTransferReceiver(transfer, text);
+
             Line const receiver = firstName(group, eranosTextData(text));
             eranosTransferSender(transfer, text);
             addEntryRow(table, &(EntryRow){
@@ -700,16 +757,18 @@ static void addTransferEntries(EranosExpenseGroup const *const group, char const
                                    .converted = converted,
                                });
         }
+
         eranosCostDestroy(cost);
         eranosTransferDestroy(transfer);
     }
+
     eranosTextDestroy(text);
     eranosTransferListDestroy(transfers);
 }
 
 /// Prints every expense and transfer of @p group but those in @p hidden, as entered and in the group currency.
 static void printEntries(EranosExpenseGroup const *const group, char const *const hidden) {
-    Table *const table = entryTable(2);
+    Table *const table = entryTable(2U);
     addExpenseEntries(group, hidden, table);
     addTransferEntries(group, hidden, table);
     tablePrint(table);
@@ -724,28 +783,38 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
     must(eranosNewExpenseGroupCreate("Lisbon", "EUR", &details));
     must(eranosNewExpenseGroupSetNote(details, "A week by the Atlantic"));
     must(eranosNewExpenseGroupSetLanguage(details, "pt-pt"));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
+
     EranosError *const blank = eranosExpenseGroupSetName(group, "   ");
     check(isFailure(blank, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_EMPTY_NAME), "a blank name is refused");
+
     must(eranosExpenseGroupSetName(group, "Lisbon and Porto"));
     must(eranosExpenseGroupSetNote(group, "A week by the Atlantic, with a day in Porto"));
+
     EranosText *const text = eranosTextCreate();
     eranosExpenseGroupName(group, text);
+
     Line const name = textLine(text);
     Line const currency = currencyOf(group);
+
     check(eranosExpenseGroupLanguage(group, text), "the group has a language");
+
     Line const language = textLine(text);
     (void)eranosExpenseGroupNote(group, text);
+
     Line const note = textLine(text);
     eranosTextDestroy(text);
-    Table *const table = detailTable(2);
+
+    Table *const table = detailTable(2U);
     addDetailRow(table, &(DetailRow){.detail = lineOf("Name"), .value = name});
     addDetailRow(table, &(DetailRow){.detail = lineOf("Currency"), .value = currency});
     addDetailRow(table, &(DetailRow){.detail = lineOf("Language"), .value = language});
     addDetailRow(table, &(DetailRow){.detail = lineOf("Description"), .value = note});
     tablePrint(table);
+
     Line const message = messageLine(blank);
     printFormatted("The group started as Lisbon and was renamed when a day in Porto joined the plan.\n"
                    "Every total is kept in its currency, %s. The language is a BCP 47 tag the apps\n"
@@ -756,6 +825,7 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
 
     check(0 == strcmp(name.text, "Lisbon and Porto"), "the group is renamed");
     check(0 == strcmp(language.text, "pt-PT"), "the language is canonical");
+
     return group;
 }
 
@@ -765,32 +835,40 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
 [[nodiscard]] static Line describe(EranosPaymentAccount const *const account) {
     EranosText *const name = eranosTextCreate();
     EranosText *const text = eranosTextCreate();
+
     eranosPaymentAccountName(account, name);
     EranosPaymentAccountDetails *const details = eranosPaymentAccountDetails(account);
     Line line = {};
+
     if (eranosPaymentAccountDetailsIban(details, text)) {
         line = lineOf("%s, IBAN %s", eranosTextData(name), eranosTextData(text));
     } else {
         (void)eranosPaymentAccountDetailsUsername(details, text);
         line = lineOf("%s, username %s", eranosTextData(name), eranosTextData(text));
     }
+
     eranosPaymentAccountDetailsDestroy(details);
     eranosTextDestroy(text);
     eranosTextDestroy(name);
+
     return line;
 }
 
 /// The label and the details of every account of @p member, one per line.
 [[nodiscard]] static Line accountsOf(EranosMember const *const member) {
     EranosPaymentAccountList *const accounts = eranosMemberAccounts(member);
-    Cell cell = {.lines = 0, .text = {}};
-    for (size_t index = 0; eranosPaymentAccountListLength(accounts) > index; ++index) {
+    Cell cell = {.lines = 0U, .text = {}};
+
+    for (size_t index = 0U; eranosPaymentAccountListLength(accounts) > index; ++index) {
         EranosPaymentAccount *const account = eranosPaymentAccountListGet(accounts, index);
         Line const line = describe(account);
+
         cellAdd(&cell, line.text);
         eranosPaymentAccountDestroy(account);
     }
+
     eranosPaymentAccountListDestroy(accounts);
+
     return cell.text;
 }
 
@@ -798,10 +876,12 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
 [[nodiscard]] static Line fullName(EranosMember const *const member) {
     EranosText *const first = eranosTextCreate();
     EranosText *const last = eranosTextCreate();
+
     eranosMemberFirstName(member, first);
     Line const line = eranosMemberLastName(member, last) ? lineOf("%s %s", eranosTextData(first), eranosTextData(last)) : textLine(first);
     eranosTextDestroy(last);
     eranosTextDestroy(first);
+
     return line;
 }
 
@@ -809,7 +889,9 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
 [[nodiscard]] static Line emailOf(EranosMember const *const member) {
     EranosText *const text = eranosTextCreate();
     Line const line = eranosMemberEmail(member, text) ? textLine(text) : lineOf("%s", "");
+
     eranosTextDestroy(text);
+
     return line;
 }
 
@@ -817,21 +899,25 @@ static void printEntries(EranosExpenseGroup const *const group, char const *cons
 [[nodiscard]] static Line phoneOf(EranosMember const *const member) {
     EranosPhoneNumber *const phone = eranosMemberPhone(member);
     Line line = {};
+
     if (nullptr != phone) {
         EranosText *const international = eranosTextCreate();
         eranosPhoneNumberInternational(phone, international);
         line = textLine(international);
         eranosTextDestroy(international);
     }
+
     eranosPhoneNumberDestroy(phone);
+
     return line;
 }
 
 /// Prints every member of @p group with their contact and account details.
 static void printMembers(EranosExpenseGroup const *const group) {
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = memberTable(4);
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+    Table *const table = memberTable(4U);
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         addMemberRow(table, &(MemberRow){
                                 .name = fullName(member),
@@ -841,6 +927,7 @@ static void printMembers(EranosExpenseGroup const *const group) {
                             });
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosMemberListDestroy(members);
 }
@@ -849,6 +936,7 @@ static void printMembers(EranosExpenseGroup const *const group) {
 [[nodiscard]] static Line outcomeOf(EranosError *const error, char const *const value) {
     bool const valid = nullptr == error;
     Line const message = messageLine(error);
+
     return valid ? lineOf("valid: %s", value) : lineOf("refused: %s", message.text);
 }
 
@@ -857,15 +945,18 @@ static void addIban(Table *const table, char const *const input) {
     EranosIban *iban = nullptr;
     EranosError *const refused = eranosIbanParse(input, &iban);
     Line value = {};
+
     if (nullptr != iban) {
         EranosText *const text = eranosTextCreate();
         EranosText *const country = eranosTextCreate();
+
         eranosIbanIban(iban, text);
         eranosIbanCountryCode(iban, country);
         value = lineOf("%s, country %s", eranosTextData(text), eranosTextData(country));
         eranosTextDestroy(country);
         eranosTextDestroy(text);
     }
+
     addCheckRow(table, &(CheckRow){.input = lineOf("\"%s\"", input), .kind = lineOf("IBAN"), .result = outcomeOf(refused, value.text)});
     eranosIbanDestroy(iban);
 }
@@ -875,15 +966,18 @@ static void addPhone(Table *const table, char const *const input) {
     EranosPhoneNumber *phone = nullptr;
     EranosError *const refused = eranosPhoneNumberParse(input, &phone);
     Line value = {};
+
     if (nullptr != phone) {
         EranosText *const international = eranosTextCreate();
         EranosText *const stored = eranosTextCreate();
+
         eranosPhoneNumberInternational(phone, international);
         eranosPhoneNumberE164(phone, stored);
         value = lineOf("%s, stored as %s", eranosTextData(international), eranosTextData(stored));
         eranosTextDestroy(stored);
         eranosTextDestroy(international);
     }
+
     addCheckRow(table, &(CheckRow){.input = lineOf("\"%s\"", input), .kind = lineOf("phone"), .result = outcomeOf(refused, value.text)});
     eranosPhoneNumberDestroy(phone);
 }
@@ -893,11 +987,13 @@ static void validation(EranosExpenseGroup *const group) {
     printLine("IBANs are checked against the SWIFT registry and their mod-97 check digits,\n"
               "emails against RFC 5321 and 5322, and phone numbers against their country's\n"
               "numbering plan. Required text must not be blank:");
-    Table *const table = checkTable(3);
+    Table *const table = checkTable(3U);
     addIban(table, "ro49 aaaa 1b31 0075 9384 0000");
     addIban(table, "RO49 AAAA 1B31 0075 9384 0001");
+
     EranosText *const text = eranosTextCreate();
     EranosError *const email = eranosEmailParse("ana..popescu@example.com", text);
+
     addCheckRow(table, &(CheckRow){
                            .input = lineOf("\"ana..popescu@example.com\""),
                            .kind = lineOf("email"),
@@ -905,10 +1001,13 @@ static void validation(EranosExpenseGroup *const group) {
                        });
     addPhone(table, "+351 912 345 678");
     addPhone(table, "+40 612 345 678");
+
     EranosError *const username = eranosUsernameParse("   ", text);
     addCheckRow(table, &(CheckRow){.input = lineOf("\"   \""), .kind = lineOf("username"), .result = outcomeOf(username, eranosTextData(text))});
+
     EranosMember *member = nullptr;
     must(eranosMemberCreate("  ", &member));
+
     EranosError *const firstName = eranosExpenseGroupAddMember(group, member, text);
     addCheckRow(table, &(CheckRow){.input = lineOf("\"  \""), .kind = lineOf("first name"), .result = outcomeOf(firstName, eranosTextData(text))});
     eranosMemberDestroy(member);
@@ -920,14 +1019,19 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static Id addAna(EranosExpenseGroup *const group) {
     EranosMember *member = nullptr;
     must(eranosMemberCreate("Ana", &member));
+
     EranosPaymentAccountDetails *iban = nullptr;
     must(eranosPaymentAccountDetailsCreateIban("RO49 AAAA 1B31 0075 9384 0000", &iban));
+
     EranosPaymentAccountDetails *username = nullptr;
     must(eranosPaymentAccountDetailsCreateUsername("@ana", &username));
+
     EranosPaymentAccount *bank = nullptr;
     must(eranosPaymentAccountCreate("ING", iban, &bank));
+
     EranosPaymentAccount *card = nullptr;
     must(eranosPaymentAccountCreate("Revolut", username, &card));
+
     EranosPaymentAccountList *const accounts = eranosPaymentAccountListCreate();
     eranosPaymentAccountListPush(accounts, bank);
     eranosPaymentAccountListPush(accounts, card);
@@ -935,8 +1039,10 @@ static void validation(EranosExpenseGroup *const group) {
     must(eranosMemberSetEmail(member, "ana@example.com"));
     must(eranosMemberSetLastName(member, "Popescu"));
     must(eranosMemberSetPhone(member, "+40 712 345 678"));
+
     EranosText *const text = eranosTextCreate();
     must(eranosExpenseGroupAddMember(group, member, text));
+
     Id const ana = idOf(text);
     eranosTextDestroy(text);
     eranosPaymentAccountListDestroy(accounts);
@@ -945,6 +1051,7 @@ static void validation(EranosExpenseGroup *const group) {
     eranosPaymentAccountDetailsDestroy(username);
     eranosPaymentAccountDetailsDestroy(iban);
     eranosMemberDestroy(member);
+
     return ana;
 }
 
@@ -957,12 +1064,15 @@ static void validation(EranosExpenseGroup *const group) {
     Id const dan = addMember(group, "Dan");
     Id const eva = addMember(group, "Eva");
     Id const filip = addMember(group, "Filip");
+
     // An edit starts from a copy of the member, which keeps its identifier.
     EranosMember *stored = nullptr;
     must(eranosExpenseGroupMember(group, bob.text, &stored));
     check(nullptr != stored, "Bob is a member");
+
     must(eranosMemberSetEmail(stored, "bob@example.com"));
     must(eranosMemberSetLastName(stored, "Ionescu"));
+
     EranosMember *before = nullptr;
     must(eranosExpenseGroupReplaceMember(group, stored, &before));
     printMembers(group);
@@ -975,19 +1085,24 @@ static void validation(EranosExpenseGroup *const group) {
 
     EranosText *const text = eranosTextCreate();
     check(!eranosMemberLastName(before, text), "Bob had no last name");
+
     EranosMember *edited = nullptr;
     must(eranosExpenseGroupMember(group, bob.text, &edited));
     check(eranosMemberLastName(edited, text) && 0 == strcmp(eranosTextData(text), "Ionescu"), "Bob has his last name");
+
     EranosMember *first = nullptr;
     must(eranosExpenseGroupMember(group, ana.text, &first));
+
     EranosPaymentAccountList *const accounts = eranosMemberAccounts(first);
-    check(2 == eranosPaymentAccountListLength(accounts), "Ana has two accounts");
+    check(2U == eranosPaymentAccountListLength(accounts), "Ana has two accounts");
+
     eranosPaymentAccountListDestroy(accounts);
     eranosMemberDestroy(first);
     eranosMemberDestroy(edited);
     eranosTextDestroy(text);
     eranosMemberDestroy(before);
     eranosMemberDestroy(stored);
+
     return (People){.ana = ana, .bob = bob, .carol = carol, .dan = dan, .eva = eva, .filip = filip};
 }
 
@@ -998,16 +1113,19 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static Id addCategory(EranosExpenseGroup *const group, char const *const id, char const *const name) {
     EranosCategory *category = nullptr;
     EranosText *const text = eranosTextCreate();
+
     if (nullptr == id) {
         must(eranosCategoryCreate(name, &category));
     } else {
         must(eranosIdentifierParse(id, text));
         must(eranosCategoryCreateWithId(eranosTextData(text), name, &category));
     }
+
     must(eranosExpenseGroupAddCategory(group, category, text));
     Id const added = idOf(text);
     eranosTextDestroy(text);
     eranosCategoryDestroy(category);
+
     return added;
 }
 
@@ -1015,10 +1133,13 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static EranosError *categoryRefusal(EranosExpenseGroup *const group, char const *const name) {
     EranosCategory *category = nullptr;
     must(eranosCategoryCreate(name, &category));
+
     EranosText *const text = eranosTextCreate();
     EranosError *const refusal = eranosExpenseGroupAddCategory(group, category, text);
+
     eranosTextDestroy(text);
     eranosCategoryDestroy(category);
+
     return refusal;
 }
 
@@ -1027,11 +1148,14 @@ static void validation(EranosExpenseGroup *const group) {
     EranosCategory *stored = nullptr;
     must(eranosExpenseGroupCategory(group, category.text, &stored));
     check(nullptr != stored, "the group holds the category");
+
     must(eranosCategorySetName(stored, name));
     EranosCategory *previous = nullptr;
     EranosError *const refusal = eranosExpenseGroupReplaceCategory(group, stored, &previous);
+
     eranosCategoryDestroy(previous);
     eranosCategoryDestroy(stored);
+
     return refusal;
 }
 
@@ -1040,18 +1164,23 @@ static void validation(EranosExpenseGroup *const group) {
     EranosCategoryList *const categories = eranosExpenseGroupCategories(group);
     EranosText *const text = eranosTextCreate();
     Line line = {};
-    size_t length = 0;
-    for (size_t index = 0; eranosCategoryListLength(categories) > index; ++index) {
+    size_t length = 0U;
+
+    for (size_t index = 0U; eranosCategoryListLength(categories) > index; ++index) {
         EranosCategory *const category = eranosCategoryListGet(categories, index);
         eranosCategoryName(category, text);
-        Line const name = lineOf("%s%s", 0 == index ? "" : ", ", eranosTextData(text));
+
+        Line const name = lineOf("%s%s", 0U == index ? "" : ", ", eranosTextData(text));
         check(LINE_SIZE > length + strlen(name.text), "the names fit a line");
-        memcpy(line.text + length, name.text, strlen(name.text) + 1);
+
+        memcpy(line.text + length, name.text, strlen(name.text) + 1U);
         length += strlen(name.text);
         eranosCategoryDestroy(category);
     }
+
     eranosTextDestroy(text);
     eranosCategoryListDestroy(categories);
+
     return line;
 }
 
@@ -1060,14 +1189,17 @@ static void validation(EranosExpenseGroup *const group) {
     EranosCategoryList *const categories = eranosExpenseGroupCategories(group);
     EranosText *const text = eranosTextCreate();
     bool same = count == eranosCategoryListLength(categories);
-    for (size_t index = 0; same && count > index; ++index) {
+
+    for (size_t index = 0U; same && count > index; ++index) {
         EranosCategory *const category = eranosCategoryListGet(categories, index);
         eranosCategoryId(category, text);
         same = 0 == strcmp(eranosTextData(text), expected[index].text);
         eranosCategoryDestroy(category);
     }
+
     eranosTextDestroy(text);
     eranosCategoryListDestroy(categories);
+
     return same;
 }
 
@@ -1075,7 +1207,9 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static bool namesExisting(EranosError const *const error, Id const category) {
     EranosText *const text = eranosTextCreate();
     bool const same = eranosErrorExisting(error, text) && 0 == strcmp(eranosTextData(text), category.text);
+
     eranosTextDestroy(text);
+
     return same;
 }
 
@@ -1083,14 +1217,17 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static Categories addCategories(EranosExpenseGroup *const group) {
     section("3. Categories");
     Id const food = addCategory(group, nullptr, "Food");
+
     // An app that keeps its categories elsewhere gives them its own keys.
     Id const lodging = addCategory(group, "lodging", "Lodging");
     Id const transport = addCategory(group, nullptr, "Transport");
     EranosError *const homonym = categoryRefusal(group, "FOOD");
+
     must(renamed(group, transport, "Getting around"));
     Id const uncategorised = builtInCategory();
     EranosError *const builtIn = renamed(group, uncategorised, "Other");
     Line const names = categoryNames(group);
+
     printFormatted("Every group has the built-in Uncategorised; this one adds Food, Lodging, under the\n"
                    "identifier lodging that the app gives it, and Transport, then renames Transport, which\n"
                    "keeps its identifier. In identifier order, where lodging follows the generated ones:\n"
@@ -1101,7 +1238,8 @@ static void validation(EranosExpenseGroup *const group) {
           "a caseless homonym is refused");
     check(isFailure(builtIn, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_BUILT_IN_CATEGORY),
           "the built-in category keeps its name");
-    Table *const table = refusalTable(2);
+
+    Table *const table = refusalTable(2U);
     addRefusalRow(table, &(RefusalRow){.change = lineOf("Add a category named FOOD"), .error = messageLine(homonym)});
     addRefusalRow(table, &(RefusalRow){.change = lineOf("Rename Uncategorised to Other"), .error = messageLine(builtIn)});
     tablePrint(table);
@@ -1109,8 +1247,10 @@ static void validation(EranosExpenseGroup *const group) {
     Line const name = categoryName(group, transport.text);
     check(0 == strcmp(name.text, "Getting around"), "Transport is renamed");
     check(0 == strcmp(lodging.text, "lodging"), "Lodging is under the identifier the app gave it");
+
     Id const order[] = {uncategorised, food, transport, lodging};
     check(categoriesAre(group, order, sizeof order / sizeof order[0]), "lodging follows the generated identifiers");
+
     return (Categories){.food = food, .lodging = lodging, .transport = transport};
 }
 
@@ -1128,6 +1268,7 @@ static void validation(EranosExpenseGroup *const group) {
     case ERANOS_SPLIT_KIND_AMOUNTS:
         return "by amounts";
     }
+
     unreachable();
 }
 
@@ -1135,11 +1276,14 @@ static void validation(EranosExpenseGroup *const group) {
 [[nodiscard]] static Line tipOf(EranosExpense const *const expense) {
     EranosMoney *amount = nullptr;
     must(eranosExpenseTipAmount(expense, &amount));
+
     EranosTipRule *const tip = eranosExpenseTip(expense);
     Line line = {};
+
     if (0 != eranosMoneyMinorUnits(amount)) {
         EranosTipValue *const value = eranosTipRuleValue(tip);
         int32_t basisPoints = 0;
+
         if (eranosTipValueBasisPoints(value, &basisPoints)) {
             EranosText *const text = eranosTextCreate();
             eranosPercentageFormat(basisPoints, text);
@@ -1149,10 +1293,13 @@ static void validation(EranosExpenseGroup *const group) {
             Line const fixed = moneyLine(eranosTipValueAmount(value));
             line = lineOf(", %s tip", fixed.text);
         }
+
         eranosTipValueDestroy(value);
     }
+
     eranosTipRuleDestroy(tip);
     eranosMoneyDestroy(amount);
+
     return line;
 }
 
@@ -1164,12 +1311,14 @@ static void validation(EranosExpenseGroup *const group) {
     Line const kind = nullptr == items ? lineOf("%s", divided(whole)) : lineOf("%zu items", eranosExpenseItemListLength(items));
     EranosSplit *const payers = eranosExpensePayers(expense);
     size_t const count = splitMembers(payers).count;
-    Line const paid = 1 == count ? lineOf("%s", "") : lineOf(", %zu payers", count);
+    Line const paid = 1U == count ? lineOf("%s", "") : lineOf(", %zu payers", count);
     Line const tip = tipOf(expense);
+
     eranosSplitDestroy(payers);
     eranosSplitDestroy(whole);
     eranosExpenseItemListDestroy(items);
     eranosExpenseSplitDestroy(split);
+
     return lineOf("%s%s%s", kind.text, paid.text, tip.text);
 }
 
@@ -1177,27 +1326,34 @@ static void validation(EranosExpenseGroup *const group) {
 static void addShares(EranosExpenseGroup const *const group, Table *const table, Id const id) {
     EranosExpense *expense = nullptr;
     must(eranosExpenseGroupExpense(group, id.text, &expense));
+
     EranosExpenseShares *shares = nullptr;
     must(eranosExpenseGroupExpenseShares(group, id.text, &shares));
     check(nullptr != expense && nullptr != shares, "the group holds the expense");
+
     EranosMemberShareList *const members = eranosExpenseSharesMembers(shares);
     EranosText *const text = eranosTextCreate();
-    Cell names = {.lines = 0, .text = {}};
-    Cell paid = {.lines = 0, .text = {}};
-    Cell consumed = {.lines = 0, .text = {}};
-    for (size_t index = 0; eranosMemberShareListLength(members) > index; ++index) {
+    Cell names = {.lines = 0U, .text = {}};
+    Cell paid = {.lines = 0U, .text = {}};
+    Cell consumed = {.lines = 0U, .text = {}};
+
+    for (size_t index = 0U; eranosMemberShareListLength(members) > index; ++index) {
         EranosMemberShare *const share = eranosMemberShareListGet(members, index);
         eranosMemberShareMember(share, text);
+
         Line const name = firstName(group, eranosTextData(text));
         cellAdd(&names, name.text);
+
         EranosMoney *const payment = eranosMemberSharePaid(share);
         bool const paidNothing = 0 == eranosMoneyMinorUnits(payment);
         Line const payments = moneyLine(payment);
+
         cellAdd(&paid, paidNothing ? "" : payments.text);
         Line const consumption = moneyLine(eranosMemberShareShare(share));
         cellAdd(&consumed, consumption.text);
         eranosMemberShareDestroy(share);
     }
+
     eranosExpenseName(expense, text);
     addShareRow(table, &(ShareRow){
                            .expense = textLine(text),
@@ -1217,19 +1373,25 @@ static void printItems(EranosExpenseGroup const *const group, Id const id) {
     EranosExpense *expense = nullptr;
     must(eranosExpenseGroupExpense(group, id.text, &expense));
     check(nullptr != expense, "the group holds the expense");
+
     EranosExpenseSplit *const split = eranosExpenseSplit(expense);
     EranosExpenseItemList *const items = eranosExpenseSplitItems(split);
+
     check(nullptr != items, "the expense is itemised");
-    Table *const table = itemTable(2);
+
+    Table *const table = itemTable(2U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosExpenseItemListLength(items) > index; ++index) {
+
+    for (size_t index = 0U; eranosExpenseItemListLength(items) > index; ++index) {
         EranosExpenseItem *const item = eranosExpenseItemListGet(items, index);
         EranosSplit *const itemSplit = eranosExpenseItemSplit(item);
         Members const sharedBy = splitMembers(itemSplit);
         EranosMoney *const unitPrice = eranosExpenseItemUnitPrice(item);
+
         EranosMoney *total = nullptr;
         must(eranosExpenseItemLineTotal(item, &total));
         eranosQuantityFormat(eranosExpenseItemQuantity(item), text);
+
         Line const quantity = textLine(text);
         eranosExpenseItemName(item, text);
         addItemRow(table, &(ItemRow){
@@ -1242,6 +1404,7 @@ static void printItems(EranosExpenseGroup const *const group, Id const id) {
         eranosSplitDestroy(itemSplit);
         eranosExpenseItemDestroy(item);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosExpenseItemListDestroy(items);
@@ -1257,6 +1420,7 @@ static void addItem(EranosExpenseItemList *const items, char const *const name, 
     EranosMoney *const price = eur(unitPrice);
     EranosExpenseItem *item = nullptr;
     must(eranosExpenseItemCreate(name, price, split, &item));
+
     int64_t quantity = 0;
     must(eranosQuantityFromWhole(units, &quantity));
     eranosExpenseItemSetQuantity(item, quantity);
@@ -1269,15 +1433,17 @@ static void addItem(EranosExpenseItemList *const items, char const *const name, 
 /// The receipt of the fado night: every line with its own split.
 [[nodiscard]] static EranosExpenseItemList *fadoItems(People const *const people) {
     EranosExpenseItemList *const items = eranosExpenseItemListCreate();
-    Members const wine = {.count = 3, .ids = {people->ana, people->bob, people->dan}};
+    Members const wine = {.count = 3U, .ids = {people->ana, people->bob, people->dan}};
     addItem(items, "Vinho verde", "12.00", equalSplit(&wine), 2);
     addItem(items, "Bacalhau", "18.00", soleSplit(people->carol), 1);
+
     Share const tarts[] = {
         {.member = people->ana, .value = "1"}, {.member = people->bob, .value = "1"}, {.member = people->carol, .value = "1"},
         {.member = people->dan, .value = "1"}, {.member = people->eva, .value = "2"},
     };
-    addItem(items, "Custard tarts", "1.50", partsSplit(tarts, 5), 6);
+    addItem(items, "Custard tarts", "1.50", partsSplit(tarts, 5U), 6);
     addItem(items, "Juice", "3.00", soleSplit(people->eva), 1);
+
     return items;
 }
 
@@ -1294,6 +1460,7 @@ static void tipWith(EranosExpense *const expense, EranosTipValue *const value, E
 [[nodiscard]] static EranosTipValue *percentageTip(char const *const text) {
     int32_t basisPoints = 0;
     must(eranosPercentageParse(text, &basisPoints));
+
     return eranosTipValueCreatePercentage(basisPoints);
 }
 
@@ -1304,9 +1471,10 @@ static void tipWith(EranosExpense *const expense, EranosTipValue *const value, E
         {.member = people->dan, .value = "20.00"},
     };
     EranosCost *const cost = localCost(eur("54.00"));
-    EranosSplit *const payers = amountsSplit("EUR", cards, 2);
+    EranosSplit *const payers = amountsSplit("EUR", cards, 2U);
     EranosExpenseItemList *const items = fadoItems(people);
     EranosExpenseSplit *const split = eranosExpenseSplitCreateItemised(items);
+
     EranosExpense *expense = nullptr;
     must(eranosExpenseCreate("Fado night", cost, payers, split, october(4), &expense));
     eranosExpenseSplitDestroy(split);
@@ -1317,12 +1485,14 @@ static void tipWith(EranosExpense *const expense, EranosTipValue *const value, E
     must(eranosExpenseSetNote(expense, "Tasca do Chico"));
     eranosExpenseSetTime(expense, (EranosTimeOfDay){.hour = 22, .minute = 15});
     tipWith(expense, percentageTip("10"), ERANOS_TIP_DISTRIBUTION_PROPORTIONAL);
+
     return expense;
 }
 
 /// @p expense in @p category; the expense comes back for the caller to add.
 [[nodiscard]] static EranosExpense *inCategory(EranosExpense *const expense, Id const category) {
     must(eranosExpenseSetCategory(expense, category.text));
+
     return expense;
 }
 
@@ -1346,7 +1516,7 @@ typedef struct Expenses {
 
 /// Adds one expense for every way of dividing one to @p group, in order.
 [[nodiscard]] static Expenses everyWay(EranosExpenseGroup *const group, People const *const people, Categories const *const categories) {
-    Members const thirds = {.count = 3, .ids = {people->ana, people->bob, people->carol}};
+    Members const thirds = {.count = 3U, .ids = {people->ana, people->bob, people->carol}};
     Id const groceries =
         addExpense(group, inCategory(expenseOf("Groceries", localCost(eur("10.00")), soleSplit(people->ana), equalSplit(&thirds), october(1)),
                                      categories->food));
@@ -1356,15 +1526,15 @@ typedef struct Expenses {
         {.member = people->carol, .value = "35"},
         {.member = people->dan, .value = "15"},
     };
-    Id const apartment =
-        addExpense(group, inCategory(expenseOf("Apartment", localCost(eur("800.00")), soleSplit(people->ana), percentagesSplit(rooms, 4), october(1)),
-                                     categories->lodging));
+    Id const apartment = addExpense(
+        group, inCategory(expenseOf("Apartment", localCost(eur("800.00")), soleSplit(people->ana), percentagesSplit(rooms, 4U), october(1)),
+                          categories->lodging));
     Share const portions[] = {
         {.member = people->ana, .value = "1"}, {.member = people->bob, .value = "1"},   {.member = people->carol, .value = "1"},
         {.member = people->dan, .value = "1"}, {.member = people->eva, .value = "0.5"},
     };
     Id const seafood = addExpense(
-        group, inCategory(expenseOf("Seafood dinner", localCost(eur("90.00")), soleSplit(people->carol), partsSplit(portions, 5), october(2)),
+        group, inCategory(expenseOf("Seafood dinner", localCost(eur("90.00")), soleSplit(people->carol), partsSplit(portions, 5U), october(2)),
                           categories->food));
     Share const tickets[] = {
         {.member = people->ana, .value = "24.50"},
@@ -1373,19 +1543,22 @@ typedef struct Expenses {
         {.member = people->eva, .value = "15.00"},
     };
     Id const train = addExpense(
-        group, inCategory(expenseOf("Train to Porto", localCost(eur("88.50")), soleSplit(people->bob), amountsSplit("EUR", tickets, 4), october(3)),
+        group, inCategory(expenseOf("Train to Porto", localCost(eur("88.50")), soleSplit(people->bob), amountsSplit("EUR", tickets, 4U), october(3)),
                           categories->transport));
-    Members const cards = {.count = 2, .ids = {people->ana, people->bob}};
-    Members const visitors = {.count = 4, .ids = {people->ana, people->bob, people->carol, people->dan}};
+    Members const cards = {.count = 2U, .ids = {people->ana, people->bob}};
+    Members const visitors = {.count = 4U, .ids = {people->ana, people->bob, people->carol, people->dan}};
     Id const museum = addExpense(group, expenseOf("Museum", localCost(eur("60.00")), equalSplit(&cards), equalSplit(&visitors), october(3)));
     Id const fado = addExpense(group, fadoNight(people, categories));
-    Members const everyone = {.count = 5, .ids = {people->ana, people->bob, people->carol, people->dan, people->eva}};
+    Members const everyone = {.count = 5U, .ids = {people->ana, people->bob, people->carol, people->dan, people->eva}};
     EranosExpense *const ride = inCategory(
         expenseOf("Tuk-tuk tour", localCost(eur("45.00")), soleSplit(people->dan), equalSplit(&everyone), october(5)), categories->transport);
     EranosMoney *const fixed = eur("5.00");
+
     tipWith(ride, eranosTipValueCreateFixed(fixed), ERANOS_TIP_DISTRIBUTION_EQUAL);
     eranosMoneyDestroy(fixed);
+
     Id const tour = addExpense(group, ride);
+
     return (Expenses){
         .apartment = apartment,
         .fado = fado,
@@ -1402,22 +1575,27 @@ typedef struct Expenses {
     EranosExpenseShares *shares = nullptr;
     must(eranosExpenseGroupExpenseShares(group, expense.text, &shares));
     check(nullptr != shares, "the group holds the expense");
+
     EranosMemberShareList *const members = eranosExpenseSharesMembers(shares);
     EranosText *const text = eranosTextCreate();
     EranosMemberShare *found = nullptr;
-    for (size_t index = 0; nullptr == found && eranosMemberShareListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; nullptr == found && eranosMemberShareListLength(members) > index; ++index) {
         EranosMemberShare *const share = eranosMemberShareListGet(members, index);
         eranosMemberShareMember(share, text);
+
         if (0 == strcmp(eranosTextData(text), member.text)) {
             found = share;
         } else {
             eranosMemberShareDestroy(share);
         }
     }
+
     eranosTextDestroy(text);
     eranosMemberShareListDestroy(members);
     eranosExpenseSharesDestroy(shares);
     check(nullptr != found, "the member shares the expense");
+
     return found;
 }
 
@@ -1426,8 +1604,10 @@ typedef struct Expenses {
     EranosMemberShare *const share = shareOf(group, expense, member);
     EranosMoney *const amount = eranosMemberShareShare(share);
     int64_t const minorUnits = eranosMoneyMinorUnits(amount);
+
     eranosMoneyDestroy(amount);
     eranosMemberShareDestroy(share);
+
     return minorUnits;
 }
 
@@ -1436,13 +1616,16 @@ static void printFado(EranosExpenseGroup const *const group, Id const id) {
     EranosExpense *fado = nullptr;
     must(eranosExpenseGroupExpense(group, id.text, &fado));
     check(nullptr != fado, "the fado night was added");
+
     EranosText *const text = eranosTextCreate();
     EranosTimeOfDay time = {.hour = 0, .minute = 0};
     Line when = {};
+
     if (eranosExpenseTime(fado, &time)) {
         eranosTimeOfDayFormat(time, text);
         when = textLine(text);
     }
+
     eranosCalendarDateFormat(eranosExpenseDate(fado), text);
     Line const date = textLine(text);
     Line const place = eranosExpenseNote(fado, text) ? textLine(text) : lineOf("%s", "");
@@ -1450,16 +1633,19 @@ static void printFado(EranosExpenseGroup const *const group, Id const id) {
     EranosTipValue *const value = eranosTipRuleValue(tip);
     int32_t basisPoints = 0;
     Line rule = {};
+
     if (eranosTipValueBasisPoints(value, &basisPoints)) {
         eranosPercentageFormat(basisPoints, text);
         rule = textLine(text);
     } else {
         rule = moneyLine(eranosTipValueAmount(value));
     }
+
     char const *const shared =
         ERANOS_TIP_DISTRIBUTION_EQUAL == eranosTipRuleDistribution(tip) ? "equally" : "in proportion to what each member ordered";
     EranosMoney *amount = nullptr;
     must(eranosExpenseTipAmount(fado, &amount));
+
     Line const tipAmount = moneyLine(amount);
     printFormatted("The groceries' 10.00 EUR did not divide into thirds, so one member consumed the\n"
                    "leftover cent; the expense's identifier picks which, so it moves from expense to\n"
@@ -1482,26 +1668,33 @@ static void checkExpenses(EranosExpenseGroup const *const group, People const *c
         consumedOf(group, expenses->groceries, people->carol),
     };
     size_t const leastParts = (size_t)(333 == thirds[0]) + (size_t)(333 == thirds[1]) + (size_t)(333 == thirds[2]);
-    check(2 == leastParts && 1'000 == thirds[0] + thirds[1] + thirds[2], "the groceries divide into 3.33, 3.33, and 3.34");
+
+    check(2U == leastParts && 1'000 == thirds[0] + thirds[1] + thirds[2], "the groceries divide into 3.33, 3.33, and 3.34");
     check(28'000 == consumedOf(group, expenses->apartment, people->carol), "Carol's 35 % of the apartment is 280.00 EUR");
     check(1'000 == consumedOf(group, expenses->seafood, people->eva), "Eva's half part of the dinner is 10.00 EUR");
     check(1'500 == consumedOf(group, expenses->train, people->eva), "Eva's ticket is 15.00 EUR");
+
     EranosMemberShare *const bob = shareOf(group, expenses->museum, people->bob);
     check(isMinorUnits(eranosMemberSharePaid(bob), 3'000), "Bob paid 30.00 EUR of the museum");
     eranosMemberShareDestroy(bob);
     check(1'500 == consumedOf(group, expenses->museum, people->dan), "Dan's quarter of the museum is 15.00 EUR");
+
     EranosExpense *museum = nullptr;
     must(eranosExpenseGroupExpense(group, expenses->museum.text, &museum));
+
     EranosTextList *involved = nullptr;
     must(eranosExpenseMembers(museum, &involved));
-    check(4 == eranosTextListLength(involved), "the museum names four members");
+    check(4U == eranosTextListLength(involved), "the museum names four members");
     eranosTextListDestroy(involved);
     eranosExpenseDestroy(museum);
+
     EranosExpense *fado = nullptr;
     must(eranosExpenseGroupExpense(group, expenses->fado.text, &fado));
+
     EranosMoney *total = nullptr;
     must(eranosExpenseTotal(fado, &total));
     check(isMinorUnits(total, 5'940), "the fado night comes to 59.40 EUR");
+
     EranosMoney *tip = nullptr;
     must(eranosExpenseTipAmount(fado, &tip));
     check(isMinorUnits(tip, 540), "its tip is 5.40 EUR");
@@ -1518,14 +1711,18 @@ static void checkExpenses(EranosExpenseGroup const *const group, People const *c
     printLine("Seven expenses cover every way of dividing one: equally, by percentage, by parts\n"
               "(Eva counts as half), by exact amounts, with two payers, item by item, and with a\n"
               "tip. Every member's consumption adds up to the expense's total, to the cent:");
-    Table *const table = shareTable(3);
+
+    Table *const table = shareTable(3U);
     Id const ids[] = {added.groceries, added.apartment, added.seafood, added.train, added.museum, added.fado, added.tour};
-    for (size_t index = 0; 7 > index; ++index) {
+
+    for (size_t index = 0U; 7U > index; ++index) {
         addShares(group, table, ids[index]);
     }
+
     tablePrint(table);
     printFado(group, added.fado);
     checkExpenses(group, people, &added);
+
     return added.seafood;
 }
 
@@ -1534,52 +1731,66 @@ static void checkExpenses(EranosExpenseGroup const *const group, People const *c
 /// Adds the airport parking in RON and Bob's repayment in cash, and shows how they convert.
 static void anotherCurrency(EranosExpenseGroup *const group, People const *const people, Categories const *const categories) {
     section("5. Another currency");
-    Members const both = {.count = 2, .ids = {people->ana, people->bob}};
+    Members const both = {.count = 2U, .ids = {people->ana, people->bob}};
     Id const parking = addExpense(
         group, inCategory(expenseOf("Airport parking", convertedCost(ron("250.00"), "0.2"), soleSplit(people->ana), equalSplit(&both), october(6)),
                           categories->transport));
     EranosTransfer *const repayment = transferOf(people->bob, people->ana, convertedCost(ron("100.00"), "0.2"), october(6));
+
     must(eranosTransferSetNote(repayment, "Cash for the parking"));
     eranosTransferSetTime(repayment, (EranosTimeOfDay){.hour = 7, .minute = 40});
+
     Id const cash = addTransfer(group, repayment);
     printLine("Back at the Bucharest airport, Ana paid the parking in RON and Bob paid her back in\n"
               "cash. An entry in another currency carries the rate into the group currency, how\n"
               "many EUR one RON is worth, and is converted once, when it is entered:");
     printEntries(group, "EUR");
+
     EranosTransfer *transfer = nullptr;
     must(eranosExpenseGroupTransfer(group, cash.text, &transfer));
     check(nullptr != transfer, "the cash was recorded");
+
     EranosText *const text = eranosTextCreate();
     EranosTimeOfDay time = {.hour = 0, .minute = 0};
     Line when = {};
+
     if (eranosTransferTime(transfer, &time)) {
         eranosTimeOfDayFormat(time, text);
         when = textLine(text);
     }
+
     Line const note = eranosTransferNote(transfer, text) ? textLine(text) : lineOf("%s", "");
     EranosMoney *counted = nullptr;
     must(eranosExpenseGroupTransferAmount(group, cash.text, &counted));
+
     Line const counts = nullptr == counted ? zeroOf(group) : moneyLine(counted);
     EranosMoney *const parked = ron("250.00");
+
     EranosMoney *converted = nullptr;
     must(eranosExchangeRateConvert("0.2011", parked, "EUR", &converted));
     eranosMoneyDestroy(parked);
+
     int64_t const convertedUnits = eranosMoneyMinorUnits(converted);
     Line const becomes = moneyLine(converted);
+
     printFormatted("Bob's transfer, at %s (\"%s\"), counts as %s.\n"
                    "A conversion rounds half away from zero: 250.00 RON at 0.2011 is 50.275 EUR,\n"
                    "which becomes %s.",
                    when.text, note.text, counts.text, becomes.text);
 
     check(5'028 == convertedUnits, "the conversion rounds to 50.28 EUR");
+
     EranosExpenseShares *shares = nullptr;
     must(eranosExpenseGroupExpenseShares(group, parking.text, &shares));
     check(nullptr != shares && isMinorUnits(eranosExpenseSharesTotal(shares), 5'000), "the parking counts as 50.00 EUR");
+
     EranosMoney *amount = nullptr;
     must(eranosExpenseGroupTransferAmount(group, cash.text, &amount));
     check(isMinorUnits(amount, 2'000), "the cash counts as 20.00 EUR");
+
     EranosCost *const cost = eranosTransferCost(transfer);
     check(ERANOS_COST_KIND_CONVERTED == eranosCostKind(cost), "the cash was converted");
+
     eranosCostDestroy(cost);
     eranosExpenseSharesDestroy(shares);
     eranosTextDestroy(text);
@@ -1590,7 +1801,8 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
 
 /// The coffee that Bob entered twice.
 [[nodiscard]] static EranosExpense *coffeeOf(People const *const people, Categories const *const categories) {
-    Members const drinkers = {.count = 3, .ids = {people->ana, people->bob, people->carol}};
+    Members const drinkers = {.count = 3U, .ids = {people->ana, people->bob, people->carol}};
+
     return inCategory(expenseOf("Coffee", localCost(eur("6.00")), soleSplit(people->bob), equalSplit(&drinkers), october(5)), categories->food);
 }
 
@@ -1599,28 +1811,36 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
     EranosExpense *dinner = nullptr;
     must(eranosExpenseGroupExpense(group, seafood.text, &dinner));
     check(nullptr != dinner, "the dinner was added");
+
     EranosCost *const cost = localCost(eur("99.00"));
     eranosExpenseSetCost(dinner, cost);
     eranosCostDestroy(cost);
     must(eranosExpenseSetNote(dinner, "Cervejaria Ramiro"));
+
     EranosExpense *previous = nullptr;
     must(eranosExpenseGroupReplaceExpense(group, dinner, &previous));
+
     EranosExpense *corrected = nullptr;
     must(eranosExpenseGroupExpense(group, seafood.text, &corrected));
+
     EranosText *const text = eranosTextCreate();
     eranosExpenseName(previous, text);
+
     Line const entry = textLine(text);
     Line const place = eranosExpenseNote(corrected, text) ? textLine(text) : lineOf("%s", "");
     Line const before = costAmount(eranosExpenseCost(previous));
     Line const after = costAmount(eranosExpenseCost(corrected));
     EditRow const edit = {.entry = entry, .edit = lineOf("%s became %s, at %s", before.text, after.text, place.text)};
     EranosCost *const previousCost = eranosExpenseCost(previous);
+
     check(isMinorUnits(eranosCostAmount(previousCost), 9'000), "the dinner was 90.00 EUR");
+
     eranosCostDestroy(previousCost);
     eranosTextDestroy(text);
     eranosExpenseDestroy(corrected);
     eranosExpenseDestroy(previous);
     eranosExpenseDestroy(dinner);
+
     return edit;
 }
 
@@ -1630,16 +1850,21 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
     Id const copy = addExpense(group, coffeeOf(people, categories));
     EranosExpense *removed = nullptr;
     must(eranosExpenseGroupRemoveExpense(group, copy.text, &removed));
+
     EranosText *const text = eranosTextCreate();
     eranosExpenseName(removed, text);
+
     Line const entry = textLine(text);
     Line const amount = costAmount(eranosExpenseCost(removed));
     EditRow const edit = {.entry = entry, .edit = lineOf("entered twice; the copy of %s was removed", amount.text)};
+
     EranosExpense *gone = nullptr;
     must(eranosExpenseGroupExpense(group, copy.text, &gone));
     check(nullptr == gone, "the copy is gone");
+
     eranosTextDestroy(text);
     eranosExpenseDestroy(removed);
+
     return edit;
 }
 
@@ -1650,14 +1875,18 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
     EranosTransfer *stored = nullptr;
     must(eranosExpenseGroupTransfer(group, first.text, &stored));
     check(nullptr != stored, "the transfer was added");
+
     EranosCost *const cost = localCost(eur("120.00"));
     eranosTransferSetCost(stored, cost);
     eranosCostDestroy(cost);
     must(eranosTransferSetNote(stored, "Apartment"));
+
     EranosTransfer *replaced = nullptr;
     must(eranosExpenseGroupReplaceTransfer(group, stored, &replaced));
+
     EranosTransfer *apartment = nullptr;
     must(eranosExpenseGroupTransfer(group, first.text, &apartment));
+
     Line const dan = firstName(group, people->dan.text);
     Line const ana = firstName(group, people->ana.text);
     EranosText *const text = eranosTextCreate();
@@ -1668,13 +1897,16 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
         .entry = lineOf("%s to %s", dan.text, ana.text),
         .edit = lineOf("%s became %s, noted %s", before.text, after.text, note.text),
     };
+
     EranosMoney *amount = nullptr;
     must(eranosExpenseGroupTransferAmount(group, first.text, &amount));
     check(isMinorUnits(amount, 12'000), "Dan's transfer is 120.00 EUR");
+
     eranosTextDestroy(text);
     eranosTransferDestroy(apartment);
     eranosTransferDestroy(replaced);
     eranosTransferDestroy(stored);
+
     return edit;
 }
 
@@ -1683,20 +1915,25 @@ static void anotherCurrency(EranosExpenseGroup *const group, People const *const
     Id const mistake = addTransfer(group, transferOf(people->carol, people->bob, localCost(eur("10.00")), october(5)));
     EranosTransfer *undone = nullptr;
     must(eranosExpenseGroupRemoveTransfer(group, mistake.text, &undone));
+
     Line const carol = firstName(group, people->carol.text);
     Line const bob = firstName(group, people->bob.text);
     Line const amount = costAmount(eranosTransferCost(undone));
     EditRow const edit = {.entry = lineOf("%s to %s", carol.text, bob.text), .edit = lineOf("%s sent to the wrong member; removed", amount.text)};
+
     EranosTransfer *gone = nullptr;
     must(eranosExpenseGroupTransfer(group, mistake.text, &gone));
     check(nullptr == gone, "the mistake is gone");
+
     eranosTransferDestroy(undone);
+
     return edit;
 }
 
 /// Whether @p error is the currency @p currency, as the currency it names.
 [[nodiscard]] static bool namesCurrency(EranosError const *const error, char const *const currency) {
     EranosCurrencyDetails *const named = eranosErrorCurrency(error);
+
     return nullptr != named && 0 == strcmp(currencyLine(named).text, currency);
 }
 
@@ -1707,9 +1944,10 @@ static void edits(EranosExpenseGroup *const group, People const *const people, C
     EditRow const coffee = removeCopy(group, people, categories);
     EditRow const rent = correctTransfer(group, people);
     EditRow const mistake = undoMistake(group, people);
+
     printLine("Entries are values: an edit starts from a copy made with to_builder, keeps the\n"
               "identifier, and replaces the entry; a removal takes it out with its totals.");
-    Table *const table = editTable(2);
+    Table *const table = editTable(2U);
     addEditRow(table, &dinner);
     addEditRow(table, &coffee);
     addEditRow(table, &rent);
@@ -1724,14 +1962,16 @@ static void edits(EranosExpenseGroup *const group, People const *const people, C
         {.member = people->bob, .value = "49.99"},
     };
     EranosError *const unbalanced =
-        expenseRefusal(group, expenseOf("Taxi", localCost(eur("30.00")), soleSplit(people->ana), percentagesSplit(halves, 2), october(6)));
+        expenseRefusal(group, expenseOf("Taxi", localCost(eur("30.00")), soleSplit(people->ana), percentagesSplit(halves, 2U), october(6)));
     EranosTransfer *const toHerself = transferOf(people->ana, people->ana, localCost(eur("5.00")), october(6));
     EranosText *const text = eranosTextCreate();
     EranosError *const sameMember = eranosExpenseGroupAddTransfer(group, toHerself, text);
+
     eranosTransferDestroy(toHerself);
     EranosError *const unrated =
         expenseRefusal(group, expenseOf("Souvenirs", localCost(ron("40.00")), soleSplit(people->ana), soleSplit(people->ana), october(6)));
     printLine("A change that does not fit is refused, and the group stays as it was:");
+
     int64_t total = 0;
     check(isFailure(unbalanced, ERANOS_ERROR_KIND_EXPENSE, ERANOS_FAILURE_EXPENSE_PERCENTAGES_DO_NOT_ADD_UP) &&
               eranosErrorTotalBasisPoints(unbalanced, &total) && 9'999 == total,
@@ -1739,7 +1979,8 @@ static void edits(EranosExpenseGroup *const group, People const *const people, C
     check(isFailure(sameMember, ERANOS_ERROR_KIND_TRANSFER, ERANOS_FAILURE_TRANSFER_SAME_MEMBER), "a transfer to oneself is refused");
     check(isFailure(unrated, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_MISSING_EXCHANGE_RATE) && namesCurrency(unrated, "RON"),
           "an amount in RON without a rate is refused");
-    Table *const refusals = refusalTable(2);
+
+    Table *const refusals = refusalTable(2U);
     addRefusalRow(refusals, &(RefusalRow){.change = lineOf("A taxi split 50%% and 49.99%%"), .error = messageLine(unbalanced)});
     addRefusalRow(refusals, &(RefusalRow){.change = lineOf("Ana paying herself back"), .error = messageLine(sameMember)});
     addRefusalRow(refusals, &(RefusalRow){.change = lineOf("Souvenirs in RON, without a rate"), .error = messageLine(unrated)});
@@ -1749,6 +1990,7 @@ static void edits(EranosExpenseGroup *const group, People const *const people, C
 
     EranosSummary *const after = summaryOf(group);
     check(sameSummaries(before, after), "the refusals change nothing");
+
     eranosSummaryDestroy(after);
     eranosTextDestroy(text);
     eranosSummaryDestroy(before);
@@ -1762,27 +2004,33 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
     EranosMember *removed = nullptr;
     must(eranosExpenseGroupRemoveMember(group, people->filip.text, &removed));
     must(eranosExpenseGroupArchiveMember(group, people->dan.text));
-    Members const diners = {.count = 4, .ids = {people->ana, people->bob, people->carol, people->dan}};
+
+    Members const diners = {.count = 4U, .ids = {people->ana, people->bob, people->carol, people->dan}};
     EranosError *const farewell =
         expenseRefusal(group, expenseOf("Farewell dinner", localCost(eur("40.00")), soleSplit(people->ana), equalSplit(&diners), october(6)));
     EranosMember *kept = nullptr;
     EranosError *const inUse = eranosExpenseGroupRemoveMember(group, people->dan.text, &kept);
     EranosText *const text = eranosTextCreate();
+
     eranosMemberFirstName(removed, text);
     Line const removedName = textLine(text);
     printFormatted("%s was never part of an entry, so removing him leaves no trace. Dan flew home\n"
                    "early and was archived: his history and his balance stay, but a new expense\n"
                    "cannot include him, and he cannot be removed while entries reference him.",
                    removedName.text);
+
     EranosSummary *const summary = summaryOf(group);
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = statusTable(2);
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+    Table *const table = statusTable(2U);
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         bool held = false;
         bool archived = false;
         must(eranosExpenseGroupIsArchived(group, eranosTextData(text), &held, &archived));
+
         EranosMemberSummary *const found = totalsOf(summary, eranosTextData(text));
         eranosMemberFirstName(member, text);
         addStatusRow(table, &(StatusRow){
@@ -1793,15 +2041,18 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
         eranosMemberSummaryDestroy(found);
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosMemberListDestroy(members);
     eranosSummaryDestroy(summary);
+
     bool const namesDan = eranosErrorMember(farewell, text) && 0 == strcmp(eranosTextData(text), people->dan.text);
     check(isFailure(farewell, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_ARCHIVED_MEMBER) && namesDan,
           "an archived member joins no expense");
     check(isFailure(inUse, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_MEMBER_IN_USE) && nullptr == kept,
           "a referenced member stays");
-    Table *const refusals = refusalTable(2);
+
+    Table *const refusals = refusalTable(2U);
     addRefusalRow(refusals, &(RefusalRow){.change = lineOf("A farewell dinner with Dan"), .error = messageLine(farewell)});
     addRefusalRow(refusals, &(RefusalRow){.change = lineOf("Removing Dan"), .error = messageLine(inUse)});
     tablePrint(refusals);
@@ -1809,13 +2060,16 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
     printLine("When Dan joins the next trip, unarchiving him makes him active again.");
 
     check(0 == strcmp(removedName.text, "Filip"), "Filip was removed");
+
     EranosMember *gone = nullptr;
     must(eranosExpenseGroupMember(group, people->filip.text, &gone));
     check(nullptr == gone, "Filip is gone");
+
     bool held = false;
     bool archived = true;
     must(eranosExpenseGroupIsArchived(group, people->dan.text, &held, &archived));
     check(held && !archived, "Dan is active again");
+
     eranosTextDestroy(text);
     eranosMemberDestroy(removed);
 }
@@ -1827,16 +2081,21 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
     EranosMemberCategoryTotalsList *const list = eranosSummaryMemberCategoryTotals(summary);
     EranosText *const text = eranosTextCreate();
     EranosCategoryTotalList *found = nullptr;
-    for (size_t index = 0; nullptr == found && eranosMemberCategoryTotalsListLength(list) > index; ++index) {
+
+    for (size_t index = 0U; nullptr == found && eranosMemberCategoryTotalsListLength(list) > index; ++index) {
         EranosMemberCategoryTotals *const entry = eranosMemberCategoryTotalsListGet(list, index);
         eranosMemberCategoryTotalsMember(entry, text);
+
         if (0 == strcmp(eranosTextData(text), member)) {
             found = eranosMemberCategoryTotalsTotals(entry);
         }
+
         eranosMemberCategoryTotalsDestroy(entry);
     }
+
     eranosTextDestroy(text);
     eranosMemberCategoryTotalsListDestroy(list);
+
     return found;
 }
 
@@ -1844,6 +2103,7 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
 [[nodiscard]] static EranosMoney *spentIn(EranosSummary const *const summary, Id const category) {
     EranosMoney *total = nullptr;
     must(eranosSummaryCategoryTotal(summary, category.text, &total));
+
     return total;
 }
 
@@ -1851,6 +2111,7 @@ static void comingsAndGoings(EranosExpenseGroup *const group, People const *cons
 [[nodiscard]] static Line shareIn(EranosSummary const *const summary, Id const member, Id const category) {
     EranosMoney *total = nullptr;
     must(eranosSummaryMemberCategoryTotal(summary, member.text, category.text, &total));
+
     return moneyLine(total);
 }
 
@@ -1859,11 +2120,13 @@ static void printMemberCategories(EranosExpenseGroup const *const group, Categor
     Id const builtIn = builtInCategory();
     EranosSummary *const summary = summaryOf(group);
     EranosMemberList *const members = eranosExpenseGroupMembers(group);
-    Table *const table = memberCategoryTable(1);
+    Table *const table = memberCategoryTable(1U);
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosMemberListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberListLength(members) > index; ++index) {
         EranosMember *const member = eranosMemberListGet(members, index);
         eranosMemberId(member, text);
+
         Id const id = idOf(text);
         eranosMemberFirstName(member, text);
         addMemberCategoryRow(table, &(MemberCategoryRow){
@@ -1875,6 +2138,7 @@ static void printMemberCategories(EranosExpenseGroup const *const group, Categor
                                     });
         eranosMemberDestroy(member);
     }
+
     tablePrint(table);
     eranosTextDestroy(text);
     eranosMemberListDestroy(members);
@@ -1887,29 +2151,37 @@ static void printMemberCategories(EranosExpenseGroup const *const group, Categor
     EranosText *const text = eranosTextCreate();
     bool addsUp = true;
     int64_t nets = 0;
-    for (size_t index = 0; eranosMemberSummaryListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberSummaryListLength(members) > index; ++index) {
         EranosMemberSummary *const totals = eranosMemberSummaryListGet(members, index);
         eranosMemberSummaryMember(totals, text);
+
         EranosCategoryTotalList *const own = byCategory(summary, eranosTextData(text));
         int64_t sum = 0;
-        for (size_t category = 0; nullptr != own && eranosCategoryTotalListLength(own) > category; ++category) {
+
+        for (size_t category = 0U; nullptr != own && eranosCategoryTotalListLength(own) > category; ++category) {
             EranosCategoryTotal *const total = eranosCategoryTotalListGet(own, category);
             EranosMoney *const amount = eranosCategoryTotalTotal(total);
+
             sum += eranosMoneyMinorUnits(amount);
             eranosMoneyDestroy(amount);
             eranosCategoryTotalDestroy(total);
         }
+
         EranosMoney *const share = eranosMemberSummaryShare(totals);
         addsUp = addsUp && sum == eranosMoneyMinorUnits(share);
         eranosMoneyDestroy(share);
+
         EranosMoney *const net = eranosMemberSummaryNet(totals);
         nets += eranosMoneyMinorUnits(net);
         eranosMoneyDestroy(net);
         eranosCategoryTotalListDestroy(own);
         eranosMemberSummaryDestroy(totals);
     }
+
     eranosTextDestroy(text);
     eranosMemberSummaryListDestroy(members);
+
     return addsUp && 0 == nets;
 }
 
@@ -1928,21 +2200,27 @@ static void summary(EranosExpenseGroup const *const group, People const *const p
 
     EranosSummary *const totals = summaryOf(group);
     check(isMinorUnits(eranosSummaryTotalSpent(totals), 122'290), "the group spent 1222.90 EUR");
+
     EranosMemberSummary *const ana = memberTotals(group, people->ana);
     check(isMinorUnits(eranosMemberSummaryPaid(ana), 89'000) && isMinorUnits(eranosMemberSummaryReceived(ana), 14'000),
           "Ana paid 890.00 EUR and received 140.00 EUR");
+
     EranosMemberSummary *const bob = memberTotals(group, people->bob);
     check(isMinorUnits(eranosMemberSummarySent(bob), 2'000), "Bob sent 20.00 EUR");
+
     EranosMemberSummary *const dan = memberTotals(group, people->dan);
     check(isBalance(eranosMemberSummaryBalance(dan), ERANOS_BALANCE_KIND_GETS_BACK, 1'255), "Dan gets back 12.55 EUR");
+
     EranosMemberSummary *const eva = memberTotals(group, people->eva);
     check(isBalance(eranosMemberSummaryBalance(eva), ERANOS_BALANCE_KIND_OWES, 4'260), "Eva owes 42.60 EUR");
+
     Id const builtIn = builtInCategory();
     check(isMinorUnits(spentIn(totals, categories->food), 17'440), "the food came to 174.40 EUR");
     check(isMinorUnits(spentIn(totals, categories->lodging), 80'000), "the lodging came to 800.00 EUR");
     check(isMinorUnits(spentIn(totals, categories->transport), 18'850), "getting around came to 188.50 EUR");
     check(isMinorUnits(spentIn(totals, builtIn), 6'000), "the rest came to 60.00 EUR");
     check(totalsAddUp(totals), "every member's totals add up");
+
     eranosMemberSummaryDestroy(eva);
     eranosMemberSummaryDestroy(dan);
     eranosMemberSummaryDestroy(bob);
@@ -1957,14 +2235,17 @@ static void summary(EranosExpenseGroup const *const group, People const *const p
     EranosExpenseList *const expenses = eranosExpenseGroupExpenses(group);
     EranosText *const text = eranosTextCreate();
     bool found = false;
-    for (size_t index = 0; eranosExpenseListLength(expenses) > index; ++index) {
+
+    for (size_t index = 0U; eranosExpenseListLength(expenses) > index; ++index) {
         EranosExpense *const expense = eranosExpenseListGet(expenses, index);
         eranosExpenseCategory(expense, text);
         found = found || 0 == strcmp(eranosTextData(text), category.text);
         eranosExpenseDestroy(expense);
     }
+
     eranosTextDestroy(text);
     eranosExpenseListDestroy(expenses);
+
     return found;
 }
 
@@ -1973,13 +2254,17 @@ static void removingACategory(EranosExpenseGroup *const group, Categories const 
     section("9. Removing a category");
     EranosCategory *removed = nullptr;
     must(eranosExpenseGroupRemoveCategory(group, categories->transport.text, &removed));
+
     Id const uncategorised = builtInCategory();
     EranosCategory *kept = nullptr;
     EranosError *const builtIn = eranosExpenseGroupRemoveCategory(group, uncategorised.text, &kept);
+
     check(isFailure(builtIn, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_BUILT_IN_CATEGORY) && nullptr == kept,
           "the built-in category cannot be removed");
+
     EranosText *const text = eranosTextCreate();
     eranosCategoryName(removed, text);
+
     Line const message = messageLine(builtIn);
     printFormatted("Removing %s moves its expenses to Uncategorised and the category\n"
                    "totals with them; no balance changes. The built-in category cannot be removed:\n"
@@ -1990,9 +2275,11 @@ static void removingACategory(EranosExpenseGroup *const group, Categories const 
     EranosCategory *gone = nullptr;
     must(eranosExpenseGroupCategory(group, categories->transport.text, &gone));
     check(nullptr == gone, "Getting around is gone");
+
     EranosSummary *const summary = summaryOf(group);
     check(isMinorUnits(spentIn(summary, uncategorised), 24'850), "Uncategorised comes to 248.50 EUR");
     check(!anyIn(group, categories->transport), "no expense is in Getting around");
+
     eranosSummaryDestroy(summary);
     eranosTextDestroy(text);
     eranosCategoryDestroy(removed);
@@ -2005,9 +2292,11 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
     section("10. A new currency");
     EranosCurrencyRateList *const none = eranosCurrencyRateListCreate();
     EranosError *const missing = eranosExpenseGroupChangeCurrency(group, "RON", none);
+
     eranosCurrencyRateListDestroy(none);
     check(isFailure(missing, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_MISSING_EXCHANGE_RATE) && namesCurrency(missing, "EUR"),
           "a change without the rate from EUR is refused");
+
     EranosCurrencyRateList *const rates = eranosCurrencyRateListCreate();
     EranosCurrencyRate *rate = nullptr;
     must(eranosCurrencyRateCreate("EUR", "5", &rate));
@@ -2015,6 +2304,7 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
     eranosCurrencyRateDestroy(rate);
     must(eranosExpenseGroupChangeCurrency(group, "RON", rates));
     eranosCurrencyRateListDestroy(rates);
+
     Line const message = messageLine(missing);
     printFormatted("Home again, the group moves its books to RON. The change needs a rate into RON\n"
                    "for every other currency in use, here only EUR, or it is refused:\n"
@@ -2022,6 +2312,7 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
                    "Entries in EUR take the new rate, and the RON parking and cash become local:",
                    message.text);
     printEntries(group, nullptr);
+
     Line const spent = totalSpent(group);
     printFormatted("Each entry keeps its currency and converts at the new rate. At 5 every share\n"
                    "converts exactly, so each balance is five times what it was. The trip cost\n"
@@ -2031,13 +2322,17 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
 
     Line const currency = currencyOf(group);
     check(0 == strcmp(currency.text, "RON"), "the group keeps its books in RON");
+
     EranosSummary *const summary = summaryOf(group);
     check(isMinorUnits(eranosSummaryTotalSpent(summary), 611'450), "the trip cost 6114.50 RON");
     eranosSummaryDestroy(summary);
+
     EranosMemberSummary *const dan = memberTotals(group, people->dan);
     check(isBalance(eranosMemberSummaryBalance(dan), ERANOS_BALANCE_KIND_GETS_BACK, 6'275), "Dan gets back 62.75 RON");
+
     EranosMemberSummary *const eva = memberTotals(group, people->eva);
     check(isBalance(eranosMemberSummaryBalance(eva), ERANOS_BALANCE_KIND_OWES, 21'300), "Eva owes 213.00 RON");
+
     eranosMemberSummaryDestroy(eva);
     eranosMemberSummaryDestroy(dan);
 }
@@ -2056,6 +2351,7 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
     case ERANOS_SETTLEMENT_STRATEGY_DIRECT:
         return "Direct";
     }
+
     unreachable();
 }
 
@@ -2064,8 +2360,10 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
     EranosSettlementPlan *settlement = nullptr;
     must(eranosExpenseGroupSettlement(group, strategy, &settlement));
     check(strategy == eranosSettlementPlanStrategy(settlement), "the plan is the strategy's");
+
     EranosPaymentList *const payments = eranosSettlementPlanPayments(settlement);
     eranosSettlementPlanDestroy(settlement);
+
     return payments;
 }
 
@@ -2074,13 +2372,16 @@ static void newCurrency(EranosExpenseGroup *const group, People const *const peo
     EranosSummary *const summary = summaryOf(group);
     EranosMemberSummaryList *const members = eranosSummaryMembers(summary);
     bool settled = true;
-    for (size_t index = 0; eranosMemberSummaryListLength(members) > index; ++index) {
+
+    for (size_t index = 0U; eranosMemberSummaryListLength(members) > index; ++index) {
         EranosMemberSummary *const totals = eranosMemberSummaryListGet(members, index);
         settled = settled && isBalance(eranosMemberSummaryBalance(totals), ERANOS_BALANCE_KIND_SETTLED, 0);
         eranosMemberSummaryDestroy(totals);
     }
+
     eranosMemberSummaryListDestroy(members);
     eranosSummaryDestroy(summary);
+
     return settled;
 }
 
@@ -2097,14 +2398,18 @@ static void settlingUp(EranosExpenseGroup *const group) {
               "pair's own debts, greedy pays the largest amounts first, the minimum one finds\n"
               "the fewest payments, and the adaptive one finds the fewest while that is quick\n"
               "and greedy's beyond, naming the strategy whose plan it chose.");
-    Table *const counts = strategyTable(2);
-    for (size_t index = 0; 4 > index; ++index) {
+
+    Table *const counts = strategyTable(2U);
+
+    for (size_t index = 0U; 4U > index; ++index) {
         EranosSettlementPlan *settlement = nullptr;
         must(eranosExpenseGroupSettlement(group, STRATEGIES[index], &settlement));
+
         // The group's open balances are well within the adaptive strategy's limit, so it settles them exactly.
         EranosSettlementStrategy const computedBy =
             ERANOS_SETTLEMENT_STRATEGY_ADAPTIVE == STRATEGIES[index] ? ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS : STRATEGIES[index];
         check(computedBy == eranosSettlementPlanStrategy(settlement), "the settlement names the strategy whose plan it is");
+
         EranosPaymentList *const payments = eranosSettlementPlanPayments(settlement);
         addStrategyRow(counts, &(StrategyRow){
                                    .strategy = lineOf("%s", strategyName(STRATEGIES[index])),
@@ -2114,13 +2419,16 @@ static void settlingUp(EranosExpenseGroup *const group) {
         eranosPaymentListDestroy(payments);
         eranosSettlementPlanDestroy(settlement);
     }
+
     tablePrint(counts);
     EranosPaymentList *const plan = planOf(group, ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS);
     printLine("The group follows the minimum plan:");
-    Table *const table = paymentTable(2);
+
+    Table *const table = paymentTable(2U);
     EranosText *const sender = eranosTextCreate();
     EranosText *const receiver = eranosTextCreate();
-    for (size_t index = 0; eranosPaymentListLength(plan) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(plan) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(plan, index);
         eranosPaymentSender(payment, sender);
         eranosPaymentReceiver(payment, receiver);
@@ -2131,19 +2439,23 @@ static void settlingUp(EranosExpenseGroup *const group) {
                              });
         eranosPaymentDestroy(payment);
     }
+
     tablePrint(table);
-    for (size_t index = 0; eranosPaymentListLength(plan) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(plan) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(plan, index);
         (void)addTransfer(group, eranosTransferCreateFromPayment(payment, october(7)));
         eranosPaymentDestroy(payment);
     }
+
     printLine("Each payment, once made, is recorded as a transfer, and every balance is settled:");
     printBalances(group);
 
     EranosPaymentList *const remaining = planOf(group, ERANOS_SETTLEMENT_STRATEGY_GREEDY);
-    check(0 == eranosPaymentListLength(remaining), "nothing is left to pay");
-    check(4 == eranosPaymentListLength(plan), "the minimum plan takes four payments");
+    check(0U == eranosPaymentListLength(remaining), "nothing is left to pay");
+    check(4U == eranosPaymentListLength(plan), "the minimum plan takes four payments");
     check(everyoneSettled(group), "every balance is settled");
+
     eranosPaymentListDestroy(remaining);
     eranosTextDestroy(receiver);
     eranosTextDestroy(sender);
@@ -2155,6 +2467,7 @@ static void settlingUp(EranosExpenseGroup *const group) {
 /// Whether @p error names @p format as the format it cannot read.
 [[nodiscard]] static bool namesFormat(EranosError const *const error, int64_t const format) {
     int64_t found = 0;
+
     return eranosErrorFormat(error, &found) && format == found;
 }
 
@@ -2163,21 +2476,28 @@ static void printAccounts(EranosExpenseGroup const *const group, Id const ana, c
     EranosMember *member = nullptr;
     must(eranosExpenseGroupMember(group, ana.text, &member));
     check(nullptr != member, "Ana is a member");
+
     EranosPaymentAccountList *const accounts = eranosMemberAccounts(member);
     EranosText *const name = eranosTextCreate();
     EranosText *const text = eranosTextCreate();
-    for (size_t index = 0; eranosPaymentAccountListLength(accounts) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentAccountListLength(accounts) > index; ++index) {
         EranosPaymentAccount *const account = eranosPaymentAccountListGet(accounts, index);
         eranosPaymentAccountName(account, name);
+
         EranosPaymentAccountDetails *const details = eranosPaymentAccountDetails(account);
+
         if (!eranosPaymentAccountDetailsIban(details, text)) {
             (void)eranosPaymentAccountDetailsUsername(details, text);
         }
+
         check(nullptr != strstr(saved, eranosTextData(text)), "the details are saved as they are");
+
         printFormatted("  %s: %s", eranosTextData(name), eranosTextData(text));
         eranosPaymentAccountDetailsDestroy(details);
         eranosPaymentAccountDestroy(account);
     }
+
     eranosTextDestroy(text);
     eranosTextDestroy(name);
     eranosPaymentAccountListDestroy(accounts);
@@ -2188,10 +2508,14 @@ static void printAccounts(EranosExpenseGroup const *const group, Id const ana, c
 [[nodiscard]] static EranosError *changedRefusal(char const *const saved, char const *const pattern, char const *const replacement) {
     char *const changed = replaceFirst(saved, pattern, replacement);
     check(0 != strcmp(changed, saved), "the change changes the file");
+
     EranosExpenseGroup *loaded = nullptr;
     EranosError *const refusal = eranosExpenseGroupLoad(changed, &loaded);
+
     check(nullptr != refusal && nullptr == loaded, "the changed file is refused");
+
     free(changed);
+
     return refusal;
 }
 
@@ -2204,21 +2528,25 @@ static void savingAndLoading(EranosExpenseGroup const *const group, People const
                    "Ana's accounts are saved in clear text, as the library holds them:",
                    eranosTextLength(saved));
     printAccounts(group, people->ana, eranosTextData(saved));
+
     EranosExpenseGroup *loaded = nullptr;
     must(eranosExpenseGroupLoad(eranosTextData(saved), &loaded));
     printLine("Loading replays every entry through the same checks as adding it and rebuilds the\n"
               "totals: the loaded group equals the saved one. Reading a SavedExpenseGroup and\n"
               "loading it with into_expense_group reports a refusal as a typed error, not as text:");
+
     EranosError *const format = changedRefusal(eranosTextData(saved), "\"format\": 4", "\"format\": 5");
     EranosError *const blank = changedRefusal(eranosTextData(saved), "\"name\": \"Lisbon and Porto\"", "\"name\": \" \"");
     EranosError *const homonym = changedRefusal(eranosTextData(saved), "\"name\": \"Lodging\"", "\"name\": \"FOOD\"");
+
     check(isFailure(format, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_UNSUPPORTED_FORMAT) && namesFormat(format, 5),
           "a later format is refused");
     check(isFailure(blank, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_EMPTY_NAME), "a blank name is refused");
     check(isFailure(homonym, ERANOS_ERROR_KIND_EXPENSE_GROUP, ERANOS_FAILURE_EXPENSE_GROUP_DUPLICATE_CATEGORY_NAME) &&
               namesExisting(homonym, categories->food),
           "a caseless homonym is refused");
-    Table *const table = loadTable(2);
+
+    Table *const table = loadTable(2U);
     addLoadRow(table, &(LoadRow){.change = lineOf("\"format\": 5"), .message = messageLine(format)});
     addLoadRow(table, &(LoadRow){.change = lineOf("a blank group name"), .message = messageLine(blank)});
     addLoadRow(table, &(LoadRow){.change = lineOf("Lodging renamed FOOD"), .message = messageLine(homonym)});
@@ -2227,9 +2555,12 @@ static void savingAndLoading(EranosExpenseGroup const *const group, People const
     EranosText *const resaved = eranosTextCreate();
     eranosExpenseGroupSave(loaded, resaved);
     check(0 == strcmp(eranosTextData(resaved), eranosTextData(saved)), "the loaded group saves as the group did");
+
     EranosSummary *const before = summaryOf(group);
     EranosSummary *const after = summaryOf(loaded);
+
     check(sameSummaries(before, after), "the loaded group has the group's totals");
+
     eranosSummaryDestroy(after);
     eranosSummaryDestroy(before);
     eranosTextDestroy(resaved);
@@ -2242,10 +2573,11 @@ static void savingAndLoading(EranosExpenseGroup const *const group, People const
 /// Prints four currencies, and that an unknown code is refused.
 static void currencies(void) {
     char const *const codes[] = {"EUR", "RON", "JPY", "BHD"};
-    Table *const table = currencyTable(2);
+    Table *const table = currencyTable(2U);
     EranosText *const code = eranosTextCreate();
     EranosText *const name = eranosTextCreate();
-    for (size_t index = 0; 4 > index; ++index) {
+
+    for (size_t index = 0U; 4U > index; ++index) {
         EranosCurrencyDetails *details = nullptr;
         must(eranosCurrencyDetailsOf(codes[index], &details));
         eranosCurrencyDetailsCode(details, code);
@@ -2258,21 +2590,28 @@ static void currencies(void) {
                               });
         eranosCurrencyDetailsDestroy(details);
     }
+
     eranosTextDestroy(name);
     eranosTextDestroy(code);
+
     EranosCurrencyDetails *unknownDetails = nullptr;
     EranosError *const unknown = eranosCurrencyDetailsOf("XYZ", &unknownDetails);
+
     check(nullptr != unknown && nullptr == unknownDetails, "an unknown code is refused");
+
     EranosCurrencyDetailsList *const all = eranosCurrencyDetailsListAll();
     Line const message = messageLine(unknown);
+
     printFormatted("Currencies are the %zu active ISO 4217 codes with a minor unit; an unknown code is\n"
                    "refused (%s):",
                    eranosCurrencyDetailsListLength(all), message.text);
     eranosCurrencyDetailsListDestroy(all);
     tablePrint(table);
+
     EranosCurrencyDetails *dinar = nullptr;
     must(eranosCurrencyDetailsOf("BHD", &dinar));
     check(3 == eranosCurrencyDetailsDecimalPlaces(dinar), "the dinar has three decimal places");
+
     eranosCurrencyDetailsDestroy(dinar);
 }
 
@@ -2280,12 +2619,16 @@ static void currencies(void) {
 [[nodiscard]] static Line sumOf(EranosMoney *const left, EranosMoney *const right, int64_t *const minorUnits) {
     EranosMoney *sum = nullptr;
     EranosError *const refused = eranosMoneyAdd(left, right, &sum);
+
     eranosMoneyDestroy(right);
     eranosMoneyDestroy(left);
+
     if (nullptr != refused) {
         return messageLine(refused);
     }
+
     *minorUnits = eranosMoneyMinorUnits(sum);
+
     return moneyLine(sum);
 }
 
@@ -2294,10 +2637,13 @@ static void currencies(void) {
 [[nodiscard]] static Line amountRefusal(char const *const text, char const *const currency) {
     EranosCurrencyDetails *details = nullptr;
     must(eranosCurrencyDetailsOf(currency, &details));
+
     EranosMoney *money = nullptr;
     EranosError *const refused = eranosMoneyParse(text, details, &money);
+
     eranosCurrencyDetailsDestroy(details);
     check(nullptr != refused && nullptr == money, "the amount is refused");
+
     return messageLine(refused);
 }
 
@@ -2307,27 +2653,35 @@ static void amounts(void) {
     Line const sum = sumOf(eur("12.34"), eur("0.66"), &total);
     EranosMoney *const five = eur("5.00");
     EranosMoney *const more = eur("7.50");
+
     EranosMoney *change = nullptr;
     must(eranosMoneySubtract(five, more, &change));
     eranosMoneyDestroy(more);
     eranosMoneyDestroy(five);
+
     int64_t const changeUnits = eranosMoneyMinorUnits(change);
     Line const changeLine = moneyLine(change);
     int64_t unused = 0;
     Line const mixed = sumOf(eur("1.00"), ron("1.00"), &unused);
     Line const decimals = amountRefusal("1.005", "EUR");
+
     EranosCurrencyDetails *euro = nullptr;
     must(eranosCurrencyDetailsOf("EUR", &euro));
+
     // The double nearest 1.005 lies just below it; its shortest form, 1.005, is what rounds.
     EranosMoney *fromDouble = nullptr;
     must(eranosMoneyFromDouble(1.005, euro, &fromDouble));
+
     int64_t const fromDoubleUnits = eranosMoneyMinorUnits(fromDouble);
     Line const fromDoubleLine = moneyLine(fromDouble);
     EranosMoney *notANumber = nullptr;
     EranosError *const notFinite = eranosMoneyFromDouble(NAN, euro, &notANumber);
+
     check(isFailure(notFinite, ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_NOT_FINITE) && nullptr == notANumber, "NaN is no amount");
+
     Line const notFiniteLine = messageLine(notFinite);
     eranosCurrencyDetailsDestroy(euro);
+
     EranosMoney *const yen = amountOf("1500", "JPY");
     int64_t const yenUnits = eranosMoneyMinorUnits(yen);
     Line const yenLine = moneyLine(yen);
@@ -2338,12 +2692,14 @@ static void amounts(void) {
     Line const nothingLine = moneyLine(nothing);
     EranosCost *const cost = convertedCost(eur("10.00"), "4.9765");
     EranosText *const rate = eranosTextCreate();
+
     (void)eranosCostRate(cost, rate);
     EranosCost *const doubled = convertedCost(eur("20.00"), eranosTextData(rate));
     Line const costLine = moneyLine(eranosCostAmount(cost));
     Line const doubledLine = moneyLine(eranosCostAmount(doubled));
+
     printLine("Amounts are exact minor units in their currency:");
-    Table *const table = valueTable(2);
+    Table *const table = valueTable(2U);
     addValueRow(table, &(ValueRow){.input = lineOf("12.34 EUR + 0.66 EUR"), .result = sum});
     addValueRow(table, &(ValueRow){
                            .input = lineOf("5.00 EUR − 7.50 EUR"),
@@ -2366,6 +2722,7 @@ static void amounts(void) {
     check(0 == strcmp(mixed.text, "cannot combine EUR and RON amounts"), "amounts in two currencies do not combine");
     check(101 == fromDoubleUnits, "1.005 as a double is 1.01 EUR");
     check(0 == strcmp(dinarsLine.text, "1.234 BHD"), "a dinar has three decimal places");
+
     eranosCostDestroy(doubled);
     eranosTextDestroy(rate);
     eranosCostDestroy(cost);
@@ -2375,8 +2732,10 @@ static void amounts(void) {
 [[nodiscard]] static Line percentageLine(int32_t const basisPoints) {
     EranosText *const text = eranosTextCreate();
     eranosPercentageFormat(basisPoints, text);
+
     Line const line = textLine(text);
     eranosTextDestroy(text);
+
     return line;
 }
 
@@ -2384,8 +2743,10 @@ static void amounts(void) {
 [[nodiscard]] static Line partsLine(int32_t const hundredths) {
     EranosText *const text = eranosTextCreate();
     eranosPartsFormat(hundredths, text);
+
     Line const line = textLine(text);
     eranosTextDestroy(text);
+
     return line;
 }
 
@@ -2393,23 +2754,29 @@ static void amounts(void) {
 static void ratios(void) {
     int32_t basisPoints = 0;
     must(eranosPercentageParse("12.5", &basisPoints));
+
     int32_t hundredths = 0;
     must(eranosPartsParse("1.5", &hundredths));
+
     int32_t unusedPoints = 0;
     Line const tooPrecise = messageLine(eranosPercentageParse("33.333", &unusedPoints));
     int32_t unusedHundredths = 0;
     Line const noParts = messageLine(eranosPartsParse("0", &unusedHundredths));
+
     // 0.30000000000000004 as a double, which rounds to two decimal places.
     int32_t sum = 0;
     must(eranosPercentageFromDouble(0.1 + 0.2, &sum));
+
     EranosText *const rate = eranosTextCreate();
     Line const exchange = valueOr(eranosExchangeRateParse("4.97650", rate), rate);
     Line const noRate = messageLine(eranosExchangeRateParse("0", rate));
+
     eranosTextDestroy(rate);
     Line const percentage = percentageLine(basisPoints);
     Line const parts = partsLine(hundredths);
+
     printLine("Percentages, parts, and rates are exact decimals:");
-    Table *const table = valueTable(2);
+    Table *const table = valueTable(2U);
     addValueRow(table, &(ValueRow){.input = lineOf("12.5%%"), .result = lineOf("%s, %ld basis points", percentage.text, (long)basisPoints)});
     addValueRow(table, &(ValueRow){.input = lineOf("333 basis points"), .result = percentageLine(333)});
     addValueRow(table, &(ValueRow){.input = lineOf("33.333%%"), .result = tooPrecise});
@@ -2430,7 +2797,9 @@ static void ratios(void) {
 [[nodiscard]] static Line quantityRefusal(char const *const text) {
     int64_t tenThousandths = 0;
     EranosError *const refusal = eranosQuantityParse(text, &tenThousandths);
+
     check(isFailure(refusal, ERANOS_ERROR_KIND_MONEY, ERANOS_FAILURE_MONEY_INVALID_QUANTITY), "the text is refused as a quantity");
+
     return messageLine(refusal);
 }
 
@@ -2438,29 +2807,39 @@ static void ratios(void) {
 static void quantities(People const *const people) {
     int64_t weight = 0;
     must(eranosQuantityParse("0.452", &weight));
+
     EranosText *const text = eranosTextCreate();
     eranosQuantityFormat(weight, text);
+
     Line const weightLine = textLine(text);
     eranosTextDestroy(text);
+
     // 0.335 at 1.00 EUR is 33.5 cents, which rounds away from zero.
     int64_t olivesQuantity = 0;
     must(eranosQuantityParse("0.335", &olivesQuantity));
+
     EranosMoney *const price = eur("1.00");
     EranosSplit *const ana = soleSplit(people->ana);
+
     EranosExpenseItem *olives = nullptr;
     must(eranosExpenseItemCreate("Olives", price, ana, &olives));
     eranosExpenseItemSetQuantity(olives, olivesQuantity);
+
     EranosMoney *lineTotal = nullptr;
     must(eranosExpenseItemLineTotal(olives, &lineTotal));
+
     int64_t const lineTotalUnits = eranosMoneyMinorUnits(lineTotal);
     Line const lineTotalLine = moneyLine(lineTotal);
+
     eranosExpenseItemDestroy(olives);
     eranosSplitDestroy(ana);
     eranosMoneyDestroy(price);
+
     Line const fiveDecimals = quantityRefusal("0.00005");
     Line const zero = quantityRefusal("0");
+
     printLine("Quantities have four decimal places; line totals round half away from zero:");
-    Table *const table = valueTable(2);
+    Table *const table = valueTable(2U);
     addValueRow(table, &(ValueRow){
                            .input = lineOf("a quantity of 0.452"),
                            .result = lineOf("%s, %lld ten-thousandths", weightLine.text, (long long)weight),
@@ -2477,7 +2856,9 @@ static void quantities(People const *const people) {
 [[nodiscard]] static Line identifierRefusal(EranosExpenseGroup const *const group, char const *const text, EranosFailure const failure) {
     EranosMember *member = nullptr;
     EranosError *const refusal = eranosExpenseGroupMember(group, text, &member);
+
     check(isFailure(refusal, ERANOS_ERROR_KIND_ID, failure) && nullptr == member, "the text is refused as an identifier");
+
     return messageLine(refusal);
 }
 
@@ -2487,30 +2868,39 @@ static void datesAndIdentifiers(EranosExpenseGroup const *const group, People co
     EranosCalendarDate date = {.year = 0, .month = 0, .day = 0};
     must(eranosCalendarDateParse("2026-10-01", &date));
     eranosCalendarDateFormat(date, text);
+
     Line const dateLine = lineOf("%s: day %ld, month %ld, year %ld", eranosTextData(text), (long)date.day, (long)date.month, (long)date.year);
     Line const leapDay = messageLine(eranosCalendarDateCheck((EranosCalendarDate){.year = 2027, .month = 2, .day = 29}));
+
     EranosTimeOfDay time = {.hour = 0, .minute = 0};
     must(eranosTimeOfDayParse("22:15", &time));
     eranosTimeOfDayFormat(time, text);
+
     Line const timeLine = lineOf("%s: hour %ld, minute %ld", eranosTextData(text), (long)time.hour, (long)time.minute);
     Line const midnight = messageLine(eranosTimeOfDayCheck((EranosTimeOfDay){.hour = 24, .minute = 0}));
+
     EranosMember *member = nullptr;
     must(eranosExpenseGroupMember(group, people->ana.text, &member));
     check(nullptr != member, "Ana is a member");
+
     eranosMemberId(member, text);
     bool const found = 0 == strcmp(eranosTextData(text), people->ana.text);
     eranosMemberDestroy(member);
+
     Line const empty = identifierRefusal(group, "", ERANOS_FAILURE_ID_EMPTY);
     Line const afterASpace = identifierRefusal(group, " ana", ERANOS_FAILURE_ID_SURROUNDING_WHITESPACE);
     Line const withATab = identifierRefusal(group, "a\tb", ERANOS_FAILURE_ID_CONTROL_CHARACTER);
     char letters[66] = {};
-    memset(letters, 'a', sizeof letters - 1);
+
+    memset(letters, 'a', sizeof letters - 1U);
     Line const tooLong = identifierRefusal(group, letters, ERANOS_FAILURE_ID_TOO_LONG);
     Line const language = valueOr(eranosLanguageParse("pt-pt", text), text);
     Line const underscore = messageLine(eranosLanguageParse("pt_PT", text));
+
     eranosTextDestroy(text);
     printLine("Dates, times, identifiers, and language tags read and print the ISO forms:");
-    Table *const table = valueTable(2);
+
+    Table *const table = valueTable(2U);
     addValueRow(table, &(ValueRow){.input = lineOf("2026-10-01"), .result = dateLine});
     addValueRow(table, &(ValueRow){.input = lineOf("29 February 2027"), .result = leapDay});
     addValueRow(table, &(ValueRow){.input = lineOf("22:15"), .result = timeLine});
@@ -2565,6 +2955,7 @@ typedef struct Waiter {
     waiter->value = nullptr;
     (void)pthread_mutex_init(&waiter->mutex, nullptr);
     (void)pthread_cond_init(&waiter->condition, nullptr);
+
     return waiter;
 }
 
@@ -2581,13 +2972,16 @@ static void finish(Waiter *const waiter, EranosError *const error, void *const v
 /// Waits for the callback of @p waiter, and gives what the call reported.
 static void *outcome(Waiter *const waiter, EranosError **const error) {
     (void)pthread_mutex_lock(&waiter->mutex);
+
     while (!waiter->done) {
         (void)pthread_cond_wait(&waiter->condition, &waiter->mutex);
     }
+
     (void)pthread_mutex_unlock(&waiter->mutex);
     (void)pthread_cond_destroy(&waiter->condition);
     (void)pthread_mutex_destroy(&waiter->mutex);
     *error = waiter->error;
+
     return waiter->value;
 }
 
@@ -2595,7 +2989,9 @@ static void *outcome(Waiter *const waiter, EranosError **const error) {
 static void *awaited(Waiter *const waiter) {
     EranosError *error = nullptr;
     void *const value = outcome(waiter, &error);
+
     must(error);
+
     return value;
 }
 
@@ -2629,6 +3025,7 @@ static void receiveSummary(void *const context, EranosError *const error, Eranos
     Waiter waiter;
     EranosSummaryCallback const callback = {.context = waiting(&waiter), .run = receiveSummary};
     eranosExpenseGroupSummaryAsync(group, nullptr, &callback);
+
     return awaited(&waiter);
 }
 
@@ -2637,6 +3034,7 @@ static void receiveSummary(void *const context, EranosError *const error, Eranos
     Waiter waiter;
     EranosExpenseGroupReaderCallback const callback = {.context = waiting(&waiter), .run = receiveReader};
     eranosExpenseGroupReadAsync(group, nullptr, &callback);
+
     return awaited(&waiter);
 }
 
@@ -2644,45 +3042,55 @@ static void receiveSummary(void *const context, EranosError *const error, Eranos
 [[nodiscard]] static Line readerName(EranosExpenseGroupReader const *const reader, char const *const member) {
     EranosMember *found = nullptr;
     must(eranosExpenseGroupReaderMember(reader, member, &found));
+
     if (nullptr == found) {
         return lineOf("%s", "?");
     }
+
     EranosText *const text = eranosTextCreate();
     eranosMemberFirstName(found, text);
+
     Line const line = textLine(text);
     eranosTextDestroy(text);
     eranosMemberDestroy(found);
+
     return line;
 }
 
 /// Adds the airport coffee through @p other, another handle on the group, and prints the plan that settles it.
 static void settleCoffee(EranosExpenseGroup *const other, EranosExpenseGroup const *const group, People const *const people) {
-    Members const everyone = {.count = 5, .ids = {people->ana, people->bob, people->carol, people->dan, people->eva}};
+    Members const everyone = {.count = 5U, .ids = {people->ana, people->bob, people->carol, people->dan, people->eva}};
     EranosExpense *const coffee = expenseOf("Airport coffee", localCost(ron("75.00")), soleSplit(people->bob), equalSplit(&everyone), october(8));
     Waiter added;
+
     EranosTextCallback const addedCallback = {.context = waiting(&added), .run = receiveText};
     eranosExpenseGroupAddExpenseAsync(other, coffee, nullptr, &addedCallback);
     eranosTextDestroy(awaited(&added));
     eranosExpenseDestroy(coffee);
+
     Waiter planned;
     EranosSettlementPlanCallback const plannedCallback = {.context = waiting(&planned), .run = receiveSettlement};
     eranosExpenseGroupSettlementAsync(group, ERANOS_SETTLEMENT_STRATEGY_MINIMUM_TRANSFERS, nullptr, &plannedCallback);
+
     EranosSettlementPlan *const plan = awaited(&planned);
     EranosPaymentList *const payments = eranosSettlementPlanPayments(plan);
+
     printLine("An app shares the group between its tasks and threads through a SharedExpenseGroup,\n"
               "whose read and write are futures any executor runs, each returning a guard that\n"
               "dereferences to the group; here the library's block_on runs each one on this thread.\n"
               "Bob adds the airport coffee through another handle, and the plan that settles it\n"
               "comes through the first:");
     EranosExpenseGroupReader *const reader = readAsync(group);
-    Table *const table = paymentTable(2);
+    Table *const table = paymentTable(2U);
     EranosText *const sender = eranosTextCreate();
     EranosText *const receiver = eranosTextCreate();
     bool toBob = true;
-    for (size_t index = 0; eranosPaymentListLength(payments) > index; ++index) {
+
+    for (size_t index = 0U; eranosPaymentListLength(payments) > index; ++index) {
         EranosPayment *const payment = eranosPaymentListGet(payments, index);
         eranosPaymentSender(payment, sender);
         eranosPaymentReceiver(payment, receiver);
+
         EranosMoney *const amount = eranosPaymentAmount(payment);
         toBob = toBob && 0 == strcmp(eranosTextData(receiver), people->bob.text) && 1'500 == eranosMoneyMinorUnits(amount);
         addPaymentRow(table, &(PaymentRow){
@@ -2692,9 +3100,11 @@ static void settleCoffee(EranosExpenseGroup *const other, EranosExpenseGroup con
                              });
         eranosPaymentDestroy(payment);
     }
+
     tablePrint(table);
     eranosExpenseGroupReaderRelease(reader);
-    check(4 == eranosPaymentListLength(payments) && toBob, "everyone pays Bob 15.00 RON");
+    check(4U == eranosPaymentListLength(payments) && toBob, "everyone pays Bob 15.00 RON");
+
     eranosTextDestroy(receiver);
     eranosTextDestroy(sender);
     eranosExpenseGroupReaderDestroy(reader);
@@ -2712,32 +3122,43 @@ static void sharing(EranosExpenseGroup *const group, People const *const people)
 
     EranosSummary *const before = summaryAsync(group);
     EranosCurrencyRateList *const rates = eranosCurrencyRateListCreate();
+
     EranosCurrencyRate *rate = nullptr;
     must(eranosCurrencyRateCreate("RON", "0.2", &rate));
     eranosCurrencyRateListPush(rates, rate);
     eranosCurrencyRateDestroy(rate);
+
     // A report reads the group, holding the shared lock meanwhile, so the change waits for it; a new read would wait
     // behind the change, so the report reads through its own handle.
     EranosExpenseGroupReader *const report = readAsync(group);
     EranosCancellation *const cancellation = eranosCancellationCreate();
     Waiter changed;
+
     EranosUnitCallback const changedCallback = {.context = waiting(&changed), .run = receiveUnit};
     eranosExpenseGroupChangeCurrencyAsync(group, "EUR", rates, cancellation, &changedCallback);
+
     EranosSummary *reportedSummary = nullptr;
     must(eranosExpenseGroupReaderSummary(report, &reportedSummary));
+
     // Cancelling stops the waiting change, which leaves the group as it was.
     eranosCancellationCancel(cancellation);
     eranosExpenseGroupReaderRelease(report);
+
     EranosError *cancelled = nullptr;
     (void)outcome(&changed, &cancelled);
+
     bool const wasCancelled = nullptr != cancelled && ERANOS_ERROR_KIND_CANCELLED == eranosErrorKind(cancelled);
     eranosErrorDestroy(cancelled);
+
     EranosSummary *const after = summaryAsync(group);
     Waiter currency;
+
     EranosCurrencyDetailsCallback const currencyCallback = {.context = waiting(&currency), .run = receiveCurrency};
     eranosExpenseGroupCurrencyAsync(group, nullptr, &currencyCallback);
+
     Line const code = currencyLine(awaited(&currency));
     Line const spent = moneyLine(eranosSummaryTotalSpent(after));
+
     printFormatted("While a report reads the group, a change of its currency to EUR waits for the\n"
                    "report. The app drops the waiting change, which cancels it: the group still\n"
                    "keeps its books in %s, and the trip cost %s, as the report read.",
@@ -2745,6 +3166,7 @@ static void sharing(EranosExpenseGroup *const group, People const *const people)
     Waiter listed;
     EranosExpenseListCallback const listedCallback = {.context = waiting(&listed), .run = receiveExpenses};
     eranosExpenseGroupExpensesAsync(group, nullptr, &listedCallback);
+
     EranosExpenseList *const expenses = awaited(&listed);
     printFormatted("With the other handle gone, the app takes the group back: %zu expenses.", eranosExpenseListLength(expenses));
 
@@ -2752,6 +3174,7 @@ static void sharing(EranosExpenseGroup *const group, People const *const people)
     check(sameSummaries(before, after), "the cancelled change leaves the group as it was");
     check(sameAmount(eranosSummaryTotalSpent(reportedSummary), eranosSummaryTotalSpent(after)), "the report read what the group holds");
     check(0 == strcmp(code.text, "RON"), "the group keeps its books in RON");
+
     eranosExpenseListDestroy(expenses);
     eranosSummaryDestroy(after);
     eranosSummaryDestroy(reportedSummary);
@@ -2767,10 +3190,12 @@ int main(void) {
     printLine("Ana, Bob, Carol, Dan, and Carol's daughter Eva spend a week in Portugal. Each\n"
               "section below uses another part of the library, from creating the group to saving\n"
               "it, and checks its key numbers.");
+
     EranosExpenseGroup *const group = theGroup();
     People const people = members(group);
     Categories const categories = addCategories(group);
     Id const seafood = expenses(group, &people, &categories);
+
     anotherCurrency(group, &people, &categories);
     edits(group, &people, &categories, seafood);
     comingsAndGoings(group, &people);
@@ -2782,5 +3207,6 @@ int main(void) {
     values(group, &people);
     sharing(group, &people);
     eranosExpenseGroupDestroy(group);
+
     return EXIT_SUCCESS;
 }

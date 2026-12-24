@@ -220,7 +220,7 @@ fn a_synchronous_form_lends_the_core_its_parameters() {
             quote! {
                 pub fn expense(&self, id: &DiplomatStr) -> Result<Option<Box<EranosExpense>>, Box<EranosError>> {
                     self.handle
-                        .expense(&crate::text(id)?)
+                        .expense(crate::text(id)?)
                         .map(|value| value.map(|value| Box::new(EranosExpense(value))))
                         .map_err(crate::failed)
                 }
@@ -244,7 +244,7 @@ fn a_synchronous_form_lends_the_core_its_parameters() {
             quote! {
                 pub fn is_archived(&self, id: &DiplomatStr) -> Result<DiplomatOption<bool>, Box<EranosError>> {
                     self.handle
-                        .is_archived(&crate::text(id)?)
+                        .is_archived(crate::text(id)?)
                         .map(DiplomatOption::from)
                         .map_err(crate::failed)
                 }
@@ -288,7 +288,7 @@ fn a_synchronous_form_lends_the_core_its_parameters() {
             quote! {
                 pub fn set_language(&self, language: &DiplomatStr, count: i32) -> Result<(), Box<EranosError>> {
                     self.handle
-                        .set_language(Some(&crate::text(language)?), count)
+                        .set_language(Some(crate::text(language)?), count)
                         .map_err(crate::failed)
                 }
             },
@@ -318,12 +318,12 @@ fn a_form_that_cannot_fail_but_takes_text_checks_it() {
         &[
             quote! {
                 pub fn has_expense_named(&self, name: &DiplomatStr) -> Result<bool, Box<EranosError>> {
-                    Ok(self.handle.has_expense_named(&crate::text(name)?))
+                    Ok(self.handle.has_expense_named(crate::text(name)?))
                 }
             },
             quote! {
                 pub fn set_note(&self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-                    self.handle.set_note(&crate::text(note)?);
+                    self.handle.set_note(crate::text(note)?);
                     Ok(())
                 }
             },
@@ -332,8 +332,9 @@ fn a_form_that_cannot_fail_but_takes_text_checks_it() {
 }
 
 /// An asynchronous form checks its text before it returns and reports its
-/// outcome to its callback on the worker thread: a lookup's to an outcome of
-/// its own, and a record the call always returns as the core returns it.
+/// outcome to its callback on the worker thread: a lookup's as the core
+/// returns it, and a record the call always returns as present until it is
+/// taken.
 #[test]
 fn an_asynchronous_read_checks_its_text_before_it_returns() {
     let named = named();
@@ -345,7 +346,7 @@ fn an_asynchronous_read_checks_its_text_before_it_returns() {
                     &self,
                     id: &DiplomatStr,
                     cancellation: Option<&EranosCancellation>,
-                    callback: impl Fn(Box<EranosFoundExpenseOutcome>) + 'static,
+                    callback: impl Fn(Box<EranosExpenseOutcome>) + 'static,
                 ) {
                     let handle = self.handle.clone();
                     let cancellation = cancellation.map(EranosCancellation::shared);
@@ -359,7 +360,7 @@ fn an_asynchronous_read_checks_its_text_before_it_returns() {
                                 .map_err(crate::Failure::Library)
                         },
                         callback,
-                        EranosFoundExpenseOutcome,
+                        EranosExpenseOutcome,
                     );
                 }
             },
@@ -380,7 +381,7 @@ fn an_asynchronous_read_checks_its_text_before_it_returns() {
                                 .map_err(crate::Failure::Library)
                         },
                         callback,
-                        EranosSummaryOutcome,
+                        |outcome| EranosSummaryOutcome(outcome.map(Some)),
                     );
                 }
             },
@@ -442,7 +443,7 @@ fn an_asynchronous_change_prepares_its_parameters_before_it_returns() {
                                 .map_err(crate::Failure::Library)
                         },
                         callback,
-                        EranosExpenseOutcome,
+                        |outcome| EranosExpenseOutcome(outcome.map(Some)),
                     );
                 }
             },
@@ -614,7 +615,7 @@ fn the_read_handle_reads_through_itself() {
             quote! {
                 pub fn is_archived(&self, id: &DiplomatStr) -> Result<DiplomatOption<bool>, Box<EranosError>> {
                     self.0
-                        .is_archived(&crate::text(id)?)
+                        .is_archived(crate::text(id)?)
                         .map(DiplomatOption::from)
                         .map_err(crate::failed)
                 }
@@ -628,17 +629,16 @@ fn the_read_handle_reads_through_itself() {
     );
 }
 
-/// Each kind of answer has its outcome, which holds the call's failure or a
-/// copy of its answer, in an `Option` only where the answer may be absent:
-/// a lookup's record has an outcome apart from the record a call always
-/// returns, so that the latter holds it as the core returns it.
+/// Each kind of answer has its outcome, which holds the call's failure or its
+/// answer, in an `Option` where the answer may be absent, and for a record or
+/// a list, which is absent once it is taken; a lookup shares the outcome of a
+/// call that always returns a record of its type.
 #[test]
 fn each_kind_of_answer_has_its_outcome() {
     let named = named();
     for name in [
         "EranosExpenseListOutcome",
         "EranosExpenseOutcome",
-        "EranosFoundExpenseOutcome",
         "EranosFlagOutcome",
         "EranosFoundFlagOutcome",
         "EranosExpenseGroupOutcome",
@@ -669,21 +669,14 @@ fn each_kind_of_answer_has_its_outcome() {
     assert_eq!(
         held("EranosSummaryOutcome"),
         quote! {
-            pub struct EranosSummaryOutcome(pub(crate) Result<eranos_bindings::Summary, crate::Failure>);
+            pub struct EranosSummaryOutcome(pub(crate) Result<Option<eranos_bindings::Summary>, crate::Failure>);
         }
         .to_string()
     );
     assert_eq!(
         held("EranosExpenseOutcome"),
         quote! {
-            pub struct EranosExpenseOutcome(pub(crate) Result<eranos_bindings::Expense, crate::Failure>);
-        }
-        .to_string()
-    );
-    assert_eq!(
-        held("EranosFoundExpenseOutcome"),
-        quote! {
-            pub struct EranosFoundExpenseOutcome(pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>);
+            pub struct EranosExpenseOutcome(pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>);
         }
         .to_string()
     );
@@ -704,16 +697,16 @@ fn each_kind_of_answer_has_its_outcome() {
     assert_eq!(
         held("EranosExpenseListOutcome"),
         quote! {
-            pub struct EranosExpenseListOutcome(pub(crate) Result<Vec<eranos_bindings::Expense>, crate::Failure>);
+            pub struct EranosExpenseListOutcome(pub(crate) Result<Option<Vec<eranos_bindings::Expense> >, crate::Failure>);
         }
         .to_string()
     );
 }
 
 /// An outcome hands its answer over as the synchronous form does, absent
-/// when the call failed: text written into a `DiplomatWrite`, or a copy in
-/// an opaque object, absent too when a lookup found none; an outcome of
-/// nothing has no value.
+/// when the call failed: text written into a `DiplomatWrite`, or a record or
+/// a list moved into an opaque object, absent too when a lookup found none
+/// and once it is taken; an outcome of nothing has no value.
 #[test]
 fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
     let named = named();
@@ -734,40 +727,28 @@ fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
             }
         })
     );
+    let take = |name: &str| method(&methods(&named[name]), "take").code;
     assert_eq!(
-        value("EranosFoundExpenseOutcome"),
+        take("EranosExpenseOutcome"),
         printed(quote! {
-            #[must_use]
-            pub fn value(&self) -> Option<Box<EranosExpense>> {
+            pub fn take(&mut self) -> Option<Box<EranosExpense>> {
                 self.0
-                    .as_ref()
+                    .as_mut()
                     .ok()
-                    .and_then(Option::as_ref)
-                    .map(|value| Box::new(EranosExpense(value.clone())))
+                    .and_then(Option::take)
+                    .map(|value| Box::new(EranosExpense(value)))
             }
         })
     );
     assert_eq!(
-        value("EranosExpenseOutcome"),
+        take("EranosExpenseListOutcome"),
         printed(quote! {
-            #[must_use]
-            pub fn value(&self) -> Option<Box<EranosExpense>> {
+            pub fn take(&mut self) -> Option<Box<EranosExpenseList>> {
                 self.0
-                    .as_ref()
+                    .as_mut()
                     .ok()
-                    .map(|value| Box::new(EranosExpense(value.clone())))
-            }
-        })
-    );
-    assert_eq!(
-        value("EranosExpenseListOutcome"),
-        printed(quote! {
-            #[must_use]
-            pub fn value(&self) -> Option<Box<EranosExpenseList>> {
-                self.0
-                    .as_ref()
-                    .ok()
-                    .map(|list| Box::new(EranosExpenseList(list.clone())))
+                    .and_then(Option::take)
+                    .map(|value| Box::new(EranosExpenseList(value)))
             }
         })
     );
@@ -780,9 +761,9 @@ fn an_outcome_hands_its_answer_over_as_the_synchronous_form_does() {
         ["is_ok", "error", "take"]
     );
     assert!(
-        named["EranosFoundExpenseOutcome"]
+        named["EranosExpenseOutcome"]
             .to_string()
-            .contains("an asynchronous call that returns an `EranosExpense` it may not find")
+            .contains("an asynchronous call that returns an `EranosExpense`, or finds none")
     );
 }
 

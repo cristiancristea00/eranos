@@ -50,10 +50,10 @@ pub mod ffi {
 
     /// The outcome of an asynchronous call that returns an `EranosCategoryList`, which its callback
     /// receives and destroys.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosCategoryListOutcome(
-        pub(crate) Result<Vec<eranos_bindings::Category>, crate::Failure>,
+        pub(crate) Result<Option<Vec<eranos_bindings::Category>>, crate::Failure>,
     );
 
     impl EranosCategoryListOutcome {
@@ -72,21 +72,23 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the list the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosCategoryList>> {
+        /// Takes the list the call returned, if it succeeded and it was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosCategoryList>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|list| Box::new(EranosCategoryList(list.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosCategoryList(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosCategory`, which its callback
-    /// receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosCategory`, or finds none, which
+    /// its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosCategoryOutcome(pub(crate) Result<eranos_bindings::Category, crate::Failure>);
+    pub struct EranosCategoryOutcome(
+        pub(crate) Result<Option<eranos_bindings::Category>, crate::Failure>,
+    );
 
     impl EranosCategoryOutcome {
         /// Whether the call succeeded.
@@ -104,22 +106,23 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosCategory` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosCategory>> {
+        /// Takes the `EranosCategory` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosCategory>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosCategory(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosCategory(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosCurrencyDetails`, which its
-    /// callback receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosCurrencyDetails`, or finds none,
+    /// which its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosCurrencyDetailsOutcome(
-        pub(crate) Result<eranos_bindings::CurrencyDetails, crate::Failure>,
+        pub(crate) Result<Option<eranos_bindings::CurrencyDetails>, crate::Failure>,
     );
 
     impl EranosCurrencyDetailsOutcome {
@@ -138,13 +141,14 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosCurrencyDetails` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosCurrencyDetails>> {
+        /// Takes the `EranosCurrencyDetails` the call returned, if it succeeded, found one, and it
+        /// was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosCurrencyDetails>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosCurrencyDetails(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosCurrencyDetails(value)))
         }
     }
 
@@ -184,7 +188,7 @@ pub mod ffi {
         /// kind `ExpenseGroup` for a format this release cannot read, of the module whose rule an
         /// entry breaks, and of the kind `InvalidText` for text that is not UTF-8.
         pub fn load(json: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::ExpenseGroupHandle::load(&crate::text(json)?)
+            eranos_bindings::ExpenseGroupHandle::load(crate::text(json)?)
                 .map(|handle| Box::new(Self::from(handle)))
                 .map_err(crate::failed)
         }
@@ -268,7 +272,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosCategoryListOutcome,
+                |outcome| EranosCategoryListOutcome(outcome.map(Some)),
             );
         }
 
@@ -284,7 +288,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosCategory>>, Box<EranosError>> {
             self.handle
-                .category(&crate::text(id)?)
+                .category(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosCategory(value))))
                 .map_err(crate::failed)
         }
@@ -298,7 +302,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundCategoryOutcome>) + 'static,
+            callback: impl Fn(Box<EranosCategoryOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -312,7 +316,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundCategoryOutcome,
+                EranosCategoryOutcome,
             );
         }
 
@@ -402,7 +406,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosCategoryOutcome,
+                |outcome| EranosCategoryOutcome(outcome.map(Some)),
             );
         }
 
@@ -419,7 +423,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosCategory>, Box<EranosError>> {
             self.handle
-                .remove_category(&crate::text(id)?)
+                .remove_category(crate::text(id)?)
                 .map(|value| Box::new(EranosCategory(value)))
                 .map_err(crate::failed)
         }
@@ -447,7 +451,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosCategoryOutcome,
+                |outcome| EranosCategoryOutcome(outcome.map(Some)),
             );
         }
 
@@ -478,7 +482,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosCurrencyDetailsOutcome,
+                |outcome| EranosCurrencyDetailsOutcome(outcome.map(Some)),
             );
         }
 
@@ -496,7 +500,7 @@ pub mod ffi {
             rates: &EranosCurrencyRateList,
         ) -> Result<(), Box<EranosError>> {
             self.handle
-                .change_currency(&crate::text(currency)?, &rates.0)
+                .change_currency(crate::text(currency)?, &rates.0)
                 .map_err(crate::failed)
         }
 
@@ -556,7 +560,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosExpenseListOutcome,
+                |outcome| EranosExpenseListOutcome(outcome.map(Some)),
             );
         }
 
@@ -572,7 +576,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpense>>, Box<EranosError>> {
             self.handle
-                .expense(&crate::text(id)?)
+                .expense(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpense(value))))
                 .map_err(crate::failed)
         }
@@ -586,7 +590,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundExpenseOutcome>) + 'static,
+            callback: impl Fn(Box<EranosExpenseOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -600,7 +604,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundExpenseOutcome,
+                EranosExpenseOutcome,
             );
         }
 
@@ -617,7 +621,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpenseShares>>, Box<EranosError>> {
             self.handle
-                .expense_shares(&crate::text(id)?)
+                .expense_shares(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpenseShares(value))))
                 .map_err(crate::failed)
         }
@@ -631,7 +635,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundExpenseSharesOutcome>) + 'static,
+            callback: impl Fn(Box<EranosExpenseSharesOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -645,7 +649,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundExpenseSharesOutcome,
+                EranosExpenseSharesOutcome,
             );
         }
 
@@ -737,7 +741,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosExpenseOutcome,
+                |outcome| EranosExpenseOutcome(outcome.map(Some)),
             );
         }
 
@@ -753,7 +757,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosExpense>, Box<EranosError>> {
             self.handle
-                .remove_expense(&crate::text(id)?)
+                .remove_expense(crate::text(id)?)
                 .map(|value| Box::new(EranosExpense(value)))
                 .map_err(crate::failed)
         }
@@ -781,7 +785,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosExpenseOutcome,
+                |outcome| EranosExpenseOutcome(outcome.map(Some)),
             );
         }
 
@@ -812,7 +816,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosSummaryOutcome,
+                |outcome| EranosSummaryOutcome(outcome.map(Some)),
             );
         }
 
@@ -844,7 +848,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosMemberListOutcome,
+                |outcome| EranosMemberListOutcome(outcome.map(Some)),
             );
         }
 
@@ -860,7 +864,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMember>>, Box<EranosError>> {
             self.handle
-                .member(&crate::text(id)?)
+                .member(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMember(value))))
                 .map_err(crate::failed)
         }
@@ -874,7 +878,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundMemberOutcome>) + 'static,
+            callback: impl Fn(Box<EranosMemberOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -888,7 +892,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundMemberOutcome,
+                EranosMemberOutcome,
             );
         }
 
@@ -904,7 +908,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<DiplomatOption<bool>, Box<EranosError>> {
             self.handle
-                .is_archived(&crate::text(id)?)
+                .is_archived(crate::text(id)?)
                 .map(DiplomatOption::from)
                 .map_err(crate::failed)
         }
@@ -1026,7 +1030,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosMemberOutcome,
+                |outcome| EranosMemberOutcome(outcome.map(Some)),
             );
         }
 
@@ -1039,7 +1043,7 @@ pub mod ffi {
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn archive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
-                .archive_member(&crate::text(id)?)
+                .archive_member(crate::text(id)?)
                 .map_err(crate::failed)
         }
 
@@ -1079,7 +1083,7 @@ pub mod ffi {
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn unarchive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
-                .unarchive_member(&crate::text(id)?)
+                .unarchive_member(crate::text(id)?)
                 .map_err(crate::failed)
         }
 
@@ -1122,7 +1126,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosMember>, Box<EranosError>> {
             self.handle
-                .remove_member(&crate::text(id)?)
+                .remove_member(crate::text(id)?)
                 .map(|value| Box::new(EranosMember(value)))
                 .map_err(crate::failed)
         }
@@ -1150,7 +1154,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosMemberOutcome,
+                |outcome| EranosMemberOutcome(outcome.map(Some)),
             );
         }
 
@@ -1193,7 +1197,7 @@ pub mod ffi {
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
-                .set_name(&crate::text(name)?)
+                .set_name(crate::text(name)?)
                 .map_err(crate::failed)
         }
 
@@ -1263,7 +1267,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosSettlementPlanOutcome,
+                |outcome| EranosSettlementPlanOutcome(outcome.map(Some)),
             );
         }
 
@@ -1294,7 +1298,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosTransferListOutcome,
+                |outcome| EranosTransferListOutcome(outcome.map(Some)),
             );
         }
 
@@ -1310,7 +1314,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosTransfer>>, Box<EranosError>> {
             self.handle
-                .transfer(&crate::text(id)?)
+                .transfer(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosTransfer(value))))
                 .map_err(crate::failed)
         }
@@ -1324,7 +1328,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundTransferOutcome>) + 'static,
+            callback: impl Fn(Box<EranosTransferOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -1338,7 +1342,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundTransferOutcome,
+                EranosTransferOutcome,
             );
         }
 
@@ -1355,7 +1359,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMoney>>, Box<EranosError>> {
             self.handle
-                .transfer_amount(&crate::text(id)?)
+                .transfer_amount(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMoney(value))))
                 .map_err(crate::failed)
         }
@@ -1369,7 +1373,7 @@ pub mod ffi {
             &self,
             id: &DiplomatStr,
             cancellation: Option<&EranosCancellation>,
-            callback: impl Fn(Box<EranosFoundMoneyOutcome>) + 'static,
+            callback: impl Fn(Box<EranosMoneyOutcome>) + 'static,
         ) {
             let handle = self.handle.clone();
             let cancellation = cancellation.map(EranosCancellation::shared);
@@ -1383,7 +1387,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosFoundMoneyOutcome,
+                EranosMoneyOutcome,
             );
         }
 
@@ -1479,7 +1483,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosTransferOutcome,
+                |outcome| EranosTransferOutcome(outcome.map(Some)),
             );
         }
 
@@ -1495,7 +1499,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosTransfer>, Box<EranosError>> {
             self.handle
-                .remove_transfer(&crate::text(id)?)
+                .remove_transfer(crate::text(id)?)
                 .map(|value| Box::new(EranosTransfer(value)))
                 .map_err(crate::failed)
         }
@@ -1523,7 +1527,7 @@ pub mod ffi {
                         .map_err(crate::Failure::Library)
                 },
                 callback,
-                EranosTransferOutcome,
+                |outcome| EranosTransferOutcome(outcome.map(Some)),
             );
         }
 
@@ -1563,7 +1567,7 @@ pub mod ffi {
         ///
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_note(&self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.handle.set_note(Some(&crate::text(note)?));
+            self.handle.set_note(Some(crate::text(note)?));
             Ok(())
         }
 
@@ -1665,7 +1669,7 @@ pub mod ffi {
         /// kind `InvalidText` for text that is not UTF-8.
         pub fn set_language(&self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.handle
-                .set_language(Some(&crate::text(language)?))
+                .set_language(Some(crate::text(language)?))
                 .map_err(crate::failed)
         }
 
@@ -1902,7 +1906,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosCategory>>, Box<EranosError>> {
             self.0
-                .category(&crate::text(id)?)
+                .category(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosCategory(value))))
                 .map_err(crate::failed)
         }
@@ -1942,7 +1946,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpense>>, Box<EranosError>> {
             self.0
-                .expense(&crate::text(id)?)
+                .expense(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpense(value))))
                 .map_err(crate::failed)
         }
@@ -1959,7 +1963,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpenseShares>>, Box<EranosError>> {
             self.0
-                .expense_shares(&crate::text(id)?)
+                .expense_shares(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpenseShares(value))))
                 .map_err(crate::failed)
         }
@@ -2000,7 +2004,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMember>>, Box<EranosError>> {
             self.0
-                .member(&crate::text(id)?)
+                .member(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMember(value))))
                 .map_err(crate::failed)
         }
@@ -2016,7 +2020,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<DiplomatOption<bool>, Box<EranosError>> {
             self.0
-                .is_archived(&crate::text(id)?)
+                .is_archived(crate::text(id)?)
                 .map(DiplomatOption::from)
                 .map_err(crate::failed)
         }
@@ -2070,7 +2074,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosTransfer>>, Box<EranosError>> {
             self.0
-                .transfer(&crate::text(id)?)
+                .transfer(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosTransfer(value))))
                 .map_err(crate::failed)
         }
@@ -2087,7 +2091,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMoney>>, Box<EranosError>> {
             self.0
-                .transfer_amount(&crate::text(id)?)
+                .transfer_amount(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMoney(value))))
                 .map_err(crate::failed)
         }
@@ -2211,7 +2215,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosCategory>>, Box<EranosError>> {
             self.0
-                .category(&crate::text(id)?)
+                .category(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosCategory(value))))
                 .map_err(crate::failed)
         }
@@ -2259,7 +2263,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosCategory>, Box<EranosError>> {
             self.0
-                .remove_category(&crate::text(id)?)
+                .remove_category(crate::text(id)?)
                 .map(|value| Box::new(EranosCategory(value)))
                 .map_err(crate::failed)
         }
@@ -2289,7 +2293,7 @@ pub mod ffi {
             rates: &EranosCurrencyRateList,
         ) -> Result<(), Box<EranosError>> {
             self.0
-                .change_currency(&crate::text(currency)?, &rates.0)
+                .change_currency(crate::text(currency)?, &rates.0)
                 .map_err(crate::failed)
         }
 
@@ -2316,7 +2320,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpense>>, Box<EranosError>> {
             self.0
-                .expense(&crate::text(id)?)
+                .expense(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpense(value))))
                 .map_err(crate::failed)
         }
@@ -2333,7 +2337,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosExpenseShares>>, Box<EranosError>> {
             self.0
-                .expense_shares(&crate::text(id)?)
+                .expense_shares(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosExpenseShares(value))))
                 .map_err(crate::failed)
         }
@@ -2385,7 +2389,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosExpense>, Box<EranosError>> {
             self.0
-                .remove_expense(&crate::text(id)?)
+                .remove_expense(crate::text(id)?)
                 .map(|value| Box::new(EranosExpense(value)))
                 .map_err(crate::failed)
         }
@@ -2426,7 +2430,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMember>>, Box<EranosError>> {
             self.0
-                .member(&crate::text(id)?)
+                .member(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMember(value))))
                 .map_err(crate::failed)
         }
@@ -2442,7 +2446,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<DiplomatOption<bool>, Box<EranosError>> {
             self.0
-                .is_archived(&crate::text(id)?)
+                .is_archived(crate::text(id)?)
                 .map(DiplomatOption::from)
                 .map_err(crate::failed)
         }
@@ -2493,7 +2497,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn archive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0
-                .archive_member(&crate::text(id)?)
+                .archive_member(crate::text(id)?)
                 .map_err(crate::failed)
         }
 
@@ -2505,7 +2509,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn unarchive_member(&self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0
-                .unarchive_member(&crate::text(id)?)
+                .unarchive_member(crate::text(id)?)
                 .map_err(crate::failed)
         }
 
@@ -2520,7 +2524,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosMember>, Box<EranosError>> {
             self.0
-                .remove_member(&crate::text(id)?)
+                .remove_member(crate::text(id)?)
                 .map(|value| Box::new(EranosMember(value)))
                 .map_err(crate::failed)
         }
@@ -2543,7 +2547,7 @@ pub mod ffi {
         /// The library's refusal. [`EranosError`] of the kind `Released` after `release`.
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_name(&self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-            self.0.set_name(&crate::text(name)?).map_err(crate::failed)
+            self.0.set_name(crate::text(name)?).map_err(crate::failed)
         }
 
         /// The payments that settle every balance by `strategy`.
@@ -2584,7 +2588,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosTransfer>>, Box<EranosError>> {
             self.0
-                .transfer(&crate::text(id)?)
+                .transfer(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosTransfer(value))))
                 .map_err(crate::failed)
         }
@@ -2601,7 +2605,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Option<Box<EranosMoney>>, Box<EranosError>> {
             self.0
-                .transfer_amount(&crate::text(id)?)
+                .transfer_amount(crate::text(id)?)
                 .map(|value| value.map(|value| Box::new(EranosMoney(value))))
                 .map_err(crate::failed)
         }
@@ -2654,7 +2658,7 @@ pub mod ffi {
             id: &DiplomatStr,
         ) -> Result<Box<EranosTransfer>, Box<EranosError>> {
             self.0
-                .remove_transfer(&crate::text(id)?)
+                .remove_transfer(crate::text(id)?)
                 .map(|value| Box::new(EranosTransfer(value)))
                 .map_err(crate::failed)
         }
@@ -2678,7 +2682,7 @@ pub mod ffi {
         /// `InvalidText` for text that is not UTF-8.
         pub fn set_note(&self, note: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0
-                .set_note(Some(&crate::text(note)?))
+                .set_note(Some(crate::text(note)?))
                 .map_err(crate::failed)
         }
 
@@ -2712,7 +2716,7 @@ pub mod ffi {
         /// [`EranosError`] of the kind `InvalidText` for text that is not UTF-8.
         pub fn set_language(&self, language: &DiplomatStr) -> Result<(), Box<EranosError>> {
             self.0
-                .set_language(Some(&crate::text(language)?))
+                .set_language(Some(crate::text(language)?))
                 .map_err(crate::failed)
         }
 
@@ -2773,10 +2777,10 @@ pub mod ffi {
 
     /// The outcome of an asynchronous call that returns an `EranosExpenseList`, which its callback
     /// receives and destroys.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosExpenseListOutcome(
-        pub(crate) Result<Vec<eranos_bindings::Expense>, crate::Failure>,
+        pub(crate) Result<Option<Vec<eranos_bindings::Expense>>, crate::Failure>,
     );
 
     impl EranosExpenseListOutcome {
@@ -2795,21 +2799,23 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the list the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosExpenseList>> {
+        /// Takes the list the call returned, if it succeeded and it was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosExpenseList>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|list| Box::new(EranosExpenseList(list.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosExpenseList(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosExpense`, which its callback
-    /// receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosExpense`, or finds none, which
+    /// its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosExpenseOutcome(pub(crate) Result<eranos_bindings::Expense, crate::Failure>);
+    pub struct EranosExpenseOutcome(
+        pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>,
+    );
 
     impl EranosExpenseOutcome {
         /// Whether the call succeeded.
@@ -2827,95 +2833,26 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosExpense` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosExpense>> {
+        /// Takes the `EranosExpense` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosExpense>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosExpense(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosExpense(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosCategory` it may not find, which
-    /// its callback receives and destroys.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosFoundCategoryOutcome(
-        pub(crate) Result<Option<eranos_bindings::Category>, crate::Failure>,
-    );
-
-    impl EranosFoundCategoryOutcome {
-        /// Whether the call succeeded.
-        #[must_use]
-        pub const fn is_ok(&self) -> bool {
-            self.0.is_ok()
-        }
-
-        /// A copy of the call's failure, absent when it succeeded.
-        #[must_use]
-        pub fn error(&self) -> Option<Box<EranosError>> {
-            self.0
-                .as_ref()
-                .err()
-                .map(|failure| Box::new(EranosError::from(failure.clone())))
-        }
-
-        /// A copy of the `EranosCategory` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosCategory>> {
-            self.0
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosCategory(value.clone())))
-        }
-    }
-
-    /// The outcome of an asynchronous call that returns an `EranosExpense` it may not find, which
-    /// its callback receives and destroys.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosFoundExpenseOutcome(
-        pub(crate) Result<Option<eranos_bindings::Expense>, crate::Failure>,
-    );
-
-    impl EranosFoundExpenseOutcome {
-        /// Whether the call succeeded.
-        #[must_use]
-        pub const fn is_ok(&self) -> bool {
-            self.0.is_ok()
-        }
-
-        /// A copy of the call's failure, absent when it succeeded.
-        #[must_use]
-        pub fn error(&self) -> Option<Box<EranosError>> {
-            self.0
-                .as_ref()
-                .err()
-                .map(|failure| Box::new(EranosError::from(failure.clone())))
-        }
-
-        /// A copy of the `EranosExpense` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosExpense>> {
-            self.0
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosExpense(value.clone())))
-        }
-    }
-
-    /// The outcome of an asynchronous call that returns an `EranosExpenseShares` it may not find,
+    /// The outcome of an asynchronous call that returns an `EranosExpenseShares`, or finds none,
     /// which its callback receives and destroys.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosFoundExpenseSharesOutcome(
+    pub struct EranosExpenseSharesOutcome(
         pub(crate) Result<Option<eranos_bindings::ExpenseShares>, crate::Failure>,
     );
 
-    impl EranosFoundExpenseSharesOutcome {
+    impl EranosExpenseSharesOutcome {
         /// Whether the call succeeded.
         #[must_use]
         pub const fn is_ok(&self) -> bool {
@@ -2931,14 +2868,14 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosExpenseShares` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosExpenseShares>> {
+        /// Takes the `EranosExpenseShares` the call returned, if it succeeded, found one, and it
+        /// was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosExpenseShares>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosExpenseShares(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosExpenseShares(value)))
         }
     }
 
@@ -2974,117 +2911,12 @@ pub mod ffi {
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosMember` it may not find, which
-    /// its callback receives and destroys.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosFoundMemberOutcome(
-        pub(crate) Result<Option<eranos_bindings::Member>, crate::Failure>,
-    );
-
-    impl EranosFoundMemberOutcome {
-        /// Whether the call succeeded.
-        #[must_use]
-        pub const fn is_ok(&self) -> bool {
-            self.0.is_ok()
-        }
-
-        /// A copy of the call's failure, absent when it succeeded.
-        #[must_use]
-        pub fn error(&self) -> Option<Box<EranosError>> {
-            self.0
-                .as_ref()
-                .err()
-                .map(|failure| Box::new(EranosError::from(failure.clone())))
-        }
-
-        /// A copy of the `EranosMember` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosMember>> {
-            self.0
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosMember(value.clone())))
-        }
-    }
-
-    /// The outcome of an asynchronous call that returns an `EranosMoney` it may not find, which its
-    /// callback receives and destroys.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosFoundMoneyOutcome(
-        pub(crate) Result<Option<eranos_bindings::Money>, crate::Failure>,
-    );
-
-    impl EranosFoundMoneyOutcome {
-        /// Whether the call succeeded.
-        #[must_use]
-        pub const fn is_ok(&self) -> bool {
-            self.0.is_ok()
-        }
-
-        /// A copy of the call's failure, absent when it succeeded.
-        #[must_use]
-        pub fn error(&self) -> Option<Box<EranosError>> {
-            self.0
-                .as_ref()
-                .err()
-                .map(|failure| Box::new(EranosError::from(failure.clone())))
-        }
-
-        /// A copy of the `EranosMoney` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosMoney>> {
-            self.0
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosMoney(value.clone())))
-        }
-    }
-
-    /// The outcome of an asynchronous call that returns an `EranosTransfer` it may not find, which
-    /// its callback receives and destroys.
-    #[diplomat::opaque]
-    #[derive(Debug)]
-    pub struct EranosFoundTransferOutcome(
-        pub(crate) Result<Option<eranos_bindings::Transfer>, crate::Failure>,
-    );
-
-    impl EranosFoundTransferOutcome {
-        /// Whether the call succeeded.
-        #[must_use]
-        pub const fn is_ok(&self) -> bool {
-            self.0.is_ok()
-        }
-
-        /// A copy of the call's failure, absent when it succeeded.
-        #[must_use]
-        pub fn error(&self) -> Option<Box<EranosError>> {
-            self.0
-                .as_ref()
-                .err()
-                .map(|failure| Box::new(EranosError::from(failure.clone())))
-        }
-
-        /// A copy of the `EranosTransfer` the call found, if it succeeded and found one.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosTransfer>> {
-            self.0
-                .as_ref()
-                .ok()
-                .and_then(Option::as_ref)
-                .map(|value| Box::new(EranosTransfer(value.clone())))
-        }
-    }
-
     /// The outcome of an asynchronous call that returns an `EranosMemberList`, which its callback
     /// receives and destroys.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosMemberListOutcome(
-        pub(crate) Result<Vec<eranos_bindings::Member>, crate::Failure>,
+        pub(crate) Result<Option<Vec<eranos_bindings::Member>>, crate::Failure>,
     );
 
     impl EranosMemberListOutcome {
@@ -3103,21 +2935,23 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the list the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosMemberList>> {
+        /// Takes the list the call returned, if it succeeded and it was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosMemberList>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|list| Box::new(EranosMemberList(list.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosMemberList(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosMember`, which its callback
-    /// receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosMember`, or finds none, which its
+    /// callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosMemberOutcome(pub(crate) Result<eranos_bindings::Member, crate::Failure>);
+    pub struct EranosMemberOutcome(
+        pub(crate) Result<Option<eranos_bindings::Member>, crate::Failure>,
+    );
 
     impl EranosMemberOutcome {
         /// Whether the call succeeded.
@@ -3135,13 +2969,49 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosMember` the call returned, if it succeeded.
+        /// Takes the `EranosMember` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosMember>> {
+            self.0
+                .as_mut()
+                .ok()
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosMember(value)))
+        }
+    }
+
+    /// The outcome of an asynchronous call that returns an `EranosMoney`, or finds none, which its
+    /// callback receives and destroys.
+    #[diplomat::opaque_mut]
+    #[derive(Debug)]
+    pub struct EranosMoneyOutcome(
+        pub(crate) Result<Option<eranos_bindings::Money>, crate::Failure>,
+    );
+
+    impl EranosMoneyOutcome {
+        /// Whether the call succeeded.
         #[must_use]
-        pub fn value(&self) -> Option<Box<EranosMember>> {
+        pub const fn is_ok(&self) -> bool {
+            self.0.is_ok()
+        }
+
+        /// A copy of the call's failure, absent when it succeeded.
+        #[must_use]
+        pub fn error(&self) -> Option<Box<EranosError>> {
             self.0
                 .as_ref()
+                .err()
+                .map(|failure| Box::new(EranosError::from(failure.clone())))
+        }
+
+        /// Takes the `EranosMoney` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosMoney>> {
+            self.0
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosMember(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosMoney(value)))
         }
     }
 
@@ -3173,12 +3043,12 @@ pub mod ffi {
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosSettlementPlan`, which its
-    /// callback receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosSettlementPlan`, or finds none,
+    /// which its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosSettlementPlanOutcome(
-        pub(crate) Result<eranos_bindings::SettlementPlan, crate::Failure>,
+        pub(crate) Result<Option<eranos_bindings::SettlementPlan>, crate::Failure>,
     );
 
     impl EranosSettlementPlanOutcome {
@@ -3197,21 +3067,24 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosSettlementPlan` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosSettlementPlan>> {
+        /// Takes the `EranosSettlementPlan` the call returned, if it succeeded, found one, and it
+        /// was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosSettlementPlan>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosSettlementPlan(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosSettlementPlan(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosSummary`, which its callback
-    /// receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosSummary`, or finds none, which
+    /// its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosSummaryOutcome(pub(crate) Result<eranos_bindings::Summary, crate::Failure>);
+    pub struct EranosSummaryOutcome(
+        pub(crate) Result<Option<eranos_bindings::Summary>, crate::Failure>,
+    );
 
     impl EranosSummaryOutcome {
         /// Whether the call succeeded.
@@ -3229,13 +3102,14 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosSummary` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosSummary>> {
+        /// Takes the `EranosSummary` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosSummary>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosSummary(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosSummary(value)))
         }
     }
 
@@ -3269,10 +3143,10 @@ pub mod ffi {
 
     /// The outcome of an asynchronous call that returns an `EranosTransferList`, which its callback
     /// receives and destroys.
-    #[diplomat::opaque]
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
     pub struct EranosTransferListOutcome(
-        pub(crate) Result<Vec<eranos_bindings::Transfer>, crate::Failure>,
+        pub(crate) Result<Option<Vec<eranos_bindings::Transfer>>, crate::Failure>,
     );
 
     impl EranosTransferListOutcome {
@@ -3291,21 +3165,23 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the list the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosTransferList>> {
+        /// Takes the list the call returned, if it succeeded and it was not taken before.
+        pub fn take(&mut self) -> Option<Box<EranosTransferList>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|list| Box::new(EranosTransferList(list.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosTransferList(value)))
         }
     }
 
-    /// The outcome of an asynchronous call that returns an `EranosTransfer`, which its callback
-    /// receives and destroys.
-    #[diplomat::opaque]
+    /// The outcome of an asynchronous call that returns an `EranosTransfer`, or finds none, which
+    /// its callback receives and destroys.
+    #[diplomat::opaque_mut]
     #[derive(Debug)]
-    pub struct EranosTransferOutcome(pub(crate) Result<eranos_bindings::Transfer, crate::Failure>);
+    pub struct EranosTransferOutcome(
+        pub(crate) Result<Option<eranos_bindings::Transfer>, crate::Failure>,
+    );
 
     impl EranosTransferOutcome {
         /// Whether the call succeeded.
@@ -3323,13 +3199,14 @@ pub mod ffi {
                 .map(|failure| Box::new(EranosError::from(failure.clone())))
         }
 
-        /// A copy of the `EranosTransfer` the call returned, if it succeeded.
-        #[must_use]
-        pub fn value(&self) -> Option<Box<EranosTransfer>> {
+        /// Takes the `EranosTransfer` the call returned, if it succeeded, found one, and it was not
+        /// taken before.
+        pub fn take(&mut self) -> Option<Box<EranosTransfer>> {
             self.0
-                .as_ref()
+                .as_mut()
                 .ok()
-                .map(|value| Box::new(EranosTransfer(value.clone())))
+                .and_then(Option::take)
+                .map(|value| Box::new(EranosTransfer(value)))
         }
     }
 

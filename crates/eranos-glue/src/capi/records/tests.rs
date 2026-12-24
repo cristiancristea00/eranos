@@ -117,6 +117,7 @@ fn a_taken_record_has_every_accessor_in_field_order() {
         names(&methods),
         [
             "create",
+            "copy",
             "id",
             "set_id",
             "clear_id",
@@ -191,7 +192,7 @@ fn a_taken_records_constructor_takes_its_required_fields() {
                     count,
                     date: date.into(),
                     distribution: distribution.into(),
-                    name: crate::text(name)?,
+                    name: crate::text(name)?.to_owned(),
                     tip: eranos_bindings::tip_rule_none(),
                     fallback: None,
                     items: Vec::new(),
@@ -220,7 +221,7 @@ fn a_taken_record_writes_and_checks_its_text() {
             },
             quote! {
                 pub fn set_id(&mut self, id: &DiplomatStr) -> Result<(), Box<EranosError>> {
-                    self.0.id = Some(crate::text(id)?);
+                    self.0.id = Some(crate::text(id)?.to_owned());
                     Ok(())
                 }
             },
@@ -236,7 +237,7 @@ fn a_taken_record_writes_and_checks_its_text() {
             },
             quote! {
                 pub fn set_name(&mut self, name: &DiplomatStr) -> Result<(), Box<EranosError>> {
-                    self.0.name = crate::text(name)?;
+                    crate::text(name)?.clone_into(&mut self.0.name);
                     Ok(())
                 }
             },
@@ -327,19 +328,18 @@ fn a_taken_record_copies_and_converts_its_values() {
     );
 }
 
-/// A taken record hands a record or a list over as a copy in an opaque
-/// object, and copies one it is given into its own allocation where it
-/// has one.
+/// A taken record lends a record or a list it holds, and copies one it is
+/// given into its own allocation where it has one.
 #[test]
-fn a_taken_record_copies_its_records_and_lists() {
+fn a_taken_record_lends_its_records_and_lists_and_copies_what_it_is_given() {
     let named = named();
     assert_written(
         &methods(&named["EranosExpense"]),
         &[
             quote! {
                 #[must_use]
-                pub fn cost(&self) -> Box<EranosCost> {
-                    Box::new(EranosCost(self.0.cost.clone()))
+                pub fn cost<'object>(&'object self) -> &'object EranosCost {
+                    EranosCost::transparent_convert(&self.0.cost)
                 }
             },
             quote! {
@@ -349,8 +349,8 @@ fn a_taken_record_copies_its_records_and_lists() {
             },
             quote! {
                 #[must_use]
-                pub fn items(&self) -> Box<EranosExpenseItemList> {
-                    Box::new(EranosExpenseItemList(self.0.items.clone()))
+                pub fn items<'object>(&'object self) -> &'object EranosExpenseItemList {
+                    EranosExpenseItemList::transparent_convert(&self.0.items)
                 }
             },
             quote! {
@@ -360,14 +360,14 @@ fn a_taken_record_copies_its_records_and_lists() {
             },
             quote! {
                 #[must_use]
-                pub fn members(&self) -> Box<EranosTextList> {
-                    Box::new(EranosTextList(self.0.members.clone()))
+                pub fn members<'object>(&'object self) -> &'object EranosTextList {
+                    EranosTextList::transparent_convert(&self.0.members)
                 }
             },
             quote! {
                 #[must_use]
-                pub fn split(&self) -> Option<Box<EranosSplit>> {
-                    self.0.split.clone().map(|value| Box::new(EranosSplit(value)))
+                pub fn split<'object>(&'object self) -> Option<&'object EranosSplit> {
+                    self.0.split.as_ref().map(EranosSplit::transparent_convert)
                 }
             },
             quote! {
@@ -396,6 +396,7 @@ fn a_constructor_without_text_cannot_fail_and_a_default_holds() {
         names(&tip),
         [
             "create",
+            "copy",
             "distribution",
             "set_distribution",
             "value",
@@ -504,6 +505,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
             "create_owes",
             "create_settled",
             "create_waiting",
+            "copy",
             "kind",
             "amount",
             "count",
@@ -524,7 +526,7 @@ fn an_enum_with_data_has_constructors_a_kind_and_getters() {
                 ) -> Result<Box<Self>, Box<EranosError>> {
                     Ok(Box::new(Self(eranos_bindings::Balance::GetsBack {
                         amount: amount.0.clone(),
-                        note: crate::text(note)?,
+                        note: crate::text(note)?.to_owned(),
                         since: since.into()
                     })))
                 }
@@ -576,11 +578,11 @@ fn a_getter_is_absent_in_the_variants_without_its_field() {
         &[
             quote! {
                 #[must_use]
-                pub fn amount(&self) -> Option<Box<EranosMoney>> {
+                pub fn amount<'object>(&'object self) -> Option<&'object EranosMoney> {
                     match &self.0 {
                         eranos_bindings::Balance::GetsBack { amount, .. }
                         | eranos_bindings::Balance::Owes { amount, .. }
-                        | eranos_bindings::Balance::Waiting { amount, .. } => Some(Box::new(EranosMoney(amount.clone()))),
+                        | eranos_bindings::Balance::Waiting { amount, .. } => Some(EranosMoney::transparent_convert(amount)),
                         eranos_bindings::Balance::Settled => None,
                     }
                 }
@@ -644,10 +646,10 @@ fn a_getter_of_a_field_every_variant_holds_is_always_there() {
         &[
             quote! {
                 #[must_use]
-                pub fn amount(&self) -> Box<EranosMoney> {
+                pub fn amount<'object>(&'object self) -> &'object EranosMoney {
                     match &self.0 {
                         eranos_bindings::Cost::Converted { amount, .. }
-                        | eranos_bindings::Cost::Local { amount, .. } => Box::new(EranosMoney(amount.clone())),
+                        | eranos_bindings::Cost::Local { amount, .. } => EranosMoney::transparent_convert(amount),
                     }
                 }
             },
@@ -695,6 +697,7 @@ fn a_field_name_of_two_types_gives_a_getter_per_variant() {
             "create_amounts",
             "create_equal",
             "create_itemised",
+            "copy",
             "kind",
             "amounts_shares",
             "itemised_shares",
@@ -702,7 +705,9 @@ fn a_field_name_of_two_types_gives_a_getter_per_variant() {
             "participants",
         ]
     );
-    assert!(code(&split, "amounts_shares").contains("EranosMoneyList (shares . clone ())"));
+    assert!(
+        code(&split, "amounts_shares").contains("EranosMoneyList :: transparent_convert (shares)")
+    );
     let kinds = parsed(&named["EranosBalanceKind"]);
     assert_eq!(
         kinds.first().unwrap().to_token_stream().to_string(),
@@ -755,7 +760,7 @@ fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
     assert!(items.to_string().contains("# [diplomat :: opaque_mut]"));
     assert_eq!(
         names(&methods(items)),
-        ["create", "push", "len", "is_empty", "get"]
+        ["create", "push", "copy", "len", "is_empty", "get"]
     );
     let expenses = &named["EranosExpenseList"];
     assert!(expenses.to_string().contains("# [diplomat :: opaque]"));
@@ -766,7 +771,43 @@ fn a_taken_list_is_mutable_and_an_answered_one_is_not() {
     );
     assert_eq!(
         names(&methods(&named["EranosCurrencyDetails"])),
-        ["code", "places", "of"]
+        ["copy", "code", "places", "of"]
+    );
+}
+
+/// A type that a getter lends converts from a reference to the core's value
+/// and has `copy`, which the C layer calls to give its callers an object of
+/// their own, absent for an absent one; a type that only a call answers has
+/// neither, and a list lends its records.
+#[test]
+fn a_lent_type_converts_and_copies_and_an_answered_one_does_not() {
+    let named = named();
+    let converts = |name: &str| {
+        named[name]
+            .to_string()
+            .contains("# [diplomat :: transparent_convert]")
+    };
+    let items = methods(&named["EranosExpenseItemList"]);
+    assert!(converts("EranosExpenseItemList"));
+    assert!(converts("EranosCost"));
+    assert!(!converts("EranosExpenseList"));
+    assert!(!converts("EranosSummary"));
+    assert_written(
+        &items,
+        &[
+            quote! {
+                #[must_use]
+                pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
+                    Some(Box::new(Self(object?.0.clone())))
+                }
+            },
+            quote! {
+                #[must_use]
+                pub fn get<'object>(&'object self, index: usize) -> Option<&'object EranosExpenseItem> {
+                    self.0.get(index).map(EranosExpenseItem::transparent_convert)
+                }
+            },
+        ],
     );
 }
 
@@ -780,12 +821,12 @@ fn a_parsed_record_is_read_only_and_made_by_parse() {
     let phone = &named["EranosPhoneNumber"];
     assert!(phone.to_string().contains("# [diplomat :: opaque]"));
     let number = methods(phone);
-    assert_eq!(names(&number), ["parse", "e164", "international"]);
+    assert_eq!(names(&number), ["parse", "copy", "e164", "international"]);
     assert_written(
         &number,
         &[quote! {
             pub fn parse(text: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-                eranos_bindings::phone_number_parse(&crate::text(text)?)
+                eranos_bindings::phone_number_parse(crate::text(text)?)
                     .map(|value| Box::new(Self(value)))
                     .map_err(crate::failed)
             }
@@ -802,7 +843,7 @@ fn a_parsed_record_is_read_only_and_made_by_parse() {
 
 /// A field that holds a record the library parses is set from the value's
 /// text, which the library parses, filling the rest, and refuses as its own
-/// helper does, and is read as a copy.
+/// helper does, and is lent to a reader.
 #[test]
 fn a_field_of_a_parsed_record_is_set_from_its_text() {
     let named = named();
@@ -812,14 +853,14 @@ fn a_field_of_a_parsed_record_is_set_from_its_text() {
         &[
             quote! {
                 #[must_use]
-                pub fn phone(&self) -> Option<Box<EranosPhoneNumber>> {
-                    self.0.phone.clone().map(|value| Box::new(EranosPhoneNumber(value)))
+                pub fn phone<'object>(&'object self) -> Option<&'object EranosPhoneNumber> {
+                    self.0.phone.as_ref().map(EranosPhoneNumber::transparent_convert)
                 }
             },
             quote! {
                 pub fn set_phone(&mut self, phone: &DiplomatStr) -> Result<(), Box<EranosError>> {
                     self.0.phone = Some(
-                        eranos_bindings::phone_number_parse(&crate::text(phone)?)
+                        eranos_bindings::phone_number_parse(crate::text(phone)?)
                             .map_err(crate::failed)?
                     );
                     Ok(())
@@ -850,6 +891,7 @@ fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
         [
             "create_iban",
             "create_username",
+            "copy",
             "kind",
             "country_code",
             "iban",
@@ -860,7 +902,7 @@ fn a_variant_named_after_a_parsed_record_is_made_from_its_text() {
         &account,
         &[quote! {
             pub fn create_iban(iban: &DiplomatStr) -> Result<Box<Self>, Box<EranosError>> {
-                eranos_bindings::iban_parse(&crate::text(iban)?)
+                eranos_bindings::iban_parse(crate::text(iban)?)
                     .map(|eranos_bindings::Iban { iban, country_code }| {
                         Box::new(Self(eranos_bindings::Account::Iban { iban, country_code }))
                     })

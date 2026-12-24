@@ -397,9 +397,17 @@ pub(crate) fn port_build(
 
 /// The variable that has a program built with `AddressSanitizer` run
 /// `LeakSanitizer` too, which it does by default on Linux alone, so that a
-/// test or a port that leaks fails on macOS too.
-fn leaks() -> [Variable; 1] {
-    [Variable::new("ASAN_OPTIONS", "detect_leaks=1")]
+/// test or a port that leaks fails on macOS too, and the one that names what
+/// it leaves out, `leaks.supp`, without a line on standard error for each run
+/// that meets it.
+fn leaks() -> [Variable; 2] {
+    [
+        Variable::new("ASAN_OPTIONS", "detect_leaks=1"),
+        Variable::new(
+            "LSAN_OPTIONS",
+            &format!("print_suppressions=0:suppressions={WORKSPACE}/crates/xtask/leaks.supp"),
+        ),
+    ]
 }
 
 /// The step that runs the port of `example` in `package`'s language, with

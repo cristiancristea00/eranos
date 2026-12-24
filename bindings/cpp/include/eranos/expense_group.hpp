@@ -44,10 +44,11 @@ namespace detail {
 /// The details a new group can start with besides its identifier, name, and currency. Each starts absent, so a designated initialiser names only
 /// those it gives.
 struct ExpenseGroupOptions final {
+  public:
     /// A note on it.
-    std::optional<std::string> note = std::nullopt;
+    std::optional<std::string> note{std::nullopt};
     /// The language the apps show the group in.
-    std::optional<Language> language = std::nullopt;
+    std::optional<Language> language{std::nullopt};
 };
 
 /// A cancellation of asynchronous calls, which one cancellation can be given to several of: cancelling it stops each at its
@@ -56,7 +57,7 @@ struct ExpenseGroupOptions final {
 class Cancellation final {
   public:
     /// A cancellation not yet cancelled.
-    inline Cancellation() noexcept : handle(detail::EranosCancellation::create()) {}
+    inline Cancellation() noexcept : handle{detail::EranosCancellation::create()} {}
 
     /// Cancels every call it was given.
     inline void cancel() noexcept { handle->cancel(); }
@@ -69,7 +70,7 @@ class Cancellation final {
   private:
     friend constexpr detail::EranosCancellation const *detail::handleOf(Cancellation const *const cancellation) noexcept;
 
-    std::unique_ptr<detail::EranosCancellation> handle;
+    std::unique_ptr<detail::EranosCancellation> handle{nullptr};
 };
 
 /// A group: its details, members, categories, expenses, transfers, totals, and settlements. It owns the group; a moved-from group may only be
@@ -653,9 +654,9 @@ class ExpenseGroup final {
     [[nodiscard]] std::future<std::expected<void, Error>> clearLanguageAsync(Cancellation const *const cancellation = nullptr) noexcept;
 
   private:
-    inline constexpr explicit ExpenseGroup(std::unique_ptr<detail::EranosExpenseGroup> handle) noexcept : handle(std::move(handle)) {}
+    inline constexpr explicit ExpenseGroup(std::unique_ptr<detail::EranosExpenseGroup> handle) noexcept : handle{std::move(handle)} {}
 
-    std::unique_ptr<detail::EranosExpenseGroup> handle;
+    std::unique_ptr<detail::EranosExpenseGroup> handle{nullptr};
 };
 
 inline std::expected<ExpenseGroup, Error> ExpenseGroup::create(ExpenseGroupId const &id, std::string_view const name, CurrencyCode const &currency,
@@ -732,7 +733,7 @@ inline std::vector<Category> ExpenseGroup::categories() const noexcept { return 
 inline std::future<std::expected<std::vector<Category>, Error>> ExpenseGroup::categoriesAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::vector<Category>>(
         [&](auto callback) noexcept { handle->categories_async(detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosCategoryListOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosCategoryListOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<std::optional<Category>, Error> ExpenseGroup::category(CategoryId const &id) const noexcept {
@@ -745,7 +746,7 @@ inline std::future<std::expected<std::optional<Category>, Error>> ExpenseGroup::
                                                                                               Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<Category>>(
         [&](auto callback) noexcept { handle->category_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundCategoryOutcome const &done) noexcept { return detail::optionalRecord<Category>(done.value()); });
+        [](detail::EranosCategoryOutcome &done) noexcept { return detail::optionalRecord<Category>(done.take()); });
 }
 
 inline std::expected<CategoryId, Error> ExpenseGroup::addCategory(Category const &category) noexcept {
@@ -775,7 +776,7 @@ inline std::future<std::expected<Category, Error>> ExpenseGroup::replaceCategory
         [&](auto const &entry, auto callback) noexcept {
             handle->replace_category_async(*entry, detail::handleOf(cancellation), std::move(callback));
         },
-        [](detail::EranosCategoryOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosCategoryOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<Category, Error> ExpenseGroup::removeCategory(CategoryId const &id) noexcept {
@@ -786,14 +787,14 @@ inline std::future<std::expected<Category, Error>> ExpenseGroup::removeCategoryA
                                                                                      Cancellation const *const cancellation) noexcept {
     return detail::launch<Category>(
         [&](auto callback) noexcept { handle->remove_category_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosCategoryOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosCategoryOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
-inline CurrencyCode ExpenseGroup::currency() const noexcept { return detail::currencyOf(handle->currency()); }
+inline CurrencyCode ExpenseGroup::currency() const noexcept { return detail::fromDetail(*handle->currency()); }
 
 inline std::future<std::expected<CurrencyCode, Error>> ExpenseGroup::currencyAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<CurrencyCode>([&](auto callback) noexcept { handle->currency_async(detail::handleOf(cancellation), std::move(callback)); },
-                                        [](detail::EranosCurrencyDetailsOutcome const &done) noexcept { return detail::currencyOf(done.value()); });
+                                        [](detail::EranosCurrencyDetailsOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<void, Error> ExpenseGroup::changeCurrency(CurrencyCode const &currency, std::span<CurrencyRate const> const rates) noexcept {
@@ -815,7 +816,7 @@ inline std::vector<Expense> ExpenseGroup::expenses() const noexcept { return det
 inline std::future<std::expected<std::vector<Expense>, Error>> ExpenseGroup::expensesAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::vector<Expense>>(
         [&](auto callback) noexcept { handle->expenses_async(detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosExpenseListOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosExpenseListOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<std::optional<Expense>, Error> ExpenseGroup::expense(ExpenseId const &id) const noexcept {
@@ -828,7 +829,7 @@ inline std::future<std::expected<std::optional<Expense>, Error>> ExpenseGroup::e
                                                                                             Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<Expense>>(
         [&](auto callback) noexcept { handle->expense_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundExpenseOutcome const &done) noexcept { return detail::optionalRecord<Expense>(done.value()); });
+        [](detail::EranosExpenseOutcome &done) noexcept { return detail::optionalRecord<Expense>(done.take()); });
 }
 
 inline std::expected<std::optional<ExpenseShares>, Error> ExpenseGroup::expenseShares(ExpenseId const &id) const noexcept {
@@ -841,7 +842,7 @@ inline std::future<std::expected<std::optional<ExpenseShares>, Error>>
 ExpenseGroup::expenseSharesAsync(ExpenseId const &id, Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<ExpenseShares>>(
         [&](auto callback) noexcept { handle->expense_shares_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundExpenseSharesOutcome const &done) noexcept { return detail::optionalRecord<ExpenseShares>(done.value()); });
+        [](detail::EranosExpenseSharesOutcome &done) noexcept { return detail::optionalRecord<ExpenseShares>(done.take()); });
 }
 
 inline std::expected<ExpenseId, Error> ExpenseGroup::addExpense(Expense const &expense) noexcept {
@@ -871,7 +872,7 @@ inline std::future<std::expected<Expense, Error>> ExpenseGroup::replaceExpenseAs
         [&](auto const &entry, auto callback) noexcept {
             handle->replace_expense_async(*entry, detail::handleOf(cancellation), std::move(callback));
         },
-        [](detail::EranosExpenseOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosExpenseOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<Expense, Error> ExpenseGroup::removeExpense(ExpenseId const &id) noexcept {
@@ -882,14 +883,14 @@ inline std::future<std::expected<Expense, Error>> ExpenseGroup::removeExpenseAsy
                                                                                    Cancellation const *const cancellation) noexcept {
     return detail::launch<Expense>(
         [&](auto callback) noexcept { handle->remove_expense_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosExpenseOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosExpenseOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline Summary ExpenseGroup::summary() const noexcept { return detail::fromDetail(*handle->summary()); }
 
 inline std::future<std::expected<Summary, Error>> ExpenseGroup::summaryAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<Summary>([&](auto callback) noexcept { handle->summary_async(detail::handleOf(cancellation), std::move(callback)); },
-                                   [](detail::EranosSummaryOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+                                   [](detail::EranosSummaryOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::vector<Member> ExpenseGroup::members() const noexcept { return detail::fromDetail(*handle->members()); }
@@ -897,7 +898,7 @@ inline std::vector<Member> ExpenseGroup::members() const noexcept { return detai
 inline std::future<std::expected<std::vector<Member>, Error>> ExpenseGroup::membersAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::vector<Member>>(
         [&](auto callback) noexcept { handle->members_async(detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosMemberListOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosMemberListOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<std::optional<Member>, Error> ExpenseGroup::member(MemberId const &id) const noexcept {
@@ -908,7 +909,7 @@ inline std::future<std::expected<std::optional<Member>, Error>> ExpenseGroup::me
                                                                                           Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<Member>>(
         [&](auto callback) noexcept { handle->member_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundMemberOutcome const &done) noexcept { return detail::optionalRecord<Member>(done.value()); });
+        [](detail::EranosMemberOutcome &done) noexcept { return detail::optionalRecord<Member>(done.take()); });
 }
 
 inline std::expected<std::optional<bool>, Error> ExpenseGroup::isArchived(MemberId const &id) const noexcept {
@@ -947,7 +948,7 @@ inline std::future<std::expected<Member, Error>> ExpenseGroup::replaceMemberAsyn
     return detail::launch<Member>(
         detail::toDetail(member),
         [&](auto const &entry, auto callback) noexcept { handle->replace_member_async(*entry, detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosMemberOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosMemberOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<void, Error> ExpenseGroup::archiveMember(MemberId const &id) noexcept {
@@ -979,7 +980,7 @@ inline std::future<std::expected<Member, Error>> ExpenseGroup::removeMemberAsync
                                                                                  Cancellation const *const cancellation) noexcept {
     return detail::launch<Member>(
         [&](auto callback) noexcept { handle->remove_member_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosMemberOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosMemberOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::string ExpenseGroup::name() const noexcept { return handle->name(); }
@@ -1007,7 +1008,7 @@ inline std::future<std::expected<SettlementPlan, Error>> ExpenseGroup::settlemen
                                                                                        Cancellation const *const cancellation) const noexcept {
     return detail::launch<SettlementPlan>(
         [&](auto callback) noexcept { handle->settlement_async(detail::toDetail(strategy), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosSettlementPlanOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosSettlementPlanOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::vector<Transfer> ExpenseGroup::transfers() const noexcept { return detail::fromDetail(*handle->transfers()); }
@@ -1015,7 +1016,7 @@ inline std::vector<Transfer> ExpenseGroup::transfers() const noexcept { return d
 inline std::future<std::expected<std::vector<Transfer>, Error>> ExpenseGroup::transfersAsync(Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::vector<Transfer>>(
         [&](auto callback) noexcept { handle->transfers_async(detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosTransferListOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosTransferListOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<std::optional<Transfer>, Error> ExpenseGroup::transfer(TransferId const &id) const noexcept {
@@ -1028,7 +1029,7 @@ inline std::future<std::expected<std::optional<Transfer>, Error>> ExpenseGroup::
                                                                                               Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<Transfer>>(
         [&](auto callback) noexcept { handle->transfer_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundTransferOutcome const &done) noexcept { return detail::optionalRecord<Transfer>(done.value()); });
+        [](detail::EranosTransferOutcome &done) noexcept { return detail::optionalRecord<Transfer>(done.take()); });
 }
 
 inline std::expected<std::optional<Money>, Error> ExpenseGroup::transferAmount(TransferId const &id) const noexcept {
@@ -1041,7 +1042,7 @@ inline std::future<std::expected<std::optional<Money>, Error>>
 ExpenseGroup::transferAmountAsync(TransferId const &id, Cancellation const *const cancellation) const noexcept {
     return detail::launch<std::optional<Money>>(
         [&](auto callback) noexcept { handle->transfer_amount_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosFoundMoneyOutcome const &done) noexcept { return detail::optionalRecord<Money>(done.value()); });
+        [](detail::EranosMoneyOutcome &done) noexcept { return detail::optionalRecord<Money>(done.take()); });
 }
 
 inline std::expected<TransferId, Error> ExpenseGroup::addTransfer(Transfer const &transfer) noexcept {
@@ -1071,7 +1072,7 @@ inline std::future<std::expected<Transfer, Error>> ExpenseGroup::replaceTransfer
         [&](auto const &entry, auto callback) noexcept {
             handle->replace_transfer_async(*entry, detail::handleOf(cancellation), std::move(callback));
         },
-        [](detail::EranosTransferOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosTransferOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::expected<Transfer, Error> ExpenseGroup::removeTransfer(TransferId const &id) noexcept {
@@ -1082,7 +1083,7 @@ inline std::future<std::expected<Transfer, Error>> ExpenseGroup::removeTransferA
                                                                                      Cancellation const *const cancellation) noexcept {
     return detail::launch<Transfer>(
         [&](auto callback) noexcept { handle->remove_transfer_async(id.value(), detail::handleOf(cancellation), std::move(callback)); },
-        [](detail::EranosTransferOutcome const &done) noexcept { return detail::fromDetail(*done.value()); });
+        [](detail::EranosTransferOutcome &done) noexcept { return detail::fromDetail(*done.take()); });
 }
 
 inline std::optional<std::string> ExpenseGroup::note() const noexcept { return handle->note(); }

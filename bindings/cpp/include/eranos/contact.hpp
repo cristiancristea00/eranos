@@ -55,7 +55,7 @@ class Email final {
   private:
     friend constexpr Email detail::emailOf(std::string text) noexcept;
 
-    inline constexpr explicit Email(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit Email(std::string text) noexcept : text{std::move(text)} {}
 
     std::string text;
 };
@@ -98,15 +98,16 @@ class PhoneNumber final {
 
     /// The E.164 form and the international form.
     struct Fields final {
+      public:
         std::string e164;
         std::string international;
 
         [[nodiscard]] friend constexpr bool operator==(Fields const &left, Fields const &right) noexcept = default;
     };
 
-    inline constexpr explicit PhoneNumber(Fields fields) noexcept : fields(std::move(fields)) {}
+    inline constexpr explicit PhoneNumber(Fields fields) noexcept : fields{std::move(fields)} {}
 
-    Fields fields;
+    Fields fields{};
 };
 
 /// An IBAN, which the library checks and keeps in its electronic form, with the country code it starts with. Only the library makes one, so the
@@ -143,15 +144,16 @@ class Iban final {
 
     /// The IBAN and its country code.
     struct Fields final {
+      public:
         std::string iban;
         std::string countryCode;
 
         [[nodiscard]] friend constexpr bool operator==(Fields const &left, Fields const &right) noexcept = default;
     };
 
-    inline constexpr explicit Iban(Fields fields) noexcept : fields(std::move(fields)) {}
+    inline constexpr explicit Iban(Fields fields) noexcept : fields{std::move(fields)} {}
 
-    Fields fields;
+    Fields fields{};
 };
 
 /// A username in a payment app, trimmed by the library.
@@ -179,7 +181,7 @@ class Username final {
   private:
     friend constexpr Username detail::usernameOf(std::string text) noexcept;
 
-    inline constexpr explicit Username(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit Username(std::string text) noexcept : text{std::move(text)} {}
 
     std::string text;
 };
@@ -209,7 +211,7 @@ class Language final {
   private:
     friend constexpr Language detail::languageOf(std::string text) noexcept;
 
-    inline constexpr explicit Language(std::string text) noexcept : text(std::move(text)) {}
+    inline constexpr explicit Language(std::string text) noexcept : text{std::move(text)} {}
 
     std::string text;
 };

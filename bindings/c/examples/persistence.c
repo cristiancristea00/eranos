@@ -21,7 +21,7 @@ typedef struct ComparisonRow {
 
 /// A table of balances before and after, its columns from @p numbersFrom on aligned to the right.
 [[nodiscard]] static Table *comparisonTable(size_t const numbersFrom) {
-    return tableCreate(3, (char const *const[]){"Member", "Balance before saving", "Balance after loading"}, numbersFrom);
+    return tableCreate(3U, (char const *const[]){"Member", "Balance before saving", "Balance after loading"}, numbersFrom);
 }
 
 /// Adds @p row to @p table, a table of balances before and after, its cells in the order of the table's headers.
@@ -34,8 +34,10 @@ static void addComparisonRow(Table *const table, ComparisonRow const *const row)
     EranosSummary *const summary = eranosExpenseGroupSummary(group);
     EranosMemberSummary *const totals = totalsOf(summary, member.text);
     Line const line = balanceLine(eranosMemberSummaryBalance(totals));
+
     eranosMemberSummaryDestroy(totals);
     eranosSummaryDestroy(summary);
+
     return line;
 }
 
@@ -44,11 +46,14 @@ static void addComparisonRow(Table *const table, ComparisonRow const *const row)
     EranosExpense *const expense = expenseOf("Lunch", localCost(amountOf("30.00", "EUR")), soleSplit(bob), equalSplit(both), day);
     int32_t basisPoints = 0;
     must(eranosPercentageParse("10", &basisPoints));
+
     EranosTipValue *const value = eranosTipValueCreatePercentage(basisPoints);
     EranosTipRule *const tip = eranosTipRuleCreate(value);
+
     eranosExpenseSetTip(expense, tip);
     eranosTipRuleDestroy(tip);
     eranosTipValueDestroy(value);
+
     return expense;
 }
 
@@ -56,12 +61,15 @@ int main(void) {
     constexpr EranosCalendarDate DAY = {.year = 2026, .month = 9, .day = 23};
     EranosNewExpenseGroup *details = nullptr;
     must(eranosNewExpenseGroupCreate("Road trip", "EUR", &details));
+
     EranosExpenseGroup *group = nullptr;
     must(eranosExpenseGroupCreate(details, &group));
     eranosNewExpenseGroupDestroy(details);
+
     Id const ana = addMember(group, "Ana");
     Id const bob = addMember(group, "Bob");
-    Members const both = {.count = 2, .ids = {ana, bob}};
+
+    Members const both = {.count = 2U, .ids = {ana, bob}};
     (void)addExpense(group, expenseOf("Fuel", localCost(amountOf("70.00", "EUR")), soleSplit(ana), equalSplit(&both), DAY));
     (void)addExpense(group, lunchOf(&both, bob, DAY));
 
@@ -86,17 +94,23 @@ int main(void) {
     must(eranosExpenseGroupLoad(eranosTextData(saved), &loaded));
     printLine("Loading replays every entry through the same checks as adding it, then rebuilds\n"
               "the totals. The loaded group equals the saved one, and so do its balances:");
-    Table *const table = comparisonTable(1);
+
+    Table *const table = comparisonTable(1U);
     Id const members[] = {ana, bob};
-    for (size_t index = 0; 2 > index; ++index) {
+
+    for (size_t index = 0U; 2U > index; ++index) {
         Line const before = balanceOf(group, members[index]);
         Line const after = balanceOf(loaded, members[index]);
+
         check(0 == strcmp(before.text, after.text), "the loaded group has the saved one's balances");
+
         addComparisonRow(table, &(ComparisonRow){.name = firstName(group, members[index].text), .before = before, .after = after});
     }
+
     tablePrint(table);
     EranosSettlementPlan *plan = nullptr;
     must(eranosExpenseGroupSettlement(loaded, ERANOS_SETTLEMENT_STRATEGY_GREEDY, &plan));
+
     EranosPaymentList *const payments = eranosSettlementPlanPayments(plan);
     printFormatted("Payments needed to settle the loaded group: %zu.", eranosPaymentListLength(payments));
 
@@ -105,19 +119,23 @@ int main(void) {
               "identifier no member has. Reading the file as a SavedExpenseGroup and loading it\n"
               "with into_expense_group replays every entry through the same checks as adding it,\n"
               "and refuses the file instead of producing balances that do not add up:");
+
     // Ana's own entry is the first to name her: the members come before the expenses in the saved form, so the fuel she
     // paid is left naming an identifier no member has.
     char *const corrupted = replaceFirst(eranosTextData(saved), ana.text, "0199a000-0000-7000-8000-00000000ffff");
     EranosExpenseGroup *refusedGroup = nullptr;
     EranosError *const refused = eranosExpenseGroupLoad(corrupted, &refusedGroup);
+
     check(nullptr != refused && nullptr == refusedGroup, "the file is refused");
+
     Line const message = messageLine(refused);
     printFormatted("  error: %s", message.text);
 
     EranosText *const resaved = eranosTextCreate();
     eranosExpenseGroupSave(loaded, resaved);
     check(0 == strcmp(eranosTextData(resaved), eranosTextData(saved)), "the loaded group saves as the group did");
-    check(1 == eranosPaymentListLength(payments), "one payment settles the loaded group");
+    check(1U == eranosPaymentListLength(payments), "one payment settles the loaded group");
+
     eranosTextDestroy(resaved);
     free(corrupted);
     eranosPaymentListDestroy(payments);
@@ -125,5 +143,6 @@ int main(void) {
     eranosExpenseGroupDestroy(loaded);
     eranosTextDestroy(saved);
     eranosExpenseGroupDestroy(group);
+
     return EXIT_SUCCESS;
 }

@@ -38,6 +38,7 @@ typedef struct EranosTransfer EranosTransfer;
     EranosTransfer_create_result const result =
         EranosTransfer_create(eranosDetailView(id), eranosDetailView(sender), eranosDetailView(receiver), cost, date);
     *transfer = result.is_ok ? result.ok : nullptr;
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -55,8 +56,10 @@ typedef struct EranosTransfer EranosTransfer;
                                                               EranosCalendarDate const date, EranosTransfer **const transfer) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosError *const error = eranosTransferCreateWithId(eranosTextData(id), sender, receiver, cost, date, transfer);
     eranosTextDestroy(id);
+
     return error;
 }
 
@@ -74,15 +77,19 @@ typedef struct EranosTransfer EranosTransfer;
                                                                                EranosCalendarDate const date, EranosTransfer **const transfer) {
     EranosText *const sender = eranosTextCreate();
     EranosText *const receiver = eranosTextCreate();
+
     eranosPaymentSender(payment, sender);
     eranosPaymentReceiver(payment, receiver);
+
     EranosMoney *const amount = eranosPaymentAmount(payment);
     EranosCost *const cost = eranosCostCreateLocal(amount);
     EranosError *const error = eranosTransferCreateWithId(id, eranosTextData(sender), eranosTextData(receiver), cost, date, transfer);
+
     eranosCostDestroy(cost);
     eranosMoneyDestroy(amount);
     eranosTextDestroy(receiver);
     eranosTextDestroy(sender);
+
     return error;
 }
 
@@ -95,10 +102,12 @@ typedef struct EranosTransfer EranosTransfer;
 [[nodiscard]] static inline EranosTransfer *eranosTransferCreateFromPayment(EranosPayment const *const payment, EranosCalendarDate const date) {
     EranosText *const id = eranosTextCreate();
     eranosIdentifierGenerate(id);
+
     EranosTransfer *transfer = nullptr;
     // A generated identifier and the payment's members are UTF-8, so the transfer is made.
     eranosErrorDestroy(eranosTransferCreateFromPaymentWithId(eranosTextData(id), payment, date, &transfer));
     eranosTextDestroy(id);
+
     return transfer;
 }
 
@@ -120,6 +129,7 @@ static inline void eranosTransferId(EranosTransfer const *const transfer, Eranos
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosTransferSetId(EranosTransfer *const transfer, char const *const id) {
     EranosTransfer_set_id_result const result = EranosTransfer_set_id(transfer, eranosDetailView(id));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -141,6 +151,7 @@ static inline void eranosTransferSender(EranosTransfer const *const transfer, Er
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosTransferSetSender(EranosTransfer *const transfer, char const *const sender) {
     EranosTransfer_set_sender_result const result = EranosTransfer_set_sender(transfer, eranosDetailView(sender));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -162,6 +173,7 @@ static inline void eranosTransferReceiver(EranosTransfer const *const transfer, 
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosTransferSetReceiver(EranosTransfer *const transfer, char const *const receiver) {
     EranosTransfer_set_receiver_result const result = EranosTransfer_set_receiver(transfer, eranosDetailView(receiver));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -169,7 +181,9 @@ static inline void eranosTransferReceiver(EranosTransfer const *const transfer, 
 ///
 /// @param transfer The transfer
 /// @return A copy of the value, which the caller destroys
-[[nodiscard]] static inline EranosCost *eranosTransferCost(EranosTransfer const *const transfer) { return EranosTransfer_cost(transfer); }
+[[nodiscard]] static inline EranosCost *eranosTransferCost(EranosTransfer const *const transfer) {
+    return EranosCost_copy(EranosTransfer_cost(transfer));
+}
 
 /// Sets what was paid.
 ///
@@ -196,6 +210,7 @@ static inline void eranosTransferSetDate(EranosTransfer *const transfer, EranosC
 /// @return Whether there is one
 [[nodiscard]] static inline bool eranosTransferTime(EranosTransfer const *const transfer, EranosTimeOfDay *const time) {
     EranosTransfer_time_result const result = EranosTransfer_time(transfer);
+
     return eranosDetailPresentTimeOfDay(result.is_ok, &result.ok, time);
 }
 
@@ -219,6 +234,7 @@ static inline void eranosTransferClearTime(EranosTransfer *const transfer) { Era
     eranosDetailClear(note);
     bool const present = EranosTransfer_note(transfer, note).is_ok;
     eranosDetailFinish(note);
+
     return present;
 }
 
@@ -230,6 +246,7 @@ static inline void eranosTransferClearTime(EranosTransfer *const transfer) { Era
 ///   text that is not UTF-8
 [[nodiscard]] static inline EranosError *eranosTransferSetNote(EranosTransfer *const transfer, char const *const note) {
     EranosTransfer_set_note_result const result = EranosTransfer_set_note(transfer, eranosDetailView(note));
+
     return eranosDetailErrorOf(result.is_ok, &result.err);
 }
 
@@ -268,7 +285,7 @@ typedef struct EranosTransferList EranosTransferList;
 /// @param index The index
 /// @return A copy of the element at @p index, which the caller destroys, or nullptr past the end
 [[nodiscard]] static inline EranosTransfer *eranosTransferListGet(EranosTransferList const *const list, size_t const index) {
-    return EranosTransferList_get(list, index);
+    return EranosTransfer_copy(EranosTransferList_get(list, index));
 }
 
 /// Destroys @p list; destroying nullptr does nothing, as free() does.
