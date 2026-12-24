@@ -20,11 +20,11 @@ use eranos::error::{ExpenseError, ExpenseGroupError, IdError, MoneyError, Transf
 use eranos::expense::ExpenseBuilder;
 use eranos::{
     Balance, CalendarDate, Category, CategoryId, CategoryTotal, Cost, CurrencyCode, CurrencyRate,
-    Email, ExchangeRate, Expense, ExpenseGroup, ExpenseId, ExpenseItem, ExpenseShares,
-    ExpenseSplit, Iban, Language, Member, MemberAmount, MemberId, MemberParts, MemberPercentage,
-    MemberShare, Money, Parts, PaymentAccount, PaymentAccountDetails, PaymentAccountKind,
-    Percentage, PhoneNumber, Quantity, SavedExpenseGroup, SettlementStrategy, SharedExpenseGroup,
-    Split, TimeOfDay, TipDistribution, TipRule, TipValue, Transfer, Username,
+    Email, ExchangeRate, Expense, ExpenseGroup, ExpenseId, ExpenseItem, ExpenseSplit, Iban,
+    Language, Member, MemberAmount, MemberId, MemberParts, MemberPercentage, MemberShare, Money,
+    Parts, PaymentAccount, PaymentAccountDetails, PaymentAccountKind, Percentage, PhoneNumber,
+    Quantity, SavedExpenseGroup, SettlementStrategy, SharedExpenseGroup, Split, TimeOfDay,
+    TipDistribution, TipRule, TipValue, Transfer, Username,
 };
 use tabled::settings::formatting::AlignmentStrategy;
 use tabled::settings::object::Columns;
@@ -386,7 +386,7 @@ fn print_entries(group: &ExpenseGroup, shown: impl Fn(CurrencyCode) -> bool) {
             rate: expense.exchange_rate(),
             converted: group
                 .expense_shares(expense.id())
-                .map_or_else(|| Money::zero(group.currency()), ExpenseShares::total),
+                .map_or_else(|| Money::zero(group.currency()), |shares| shares.total()),
         });
     let transfers = group
         .transfers()
@@ -1021,7 +1021,7 @@ fn another_currency(
 
     assert_eq!(converted, eur("50.28")?);
     assert_eq!(
-        group.expense_shares(parking).map(ExpenseShares::total),
+        group.expense_shares(parking).map(|shares| shares.total()),
         Some(eur("50.00")?)
     );
     assert_eq!(group.transfer_amount(cash), Some(eur("20.00")?));

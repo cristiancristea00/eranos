@@ -147,8 +147,7 @@ fn preview(group: &ExpenseGroup, expense: Expense) -> Result<ExpenseShares, Box<
     let id = copy.add_expense(expense)?;
     Ok(copy
         .expense_shares(id)
-        .ok_or("the expense was just added")?
-        .clone())
+        .ok_or("the expense was just added")?)
 }
 
 fn consumed(shares: &ExpenseShares, member: MemberId) -> Result<Money, Box<dyn Error>> {
@@ -263,7 +262,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut rows = Vec::new();
     for member in [ana, bob, carol] {
         let subtotal = consumed(&ordered, member)?;
-        let proportional_total = consumed(by_consumption, member)?;
+        let proportional_total = consumed(&by_consumption, member)?;
         let equal_total = consumed(&even, member)?;
         rows.push(TipRow {
             name: names(&group, [member]),
@@ -294,9 +293,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Subtotals: Ana 8 + 3 + 3 = 14.00, Bob 14 + 3 = 17.00, Carol
     // 14 + 6 + 3 = 23.00. A proportional tip adds 10 % to each; an equal one
     // 1.80 to everyone.
-    assert_eq!(consumed(by_consumption, ana)?, eur("15.40")?);
-    assert_eq!(consumed(by_consumption, bob)?, eur("18.70")?);
-    assert_eq!(consumed(by_consumption, carol)?, eur("25.30")?);
+    assert_eq!(consumed(&by_consumption, ana)?, eur("15.40")?);
+    assert_eq!(consumed(&by_consumption, bob)?, eur("18.70")?);
+    assert_eq!(consumed(&by_consumption, carol)?, eur("25.30")?);
     assert_eq!(consumed(&even, carol)?, eur("24.80")?);
     assert_eq!(even.total(), eur("59.40")?);
     Ok(())

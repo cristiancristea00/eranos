@@ -2,9 +2,10 @@
 //!
 //! An internal crate of eranos: depend on `eranos`, which re-exports the
 //! types callers use. [`resolve_expense`] and [`resolve_expense_at`], which
-//! divide an expense into group-currency shares for the ledger, are the
-//! group's, and the facade does not re-export them; nor does it re-export
-//! the conversion traits
+//! divide an expense into group-currency shares for the ledger, [`rerate`]
+//! and [`recategorise`], which change an expense in place,
+//! [`has_same_totals`], and [`listed_participants`] are the group's, and the
+//! facade does not re-export them; nor does it re-export the conversion traits
 //! ([`FromDiscountScope`], [`FromDiscountValue`], [`FromExpenseError`],
 //! [`FromExpenseSplit`], [`FromSplit`], [`FromTipDistribution`], and
 //! [`FromTipValue`]), through which a crate that
@@ -234,29 +235,6 @@ impl Expense {
         self.cost().exchange_rate()
     }
 
-    /// The same expense at `exchange_rate` into its group's currency, or as a
-    /// local cost with `None`, identifier included: what a group does to its
-    /// expenses when it changes currency.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use eranos::{CalendarDate, CurrencyCode, ExchangeRate, Expense, Money, Split};
-    /// use eranos::id::MemberId;
-    ///
-    /// let ana = MemberId::generate();
-    /// let (amount, day) = (Money::parse("20.00", CurrencyCode::EUR)?, CalendarDate::new(2026, 9, 23)?);
-    /// let museum = Expense::builder("Museum", amount, ana, Split::equal([ana]), day).build()?;
-    /// let rate = ExchangeRate::parse("4.97")?;
-    /// assert_eq!(museum.with_exchange_rate(Some(rate)).cost(), amount.at(rate));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    #[must_use]
-    pub const fn with_exchange_rate(mut self, exchange_rate: Option<ExchangeRate>) -> Self {
-        self.exchange_rate = exchange_rate;
-        self
-    }
-
     /// The time of day, if recorded.
     #[must_use]
     pub const fn time(&self) -> Option<TimeOfDay> {
@@ -269,30 +247,6 @@ impl Expense {
         self.category
     }
 
-    /// The same expense in the category `category`, identifier included:
-    /// what a group does to the expenses of a category it removes.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use eranos::{CalendarDate, CategoryId, CurrencyCode, Expense, Money, Split};
-    /// use eranos::id::MemberId;
-    ///
-    /// let (ana, food) = (MemberId::generate(), CategoryId::generate());
-    /// let (amount, day) = (Money::parse("12.00", CurrencyCode::EUR)?, CalendarDate::new(2026, 9, 23)?);
-    /// let lunch = Expense::builder("Lunch", amount, ana, Split::equal([ana]), day)
-    ///     .category(food)
-    ///     .build()?;
-    /// let moved = lunch.clone().with_category(CategoryId::UNCATEGORISED);
-    /// assert_eq!((moved.id(), moved.category()), (lunch.id(), CategoryId::UNCATEGORISED));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    #[must_use]
-    pub const fn with_category(mut self, category: CategoryId) -> Self {
-        self.category = category;
-        self
-    }
-
     /// The note, if any.
     #[must_use]
     pub fn note(&self) -> Option<&str> {
@@ -302,15 +256,53 @@ impl Expense {
     /// Every member the expense involves, as a payer or as a participant.
     #[must_use]
     pub fn members(&self) -> BTreeSet<MemberId> {
-        let mut members: BTreeSet<MemberId> = self.payers.members().collect();
-        match &self.split {
-            ExpenseSplit::Whole(split) => members.extend(split.members()),
-            ExpenseSplit::Itemised(items) => {
-                members.extend(items.iter().flat_map(|item| item.split().members()));
-            }
-        }
-        members
+        self.payers
+            .members()
+            .chain(listed_participants(&self.split))
+            .collect()
     }
+}
+
+/// Gives `expense` another exchange rate, or makes its cost local with `None`,
+/// as a group does to its expenses when it changes currency.
+pub const fn rerate(expense: &mut Expense, exchange_rate: Option<ExchangeRate>) {
+    expense.exchange_rate = exchange_rate;
+}
+
+/// Whether two versions of an expense add the same to a group's totals.
+///
+/// Their figures, their members, and their category are then the same, and
+/// only the name, the note, the date, or the time may differ.
+#[must_use]
+pub fn has_same_totals(expense: &Expense, other: &Expense) -> bool {
+    expense.id == other.id
+        && expense.amount == other.amount
+        && expense.tip == other.tip
+        && expense.exchange_rate == other.exchange_rate
+        && expense.category == other.category
+        && expense.payers == other.payers
+        && expense.split == other.split
+}
+
+/// Moves `expense` to the category `category`, as a group does to the expenses
+/// of a category it removes.
+pub const fn recategorise(expense: &mut Expense, category: CategoryId) {
+    expense.category = category;
+}
+
+/// Every member `split` names, in the order it names them: one who shares
+/// several items comes once for each, so that listing them allocates nothing;
+/// [`ExpenseSplit::participants`] gives each once.
+pub fn listed_participants(split: &ExpenseSplit) -> impl Iterator<Item = MemberId> {
+    let (whole, items) = match split {
+        ExpenseSplit::Whole(split) => (Some(split), [].as_slice()),
+        ExpenseSplit::Itemised(items) => (None, items.as_slice()),
+    };
+
+    whole
+        .into_iter()
+        .chain(items.iter().map(ExpenseItem::split))
+        .flat_map(Split::members)
 }
 
 /// How an expense's cost is shared: as a whole, or item by item.
@@ -325,7 +317,13 @@ pub enum ExpenseSplit {
     /// The whole amount is divided by one [`Split`].
     Whole(Split),
     /// Every [`ExpenseItem`] is divided by its own split.
-    Itemised(Vec<ExpenseItem>),
+    Itemised(
+        #[cfg_attr(
+            feature = "serde",
+            serde(deserialize_with = "eranos_core::serde_list::deserialise")
+        )]
+        Vec<ExpenseItem>,
+    ),
 }
 
 impl From<Split> for ExpenseSplit {
@@ -353,13 +351,7 @@ impl ExpenseSplit {
     /// Every member who shares the cost, once each.
     #[must_use]
     pub fn participants(&self) -> BTreeSet<MemberId> {
-        match self {
-            Self::Whole(split) => split.members().collect(),
-            Self::Itemised(items) => items
-                .iter()
-                .flat_map(|item| item.split().members())
-                .collect(),
-        }
+        listed_participants(self).collect()
     }
 }
 

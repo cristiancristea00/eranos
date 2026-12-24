@@ -7,7 +7,7 @@ use std::future::IntoFuture;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
-use eranos_ledger::Delta;
+use eranos_ledger::{Change, Posting};
 use eranos_money::CurrencyCode;
 
 use super::*;
@@ -17,50 +17,47 @@ fn member(number: u8) -> MemberId {
     MemberId::new(&format!("member-{number:03}")).unwrap()
 }
 
+/// A ledger in `currency` of transfers, each adding `amount` that `to` owes
+/// `from`.
+fn ledger_of(transfers: impl IntoIterator<Item = Flow>, currency: CurrencyCode) -> Ledger {
+    let mut ledger = Ledger::new(currency);
+    for Flow { members, amount } in transfers {
+        let number = |position| member(u8::try_from(position).unwrap());
+        let members = MemberPair {
+            from: number(members.from),
+            to: number(members.to),
+        };
+        ledger
+            .apply(&Change::Add(Posting::Transfer { members, amount }))
+            .unwrap();
+    }
+    ledger
+}
+
+/// A transfer of `amount` between the members numbered `from` and `to`.
+const fn transfer(from: usize, to: usize, amount: i64) -> Flow {
+    Flow {
+        members: Positions { from, to },
+        amount,
+    }
+}
+
 /// A ledger where members 3 and 4 owe members 1 and 2 through transfers
 /// received and sent.
 fn ledger() -> Ledger {
-    let mut delta = Delta::default();
-    // A transfer from 1 to 3 leaves 3 owing 1; the same for 2 and 4.
-    delta.add_transfer(
-        MemberPair {
-            from: member(1),
-            to: member(3),
-        },
-        500,
-        1,
-    );
-    delta.add_transfer(
-        MemberPair {
-            from: member(2),
-            to: member(4),
-        },
-        300,
-        1,
-    );
-    let mut ledger = Ledger::new(CurrencyCode::RON);
-    ledger.apply(&delta).unwrap();
-    ledger
+    ledger_of(
+        [transfer(1, 3, 500), transfer(2, 4, 300)],
+        CurrencyCode::RON,
+    )
 }
 
 /// A ledger where members 1 to `creditors` each sent member 100 a different
 /// amount: `creditors + 1` open balances and no exact opposites among them.
 fn owed_by_a_hub(creditors: u8) -> Ledger {
-    let hub = member(100);
-    let mut delta = Delta::default();
-    for number in 1..=creditors {
-        delta.add_transfer(
-            MemberPair {
-                from: member(number),
-                to: hub,
-            },
-            i64::from(number),
-            1,
-        );
-    }
-    let mut ledger = Ledger::new(CurrencyCode::EUR);
-    ledger.apply(&delta).unwrap();
-    ledger
+    ledger_of(
+        (1..=creditors).map(|number| transfer(number.into(), 100, number.into())),
+        CurrencyCode::EUR,
+    )
 }
 
 /// Every strategy names the strategy whose plan it is (the adaptive one the
@@ -98,6 +95,26 @@ fn every_strategy_pays_in_the_group_currency_in_order() {
             ]
         );
     }
+}
+
+/// The direct strategy would pay in the order the members first had an
+/// entry, or leave out a member whose debts to and from others cancel out.
+#[test]
+fn a_direct_plan_is_sorted_and_names_members_with_no_balance() {
+    // Member 3 owes member 1 what member 2 owes member 3.
+    let ledger = ledger_of(
+        [transfer(1, 3, 200), transfer(3, 2, 200)],
+        CurrencyCode::EUR,
+    );
+    let settlement = settle(SettlementStrategy::Direct, &ledger).unwrap();
+    let paid = |from, to| Payment {
+        members: MemberPair {
+            from: member(from),
+            to: member(to),
+        },
+        amount: Money::from_minor_units(200, CurrencyCode::EUR),
+    };
+    assert_eq!(settlement.payments(), [paid(2, 3), paid(3, 1)]);
 }
 
 /// A plan would be computed again on every request, which the exact solver

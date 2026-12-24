@@ -157,6 +157,7 @@ fn every_read_converts_what_the_group_holds() {
         calls::expense_shares(group, &flat.dinner),
         Ok(group
             .expense_shares(dinner)
+            .as_ref()
             .map(ExpenseShares::from_library))
     );
     assert_eq!(

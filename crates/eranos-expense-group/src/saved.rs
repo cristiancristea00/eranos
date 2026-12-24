@@ -9,13 +9,15 @@
 //! did. Members are replayed unarchived and archived at the end, because
 //! an expense may reference a member who was archived after it was added.
 
+use std::collections::BTreeMap;
 use std::future::Future;
+use std::iter;
 
 use eranos_category::Category;
 use eranos_core::cooperative::{Cooperative, Pacer};
 use eranos_core::{CategoryId, ExpenseGroupId, MemberId};
 use eranos_expense::Expense;
-use eranos_ledger::Delta;
+use eranos_ledger::Tally;
 use eranos_member::Member;
 use eranos_money::CurrencyCode;
 use eranos_transfer::Transfer;
@@ -104,8 +106,13 @@ struct SavedContents {
     members: Vec<Member>,
     archived: Vec<MemberId>,
     categories: Vec<Category>,
-    expenses: Vec<Expense>,
-    transfers: Vec<Transfer>,
+    #[expect(
+        clippy::vec_box,
+        reason = "the group keeps its entries boxed, so each is written once, where it stays"
+    )]
+    expenses: Vec<Box<Expense>>,
+    #[expect(clippy::vec_box, reason = "as for the expenses")]
+    transfers: Vec<Box<Transfer>>,
 }
 
 /// The keys of a saved group; any other key is skipped, so a file of this
@@ -228,7 +235,7 @@ impl Serialize for ExpenseGroup {
             currency: self.currency,
             note: self.note.as_deref(),
             language: self.language.as_ref(),
-            members: self.members.values().map(|record| &record.member).collect(),
+            members: self.members().collect(),
             archived: self
                 .members
                 .iter()
@@ -241,16 +248,8 @@ impl Serialize for ExpenseGroup {
                 .values()
                 .filter(|category| CategoryId::UNCATEGORISED != category.id())
                 .collect(),
-            expenses: self
-                .expenses
-                .values()
-                .map(|record| &record.expense)
-                .collect(),
-            transfers: self
-                .transfers
-                .values()
-                .map(|record| &record.transfer)
-                .collect(),
+            expenses: self.expenses().collect(),
+            transfers: self.transfers().collect(),
         }
         .serialize(serialiser)
     }
@@ -342,20 +341,62 @@ impl SavedExpenseGroup {
             group.add_category(category)?;
             pacer.advance(1).await;
         }
-        let mut delta = Delta::default();
-        for expense in contents.expenses {
-            group.stage_expense(expense, &mut delta)?;
+        let mut tally = Tally::new(group.currency);
+
+        for expense in &contents.expenses {
+            group.check_expense(expense, None)?;
+            let resolved = crate::resolve(expense, group.currency)?;
+            tally.add(crate::posting(&resolved, expense));
             pacer.advance(1).await;
         }
-        for transfer in contents.transfers {
-            group.stage_transfer(transfer, &mut delta)?;
+
+        for transfer in &contents.transfers {
+            group.check_transfer(transfer)?;
+            tally.add(crate::transfer_posting(transfer, group.currency)?);
             pacer.advance(1).await;
         }
-        crate::commit(&mut group.ledger, &mut group.settlements, &delta)?;
+
+        group.expenses = by_identifier(contents.expenses, Expense::id)
+            .map_err(ExpenseGroupError::DuplicateExpense)?;
+        group.transfers = by_identifier(contents.transfers, Transfer::id)
+            .map_err(ExpenseGroupError::DuplicateTransfer)?;
+        group.ledger = tally
+            .into_ledger()
+            .map_err(|_| ExpenseGroupError::Overflow)?;
         for member in contents.archived {
             group.archive_member(member)?;
             pacer.advance(1).await;
         }
         Ok(group)
     }
+}
+
+/// The map of `entries` by their identifiers, which `id_of` reads.
+///
+/// A saved group lists its entries in order, so only a file written by other
+/// means is sorted. From entries in order the map is built whole, with every
+/// node full, where entries inserted one by one would leave the nodes about
+/// half empty.
+///
+/// # Errors
+///
+/// An identifier that two entries share.
+fn by_identifier<Id: Copy + Ord, Entry>(
+    mut entries: Vec<Box<Entry>>,
+    id_of: impl Fn(&Entry) -> Id,
+) -> Result<BTreeMap<Id, Box<Entry>>, Id> {
+    if !entries.is_sorted_by(|before, after| id_of(before) < id_of(after)) {
+        entries.sort_unstable_by_key(|entry| id_of(entry));
+        let repeated = iter::zip(&entries, entries.iter().skip(1))
+            .find(|(before, after)| id_of(before) == id_of(after));
+
+        if let Some((entry, _)) = repeated {
+            return Err(id_of(entry));
+        }
+    }
+
+    Ok(entries
+        .into_iter()
+        .map(|entry| (id_of(&entry), entry))
+        .collect())
 }

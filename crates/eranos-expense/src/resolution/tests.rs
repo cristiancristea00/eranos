@@ -5,15 +5,19 @@
 //! wrong amounts owed. The cases are worked out by hand; the properties
 //! cover random splits, payers, tips, and conversions.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use eranos_calendar::CalendarDate;
 use eranos_core::ExpenseId;
 use eranos_money::{Cost, Parts, Percentage, Quantity};
 use proptest::prelude::*;
 
+use eranos_ledger::{MemberPair, PairDebt};
+
 use super::*;
-use crate::{Discount, ExpenseItem, MemberAmount, MemberParts, Split, TipDistribution, TipRule};
+use crate::{
+    Discount, ExpenseItem, MemberAmount, MemberParts, Split, TipDistribution, TipRule, rerate,
+};
 
 /// Identifier text of one to 64 letters, digits, and hyphens.
 const IDENTIFIER: &str = "[A-Za-z0-9-]{1,64}";
@@ -78,7 +82,7 @@ fn rows(resolved: &ResolvedExpense) -> Vec<Row> {
 /// What each member is owed minus what they owe, from the pairwise debts.
 fn debt_nets(resolved: &ResolvedExpense) -> BTreeMap<MemberId, i64> {
     let mut nets = BTreeMap::new();
-    for debt in &resolved.debts {
+    for debt in resolved.debts() {
         *nets.entry(debt.members.to).or_insert(0) += debt.amount;
         *nets.entry(debt.members.from).or_insert(0) -= debt.amount;
     }
@@ -86,8 +90,8 @@ fn debt_nets(resolved: &ResolvedExpense) -> BTreeMap<MemberId, i64> {
 }
 
 /// A debt of `amount` from `debtor` to `creditor`.
-const fn debt(debtor: MemberId, creditor: MemberId, amount: i64) -> Debt {
-    Debt {
+const fn debt(debtor: MemberId, creditor: MemberId, amount: i64) -> PairDebt {
+    PairDebt {
         members: MemberPair {
             from: debtor,
             to: creditor,
@@ -118,8 +122,8 @@ fn a_single_payer_is_owed_every_other_share() {
     assert_eq!(consumed.iter().filter(|&&share| 334 == share).count(), 1);
     // Ana paid everything and is owed the other two shares.
     assert_eq!(rows(&resolved)[0].paid, 1000);
-    assert_eq!(resolved.debts.len(), 2);
-    assert!(resolved.debts.iter().all(|debt| debt.members.to == ana));
+    assert_eq!(resolved.debts().count(), 2);
+    assert!(resolved.debts().all(|debt| debt.members.to == ana));
     assert_eq!(debt_nets(&resolved)[&ana], 1000 - rows(&resolved)[0].share);
     assert_eq!(resolved.shares.total(), eur(1000));
     assert_eq!(resolved.shares.tip(), eur(0));
@@ -234,7 +238,10 @@ fn items_divide_by_their_own_splits() {
         rows(&resolved),
         vec![row(ana, 0, 1815), row(bob, 2310, 495)]
     );
-    assert_eq!(resolved.debts, vec![debt(ana, bob, 1815)]);
+    assert_eq!(
+        resolved.debts().collect::<Vec<_>>(),
+        vec![debt(ana, bob, 1815)]
+    );
 }
 
 /// An item of a fractional quantity divides its rounded line total, the
@@ -283,7 +290,10 @@ fn a_free_line_divides_to_zeros() {
     // Ana consumed the bread and its whole proportional tip; Bob, who paid
     // the 2.10, consumed nothing.
     assert_eq!(rows(&resolved), vec![row(ana, 0, 210), row(bob, 210, 0)]);
-    assert_eq!(resolved.debts, vec![debt(ana, bob, 210)]);
+    assert_eq!(
+        resolved.debts().collect::<Vec<_>>(),
+        vec![debt(ana, bob, 210)]
+    );
 }
 
 /// An equal tip skips a member who shares only a free line: the line costs
@@ -308,7 +318,10 @@ fn an_equal_tip_skips_a_member_who_shares_only_a_free_line() {
     // Ana consumed the bread and the whole tip; Bob, who paid the 2.10,
     // consumed nothing.
     assert_eq!(rows(&resolved), vec![row(ana, 0, 210), row(bob, 210, 0)]);
-    assert_eq!(resolved.debts, vec![debt(ana, bob, 210)]);
+    assert_eq!(
+        resolved.debts().collect::<Vec<_>>(),
+        vec![debt(ana, bob, 210)]
+    );
 }
 
 /// A line on the house, discounted to zero, divides to zeros as a free line
@@ -333,7 +346,10 @@ fn a_line_on_the_house_divides_to_zeros() {
     // Ana consumed the soup and the whole tip; Bob, who paid the 9.00,
     // consumed nothing.
     assert_eq!(rows(&resolved), vec![row(ana, 0, 900), row(bob, 900, 0)]);
-    assert_eq!(resolved.debts, vec![debt(ana, bob, 900)]);
+    assert_eq!(
+        resolved.debts().collect::<Vec<_>>(),
+        vec![debt(ana, bob, 900)]
+    );
 }
 
 /// With several payers every participant owes every payer in proportion to
@@ -357,7 +373,7 @@ fn several_payers_are_each_owed_their_proportion() {
 
     // Ana's 60.00 covers 15.00 of each share, Bob's 40.00 the other 10.00.
     assert_eq!(
-        resolved.debts,
+        resolved.debts().collect::<Vec<_>>(),
         vec![
             debt(bob, ana, 1500),
             debt(carol, ana, 1500),
@@ -419,7 +435,8 @@ fn resolving_at_a_rate_resolves_the_expense_at_that_rate() {
             .unwrap(),
         entry(1),
     );
-    let converted = local.clone().with_exchange_rate(Some(rate));
+    let mut converted = local.clone();
+    rerate(&mut converted, Some(rate));
     assert_eq!(
         resolve_expense_at(&local, Some(rate), CurrencyCode::RON),
         resolve_expense(&converted, CurrencyCode::RON)
@@ -638,7 +655,7 @@ proptest! {
         for Row { member, paid, share } in rows(&resolved) {
             prop_assert_eq!(nets.get(&member).copied().unwrap_or(0), paid - share);
         }
-        prop_assert!(resolved.debts.iter().all(|debt| 0 < debt.amount && debt.members.from != debt.members.to));
+        prop_assert!(resolved.debts().all(|debt| 0 < debt.amount && debt.members.from != debt.members.to));
     }
 
     /// An equal tip goes to every participant with a share of the amount, as
@@ -703,7 +720,7 @@ fn the_rotation_of_every_pass_is_pinned() {
     );
     // Ana's 1.51 over three shares of 1.01 gives Bob the leftover cent.
     assert_eq!(
-        resolved.debts,
+        resolved.debts().collect::<Vec<_>>(),
         vec![
             debt(bob, ana, 51),
             debt(carol, ana, 50),
@@ -748,7 +765,8 @@ fn the_rotation_of_every_pass_is_pinned() {
     assert_eq!(
         resolve_expense(&identified(&hotel, entry(3)), CurrencyCode::EUR)
             .unwrap()
-            .debts,
+            .debts()
+            .collect::<Vec<_>>(),
         vec![
             debt(bob, ana, 34),
             debt(carol, ana, 33),
@@ -787,7 +805,7 @@ fn a_zero_portion_is_no_debt() {
     .unwrap();
     let resolved = resolve_expense(&identified(&snack, entry(1)), CurrencyCode::EUR).unwrap();
     assert_eq!(
-        resolved.debts,
+        resolved.debts().collect::<Vec<_>>(),
         vec![debt(carol, ana, 98), debt(dan, ana, 1), debt(carol, bob, 1)]
     );
 }

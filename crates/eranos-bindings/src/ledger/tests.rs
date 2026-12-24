@@ -163,7 +163,7 @@ fn the_summary_and_the_shares_keep_every_number() {
         })
     );
 
-    let shares = ExpenseShares::from_library(group.expense_shares(rent).unwrap());
+    let shares = ExpenseShares::from_library(&group.expense_shares(rent).unwrap());
     assert_eq!(
         shares,
         ExpenseShares {

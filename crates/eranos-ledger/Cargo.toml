@@ -16,6 +16,7 @@ eranos-money = { workspace = true }
 [dev-dependencies]
 # The documentation examples use the paths callers use.
 eranos = { workspace = true }
+proptest = { workspace = true }
 
 [lints]
 workspace = true

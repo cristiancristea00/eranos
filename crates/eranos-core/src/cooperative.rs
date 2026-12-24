@@ -138,8 +138,21 @@ impl<F: Future> IntoFuture for Cooperative<F> {
 #[cfg(not(target_family = "wasm"))]
 pub fn block_on<F: IntoFuture>(future: F) -> F::Output {
     let mut future = pin!(future.into_future());
+
+    // Most futures are ready at once, such as one for a lock nothing holds, so
+    // the waker, which is allocated, waits until one is not.
+    if let Poll::Ready(output) = future
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
+    {
+        return output;
+    }
+
     let waker = Waker::from(Arc::new(Unparker(thread::current())));
     let mut context = Context::from_waker(&waker);
+
+    // The future is polled again before the first park: a wake that came since
+    // the poll above went to a waker that does nothing.
     loop {
         if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
             return output;

@@ -5,6 +5,7 @@
 //! the rounding of percentages and quantities because a stored share must
 //! not change.
 
+use proptest::collection::vec;
 use proptest::prelude::*;
 
 use super::*;
@@ -24,16 +25,116 @@ fn exact_share(total: i64, weights: &[u64], index: usize) -> Fraction {
     }
 }
 
+/// What `weights` make of `total`, as a caller that keeps both reads it.
+fn divide(total: i64, weights: &[u64], rotation: u64) -> Vec<i64> {
+    struct Part {
+        weight: u64,
+        amount: i64,
+    }
+
+    let mut parts: Vec<Part> = weights
+        .iter()
+        .map(|&weight| Part { weight, amount: 0 })
+        .collect();
+    allocate(
+        total,
+        &mut parts,
+        |part| part.weight,
+        |part, amount| part.amount += amount,
+        rotation,
+    );
+
+    parts.into_iter().map(|part| part.amount).collect()
+}
+
+/// The allocation as its definition reads, one step at a time: every part
+/// rounded towards zero, then a unit each to the largest remainders, equal
+/// ones in the order of the rotation.
+fn by_definition(total: i64, weights: &[u64], rotation: u64) -> Vec<i64> {
+    let len = weights.len();
+    let equal = weights.iter().all(|&weight| 0 == weight);
+    let weights: Vec<u128> = weights
+        .iter()
+        .map(|&weight| if equal { 1 } else { u128::from(weight) })
+        .collect();
+    let sum: u128 = weights.iter().sum();
+    let magnitude = u128::from(total.unsigned_abs());
+    let mut parts: Vec<u128> = weights
+        .iter()
+        .map(|weight| magnitude * weight / sum)
+        .collect();
+    let start = usize::try_from(rotation % u64::try_from(len).unwrap()).unwrap();
+    let mut claims: Vec<usize> = (0..len).map(|turn| (start + turn) % len).collect();
+    // The sort is stable, so equal remainders keep the order of the rotation.
+    claims.sort_by_key(|&index| std::cmp::Reverse(magnitude * weights[index] % sum));
+    let leftover = usize::try_from(magnitude - parts.iter().sum::<u128>()).unwrap();
+
+    for &index in &claims[..leftover] {
+        parts[index] += 1;
+    }
+
+    parts
+        .into_iter()
+        .map(|part| {
+            i64::try_from(i128::try_from(part).unwrap() * i128::from(total.signum())).unwrap()
+        })
+        .collect()
+}
+
+/// A total and the weights to divide it by.
+#[derive(Debug, Clone)]
+struct Divided {
+    total: i64,
+    weights: Vec<u64>,
+}
+
+/// A total and weights of each kind that divides another way: any weights,
+/// small ones, equal ones, and ones that add up to the total.
+fn divided() -> impl Strategy<Value = Divided> {
+    let any_weights = prop_oneof![
+        vec(prop_oneof![Just(0), Just(u64::MAX), any::<u64>()], 1..9),
+        vec(0_u64..50, 1..9),
+        (any::<u64>(), 1_usize..9).prop_map(|(weight, len)| [weight].repeat(len)),
+    ];
+    let total = prop_oneof![Just(i64::MIN), Just(i64::MAX), any::<i64>(), -500_i64..500];
+
+    prop_oneof![
+        (total, any_weights).prop_map(|(total, weights)| Divided { total, weights }),
+        (vec(0_u64..1 << 59, 1..9), any::<bool>()).prop_map(|(weights, negative)| {
+            let sum = i64::try_from(weights.iter().sum::<u64>()).unwrap();
+
+            Divided {
+                total: if negative { -sum } else { sum },
+                weights,
+            }
+        }),
+    ]
+}
+
 proptest! {
+    /// Weights that are equal, or that add up to the total, are divided without
+    /// a claim per part; a unit that went to another member there would change
+    /// stored shares.
+    #[test]
+    fn every_way_to_divide_gives_what_the_definition_gives(
+        Divided { total, weights } in divided(),
+        rotation in any::<u64>(),
+    ) {
+        prop_assert_eq!(
+            divide(total, &weights, rotation),
+            by_definition(total, &weights, rotation)
+        );
+    }
+
     /// A split whose parts do not add up to the amount would create or lose
     /// money in the group's balances.
     #[test]
     fn parts_always_add_up_to_the_total(
         total in -1_000_000_000_000_i64..1_000_000_000_000,
-        weights in proptest::collection::vec(0_u64..1_000_000, 1..12),
+        weights in vec(0_u64..1_000_000, 1..12),
         rotation in any::<u64>(),
     ) {
-        let parts = allocate(total, &weights, rotation);
+        let parts = divide(total, &weights, rotation);
         prop_assert_eq!(parts.len(), weights.len());
         prop_assert_eq!(parts.iter().map(|&part| i128::from(part)).sum::<i128>(), i128::from(total));
     }
@@ -43,11 +144,11 @@ proptest! {
     #[test]
     fn every_part_is_its_exact_share_rounded_down_or_up(
         total in 0_i64..1_000_000_000_000,
-        weights in proptest::collection::vec(0_u64..1_000_000, 1..12),
+        weights in vec(0_u64..1_000_000, 1..12),
         rotation in any::<u64>(),
     ) {
         prop_assume!(weights.iter().any(|&weight| 0 < weight));
-        let parts = allocate(total, &weights, rotation);
+        let parts = divide(total, &weights, rotation);
         for (index, &part) in parts.iter().enumerate() {
             let share = exact_share(total, &weights, index);
             let floor = share.numerator / share.denominator;
@@ -73,13 +174,13 @@ proptest! {
 #[test]
 fn an_even_split_gives_the_leftover_from_the_rotation_start() {
     // 10 among three: one part carries the extra unit.
-    assert_eq!(allocate(10, &[1, 1, 1], 0), vec![4, 3, 3]);
-    assert_eq!(allocate(10, &[1, 1, 1], 1), vec![3, 4, 3]);
-    assert_eq!(allocate(10, &[1, 1, 1], 2), vec![3, 3, 4]);
+    assert_eq!(divide(10, &[1, 1, 1], 0), vec![4, 3, 3]);
+    assert_eq!(divide(10, &[1, 1, 1], 1), vec![3, 4, 3]);
+    assert_eq!(divide(10, &[1, 1, 1], 2), vec![3, 3, 4]);
     // The rotation wraps around the number of parts.
-    assert_eq!(allocate(10, &[1, 1, 1], 3), vec![4, 3, 3]);
+    assert_eq!(divide(10, &[1, 1, 1], 3), vec![4, 3, 3]);
     // Two leftover units go to consecutive parts from the start.
-    assert_eq!(allocate(11, &[1, 1, 1], 2), vec![4, 3, 4]);
+    assert_eq!(divide(11, &[1, 1, 1], 2), vec![4, 3, 4]);
 }
 
 /// The largest-remainder rule decides first; only equal remainders consult
@@ -89,7 +190,7 @@ fn an_even_split_gives_the_leftover_from_the_rotation_start() {
 fn the_largest_remainder_wins_before_the_rotation() {
     // 10 split 1:2 is 3.33 and 6.67: the larger remainder gets the unit.
     for rotation in 0..4 {
-        assert_eq!(allocate(10, &[1, 2], rotation), vec![3, 7]);
+        assert_eq!(divide(10, &[1, 2], rotation), vec![3, 7]);
     }
 }
 
@@ -99,7 +200,7 @@ fn the_largest_remainder_wins_before_the_rotation() {
 fn the_leftover_follows_the_fraction_not_the_weight() {
     // 3 split 5:2 is 2.14 and 0.86: the second part is closer to 1.
     for rotation in 0..4 {
-        assert_eq!(allocate(3, &[5, 2], rotation), vec![2, 1]);
+        assert_eq!(divide(3, &[5, 2], rotation), vec![2, 1]);
     }
 }
 
@@ -108,7 +209,7 @@ fn the_leftover_follows_the_fraction_not_the_weight() {
 #[test]
 fn a_zero_weight_never_receives_a_leftover_unit() {
     for rotation in 0..6 {
-        let parts = allocate(5, &[0, 1, 1], rotation);
+        let parts = divide(5, &[0, 1, 1], rotation);
         assert_eq!(parts[0], 0);
         assert_eq!(parts.iter().sum::<i64>(), 5);
     }
@@ -118,8 +219,8 @@ fn a_zero_weight_never_receives_a_leftover_unit() {
 /// every part exactly.
 #[test]
 fn negative_totals_split_symmetrically() {
-    assert_eq!(allocate(-10, &[1, 1, 1], 0), vec![-4, -3, -3]);
-    assert_eq!(allocate(-10, &[1, 2], 0), vec![-3, -7]);
+    assert_eq!(divide(-10, &[1, 1, 1], 0), vec![-4, -3, -3]);
+    assert_eq!(divide(-10, &[1, 2], 0), vec![-3, -7]);
 }
 
 /// Weights that are all zero must still carry the whole total, or money
@@ -127,20 +228,20 @@ fn negative_totals_split_symmetrically() {
 #[test]
 fn all_zero_weights_count_as_equal() {
     // Split evenly, leftover from the rotation start.
-    assert_eq!(allocate(5, &[0, 0], 0), vec![3, 2]);
-    assert_eq!(allocate(5, &[0, 0], 1), vec![2, 3]);
-    assert_eq!(allocate(-5, &[0, 0], 0), vec![-3, -2]);
+    assert_eq!(divide(5, &[0, 0], 0), vec![3, 2]);
+    assert_eq!(divide(5, &[0, 0], 1), vec![2, 3]);
+    assert_eq!(divide(-5, &[0, 0], 0), vec![-3, -2]);
     // Nothing to split gives zeros, whatever the weights.
-    assert_eq!(allocate(0, &[0, 0], 0), vec![0, 0]);
-    assert_eq!(allocate(0, &[3, 1], 7), vec![0, 0]);
+    assert_eq!(divide(0, &[0, 0], 0), vec![0, 0]);
+    assert_eq!(divide(0, &[3, 1], 7), vec![0, 0]);
 }
 
 /// No weights means no parts: there is nobody to carry the total, and
 /// every caller has at least one weight.
 #[test]
 fn no_weights_give_no_parts() {
-    assert_eq!(allocate(5, &[], 0), Vec::<i64>::new());
-    assert_eq!(allocate(0, &[], 0), Vec::<i64>::new());
+    assert_eq!(divide(5, &[], 0), Vec::<i64>::new());
+    assert_eq!(divide(0, &[], 0), Vec::<i64>::new());
 }
 
 /// The 128-bit intermediates must hold the extreme products, or large
@@ -148,23 +249,23 @@ fn no_weights_give_no_parts() {
 #[test]
 fn extreme_totals_and_weights_do_not_overflow() {
     // The largest total with the largest weights.
-    let parts = allocate(i64::MAX, &[u64::MAX, u64::MAX, 1], 1);
+    let parts = divide(i64::MAX, &[u64::MAX, u64::MAX, 1], 1);
     assert_eq!(
         parts.iter().map(|&part| i128::from(part)).sum::<i128>(),
         i128::from(i64::MAX)
     );
     // The smallest total, whose magnitude does not fit in i64.
     assert_eq!(
-        allocate(i64::MIN, &[1, 1], 0),
+        divide(i64::MIN, &[1, 1], 0),
         vec![i64::MIN / 2, i64::MIN / 2]
     );
     // All of the smallest total to a single part.
-    assert_eq!(allocate(i64::MIN, &[0, 1], 0), vec![0, i64::MIN]);
+    assert_eq!(divide(i64::MIN, &[0, 1], 0), vec![0, i64::MIN]);
     // A product beyond 64 bits ranks the leftover by its remainder too: of
     // 3/4 and 1/4 of i64::MAX, whose fractions are .25 and .75, the second
     // rounds up.
     assert_eq!(
-        allocate(i64::MAX, &[3, 1], 0),
+        divide(i64::MAX, &[3, 1], 0),
         vec![6_917_529_027_641_081_855, 2_305_843_009_213_693_952]
     );
 }
@@ -175,11 +276,11 @@ fn extreme_totals_and_weights_do_not_overflow() {
 fn the_rotation_is_fnv1a_over_the_entry_and_the_pass() {
     // Reference values computed independently of this implementation.
     let nil = "00000000-0000-0000-0000-000000000000";
-    assert_eq!(rotation(nil, 0), 0x7770_b8d5_79c4_8211);
-    assert_eq!(rotation(nil, 1), 0x5875_f1cc_6ed5_37f0);
-    assert_eq!(rotation("ana", 7), 0x74cb_c470_528b_ef42);
+    assert_eq!(Rotations::of(nil).pass(0), 0x7770_b8d5_79c4_8211);
+    assert_eq!(Rotations::of(nil).pass(1), 0x5875_f1cc_6ed5_37f0);
+    assert_eq!(Rotations::of("ana").pass(7), 0x74cb_c470_528b_ef42);
     // The text's UTF-8 bytes: ă is two of them.
-    assert_eq!(rotation("Ană", 7), 0x8364_c87b_0255_b938);
+    assert_eq!(Rotations::of("Ană").pass(7), 0x8364_c87b_0255_b938);
 }
 
 /// Conversions and percentage tips round half away from zero, the EU

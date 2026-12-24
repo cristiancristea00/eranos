@@ -7,10 +7,11 @@
 //! all of it at once.
 
 use eranos_calendar::CalendarDate;
-use eranos_expense::{ExpenseBuilder, MemberParts, Split};
+use eranos_expense::{ExpenseBuilder, MemberAmount, MemberParts, Split};
 use eranos_money::{Cost, Parts};
 use eranos_transfer::TransferBuilder;
 use std::future::IntoFuture;
+use std::iter;
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
 
@@ -97,27 +98,19 @@ fn edited_transfer(
 }
 
 /// The ledger recomputed from scratch from the group's entries, checking
-/// every stored resolution, and that every entry is kept under its own
-/// identifier, along the way.
+/// that every entry is kept under its own identifier along the way.
 fn rebuilt(group: &ExpenseGroup) -> Ledger {
-    let mut delta = Delta::default();
-    for (&id, record) in &group.expenses {
-        assert_eq!(id, record.expense.id());
-        let resolved = resolve_expense(&record.expense, group.currency).unwrap();
-        assert_eq!(resolved, record.resolved);
-        delta.add_expense(&resolved, record.expense.category(), 1);
+    let mut tally = Tally::new(group.currency);
+    for (&id, expense) in &group.expenses {
+        assert_eq!(id, expense.id());
+        let resolved = resolve_expense(expense, group.currency).unwrap();
+        tally.add(posting(&resolved, expense));
     }
-    for (&id, record) in &group.transfers {
-        assert_eq!(id, record.transfer.id());
-        assert_eq!(
-            resolve_transfer(&record.transfer, group.currency).unwrap(),
-            record.amount
-        );
-        delta.add_transfer(pair(&record.transfer), record.amount, 1);
+    for (&id, transfer) in &group.transfers {
+        assert_eq!(id, transfer.id());
+        tally.add(transfer_posting(transfer, group.currency).unwrap());
     }
-    let mut ledger = Ledger::new(group.currency);
-    ledger.apply(&delta).unwrap();
-    ledger
+    tally.into_ledger().unwrap()
 }
 
 /// Asserts that `change` fails with `expected` and leaves the group,
@@ -617,7 +610,7 @@ fn removing_a_category_moves_its_expenses_to_uncategorised() {
         .add_expense(shared("10.00", bob, &[ana, bob]))
         .unwrap();
     let balances: Vec<_> = group.summary().members().collect();
-    let cached: *const SettlementPlan = group.settlement(SettlementStrategy::Greedy).unwrap();
+    group.settlement(SettlementStrategy::Greedy).unwrap();
     assert_eq!(group.summary().category_total(food), eur("20.00"));
 
     group.remove_category(food).unwrap();
@@ -639,10 +632,7 @@ fn removing_a_category_moves_its_expenses_to_uncategorised() {
     assert_eq!(summary.member_category_totals(bob).count(), 1);
     // Balances, and with them the cached settlement, stay.
     assert_eq!(summary.members().collect::<Vec<_>>(), balances);
-    assert!(std::ptr::eq(
-        cached,
-        group.settlement(SettlementStrategy::Greedy).unwrap()
-    ));
+    assert!(keeps_a_plan(&group));
     assert_eq!(group.ledger, rebuilt(&group));
 }
 
@@ -732,7 +722,10 @@ fn expenses_move_the_totals_incrementally() {
     );
     assert_eq!(group.expense(hotel).map(Expense::name), Some("Shared"));
     assert_eq!(
-        group.expense_shares(hotel).map(ExpenseShares::total),
+        group
+            .expense_shares(hotel)
+            .as_ref()
+            .map(ExpenseShares::total),
         Some(eur("90.00"))
     );
 
@@ -850,6 +843,67 @@ fn transfers_move_balances_exactly() {
     assert_eq!(group.transfer_amount(repayment), None);
 }
 
+/// Whether `group` keeps the plan of some strategy.
+fn keeps_a_plan(group: &ExpenseGroup) -> bool {
+    format!("{:?}", group.settlements) != format!("{:?}", Settlements::default())
+}
+
+/// What every member with an open balance is owed or owes, in member order.
+fn open_balances(group: &ExpenseGroup) -> Vec<Money> {
+    group
+        .summary()
+        .members()
+        .map(|member| member.net())
+        .filter(|net| !net.is_zero())
+        .collect()
+}
+
+/// A debt between two members can move while every balance stays, and the
+/// direct strategy pays each debt: a plan kept over that would have the wrong
+/// members pay.
+#[test]
+fn a_debt_that_moves_without_a_balance_drops_the_plans() {
+    let Trip {
+        mut group,
+        ana,
+        bob,
+        carol,
+    } = trip();
+    let shares = |first: MemberId, second: MemberId| {
+        Split::amounts([
+            MemberAmount::new(first, eur("20.00")),
+            MemberAmount::new(second, eur("10.00")),
+        ])
+    };
+    // Ana's balance is zero, and debts to her and by her remain.
+    let both = shared("30.00", ana, &[ana])
+        .to_builder()
+        .payers(shares(ana, bob))
+        .split(shares(ana, carol))
+        .build()
+        .unwrap();
+    group.add_expense(both.clone()).unwrap();
+    let before = open_balances(&group);
+    assert_eq!(
+        group.settlement(SettlementStrategy::Direct).unwrap().len(),
+        3
+    );
+
+    let bobs = both
+        .to_builder()
+        .cost(eur("10.00"))
+        .paid_by(bob)
+        .split(Split::equal([carol]))
+        .build()
+        .unwrap();
+    group.replace_expense(bobs).unwrap();
+    assert_eq!(open_balances(&group), before);
+    assert!(!keeps_a_plan(&group));
+    let direct = group.settlement(SettlementStrategy::Direct).unwrap();
+    assert_eq!(direct.payments()[0].sender(), carol);
+    assert_eq!(direct.payments()[0].receiver(), bob);
+}
+
 /// A cached settlement is reused until a balance changes, and changes that
 /// do not touch balances keep it.
 #[test]
@@ -860,29 +914,44 @@ fn settlements_are_cached_until_a_balance_changes() {
         bob,
         carol,
     } = trip();
-    group
+    let dinner = group
         .add_expense(shared("30.00", ana, &[ana, bob, carol]))
         .unwrap();
-    let first: *const SettlementPlan = group.settlement(SettlementStrategy::Greedy).unwrap();
-    assert!(std::ptr::eq(
-        first,
-        group.settlement(SettlementStrategy::Greedy).unwrap()
-    ));
+    assert!(!keeps_a_plan(&group));
+    assert_eq!(
+        group.settlement(SettlementStrategy::Greedy).unwrap().len(),
+        2
+    );
+    assert!(keeps_a_plan(&group));
+
+    // Members and categories move no balance, and neither does an edit of an
+    // expense that leaves its cost and shares as they were.
+    group.add_member(person("Dan")).unwrap();
+    let food = group.add_category(Category::new("Food").unwrap()).unwrap();
+    let noted = group.expense(dinner).unwrap().to_builder();
+    group
+        .replace_expense(noted.note("Tapas").category(food).build().unwrap())
+        .unwrap();
+    assert!(keeps_a_plan(&group));
+
+    // Another payer of a cost shared alike moves balances.
+    let bobs = group.expense(dinner).unwrap().to_builder();
+    group
+        .replace_expense(bobs.paid_by(bob).build().unwrap())
+        .unwrap();
+    assert!(!keeps_a_plan(&group));
+    let restored = group.expense(dinner).unwrap().to_builder();
+    group
+        .replace_expense(restored.paid_by(ana).build().unwrap())
+        .unwrap();
     assert_eq!(
         group.settlement(SettlementStrategy::Greedy).unwrap().len(),
         2
     );
 
-    // Members and categories do not move balances, so the cache stays.
-    group.add_member(person("Dan")).unwrap();
-    group.add_category(Category::new("Food").unwrap()).unwrap();
-    assert!(std::ptr::eq(
-        first,
-        group.settlement(SettlementStrategy::Greedy).unwrap()
-    ));
-
-    // A transfer does, so the next request recomputes.
+    // A transfer moves them too, so the next request computes the plan again.
     group.add_transfer(transfer(bob, ana, "10.00")).unwrap();
+    assert!(!keeps_a_plan(&group));
     assert_eq!(
         group.settlement(SettlementStrategy::Greedy).unwrap().len(),
         1
@@ -921,7 +990,8 @@ fn an_asynchronous_settlement_fills_the_cache_the_synchronous_call_reads() {
             panic!("the plan did not complete after its one yield");
         };
         assert_eq!(computed.len(), 16);
-        assert!(std::ptr::eq(computed, group.settlement(strategy).unwrap()));
+        assert_eq!(computed, group.settlement(strategy).unwrap());
+        assert!(keeps_a_plan(&group));
     }
 
     // Settling the last member's balance clears the cache.
@@ -1376,6 +1446,44 @@ fn a_replacement_out_of_range_is_refused() {
     });
 }
 
+/// An expense of more members than a change keeps on the stack would reach
+/// the wrong rows, or leave some behind when it is removed: two members pay
+/// for twenty, by unequal parts.
+#[test]
+fn an_expense_of_many_members_moves_every_total_and_goes_whole() {
+    let Trip { mut group, .. } = trip();
+    let before = group.clone();
+    let guests: Vec<MemberId> = iter::repeat_with(|| group.add_member(person("Guest")).unwrap())
+        .take(20)
+        .collect();
+    let by_parts =
+        |members: &[MemberId]| {
+            Split::parts(members.iter().zip(1..).map(|(&member, parts)| {
+                MemberParts::new(member, Parts::from_whole(parts).unwrap())
+            }))
+        };
+    let party = Expense::builder(
+        "Party",
+        eur("1234.56"),
+        by_parts(&guests[..2]),
+        by_parts(&guests),
+        day(),
+    );
+    let party = group.add_expense(party.build().unwrap()).unwrap();
+    assert_eq!(group.ledger, rebuilt(&group));
+    let shares = group.expense_shares(party).unwrap();
+    assert_eq!(shares.members().len(), 20);
+    for share in shares.members() {
+        let totals = group.summary().member(share.member());
+        assert_eq!(
+            (totals.paid(), totals.share()),
+            (share.paid(), share.share())
+        );
+    }
+    group.remove_expense(party).unwrap();
+    assert_eq!(group.ledger, before.ledger);
+}
+
 /// Removing an expense can overflow too, when it is what keeps two large
 /// balances in range; the removal is then refused.
 #[test]
@@ -1492,6 +1600,13 @@ enum Operation {
         participants: Vec<DrawnParts>,
         category: usize,
     },
+    NoteExpense {
+        position: usize,
+    },
+    RecategoriseExpense {
+        position: usize,
+        category: usize,
+    },
     ReplaceExpense {
         position: usize,
         amount: i64,
@@ -1522,6 +1637,9 @@ fn operation() -> impl Strategy<Value = Operation> {
             .prop_map(|(id, amount, category, payer, participants)| Operation::AddExpense { id, amount, payer, participants, category }),
         2 => (0_usize..8, 1_i64..100_000, 0_usize..5)
             .prop_map(|(position, amount, payer)| Operation::ReplaceExpense { position, amount, payer }),
+        1 => (0_usize..8).prop_map(|position| Operation::NoteExpense { position }),
+        1 => (0_usize..8, 0_usize..3)
+            .prop_map(|(position, category)| Operation::RecategoriseExpense { position, category }),
         1 => (0_usize..8).prop_map(|position| Operation::RemoveExpense { position }),
         2 => (proptest::option::of(0..GIVEN.len()), 0_usize..5, 0_usize..5, 1_i64..50_000).prop_map(|(id, sender, receiver, amount)| Operation::AddTransfer { id, sender, receiver, amount }),
         1 => (0_usize..8).prop_map(|position| Operation::RemoveTransfer { position }),
@@ -1529,6 +1647,20 @@ fn operation() -> impl Strategy<Value = Operation> {
         1 => (0_usize..5).prop_map(|member| Operation::Unarchive { member }),
         1 => (0_usize..3).prop_map(|category| Operation::RemoveCategory { category }),
     ]
+}
+
+/// Replaces the expense at `position` with a version changed by `edit`,
+/// returning whether there is one and the group accepted the version.
+fn replaces_expense(
+    group: &mut ExpenseGroup,
+    position: usize,
+    edit: impl FnOnce(ExpenseBuilder) -> ExpenseBuilder,
+) -> bool {
+    let Some(expense) = group.expenses().nth(position) else {
+        return false;
+    };
+    let edited = edit(expense.to_builder()).build();
+    edited.is_ok_and(|edited| group.replace_expense(edited).is_ok())
 }
 
 /// Applies `operation`, returning whether the group accepted it;
@@ -1584,25 +1716,21 @@ fn apply(
             .unwrap();
             group.add_expense(expense).is_ok()
         }
+        Operation::NoteExpense { position } => {
+            replaces_expense(group, position, |builder| builder.note("Noted"))
+        }
+        Operation::RecategoriseExpense { position, category } => {
+            replaces_expense(group, position, |builder| {
+                builder.category(categories[category])
+            })
+        }
         Operation::ReplaceExpense {
             position,
             amount,
             payer,
-        } => {
-            let Some(id) = expense_at(group, position) else {
-                return false;
-            };
-            let expense = group
-                .expense(id)
-                .unwrap()
-                .to_builder()
-                .cost(money(amount))
-                .paid_by(members[payer]);
-            let Ok(expense) = expense.build() else {
-                return false;
-            };
-            group.replace_expense(expense).is_ok()
-        }
+        } => replaces_expense(group, position, |builder| {
+            builder.cost(money(amount)).paid_by(members[payer])
+        }),
         Operation::RemoveExpense { position } => {
             expense_at(group, position).is_some_and(|id| group.remove_expense(id).is_ok())
         }
@@ -1658,6 +1786,13 @@ proptest! {
                 prop_assert_eq!(&group.ledger, &before.ledger);
             }
             prop_assert_eq!(&group.ledger, &rebuilt(&group));
+            // The plans asked for before the change, or computed after it, are
+            // the ones a group without any gives.
+            let mut fresh = group.clone();
+            fresh.settlements.clear();
+            for &strategy in SettlementStrategy::all() {
+                prop_assert_eq!(group.settlement(strategy), fresh.settlement(strategy));
+            }
             let nets: i64 = group.summary().members().map(|summary| summary.net().minor_units()).sum();
             prop_assert_eq!(nets, 0);
         }

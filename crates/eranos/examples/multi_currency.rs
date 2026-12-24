@@ -8,8 +8,8 @@
 use std::error::Error;
 
 use eranos::{
-    Balance, CalendarDate, CurrencyCode, CurrencyRate, ExchangeRate, Expense, ExpenseGroup,
-    ExpenseShares, Member, MemberId, Money, Split, Transfer,
+    Balance, CalendarDate, CurrencyCode, CurrencyRate, ExchangeRate, Expense, ExpenseGroup, Member,
+    MemberId, Money, Split, Transfer,
 };
 use tabled::settings::object::Columns;
 use tabled::settings::{Alignment, Style};
@@ -81,7 +81,7 @@ fn print_entries(group: &ExpenseGroup) {
         rate: expense.exchange_rate(),
         converted: group
             .expense_shares(expense.id())
-            .map_or_else(|| Money::zero(group.currency()), ExpenseShares::total),
+            .map_or_else(|| Money::zero(group.currency()), |shares| shares.total()),
     });
     let transfers = group.transfers().map(|transfer| EntryRow {
         name: format!("Transfer to {}", name(group, transfer.receiver())),

@@ -116,7 +116,10 @@ trait ExpenseGroupCalls {
         id: &str,
     ) -> Result<Option<ExpenseShares>, EranosError> {
         let id: ExpenseId = identifier(id)?;
-        Ok(group.expense_shares(id).map(ExpenseShares::from_library))
+        Ok(group
+            .expense_shares(id)
+            .as_ref()
+            .map(ExpenseShares::from_library))
     }
 
     /// Adds `expense` under its identifier, and returns the identifier.

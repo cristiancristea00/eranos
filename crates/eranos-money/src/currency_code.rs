@@ -90,7 +90,18 @@ impl CurrencyCode {
     /// [`MoneyError::UnknownCurrency`] when the code is not an active ISO 4217
     /// code with a minor unit.
     pub fn from_code(code: &str) -> Result<Self, MoneyError> {
-        Self::lookup(&code.trim().to_ascii_uppercase()).ok_or(MoneyError::UnknownCurrency)
+        // Every code has three letters, so it is put in upper case on the
+        // stack: a load reads one per amount.
+        let letters: [u8; 3] = code
+            .trim()
+            .as_bytes()
+            .try_into()
+            .map_err(|_| MoneyError::UnknownCurrency)?;
+
+        str::from_utf8(&letters.map(|letter| letter.to_ascii_uppercase()))
+            .ok()
+            .and_then(Self::lookup)
+            .ok_or(MoneyError::UnknownCurrency)
     }
 
     /// The currency whose code is exactly `code`, three uppercase ASCII

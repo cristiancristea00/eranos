@@ -247,6 +247,20 @@ fn a_member_listed_twice_is_rejected() {
     );
 }
 
+/// A split too long to compare each member with the others would lose the
+/// check, or refuse members only because they are listed out of order.
+#[test]
+fn a_long_split_out_of_order_names_the_first_repeated_member() {
+    let member = |number: usize| MemberId::new(&format!("member-{number:03}")).unwrap();
+    let mut members: Vec<MemberId> = (0..2 * FEW_MEMBERS).rev().map(member).collect();
+    assert_eq!(Split::equal(members.clone()).validate(euros(1_000)), Ok(()));
+    members.extend([member(3), member(1)]);
+    assert_eq!(
+        Split::equal(members).validate(euros(1_000)),
+        Err(ExpenseError::DuplicateMember { member: member(3) })
+    );
+}
+
 /// Equal and parts splits of a valid amount would be refused.
 #[test]
 fn equal_and_parts_splits_fit_any_total() {

@@ -220,29 +220,6 @@ impl Transfer {
         self.cost().exchange_rate()
     }
 
-    /// The same transfer at `exchange_rate` into its group's currency, or as
-    /// a local cost with `None`, identifier included: what a group does to
-    /// its transfers when it changes currency.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use eranos::{CalendarDate, CurrencyCode, ExchangeRate, Money, Transfer};
-    /// use eranos::id::MemberId;
-    ///
-    /// let (ana, bob) = (MemberId::generate(), MemberId::generate());
-    /// let (amount, day) = (Money::parse("30.00", CurrencyCode::EUR)?, CalendarDate::new(2026, 9, 24)?);
-    /// let repayment = Transfer::builder(bob, ana, amount, day).build()?;
-    /// let rate = ExchangeRate::parse("4.97")?;
-    /// assert_eq!(repayment.with_exchange_rate(Some(rate)).cost(), amount.at(rate));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    #[must_use]
-    pub const fn with_exchange_rate(mut self, exchange_rate: Option<ExchangeRate>) -> Self {
-        self.exchange_rate = exchange_rate;
-        self
-    }
-
     /// The time of day, if recorded.
     #[must_use]
     pub const fn time(&self) -> Option<TimeOfDay> {
@@ -254,6 +231,12 @@ impl Transfer {
     pub fn note(&self) -> Option<&str> {
         self.note.as_deref()
     }
+}
+
+/// Gives `transfer` another exchange rate, or makes its cost local with
+/// `None`, as a group does to its transfers when it changes currency.
+pub const fn rerate(transfer: &mut Transfer, exchange_rate: Option<ExchangeRate>) {
+    transfer.exchange_rate = exchange_rate;
 }
 
 /// Builds a [`Transfer`]; created by [`Transfer::builder`],

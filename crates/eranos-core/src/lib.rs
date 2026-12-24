@@ -20,7 +20,7 @@
 //! `serde_text!` and `deserialise_through!` write the serde impls of the
 //! values whose serialised form is their text and of the values a
 //! constructor checks on the way in, and `serde_text` (feature `serde`)
-//! reads the text. [`cooperative`] holds the futures of the library's long
+//! reads the text; `serde_list` reads a list at its size. [`cooperative`] holds the futures of the library's long
 //! computations, which yield at points of their own choosing, and their two
 //! drivers.
 //!
@@ -35,6 +35,8 @@
 
 pub mod cooperative;
 mod error;
+#[cfg(feature = "serde")]
+pub mod serde_list;
 #[cfg(feature = "serde")]
 pub mod serde_text;
 mod serialised;
@@ -99,12 +101,35 @@ fn generate_uuid() -> Uuid {
 /// [`MAX_LENGTH`].
 ///
 /// No valid text holds U+0000, a control character, so the text ends at the
-/// first zero byte, or fills the buffer. The derived comparisons compare the
-/// buffers byte by byte, and so order them as their texts: where one text
-/// is a prefix of another, the shorter has a zero byte where the longer has
-/// a non-zero one, so it sorts first.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// first zero byte, or fills the buffer. The buffers order byte by byte, and
+/// so as their texts: where one text is a prefix of another, the shorter has
+/// a zero byte where the longer has a non-zero one, so it sorts first.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct IdentifierText([u8; MAX_LENGTH]);
+
+// Written out: every search of a map or a sorted list compares identifiers,
+// and the derived order calls the C library's `memcmp`. Eight bytes read as
+// one big-endian integer order as the bytes do, and most identifiers differ
+// within the first few words, so comparing words needs no call.
+impl Ord for IdentifierText {
+    #[inline]
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.words()
+            .iter()
+            .zip(other.words())
+            .find(|(word, other)| word != other)
+            .map_or(Ordering::Equal, |(&word, &other)| {
+                u64::from_be_bytes(word).cmp(&u64::from_be_bytes(other))
+            })
+    }
+}
+
+impl PartialOrd for IdentifierText {
+    #[inline]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl IdentifierText {
     /// The text of a new identifier: a UUID v7, as lowercase hyphenated
@@ -129,6 +154,16 @@ impl IdentifierText {
         if MAX_LENGTH < text.len() {
             return Err(IdError::TooLong);
         }
+        // Visible ASCII, such as a UUID or a document store's key, holds
+        // neither a control character nor whitespace, and a fold without an
+        // early return tests several bytes at a time: a load reads an
+        // identifier for every member of every split.
+        let is_visible_ascii = text
+            .bytes()
+            .fold(true, |visible, byte| visible & byte.is_ascii_graphic());
+        if is_visible_ascii {
+            return Ok(from_valid(text));
+        }
         if text.chars().any(char::is_control) {
             return Err(IdError::ControlCharacter);
         }
@@ -138,28 +173,69 @@ impl IdentifierText {
         Ok(from_valid(text))
     }
 
+    /// The buffer as words of eight bytes, which divide its length.
+    #[inline]
+    const fn words(&self) -> &[[u8; 8]] {
+        let (words, _) = self.0.as_chunks();
+        words
+    }
+
+    /// The length of the text: the bytes up to the last one that is not
+    /// zero, found from the end a word at a time.
+    #[inline]
+    fn len(&self) -> usize {
+        self.words()
+            .iter()
+            .enumerate()
+            .rfind(|&(_, &word)| [0; 8] != word)
+            .map_or(0, |(index, &word)| {
+                // The zero bytes that end the word lead the little-endian
+                // integer.
+                let trailing = u64::from_le_bytes(word).leading_zeros() / 8;
+
+                8 * index + 8 - usize::try_from(trailing).unwrap_or_default()
+            })
+    }
+
     /// The text.
     fn as_str(&self) -> &str {
         let Self(bytes) = self;
-        let length = bytes
-            .iter()
-            .position(|&byte| 0 == byte)
-            .unwrap_or(MAX_LENGTH);
-        // The bytes before `length` are the UTF-8 of text that `new` checked
+        // The bytes before the length are the UTF-8 of text that `new` checked
         // or that generation wrote, so neither fallback is taken.
         bytes
-            .get(..length)
+            .get(..self.len())
             .and_then(|text| std::str::from_utf8(text).ok())
             .unwrap_or_default()
     }
 }
 
 /// The buffer of `text`, which holds at most [`MAX_LENGTH`] bytes and no
-/// U+0000: `new` checked it, or generation or a constant wrote it.
-const fn from_valid(text: &str) -> IdentifierText {
+/// U+0000: `new` checked it, or generation wrote it.
+fn from_valid(text: &str) -> IdentifierText {
     let mut bytes = [0; MAX_LENGTH];
-    // `text` holds at most MAX_LENGTH bytes, so the split is within the
-    // buffer, and its head has the length of `text`.
+    let (words, _) = bytes.as_chunks_mut::<8>();
+    let (chunks, rest) = text.as_bytes().as_chunks::<8>();
+    let mut words = words.iter_mut();
+
+    // Copied a word at a time: the length varies, so one copy of the text
+    // would be a call, which costs more than these few moves.
+    for (chunk, word) in chunks.iter().zip(words.by_ref()) {
+        *word = *chunk;
+    }
+
+    // A text that fills the buffer has no rest.
+    for (byte, &last) in words.flatten().zip(rest) {
+        *byte = last;
+    }
+
+    IdentifierText(bytes)
+}
+
+/// The buffer of `text`, a constant, as [`from_valid`] gives it.
+const fn from_constant(text: &str) -> IdentifierText {
+    let mut bytes = [0; MAX_LENGTH];
+    // `text` holds at most MAX_LENGTH bytes, or the build fails, so the split
+    // is within the buffer, and its head has the length of `text`.
     let (head, _) = bytes.split_at_mut(text.len());
     head.copy_from_slice(text.as_bytes());
     IdentifierText(bytes)
@@ -279,7 +355,7 @@ impl CategoryId {
     /// generated identifier. A group lists it before every other category,
     /// whatever their identifiers. The apps show its name in the user's
     /// language.
-    pub const UNCATEGORISED: Self = Self(from_valid("00000000-0000-0000-0000-000000000000"));
+    pub const UNCATEGORISED: Self = Self(from_constant("00000000-0000-0000-0000-000000000000"));
 }
 
 /// A map key that lists categories as a group does.

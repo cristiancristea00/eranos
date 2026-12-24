@@ -5,7 +5,7 @@
 //! transfers edited through `to_builder` or recorded from a settlement's
 //! payment identical to ones built by hand.
 
-use eranos_ledger::{Delta, Ledger, MemberPair};
+use eranos_ledger::{Change, Ledger, MemberPair, Posting};
 use eranos_money::CurrencyCode;
 use eranos_settlement::SettlementStrategy;
 
@@ -207,17 +207,15 @@ fn builder_setters_replace_each_field() {
 fn a_payment_becomes_the_transfer_that_records_it() {
     // A transfer from Ana to Bob leaves Bob owing her 30.00, which the
     // settlement has him pay back.
-    let mut delta = Delta::default();
-    delta.add_transfer(
-        MemberPair {
+    let sent = Posting::Transfer {
+        members: MemberPair {
             from: ana(),
             to: bob(),
         },
-        3_000,
-        1,
-    );
+        amount: 3_000,
+    };
     let mut ledger = Ledger::new(CurrencyCode::EUR);
-    ledger.apply(&delta).unwrap();
+    ledger.apply(&Change::Add(sent)).unwrap();
     let settlement = eranos_settlement::settle(SettlementStrategy::Greedy, &ledger).unwrap();
     let payment = &settlement.payments()[0];
     // Same fields, no optional details, and an identifier of its own.
@@ -272,7 +270,8 @@ fn converting_at_a_rate_converts_the_transfer_at_that_rate() {
         .cost(Money::from_minor_units(10_000, CurrencyCode::RON))
         .build()
         .unwrap();
-    let converted = local.clone().with_exchange_rate(Some(rate));
+    let mut converted = local.clone();
+    rerate(&mut converted, Some(rate));
     assert_eq!(
         resolve_transfer_at(&local, Some(rate), CurrencyCode::EUR),
         resolve_transfer(&converted, CurrencyCode::EUR)
@@ -315,11 +314,12 @@ fn a_transfer_takes_the_identifier_it_is_given() {
 /// The exchange rate fixed when a group changes currency would not be
 /// stored, could not be removed, or would change something else.
 #[test]
-fn with_exchange_rate_replaces_or_clears_the_rate() {
+fn a_rate_is_replaced_or_cleared_in_place() {
     let rate = ExchangeRate::parse("0.2011").unwrap();
     // Replaced, and only the cost changes.
     let transfer = full_repayment();
-    let converted = transfer.clone().with_exchange_rate(Some(rate));
+    let mut converted = transfer.clone();
+    rerate(&mut converted, Some(rate));
     assert_eq!(converted.cost(), euros(3_000).at(rate));
     assert_eq!(
         converted,
@@ -330,7 +330,8 @@ fn with_exchange_rate_replaces_or_clears_the_rate() {
             .unwrap()
     );
     // Cleared.
-    let local = converted.with_exchange_rate(None);
+    let mut local = converted;
+    rerate(&mut local, None);
     assert_eq!(local.cost(), Cost::from(euros(3_000)));
 }
 

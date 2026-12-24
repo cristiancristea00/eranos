@@ -241,10 +241,8 @@ impl fmt::Display for Money {
 /// Formats `minor_units` as a decimal number of `decimal_places` places.
 ///
 /// The text form of [`Money`] writes its amount with it: 1234 at two places
-/// is `12.34`, -5 at three is `-0.005`, and 1500 at none is `1500`. The
-/// point goes between the digits, padded with zeros to one more digit than
-/// the decimal places, so every `u8` of decimal places formats: dividing by
-/// `10^decimal_places` would overflow an `i64` from 19 places.
+/// is `12.34`, -5 at three is `-0.005`, and 1500 at none is `1500`. Every
+/// `u8` of decimal places formats.
 ///
 /// # Examples
 ///
@@ -264,14 +262,15 @@ pub fn format_minor_units(minor_units: i64, decimal_places: u8) -> impl fmt::Dis
         if 0 == decimal_places {
             return write!(formatter, "{sign}{magnitude}");
         }
+
         let places = usize::from(decimal_places);
-        let width = places + 1;
-        let digits = format!("{magnitude:0width$}");
-        // `digits` holds at least `width` ASCII digits, so the split falls
-        // inside it, on a character boundary, and leaves a digit before the
-        // point.
-        let (whole, fraction) = digits.split_at(digits.len() - places);
-        write!(formatter, "{sign}{whole}.{fraction}")
+        // From 20 places, `10^places` exceeds every magnitude, which is all
+        // fraction then.
+        let (whole, fraction) = 10_u64
+            .checked_pow(u32::from(decimal_places))
+            .map_or((0, magnitude), |unit| (magnitude / unit, magnitude % unit));
+
+        write!(formatter, "{sign}{whole}.{fraction:0places$}")
     })
 }
 

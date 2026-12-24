@@ -658,6 +658,7 @@ dependencies = [
  "eranos",
  "eranos-core",
  "eranos-money",
+ "proptest",
 ]
 
 [[package]]

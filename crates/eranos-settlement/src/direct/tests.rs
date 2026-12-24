@@ -1,65 +1,32 @@
-//! Tests for the direct strategy: one payment per netted pair, in the
-//! direction the debt runs. A sign read the wrong way would send money from
-//! the creditor to the debtor.
+//! Tests for the direct strategy: one payment per netted pair, from the
+//! member who owes to the one who is owed. Read the wrong way round, a debt
+//! would send money from the creditor to the debtor.
 
-use eranos_core::MemberId;
+use std::iter;
 
 use super::*;
 
-/// The member `number`; members sort by number.
-fn member(number: u8) -> MemberId {
-    MemberId::new(&format!("member-{number:03}")).unwrap()
-}
-
-/// The pair of `from` owing or paying `to`.
-const fn pair(from: MemberId, to: MemberId) -> MemberPair {
-    MemberPair { from, to }
-}
-
-/// The sign of a pair decides who pays: positive means the lower member
-/// owes the higher one, negative the reverse, and zero nothing.
+/// Every debt is paid by the member who owes it, whole, to the member who is
+/// owed.
 #[test]
-fn the_sign_of_a_pair_decides_who_pays() {
-    let (ana, bob, carol) = (member(1), member(2), member(3));
-    let pairs = BTreeMap::from([
-        (pair(ana, bob), 700),
-        (pair(ana, carol), -300),
-        (pair(bob, carol), 0),
-    ]);
+fn every_debt_becomes_one_payment_from_who_owes_it() {
     assert_eq!(
-        settle(&pairs, CurrencyCode::EUR),
-        vec![
-            Payment {
-                members: pair(ana, bob),
-                amount: Money::from_minor_units(700, CurrencyCode::EUR),
+        settle([Debt::new(0, 1, 700), Debt::new(2, 0, 300)].into_iter()),
+        [
+            Flow {
+                members: Positions { from: 0, to: 1 },
+                amount: 700,
             },
-            Payment {
-                members: pair(carol, ana),
-                amount: Money::from_minor_units(300, CurrencyCode::EUR),
-            }
+            Flow {
+                members: Positions { from: 2, to: 0 },
+                amount: 300,
+            },
         ]
     );
 }
 
-/// The payments are ordered by payer and then by recipient, as a plan
-/// promises, though a reversed pair comes after its key in the ledger's
-/// order.
-#[test]
-fn the_payments_are_ordered_by_payer_and_recipient() {
-    let (ana, bob, carol) = (member(1), member(2), member(3));
-    let pairs = BTreeMap::from([(pair(ana, carol), -300), (pair(bob, carol), 200)]);
-    let payers: Vec<MemberId> = settle(&pairs, CurrencyCode::EUR)
-        .iter()
-        .map(Payment::sender)
-        .collect();
-    assert_eq!(payers, [bob, carol]);
-}
-
 /// No netted debt means no payment.
 #[test]
-fn no_pairs_need_no_payment() {
-    assert_eq!(
-        settle(&BTreeMap::new(), CurrencyCode::EUR),
-        Vec::<Payment>::new()
-    );
+fn no_debts_need_no_payment() {
+    assert_eq!(settle(iter::empty()), []);
 }

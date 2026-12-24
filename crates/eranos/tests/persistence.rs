@@ -498,6 +498,23 @@ fn a_saved_group_names_why_the_group_refuses_it() {
         load(&|value| value["members"][1]["id"] = value["members"][0]["id"].clone()),
         Err(ExpenseGroupError::DuplicateMember(ana))
     );
+    // An expense, and a transfer, that convert out of the range of an amount.
+    let huge = json!({"minor_units": i64::MAX, "currency": "USD"});
+    let bill = json!({
+        "id": "zz", "name": "Yacht", "amount": huge, "payers": {"equal": [ana]},
+        "split": {"whole": {"equal": [ana]}}, "date": "2026-09-23", "exchange_rate": "2",
+    });
+    assert_eq!(
+        load(&|value| value["expenses"].as_array_mut().unwrap().push(bill.clone())),
+        Err(ExpenseGroupError::Overflow)
+    );
+    assert_eq!(
+        load(&|value| {
+            value["transfers"][0]["amount"] = huge.clone();
+            value["transfers"][0]["exchange_rate"] = json!("2");
+        }),
+        Err(ExpenseGroupError::Overflow)
+    );
     // Someone archived who is not a member.
     let stranger = MemberId::new("stranger").unwrap();
     assert_eq!(
@@ -861,6 +878,55 @@ fn a_group_the_library_accepted_loads_whatever_order_its_entries_replay_in() {
         .into_expense_group()
         .map(|refused_group| refused_group.id());
     assert_eq!(refused, Err(ExpenseGroupError::Overflow));
+}
+
+/// A file whose entries another program wrote in an order of its own would
+/// load with its lists out of order, or an entry that stands twice in it,
+/// side by side or apart, would replace the other.
+#[test]
+fn a_file_with_its_entries_out_of_order_loads_and_a_repeated_entry_is_refused() {
+    let group = trip().group;
+    let mut file = json_of(&group);
+    for list in ["expenses", "transfers"] {
+        // Three entries, the first two of them the file's own.
+        let entries = file[list].as_array_mut().unwrap();
+        let mut last = entries[0].clone();
+        last["id"] = json!("zz");
+        entries.push(last);
+    }
+    let in_order: ExpenseGroup = serde_json::from_value(file.clone()).unwrap();
+    for list in ["expenses", "transfers"] {
+        file[list].as_array_mut().unwrap().reverse();
+    }
+    let reversed: ExpenseGroup = serde_json::from_value(file.clone()).unwrap();
+    assert_eq!(reversed, in_order);
+    assert_eq!(reversed.summary(), in_order.summary());
+    assert!(reversed.expenses().map(Expense::id).is_sorted());
+
+    let refusal = |list: &str, position: usize| {
+        let mut repeated = file.clone();
+        let entries = repeated[list].as_array_mut().unwrap();
+        let entry = entries[0].clone();
+        entries.insert(position, entry);
+        serde_json::from_value::<SavedExpenseGroup>(repeated)
+            .unwrap()
+            .into_expense_group()
+            .map(|loaded| loaded.id())
+    };
+    for position in 1..=2 {
+        assert_eq!(
+            refusal("expenses", position),
+            Err(ExpenseGroupError::DuplicateExpense(
+                ExpenseId::new("zz").unwrap()
+            ))
+        );
+        assert_eq!(
+            refusal("transfers", position),
+            Err(ExpenseGroupError::DuplicateTransfer(
+                TransferId::new("zz").unwrap()
+            ))
+        );
+    }
 }
 
 /// A key of a saved group and a value of its type.

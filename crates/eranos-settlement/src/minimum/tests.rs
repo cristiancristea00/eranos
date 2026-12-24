@@ -232,7 +232,38 @@ fn the_groups_partition_the_balances() {
     );
 }
 
+/// The table as its recurrence reads: the best entry over every member a
+/// subset can leave out, and one more when the subset sums to zero.
+fn full_table(nets: &[i64]) -> Vec<u8> {
+    let mut table = vec![0];
+
+    for subset in 1..1_usize << nets.len() {
+        let members = (0..nets.len()).filter(|position| 0 != subset & 1 << position);
+        let sum: i128 = members
+            .clone()
+            .map(|position| i128::from(nets[position]))
+            .sum();
+        let best = members
+            .map(|position| table[subset & !(1 << position)])
+            .max()
+            .unwrap();
+        table.push(best + u8::from(0 == sum));
+    }
+
+    table
+}
+
 proptest! {
+    /// An entry that differed from the recurrence's would settle with another
+    /// plan, or with more payments, on a device whose release fills the table
+    /// another way.
+    #[test]
+    fn the_table_holds_what_the_full_recurrence_gives(nets in random_nets(10)) {
+        let mut table = vec![0];
+        fill_subsets(&mut table, 1..1 << nets.len(), &SubsetSums::new(&balances(&nets)));
+        prop_assert_eq!(table, full_table(&nets));
+    }
+
     /// The solver's count must equal the true minimum, found by exhaustive
     /// search, or "fewest payments" would be a lie.
     #[test]

@@ -26,12 +26,9 @@ pub(super) struct Pairing<'balances> {
 pub(super) fn pair_opposites(balances: &[OpenBalance]) -> Pairing<'_> {
     // Creditors by amount, then by member, so the first of each amount has
     // the lowest ID.
-    let mut creditors: Vec<OpenBalance> = balances
-        .iter()
-        .copied()
-        .filter(|balance| 0 < balance.net)
-        .collect();
-    creditors.sort_unstable_by(|left, right| {
+    let mut creditors = Vec::with_capacity(balances.len());
+    creditors.extend(balances.iter().copied().filter(|balance| 0 < balance.net));
+    creditors.sort_unstable_by(|left: &OpenBalance, right| {
         left.net
             .cmp(&right.net)
             .then_with(|| left.member.cmp(&right.member))

@@ -16,9 +16,11 @@ mod language;
 mod saved;
 mod shared;
 
+use std::cell::LazyCell;
+use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
+use std::mem;
 
 pub use builder::ExpenseGroupBuilder;
 pub use error::{ExpenseGroupError, FromExpenseGroupError, FromLanguageError, LanguageError};
@@ -30,8 +32,13 @@ pub use shared::{ExpenseGroupReadGuard, ExpenseGroupWriteGuard, SharedExpenseGro
 use eranos_category::Category;
 use eranos_core::cooperative::{Cooperative, Pacer};
 use eranos_core::{CategoryId, CategoryKey, ExpenseGroupId, ExpenseId, MemberId, TransferId, text};
-use eranos_expense::{Expense, resolve_expense, resolve_expense_at};
-use eranos_ledger::{Delta, ExpenseShares, Ledger, MemberPair, ResolvedExpense, Summary};
+use eranos_expense::{
+    Expense, has_same_totals, listed_participants, recategorise, resolve_expense,
+    resolve_expense_at,
+};
+use eranos_ledger::{
+    Change, ExpenseShares, Ledger, MemberPair, Posting, ResolvedExpense, Summary, Tally,
+};
 use eranos_member::Member;
 use eranos_money::{Cost, CurrencyCode, CurrencyRate, ExchangeRate, Money};
 use eranos_settlement::{SettlementError, SettlementPlan, SettlementStrategy, Settlements};
@@ -86,8 +93,12 @@ pub struct ExpenseGroup {
     language: Option<Language>,
     members: BTreeMap<MemberId, MemberRecord>,
     categories: BTreeMap<CategoryKey, Category>,
-    expenses: BTreeMap<ExpenseId, ExpenseRecord>,
-    transfers: BTreeMap<TransferId, TransferRecord>,
+    // An expense takes over 300 bytes and a transfer nearly as many, and a map
+    // fills its nodes about half when its keys ascend, as generated
+    // identifiers do, so each entry is boxed: the room a node leaves free is
+    // for pointers.
+    expenses: BTreeMap<ExpenseId, Box<Expense>>,
+    transfers: BTreeMap<TransferId, Box<Transfer>>,
     ledger: Ledger,
     settlements: Settlements,
 }
@@ -96,27 +107,6 @@ pub struct ExpenseGroup {
 struct MemberRecord {
     member: Member,
     archived: bool,
-}
-
-#[derive(Debug, Clone)]
-struct ExpenseRecord {
-    expense: Expense,
-    resolved: ResolvedExpense,
-}
-
-/// An entry's rate into the new currency and its resolution at that rate,
-/// kept until a currency change's last yield.
-#[derive(Debug)]
-struct Rerated<Resolution> {
-    rate: Option<ExchangeRate>,
-    resolution: Resolution,
-}
-
-#[derive(Debug, Clone)]
-struct TransferRecord {
-    transfer: Transfer,
-    /// The amount in the group currency, in minor units.
-    amount: i64,
 }
 
 impl ExpenseGroup {
@@ -328,52 +318,39 @@ impl ExpenseGroup {
         // `rate_for` gives every other currency its rate and `currency` none,
         // so every cost has the kind `check_cost` asks for.
         let mut pacer = Pacer::new(ENTRIES_PER_YIELD);
-        let mut delta = Delta::default();
-        let mut expenses = Vec::with_capacity(self.expenses.len());
-        for record in self.expenses.values() {
-            let rate = rate_for(record.expense.amount().currency())?;
-            let resolution = resolve_expense_at(&record.expense, rate, currency)
+        let mut tally = Tally::new(currency);
+
+        for expense in self.expenses.values() {
+            let rate = rate_for(expense.amount().currency())?;
+            let resolved = resolve_expense_at(expense, rate, currency)
                 .map_err(|_| ExpenseGroupError::Overflow)?;
-            delta.add_expense(&resolution, record.expense.category(), 1);
-            expenses.push(Rerated { rate, resolution });
+            tally.add(posting(&resolved, expense));
             pacer.advance(1).await;
         }
-        let mut transfers = Vec::with_capacity(self.transfers.len());
-        for record in self.transfers.values() {
-            let rate = rate_for(record.transfer.amount().currency())?;
-            let resolution = resolve_transfer_at(&record.transfer, rate, currency)
-                .map_err(|_| ExpenseGroupError::Overflow)?;
-            delta.add_transfer(pair(&record.transfer), resolution, 1);
-            transfers.push(Rerated { rate, resolution });
+
+        for transfer in self.transfers.values() {
+            let rate = rate_for(transfer.amount().currency())?;
+            tally.add(transfer_posting_at(transfer, rate, currency)?);
             pacer.advance(1).await;
         }
+
         // Nothing is written before the last yield, so a call dropped at
         // any of them leaves the group as it was.
-        let mut ledger = Ledger::new(currency);
-        ledger
-            .apply(&delta)
+        let ledger = tally
+            .into_ledger()
             .map_err(|_| ExpenseGroupError::Overflow)?;
 
-        // Each entry is moved into its new record, in the same order as its
-        // resolution, rather than copied.
-        self.expenses = std::mem::take(&mut self.expenses)
-            .into_iter()
-            .zip(expenses)
-            .map(|((id, record), rerated)| {
-                let expense = record.expense.with_exchange_rate(rerated.rate);
-                let resolved = rerated.resolution;
-                (id, ExpenseRecord { expense, resolved })
-            })
-            .collect();
-        self.transfers = std::mem::take(&mut self.transfers)
-            .into_iter()
-            .zip(transfers)
-            .map(|((id, record), rerated)| {
-                let transfer = record.transfer.with_exchange_rate(rerated.rate);
-                let amount = rerated.resolution;
-                (id, TransferRecord { transfer, amount })
-            })
-            .collect();
+        // Every currency in use has a rate, as the resolutions above found.
+        for expense in self.expenses.values_mut() {
+            let rate = rate_for(expense.amount().currency()).unwrap_or_default();
+            eranos_expense::rerate(expense, rate);
+        }
+
+        for transfer in self.transfers.values_mut() {
+            let rate = rate_for(transfer.amount().currency()).unwrap_or_default();
+            eranos_transfer::rerate(transfer, rate);
+        }
+
         self.currency = currency;
         self.ledger = ledger;
         self.invalidate_settlements();
@@ -478,7 +455,7 @@ impl ExpenseGroup {
             .members
             .get_mut(&id)
             .ok_or(ExpenseGroupError::UnknownMember(id))?;
-        Ok(std::mem::replace(&mut record.member, member))
+        Ok(mem::replace(&mut record.member, member))
     }
 
     /// Archives a member: they keep their history and balance, and can still
@@ -524,17 +501,21 @@ impl ExpenseGroup {
         }
         let expenses: Vec<ExpenseId> = self
             .expenses
-            .iter()
-            .filter(|(_, record)| record.expense.members().contains(&id))
-            .map(|(&id, _)| id)
+            .values()
+            .filter(|expense| {
+                expense
+                    .payers()
+                    .members()
+                    .chain(listed_participants(expense.split()))
+                    .any(|member| id == member)
+            })
+            .map(|expense| expense.id())
             .collect();
         let transfers: Vec<TransferId> = self
             .transfers
-            .iter()
-            .filter(|(_, record)| {
-                record.transfer.sender() == id || record.transfer.receiver() == id
-            })
-            .map(|(&id, _)| id)
+            .values()
+            .filter(|transfer| transfer.sender() == id || transfer.receiver() == id)
+            .map(|transfer| transfer.id())
             .collect();
         if !expenses.is_empty() || !transfers.is_empty() {
             return Err(ExpenseGroupError::MemberInUse {
@@ -624,12 +605,9 @@ impl ExpenseGroup {
             .categories
             .remove(&CategoryKey::new(id))
             .ok_or(ExpenseGroupError::UnknownCategory(id))?;
-        for record in self.expenses.values_mut() {
-            if record.expense.category() == id {
-                record.expense = record
-                    .expense
-                    .clone()
-                    .with_category(CategoryId::UNCATEGORISED);
+        for expense in self.expenses.values_mut() {
+            if expense.category() == id {
+                recategorise(expense, CategoryId::UNCATEGORISED);
             }
         }
         self.ledger.move_category(id, CategoryId::UNCATEGORISED);
@@ -641,10 +619,20 @@ impl ExpenseGroup {
         category: &Category,
         except: Option<CategoryId>,
     ) -> Result<(), ExpenseGroupError> {
-        let name = category.folded_name();
+        let folded = LazyCell::new(|| category.folded_name());
+        // Two names in ASCII match when they differ in case alone, which
+        // folding neither shows; a load checks each name against every other.
+        let is_same = |existing: &Category| {
+            if category.name().is_ascii() && existing.name().is_ascii() {
+                existing.name().eq_ignore_ascii_case(category.name())
+            } else {
+                existing.folded_name() == *folded
+            }
+        };
+
         self.categories
             .values()
-            .find(|existing| Some(existing.id()) != except && existing.folded_name() == name)
+            .find(|existing| Some(existing.id()) != except && is_same(existing))
             .map_or(Ok(()), |existing| {
                 Err(ExpenseGroupError::DuplicateCategoryName {
                     existing: existing.id(),
@@ -657,17 +645,23 @@ impl ExpenseGroup {
     /// Every expense, in identifier order, which is creation order for
     /// generated identifiers; each carries its identifier.
     pub fn expenses(&self) -> impl ExactSizeIterator<Item = &Expense> + '_ {
-        self.expenses.values().map(|record| &record.expense)
+        self.expenses.values().map(AsRef::as_ref)
     }
 
     /// The expense with this identifier.
     pub fn expense(&self, id: ExpenseId) -> Option<&Expense> {
-        self.expenses.get(&id).map(|record| &record.expense)
+        self.expenses.get(&id).map(AsRef::as_ref)
     }
 
     /// How an expense divides in the group currency.
-    pub fn expense_shares(&self, id: ExpenseId) -> Option<&ExpenseShares> {
-        self.expenses.get(&id).map(|record| &record.resolved.shares)
+    ///
+    /// The group keeps no expense's shares: it divides the expense again, as
+    /// it did when the expense was added, in time proportional to its members.
+    pub fn expense_shares(&self, id: ExpenseId) -> Option<ExpenseShares> {
+        self.expenses
+            .get(&id)
+            .and_then(|expense| resolve_expense(expense, self.currency).ok())
+            .map(|resolved| resolved.shares)
     }
 
     /// Adds an expense under its identifier.
@@ -686,54 +680,19 @@ impl ExpenseGroup {
     /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of an
     ///   amount.
     pub fn add_expense(&mut self, expense: Expense) -> Result<ExpenseId, ExpenseGroupError> {
-        let record = self.checked_expense(expense)?;
-        let mut delta = Delta::default();
-        delta.add_expense(&record.resolved, record.expense.category(), 1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        Ok(self.insert_expense(record))
-    }
-
-    /// The record of `expense`, checked against the group as
-    /// [`add_expense`](Self::add_expense) checks it and resolved in the
-    /// group currency, not yet stored.
-    fn checked_expense(&self, expense: Expense) -> Result<ExpenseRecord, ExpenseGroupError> {
         let id = expense.id();
+
         if self.expenses.contains_key(&id) {
             return Err(ExpenseGroupError::DuplicateExpense(id));
         }
+
         self.check_expense(&expense, None)?;
-        let resolved =
-            resolve_expense(&expense, self.currency).map_err(|_| ExpenseGroupError::Overflow)?;
-        Ok(ExpenseRecord { expense, resolved })
-    }
+        let resolved = resolve(&expense, self.currency)?;
+        let added = posting(&resolved, &expense);
+        commit(&mut self.ledger, &mut self.settlements, &Change::Add(added))?;
+        self.expenses.insert(id, Box::new(expense));
 
-    /// Stores `record`, whose totals are committed or staged, returning its
-    /// identifier.
-    fn insert_expense(&mut self, record: ExpenseRecord) -> ExpenseId {
-        let id = record.expense.id();
-        self.expenses.insert(id, record);
-        id
-    }
-
-    /// Adds `expense` as [`add_expense`](Self::add_expense) does, but adds
-    /// its totals to `delta` rather than to the ledger, for a load that
-    /// commits every entry's at once; until that succeeds, the ledger lacks
-    /// the entry, so a load whose commit fails drops the group.
-    ///
-    /// # Errors
-    ///
-    /// As for [`add_expense`](Self::add_expense), but
-    /// [`ExpenseGroupError::Overflow`] only for a resolution out of range.
-    #[cfg(feature = "serde")]
-    pub(crate) fn stage_expense(
-        &mut self,
-        expense: Expense,
-        delta: &mut Delta,
-    ) -> Result<(), ExpenseGroupError> {
-        let record = self.checked_expense(expense)?;
-        delta.add_expense(&record.resolved, record.expense.category(), 1);
-        self.insert_expense(record);
-        Ok(())
+        Ok(id)
     }
 
     /// Replaces the expense with the identifier of `expense`, returning the
@@ -754,17 +713,26 @@ impl ExpenseGroup {
             .expenses
             .get(&id)
             .ok_or(ExpenseGroupError::UnknownExpense(id))?;
-        self.check_expense(&expense, Some(&previous.expense))?;
-        let resolved =
-            resolve_expense(&expense, self.currency).map_err(|_| ExpenseGroupError::Overflow)?;
-        let mut delta = Delta::default();
-        delta.add_expense(&previous.resolved, previous.expense.category(), -1);
-        delta.add_expense(&resolved, expense.category(), 1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        // The lookup above found the expense, so `insert` hands it back.
+
+        // An edit of the words or the date alone keeps every reference, which
+        // the group has checked, and every total.
+        if !has_same_totals(previous, &expense) {
+            self.check_expense(&expense, Some(previous))?;
+            // The previous version resolved when it was added, so only the new
+            // one can fail to.
+            let (added, removed) = resolve(&expense, self.currency).and_then(|added| {
+                resolve(previous, self.currency).map(|removed| (added, removed))
+            })?;
+            let change = Change::Replace {
+                previous: posting(&removed, previous),
+                replacement: posting(&added, &expense),
+            };
+            commit(&mut self.ledger, &mut self.settlements, &change)?;
+        }
+
         self.expenses
-            .insert(id, ExpenseRecord { expense, resolved })
-            .map(|replaced| replaced.expense)
+            .get_mut(&id)
+            .map(|kept| mem::replace(&mut **kept, expense))
             .ok_or(ExpenseGroupError::UnknownExpense(id))
     }
 
@@ -779,11 +747,14 @@ impl ExpenseGroup {
         let Entry::Occupied(slot) = self.expenses.entry(id) else {
             return Err(ExpenseGroupError::UnknownExpense(id));
         };
-        let record = slot.get();
-        let mut delta = Delta::default();
-        delta.add_expense(&record.resolved, record.expense.category(), -1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        Ok(slot.remove().expense)
+        let expense = slot.get();
+        resolve(expense, self.currency).and_then(|resolved| {
+            let removed = Change::Remove(posting(&resolved, expense));
+
+            commit(&mut self.ledger, &mut self.settlements, &removed)
+        })?;
+
+        Ok(*slot.remove())
     }
 
     // --- Transfers -----------------------------------------------------------
@@ -791,19 +762,20 @@ impl ExpenseGroup {
     /// Every transfer, in identifier order, which is creation order for
     /// generated identifiers; each carries its identifier.
     pub fn transfers(&self) -> impl ExactSizeIterator<Item = &Transfer> + '_ {
-        self.transfers.values().map(|record| &record.transfer)
+        self.transfers.values().map(AsRef::as_ref)
     }
 
     /// The transfer with this identifier.
     pub fn transfer(&self, id: TransferId) -> Option<&Transfer> {
-        self.transfers.get(&id).map(|record| &record.transfer)
+        self.transfers.get(&id).map(AsRef::as_ref)
     }
 
     /// A transfer's amount in the group currency.
     pub fn transfer_amount(&self, id: TransferId) -> Option<Money> {
         self.transfers
             .get(&id)
-            .map(|record| Money::from_minor_units(record.amount, self.currency))
+            .and_then(|transfer| resolve_transfer(transfer, self.currency).ok())
+            .map(|amount| Money::from_minor_units(amount, self.currency))
     }
 
     /// Adds a transfer under its identifier.
@@ -822,53 +794,18 @@ impl ExpenseGroup {
     /// - [`ExpenseGroupError::Overflow`] when a total would leave the range of an
     ///   amount.
     pub fn add_transfer(&mut self, transfer: Transfer) -> Result<TransferId, ExpenseGroupError> {
-        let record = self.checked_transfer(transfer)?;
-        let mut delta = Delta::default();
-        delta.add_transfer(pair(&record.transfer), record.amount, 1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        Ok(self.insert_transfer(record))
-    }
-
-    /// The record of `transfer`, checked against the group as
-    /// [`add_transfer`](Self::add_transfer) checks it and resolved in the
-    /// group currency, not yet stored.
-    fn checked_transfer(&self, transfer: Transfer) -> Result<TransferRecord, ExpenseGroupError> {
         let id = transfer.id();
+
         if self.transfers.contains_key(&id) {
             return Err(ExpenseGroupError::DuplicateTransfer(id));
         }
+
         self.check_transfer(&transfer)?;
-        let amount =
-            resolve_transfer(&transfer, self.currency).map_err(|_| ExpenseGroupError::Overflow)?;
-        Ok(TransferRecord { transfer, amount })
-    }
+        let added = transfer_posting(&transfer, self.currency)?;
+        commit(&mut self.ledger, &mut self.settlements, &Change::Add(added))?;
+        self.transfers.insert(id, Box::new(transfer));
 
-    /// Stores `record`, whose amount is committed or staged, returning its
-    /// identifier.
-    fn insert_transfer(&mut self, record: TransferRecord) -> TransferId {
-        let id = record.transfer.id();
-        self.transfers.insert(id, record);
-        id
-    }
-
-    /// Adds `transfer` as [`add_transfer`](Self::add_transfer) does, but
-    /// adds its amount to `delta` rather than to the ledger, as
-    /// [`stage_expense`](Self::stage_expense) does for an expense.
-    ///
-    /// # Errors
-    ///
-    /// As for [`add_transfer`](Self::add_transfer), but
-    /// [`ExpenseGroupError::Overflow`] only for a resolution out of range.
-    #[cfg(feature = "serde")]
-    pub(crate) fn stage_transfer(
-        &mut self,
-        transfer: Transfer,
-        delta: &mut Delta,
-    ) -> Result<(), ExpenseGroupError> {
-        let record = self.checked_transfer(transfer)?;
-        delta.add_transfer(pair(&record.transfer), record.amount, 1);
-        self.insert_transfer(record);
-        Ok(())
+        Ok(id)
     }
 
     /// Replaces the transfer with the identifier of `transfer`, returning
@@ -886,16 +823,17 @@ impl ExpenseGroup {
             .get(&id)
             .ok_or(ExpenseGroupError::UnknownTransfer(id))?;
         self.check_transfer(&transfer)?;
-        let amount =
-            resolve_transfer(&transfer, self.currency).map_err(|_| ExpenseGroupError::Overflow)?;
-        let mut delta = Delta::default();
-        delta.add_transfer(pair(&previous.transfer), previous.amount, -1);
-        delta.add_transfer(pair(&transfer), amount, 1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        // The lookup above found the transfer, so `insert` hands it back.
+        let change = transfer_posting(&transfer, self.currency).and_then(|replacement| {
+            transfer_posting(previous, self.currency).map(|previous| Change::Replace {
+                previous,
+                replacement,
+            })
+        })?;
+        commit(&mut self.ledger, &mut self.settlements, &change)?;
+
         self.transfers
-            .insert(id, TransferRecord { transfer, amount })
-            .map(|replaced| replaced.transfer)
+            .get_mut(&id)
+            .map(|kept| mem::replace(&mut **kept, transfer))
             .ok_or(ExpenseGroupError::UnknownTransfer(id))
     }
 
@@ -910,11 +848,15 @@ impl ExpenseGroup {
         let Entry::Occupied(slot) = self.transfers.entry(id) else {
             return Err(ExpenseGroupError::UnknownTransfer(id));
         };
-        let record = slot.get();
-        let mut delta = Delta::default();
-        delta.add_transfer(pair(&record.transfer), record.amount, -1);
-        commit(&mut self.ledger, &mut self.settlements, &delta)?;
-        Ok(slot.remove().transfer)
+        transfer_posting(slot.get(), self.currency).and_then(|removed| {
+            commit(
+                &mut self.ledger,
+                &mut self.settlements,
+                &Change::Remove(removed),
+            )
+        })?;
+
+        Ok(*slot.remove())
     }
 
     // --- Ledger --------------------------------------------------------------
@@ -1010,14 +952,28 @@ impl ExpenseGroup {
     ) -> Result<(), ExpenseGroupError> {
         for member in expense.payers().members() {
             self.check_role(member, || {
-                previous.map(|previous| previous.payers().members().collect())
+                previous
+                    .is_some_and(|previous| previous.payers().members().any(|kept| kept == member))
             })?;
         }
-        for member in expense.split().participants() {
+
+        let check_participant = |member| {
             self.check_role(member, || {
-                previous.map(|previous| previous.split().participants())
-            })?;
+                previous.is_some_and(|previous| {
+                    listed_participants(previous.split()).any(|kept| kept == member)
+                })
+            })
+        };
+
+        // The error names the first refused participant in identifier order,
+        // whatever the order the split lists them in, so they are sorted once
+        // one of them is refused.
+        if !listed_participants(expense.split()).all(|member| check_participant(member).is_ok()) {
+            for member in expense.split().participants() {
+                check_participant(member)?;
+            }
         }
+
         let category = expense.category();
         if !self.categories.contains_key(&CategoryKey::new(category)) {
             return Err(ExpenseGroupError::UnknownCategory(category));
@@ -1025,19 +981,19 @@ impl ExpenseGroup {
         self.check_cost(expense.cost())
     }
 
-    /// Checks that `member` is in the group and, if archived, among `kept`,
-    /// the members the version replaced had in the same role; only an
-    /// archived member needs them, so they are listed only then.
+    /// Checks that `member` is in the group and, if archived, that `is_kept`
+    /// says the version replaced had them in the same role; only an archived
+    /// member needs that, so it is asked only then.
     fn check_role(
         &self,
         member: MemberId,
-        kept: impl FnOnce() -> Option<BTreeSet<MemberId>>,
+        is_kept: impl FnOnce() -> bool,
     ) -> Result<(), ExpenseGroupError> {
         let record = self
             .members
             .get(&member)
             .ok_or(ExpenseGroupError::UnknownMember(member))?;
-        if record.archived && !kept().is_some_and(|kept| kept.contains(&member)) {
+        if record.archived && !is_kept() {
             return Err(ExpenseGroupError::ArchivedMember(member));
         }
         Ok(())
@@ -1058,18 +1014,6 @@ impl PartialEq for ExpenseGroup {
     /// Groups are equal when their details and entries are; the derived
     /// totals and cached settlements follow from those.
     fn eq(&self, other: &Self) -> bool {
-        let same_expenses = self.expenses.len() == other.expenses.len()
-            && self.expenses.iter().zip(&other.expenses).all(
-                |((id, record), (other_id, other_record))| {
-                    id == other_id && record.expense == other_record.expense
-                },
-            );
-        let same_transfers = self.transfers.len() == other.transfers.len()
-            && self.transfers.iter().zip(&other.transfers).all(
-                |((id, record), (other_id, other_record))| {
-                    id == other_id && record.transfer == other_record.transfer
-                },
-            );
         self.id == other.id
             && self.name == other.name
             && self.currency == other.currency
@@ -1077,17 +1021,18 @@ impl PartialEq for ExpenseGroup {
             && self.language == other.language
             && self.members == other.members
             && self.categories == other.categories
-            && same_expenses
-            && same_transfers
+            && self.expenses == other.expenses
+            && self.transfers == other.transfers
     }
 }
 
 impl Eq for ExpenseGroup {}
 
-/// Applies `delta` to `ledger`, which range-checks every value before it
-/// writes any, and drops the kept `settlements`: with the change to the
-/// entries that follows it, the one way an expense's or a transfer's totals
-/// change a group, so a refused delta leaves the group as it was.
+/// Applies `change` to `ledger`, which takes it whole or not at all, and drops
+/// the kept `settlements` when a balance or a debt between two members moves:
+/// with the change to the entries that follows it, the one way an expense's or
+/// a transfer's totals change a group, so a refused change leaves the group as
+/// it was.
 ///
 /// # Errors
 ///
@@ -1096,21 +1041,63 @@ impl Eq for ExpenseGroup {}
 fn commit(
     ledger: &mut Ledger,
     settlements: &mut Settlements,
-    delta: &Delta,
+    change: &Change<'_>,
 ) -> Result<(), ExpenseGroupError> {
-    ledger
-        .apply(delta)
-        .map_err(|_| ExpenseGroupError::Overflow)?;
-    settlements.clear();
+    if ledger
+        .apply(change)
+        .map_err(|_| ExpenseGroupError::Overflow)?
+    {
+        settlements.clear();
+    }
+
     Ok(())
 }
 
-/// The sender and the recipient of `transfer`, as the ledger keys them.
-const fn pair(transfer: &Transfer) -> MemberPair {
-    MemberPair {
-        from: transfer.sender(),
-        to: transfer.receiver(),
+/// What `expense`, divided as `resolved`, adds to the ledger.
+const fn posting<'entry>(resolved: &'entry ResolvedExpense, expense: &Expense) -> Posting<'entry> {
+    Posting::Expense {
+        resolved,
+        category: expense.category(),
     }
+}
+
+/// What `transfer`, which the group has checked, adds to the ledger in the
+/// group currency.
+fn transfer_posting(
+    transfer: &Transfer,
+    currency: CurrencyCode,
+) -> Result<Posting<'static>, ExpenseGroupError> {
+    transfer_posting_at(transfer, transfer.cost().conversion(), currency)
+}
+
+/// What `transfer` adds to the ledger at the rate `conversion`.
+fn transfer_posting_at(
+    transfer: &Transfer,
+    conversion: Option<ExchangeRate>,
+    currency: CurrencyCode,
+) -> Result<Posting<'static>, ExpenseGroupError> {
+    let amount = resolve_transfer_at(transfer, conversion, currency)
+        .map_err(|_| ExpenseGroupError::Overflow)?;
+
+    Ok(Posting::Transfer {
+        members: MemberPair {
+            from: transfer.sender(),
+            to: transfer.receiver(),
+        },
+        amount,
+    })
+}
+
+/// `expense`, which the group has checked, divided in the group currency.
+///
+/// The division depends on the expense and the currency alone, so an expense
+/// the group holds divides as it did when it was added, and the group keeps
+/// only the expense.
+fn resolve(
+    expense: &Expense,
+    currency: CurrencyCode,
+) -> Result<ResolvedExpense, ExpenseGroupError> {
+    resolve_expense(expense, currency).map_err(|_| ExpenseGroupError::Overflow)
 }
 
 #[cfg(test)]

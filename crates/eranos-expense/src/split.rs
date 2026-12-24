@@ -4,10 +4,16 @@ use std::collections::BTreeSet;
 use std::slice;
 
 use eranos_core::MemberId;
+#[cfg(feature = "serde")]
+use eranos_core::serde_list;
 use eranos_money::allocation::allocate;
 use eranos_money::{Money, Parts, Percentage};
 
 use crate::error::ExpenseError;
+
+/// The most members a split compares with each other to find one it names
+/// twice; a longer one takes a set.
+const FEW_MEMBERS: usize = 16;
 
 /// How an amount is divided among members: who pays for an expense, who
 /// shares its cost, or who shares one item.
@@ -54,15 +60,27 @@ use crate::error::ExpenseError;
 #[non_exhaustive]
 pub enum Split {
     /// Every member pays the same.
-    Equal(Vec<MemberId>),
+    Equal(
+        #[cfg_attr(feature = "serde", serde(deserialize_with = "serde_list::deserialise"))]
+        Vec<MemberId>,
+    ),
     /// Every member pays in proportion to their parts.
-    Parts(Vec<MemberParts>),
+    Parts(
+        #[cfg_attr(feature = "serde", serde(deserialize_with = "serde_list::deserialise"))]
+        Vec<MemberParts>,
+    ),
     /// Every member pays a percentage; the percentages add up to exactly
     /// 100 %.
-    Percentages(Vec<MemberPercentage>),
+    Percentages(
+        #[cfg_attr(feature = "serde", serde(deserialize_with = "serde_list::deserialise"))]
+        Vec<MemberPercentage>,
+    ),
     /// Every member pays an exact amount; the amounts add up to exactly the
     /// amount being split.
-    Amounts(Vec<MemberAmount>),
+    Amounts(
+        #[cfg_attr(feature = "serde", serde(deserialize_with = "serde_list::deserialise"))]
+        Vec<MemberAmount>,
+    ),
 }
 
 impl Split {
@@ -128,10 +146,11 @@ impl Split {
         if self.is_empty() {
             return Err(ExpenseError::EmptySplit);
         }
-        let mut seen = BTreeSet::new();
-        if let Some(member) = self.members().find(|&member| !seen.insert(member)) {
+
+        if let Some(member) = self.repeated_member() {
             return Err(ExpenseError::DuplicateMember { member });
         }
+
         match self {
             Self::Equal(_) | Self::Parts(_) => Ok(()),
             Self::Percentages(shares) => {
@@ -182,50 +201,101 @@ impl Split {
         }
     }
 
+    /// The first member the split names a second time.
+    fn repeated_member(&self) -> Option<MemberId> {
+        // Members listed in the group's order, as an app that shows them lists
+        // them, each come after the one before, so none comes twice.
+        if self.members().is_sorted_by(|before, after| before < after) {
+            return None;
+        }
+
+        if FEW_MEMBERS < self.len() {
+            let mut seen = BTreeSet::new();
+
+            return self.members().find(|&member| !seen.insert(member));
+        }
+
+        // Comparing each member with the ones before it needs no set.
+        self.members()
+            .enumerate()
+            .find(|&(position, member)| {
+                self.members()
+                    .take(position)
+                    .any(|earlier| earlier == member)
+            })
+            .map(|(_, member)| member)
+    }
+
+    /// Hands each member to `take` with their weight in the division, in the
+    /// order they were listed. No weight is negative, and each fits in `i64`.
+    pub(crate) fn weigh(&self, mut take: impl FnMut(Share)) {
+        match self {
+            Self::Equal(members) => {
+                for &member in members {
+                    take(Share { member, amount: 1 });
+                }
+            }
+            Self::Parts(shares) => {
+                for share in shares {
+                    take(Share {
+                        member: share.member,
+                        amount: i64::from(share.parts.hundredths()),
+                    });
+                }
+            }
+            Self::Percentages(shares) => {
+                for share in shares {
+                    take(Share {
+                        member: share.member,
+                        amount: i64::from(share.percentage.basis_points()),
+                    });
+                }
+            }
+            Self::Amounts(shares) => {
+                for share in shares {
+                    take(Share {
+                        member: share.member,
+                        amount: share.amount.minor_units(),
+                    });
+                }
+            }
+        }
+    }
+
     /// Divides `total` minor units of a validated split; one share per
     /// member, sorted by member.
     ///
     /// Members are sorted before dividing, so the result does not depend on
     /// the order they were listed in.
     pub(crate) fn divide(&self, total: i64, rotation: u64) -> Vec<Share> {
-        let mut entries: Vec<MemberWeight> = match self {
-            Self::Equal(members) => members
-                .iter()
-                .map(|&member| MemberWeight { member, weight: 1 })
-                .collect(),
-            Self::Parts(shares) => shares
-                .iter()
-                .map(|share| MemberWeight {
-                    member: share.member,
-                    weight: u64::from(share.parts.hundredths()),
-                })
-                .collect(),
-            Self::Percentages(shares) => shares
-                .iter()
-                .map(|share| MemberWeight {
-                    member: share.member,
-                    weight: u64::from(share.percentage.basis_points()),
-                })
-                .collect(),
-            Self::Amounts(shares) => shares
-                .iter()
-                .map(|share| MemberWeight {
-                    member: share.member,
-                    weight: share.amount.minor_units().unsigned_abs(),
-                })
-                .collect(),
-        };
-        entries.sort_unstable();
-        let weights: Vec<u64> = entries.iter().map(|entry| entry.weight).collect();
-        entries
-            .into_iter()
-            .zip(allocate(total, &weights, rotation))
-            .map(|(entry, amount)| Share {
-                member: entry.member,
-                amount,
-            })
-            .collect()
+        let mut shares = Vec::with_capacity(self.len());
+        self.divide_into(&mut shares, total, rotation);
+
+        shares
     }
+
+    /// Divides `total` as [`divide`](Self::divide) does, putting the shares in
+    /// place of the contents of `shares`.
+    pub(crate) fn divide_into(&self, shares: &mut Vec<Share>, total: i64, rotation: u64) {
+        // Each share holds its member's weight until the division puts the
+        // amount in its place.
+        shares.clear();
+        self.weigh(|share| shares.push(share));
+        shares.sort_unstable_by_key(|share| share.member);
+        reallocate(total, shares, rotation);
+    }
+}
+
+/// Divides `total` among `shares` in proportion to their amounts, none of which
+/// is negative, and puts each member's part of it in place of the amount.
+pub(crate) fn reallocate(total: i64, shares: &mut [Share], rotation: u64) {
+    allocate(
+        total,
+        shares,
+        |share| share.amount.unsigned_abs(),
+        |share, amount| share.amount = amount,
+        rotation,
+    );
 }
 
 /// The members of a [`Split`], in the order they were listed: one iterator
@@ -257,6 +327,15 @@ impl Iterator for Members<'_> {
             Self::Amounts { shares } => shares.next().map(|share| share.member),
         }
     }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        match self {
+            Self::Equal { members } => members.size_hint(),
+            Self::Parts { shares } => shares.size_hint(),
+            Self::Percentages { shares } => shares.size_hint(),
+            Self::Amounts { shares } => shares.size_hint(),
+        }
+    }
 }
 
 /// A member's share of an amount a split divides, in minor units.
@@ -266,15 +345,6 @@ pub(crate) struct Share {
     pub(crate) member: MemberId,
     /// The member's part of the amount.
     pub(crate) amount: i64,
-}
-
-/// A member's weight in a division: what their share is proportional to.
-/// Ordered by member, whom a split names once, so a sort compares the
-/// identifiers in place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct MemberWeight {
-    member: MemberId,
-    weight: u64,
 }
 
 /// A member's parts in a [`Split::Parts`].

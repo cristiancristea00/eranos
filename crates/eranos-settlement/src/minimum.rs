@@ -73,10 +73,7 @@ async fn zero_sum_groups(
     let mut table: Vec<u8> = Vec::new();
     table.try_reserve_exact(size).map_err(|_| out_of_memory)?;
 
-    let nets: Vec<i128> = balances
-        .iter()
-        .map(|balance| i128::from(balance.net))
-        .collect();
+    let sums = SubsetSums::new(balances);
     // Subsets in increasing order, one chunk at a time between the pacer's
     // checks.
     table.push(0);
@@ -84,7 +81,7 @@ async fn zero_sum_groups(
     let mut start = 1;
     while start < size {
         let end = start.saturating_add(SUBSETS_PER_CHECK).min(size);
-        fill_subsets(&mut table, start..end, &nets);
+        fill_subsets(&mut table, start..end, &sums);
         // Counted per chunk, not per member of each subset: the aarch64
         // baseline has no scalar popcount, so `count_ones` in the inner loop
         // would cost a vector sequence for every subset. A chunk has at most
@@ -101,11 +98,7 @@ async fn zero_sum_groups(
     // exactly at the group boundaries. The recurrence guarantees such a
     // member exists in every non-empty subset, and the empty one has none.
     let removable = |subset: usize| {
-        let closes_group = u8::from(
-            0 == members_of(subset)
-                .map(|position| net_of(&nets, position))
-                .sum::<i128>(),
-        );
+        let closes_group = u8::from(0 == sums.of(subset));
         let target = groups_in(&table, subset);
         members_of(subset)
             .find(|&position| groups_in(&table, subset & !(1 << position)) + closes_group == target)
@@ -137,27 +130,97 @@ async fn zero_sum_groups(
 /// Pushes the table's entries for `subsets`, the next ones in increasing
 /// order: every S ∖ {i} is smaller than S, so its entry is already in the
 /// table when S is pushed.
+///
+/// The recurrence takes the best entry over every member i of S, but few of
+/// them need reading. When ΣS is not zero, the members that the best groups
+/// leave out add up to ΣS, so one of them has its sign, and leaving that one
+/// out loses no group: the members of that sign are enough. When ΣS is zero,
+/// the best groups take in all of S, and leaving any member out loses its
+/// group and no other, so any one member is enough.
 // Not inlined: inlined into the future of `zero_sum_groups`, the loop
 // compiles to slower code, as the exact solver's benchmarks show.
 #[inline(never)]
-fn fill_subsets(table: &mut Vec<u8>, subsets: Range<usize>, nets: &[i128]) {
+fn fill_subsets(table: &mut Vec<u8>, subsets: Range<usize>, sums: &SubsetSums) {
     for subset in subsets {
-        let mut best = 0;
-        let mut total = 0_i128;
-        for position in members_of(subset) {
-            total += net_of(nets, position);
-            best = best.max(groups_in(table, subset & !(1 << position)));
-        }
+        let sum = sums.of(subset);
+
         // At most count / 2 ≤ 32 groups on 64-bit targets, so no u8
         // overflows.
-        table.push(best + u8::from(0 == total));
+        let groups = if 0 == sum {
+            groups_in(table, subset & (subset - 1)) + 1
+        } else {
+            let candidates = subset
+                & if 0 < sum {
+                    sums.positive
+                } else {
+                    !sums.positive
+                };
+
+            members_of(candidates)
+                .map(|position| groups_in(table, subset & !(1 << position)))
+                .max()
+                .unwrap_or_default()
+        };
+        table.push(groups);
     }
 }
 
-/// The net balance at `position` of `nets`, or zero past their end, which
-/// no member of a subset of the balances reaches.
-fn net_of(nets: &[i128], position: usize) -> i128 {
-    nets.get(position).copied().unwrap_or(0)
+/// The sum of the net balances of every subset, in one addition: the subsets of
+/// the lower half of the positions and those of the upper half are summed up
+/// front, which takes two tables of 2^(n/2) sums beside the solver's of 2ⁿ
+/// bytes.
+struct SubsetSums {
+    /// How many positions the lower half has.
+    half: u32,
+    /// The sum of each subset of the lower half.
+    lower: Vec<i128>,
+    /// The positions whose balance is positive; none is zero.
+    positive: usize,
+    /// The sum of each subset of the upper half.
+    upper: Vec<i128>,
+}
+
+impl SubsetSums {
+    /// The sums of the subsets of `balances`, none of which is zero.
+    fn new(balances: &[OpenBalance]) -> Self {
+        let (lower, upper) = balances.split_at(balances.len() / 2);
+        let positive = balances
+            .iter()
+            .enumerate()
+            .filter(|(_, balance)| 0 < balance.net)
+            .fold(0, |positions, (position, _)| positions | 1 << position);
+
+        Self {
+            // A half has fewer than 32 positions, or its table fits nowhere.
+            half: u32::try_from(lower.len()).unwrap_or_default(),
+            lower: Self::table(lower),
+            positive,
+            upper: Self::table(upper),
+        }
+    }
+
+    /// The sum of every subset of `balances`, at the subset's bitmask.
+    fn table(balances: &[OpenBalance]) -> Vec<i128> {
+        let mut sums = Vec::with_capacity(1 << balances.len());
+        sums.push(0);
+
+        for balance in balances {
+            // The subsets with this balance follow those without it.
+            for subset in 0..sums.len() {
+                let sum = sums.get(subset).copied().unwrap_or_default();
+                sums.push(sum + i128::from(balance.net));
+            }
+        }
+
+        sums
+    }
+
+    /// The sum of `subset`.
+    fn of(&self, subset: usize) -> i128 {
+        let sum = |sums: &[i128], half: usize| sums.get(half).copied().unwrap_or_default();
+
+        sum(&self.lower, subset & ((1 << self.half) - 1)) + sum(&self.upper, subset >> self.half)
+    }
 }
 
 /// The most zero-sum groups `subset` splits into, from `table`, or zero past

@@ -121,6 +121,21 @@ macro_rules! identifier_tests {
                 }
             }
 
+            /// An identifier whose text ends within a word of the buffer, at
+            /// its edge, or at the buffer's end would lose characters or gain
+            /// zero bytes.
+            #[test]
+            fn a_text_of_every_length_reads_back() {
+                for length in 1..=64 {
+                    let text = "a".repeat(length);
+                    assert_eq!($name::new(&text).unwrap().as_str(), text);
+                }
+                for characters in 1..=32 {
+                    let text = "é".repeat(characters);
+                    assert_eq!($name::new(&text).unwrap().as_str(), text);
+                }
+            }
+
             /// Text that a file, a screen, or another system could not show or
             /// compare as written would become an identifier.
             #[test]
@@ -281,6 +296,20 @@ fn uncategorised_is_the_nil_uuid_text() {
     // identifier.
     assert_eq!(uuid_text([0; 16]), NIL);
     assert!(CategoryId::UNCATEGORISED < CategoryId::generate());
+}
+
+/// A constant identifier would differ from the same text read from a file,
+/// or a list sorted with one comparison would be out of order for a search
+/// with the other.
+#[test]
+fn an_identifier_text_is_the_same_from_every_source_and_in_every_comparison() {
+    for text in ["ana", "ană", "0199a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b"] {
+        assert_eq!(MemberId::new(text), Ok(MemberId(from_constant(text))));
+    }
+    let [ana, bob] = ["ana", "bob"].map(from_constant);
+    for (first, second) in [(ana, bob), (bob, ana), (ana, ana)] {
+        assert_eq!(first.partial_cmp(&second), Some(first.cmp(&second)));
+    }
 }
 
 /// A group's categories and the ledger's category totals would list

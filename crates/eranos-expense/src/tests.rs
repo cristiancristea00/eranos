@@ -810,11 +810,12 @@ fn builder_setters_replace_each_field() {
 /// The exchange rate fixed when a group changes currency would not be
 /// stored, could not be removed, or would change something else.
 #[test]
-fn with_exchange_rate_replaces_or_clears_the_rate() {
+fn a_rate_is_replaced_or_cleared_in_place() {
     let rate = ExchangeRate::parse("0.2011").unwrap();
     // Replaced, and only the cost changes.
     let expense = full_expense();
-    let converted = expense.clone().with_exchange_rate(Some(rate));
+    let mut converted = expense.clone();
+    rerate(&mut converted, Some(rate));
     assert_eq!(converted.cost(), euros(9_000).at(rate));
     assert_eq!(
         converted,
@@ -825,16 +826,18 @@ fn with_exchange_rate_replaces_or_clears_the_rate() {
             .unwrap()
     );
     // Cleared.
-    let local = converted.with_exchange_rate(None);
+    let mut local = converted;
+    rerate(&mut local, None);
     assert_eq!(local.cost(), Cost::from(euros(9_000)));
 }
 
 /// The expenses of a removed category would lose their identifier or
 /// another detail when they move to Uncategorised.
 #[test]
-fn with_category_moves_the_expense_and_keeps_the_rest() {
+fn an_expense_moves_to_a_category_in_place_and_keeps_the_rest() {
     let expense = full_expense();
-    let moved = expense.clone().with_category(CategoryId::UNCATEGORISED);
+    let mut moved = expense.clone();
+    recategorise(&mut moved, CategoryId::UNCATEGORISED);
     assert_eq!(moved.category(), CategoryId::UNCATEGORISED);
     assert_eq!(
         moved,
@@ -934,4 +937,34 @@ fn an_expense_split_converts_through_the_method_of_its_variant() {
         ConvertedExpenseSplit::from_expense_split(&ExpenseSplit::Itemised(vec![wine.clone()])),
         ConvertedExpenseSplit::Itemised(vec![wine])
     );
+}
+
+/// An edit that moves money would leave the group's totals as they were, or
+/// one that changes only the words would divide the expense again.
+#[test]
+fn versions_have_the_same_totals_unless_an_edit_moves_money() {
+    let original = dinner().build().unwrap();
+    let keeps_totals =
+        |edited: ExpenseBuilder| has_same_totals(&original, &edited.build().unwrap());
+    let edit = || original.to_builder();
+    assert!(keeps_totals(edit()));
+    assert!(keeps_totals(
+        edit()
+            .name("Supper")
+            .note("Late")
+            .date(CalendarDate::new(2026, 9, 24).unwrap())
+            .time(TimeOfDay::new(21, 30).unwrap())
+    ));
+    for moved in [
+        // The identifier decides who gets a leftover cent.
+        edit().id(ExpenseId::new("supper").unwrap()),
+        edit().cost(euros(9_001)),
+        edit().cost(euros(9_000).at(ExchangeRate::ONE)),
+        edit().tip(TipRule::percentage(per_cent("10"))),
+        edit().category(CategoryId::new("food").unwrap()),
+        edit().paid_by(bob()),
+        edit().split(Split::equal([ana(), bob()])),
+    ] {
+        assert!(!keeps_totals(moved.clone()), "{moved:?}");
+    }
 }

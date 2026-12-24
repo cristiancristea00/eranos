@@ -220,8 +220,9 @@ impl Payment {
     }
 }
 
-/// Two members by their positions among the open balances, which follow
-/// the members' identifiers: the member who pays, then the member paid.
+/// Two members by their positions in a list of members in identifier order:
+/// the member who pays, then the member paid. The direct strategy names every
+/// member of the summary, and the others those with an open balance.
 /// Positions compare as the identifiers do, at the cost of two integers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Positions {
@@ -391,23 +392,31 @@ async fn settle_paced(
             flows: greedy::settle(&balances(ledger)),
             strategy,
         },
-        SettlementStrategy::Direct => {
-            return Ok(SettlementPlan {
-                payments: direct::settle(ledger.pairs(), currency),
-                strategy,
-            });
-        }
+        SettlementStrategy::Direct => Plan {
+            flows: direct::settle(ledger.debts()),
+            strategy,
+        },
     };
     // By payer, then recipient, as `SettlementPlan::payments` promises, since
-    // positions follow the identifiers. Every strategy clears a debtor or a
-    // creditor with every payment, so it pays each pair of members at most
-    // once, and the pair alone orders the flows.
+    // positions follow the identifiers. The direct strategy makes one payment
+    // per pair of members, and every other clears a debtor or a creditor with
+    // every payment, so each pays a pair of members at most once, and the pair
+    // alone orders the flows.
     flows.sort_unstable_by_key(|flow| flow.members);
-    let members: Vec<MemberId> = open(ledger).map(|member| member.member()).collect();
-    let payments = flows
-        .into_iter()
-        .filter_map(|flow| flow.into_payment(&members, currency))
-        .collect();
+    let mut members: Vec<MemberId> = Vec::with_capacity(ledger.summary().members().len());
+
+    if SettlementStrategy::Direct == strategy {
+        members.extend(ledger.summary().members().map(|member| member.member()));
+    } else {
+        members.extend(open(ledger).map(|member| member.member()));
+    }
+
+    let mut payments = Vec::with_capacity(flows.len());
+    payments.extend(
+        flows
+            .into_iter()
+            .filter_map(|flow| flow.into_payment(&members, currency)),
+    );
     Ok(SettlementPlan {
         payments,
         strategy: computed_by,
@@ -426,13 +435,17 @@ fn open(ledger: &Ledger) -> impl Iterator<Item = MemberSummary> + '_ {
 /// The open balances of `ledger`, each naming its member by their position
 /// among them.
 fn balances(ledger: &Ledger) -> Vec<OpenBalance> {
-    open(ledger)
-        .enumerate()
-        .map(|(position, member)| OpenBalance {
-            member: position,
-            net: member.net().minor_units(),
-        })
-        .collect()
+    let mut balances = Vec::with_capacity(ledger.summary().members().len());
+    balances.extend(
+        open(ledger)
+            .enumerate()
+            .map(|(position, member)| OpenBalance {
+                member: position,
+                net: member.net().minor_units(),
+            }),
+    );
+
+    balances
 }
 
 #[cfg(test)]

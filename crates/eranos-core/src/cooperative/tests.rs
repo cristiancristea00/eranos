@@ -171,10 +171,12 @@ fn block_on_sleeps_until_its_future_is_woken() {
     });
     assert_eq!(block_on(waiting), 42);
     other.join().unwrap();
-    // One poll to wait and one to finish, with room for a spurious wake-up; a
-    // driver that spun would have polled thousands of times in 50 ms.
-    assert!(3 >= polls.get(), "{} polls", polls.get());
-    // A yield wakes the thread before it sleeps, so it polls again at once.
+    // A poll that wakes nothing, one to wait, and one to finish, with room for
+    // a spurious wake-up; a driver that spun would have polled thousands of
+    // times in 50 ms.
+    assert!(4 >= polls.get(), "{} polls", polls.get());
+    // A yield is over by the second poll, and its only wake went to the first,
+    // so a driver that slept after that one would never return.
     assert_eq!(
         block_on(async {
             yield_now().await;

@@ -7,15 +7,13 @@
 //! expense identifier and a pass number, so the same expense resolves
 //! identically on every device.
 
-use std::collections::BTreeMap;
-
 use eranos_core::MemberId;
-use eranos_ledger::{Debt, MemberPair, MemberShare, ResolvedExpense};
-use eranos_money::allocation::{allocate, rotation};
+use eranos_ledger::{Debt, MemberShare, ResolvedExpense, set_paid, set_share, unpaid_share};
+use eranos_money::allocation::{Rotations, allocate};
 use eranos_money::{CurrencyCode, ExchangeRate, Money, MoneyError};
 
-use crate::split::Share;
-use crate::{Expense, ExpenseSplit, TipDistribution};
+use crate::split::{Share, reallocate};
+use crate::{Expense, ExpenseSplit, TipDistribution, listed_participants};
 
 /// Allocation passes; each gets its own tie rotation.
 const PASS_SPLIT: u64 = 0;
@@ -63,120 +61,198 @@ pub fn resolve_expense_at(
     conversion: Option<ExchangeRate>,
     currency: CurrencyCode,
 ) -> Result<ResolvedExpense, MoneyError> {
-    let id = expense.id();
-    let pass = |number: u64| rotation(id.as_str(), number);
+    let rotations = Rotations::of(expense.id().as_str());
+    let pass = |number: u64| rotations.pass(number);
     let amount = expense.amount().minor_units();
     let tip = expense.tip_amount().minor_units();
     let total = expense.total().minor_units();
+    let mut members = base_shares(expense, amount, currency, pass);
 
-    let base = match expense.split() {
-        ExpenseSplit::Whole(split) => split.divide(amount, pass(PASS_SPLIT)),
-        ExpenseSplit::Itemised(items) => {
-            let mut totals: BTreeMap<MemberId, i64> = BTreeMap::new();
-            for (position, item) in (0_u64..).zip(items) {
-                let line = item
-                    .split()
-                    .divide(item.line_total().minor_units(), pass(PASS_ITEMS + position));
-                for share in line {
-                    // The line totals add up to the amount, so no sum overflows.
-                    *totals.entry(share.member).or_default() += share.amount;
-                }
-            }
-            totals
-                .into_iter()
-                .map(|(member, summed)| Share {
-                    member,
-                    amount: summed,
-                })
-                .collect()
-        }
-    };
-
-    let mut shares = base;
     if 0 < tip {
         // `build` refuses an amount that is not positive, and the base
         // shares add up to it with none below zero, so at least one share is
         // positive and one weight is not zero: `allocate` never receives the
         // all-zero weights it would count as equal.
-        let weights: Vec<u64> = match expense.tip().distribution() {
-            TipDistribution::Proportional => shares
-                .iter()
-                .map(|share| share.amount.unsigned_abs())
-                .collect(),
-            TipDistribution::Equal => shares
-                .iter()
-                .map(|share| u64::from(0 < share.amount))
-                .collect(),
-        };
-        let tips = allocate(tip, &weights, pass(PASS_TIP));
-        for (share, portion) in shares.iter_mut().zip(tips) {
+        let distribution = expense.tip().distribution();
+        allocate(
+            tip,
+            &mut members,
+            |share| match distribution {
+                TipDistribution::Proportional => consumed(share).unsigned_abs(),
+                TipDistribution::Equal => u64::from(0 < consumed(share)),
+            },
             // Shares and tips add up to the total, so no sum overflows.
-            share.amount += portion;
-        }
+            |share, portion| set_share(share, consumed(share) + portion),
+            pass(PASS_TIP),
+        );
     }
-    let paid = expense.payers().divide(total, pass(PASS_PAYERS));
 
-    let (total, tip, shares, paid) = match convert(expense.total(), conversion, currency)? {
-        None => (total, tip, shares, paid),
-        Some(converted) => {
-            let reallocate = |parts: &[Share], number: u64| {
-                let weights: Vec<u64> = parts
-                    .iter()
-                    .map(|part| part.amount.unsigned_abs())
-                    .collect();
-                parts
-                    .iter()
-                    .zip(allocate(converted, &weights, pass(number)))
-                    .map(|(part, reallocated)| Share {
-                        member: part.member,
-                        amount: reallocated,
-                    })
-                    .collect::<Vec<_>>()
-            };
-            // The converted total split back into amount and tip; the
-            // tip is the second of the two parts.
-            let tip_weights = [amount.unsigned_abs(), tip.unsigned_abs()];
-            let converted_tip = allocate(converted, &tip_weights, pass(PASS_CONVERTED_TIP))
-                .last()
-                .copied()
-                .unwrap_or_default();
-            (
-                converted,
-                converted_tip,
-                reallocate(&shares, PASS_CONVERTED_SHARES),
-                reallocate(&paid, PASS_CONVERTED_PAYERS),
-            )
-        }
+    // A member who paid alone paid the total, whatever kind of split names
+    // them, so only several payers divide it.
+    let payers = expense.payers();
+    let sole_payer = payers.members().next().filter(|_| 1 == payers.len());
+    let mut paid = if sole_payer.is_some() {
+        Vec::new()
+    } else {
+        payers.divide(total, pass(PASS_PAYERS))
     };
 
-    let debts = debts(&shares, &paid, |position| pass(PASS_DEBTS + position));
-    let mut members: BTreeMap<MemberId, PaidAndConsumed> = BTreeMap::new();
-    for payment in &paid {
-        members.entry(payment.member).or_default().paid = payment.amount;
-    }
-    for share in &shares {
-        members.entry(share.member).or_default().consumed = share.amount;
-    }
+    let (resolved_total, resolved_tip) =
+        convert(expense.total(), conversion, currency)?.map_or((total, tip), |converted| {
+            // The converted total split back into amount and tip.
+            let mut halves = [amount, tip];
+            allocate(
+                converted,
+                &mut halves,
+                |half| half.unsigned_abs(),
+                |half, part| *half = part,
+                pass(PASS_CONVERTED_TIP),
+            );
+            let [_, converted_tip] = halves;
+            divide_again(converted, &mut members, pass(PASS_CONVERTED_SHARES));
+            reallocate(converted, &mut paid, pass(PASS_CONVERTED_PAYERS));
+
+            (converted, converted_tip)
+        });
     let money = |minor_units| Money::from_minor_units(minor_units, currency);
-    let members = members
-        .into_iter()
-        .map(|(member, totals)| {
-            MemberShare::new(member, money(totals.paid), money(totals.consumed))
-        })
-        .collect();
-    Ok(ResolvedExpense::new(
-        members,
-        money(total),
-        money(tip),
-        debts,
-    ))
+
+    Ok(if let Some(payer) = sole_payer {
+        let Involved { position, .. } = involve(&mut members, payer, resolved_total, currency);
+
+        ResolvedExpense::paid_by_one(
+            members,
+            money(resolved_total),
+            money(resolved_tip),
+            position,
+        )
+    } else {
+        let debts = debts(&mut members, &paid, currency, |position| {
+            pass(PASS_DEBTS + position)
+        });
+
+        ResolvedExpense::new(members, money(resolved_total), money(resolved_tip), debts)
+    })
 }
 
-/// What one member paid and consumed of an expense, in minor units.
-#[derive(Debug, Clone, Copy, Default)]
-struct PaidAndConsumed {
-    paid: i64,
-    consumed: i64,
+/// What the member of `share` consumed, in minor units.
+const fn consumed(share: &MemberShare) -> i64 {
+    share.share().minor_units()
+}
+
+/// Every participant's part of the `amount` of `expense`, in its own currency
+/// though the shares already name `currency`, sorted by member and with room
+/// for the payers.
+fn base_shares(
+    expense: &Expense,
+    amount: i64,
+    currency: CurrencyCode,
+    pass: impl Fn(u64) -> u64,
+) -> Vec<MemberShare> {
+    let payers = expense.payers().len();
+
+    match expense.split() {
+        ExpenseSplit::Whole(split) => {
+            let mut members = Vec::with_capacity(split.len() + payers);
+            // Each share holds its member's weight until the division puts the
+            // amount in its place.
+            split
+                .weigh(|weight| members.push(unpaid_share(weight.member, weight.amount, currency)));
+            sort(&mut members);
+            divide_again(amount, &mut members, pass(PASS_SPLIT));
+
+            members
+        }
+        ExpenseSplit::Itemised(items) => {
+            let listed = items.iter().map(|item| item.split().len()).sum::<usize>();
+            let mut members = Vec::with_capacity(listed + payers);
+            members.extend(
+                listed_participants(expense.split())
+                    .map(|member| unpaid_share(member, 0, currency)),
+            );
+            sort(&mut members);
+            members.dedup_by(|second, first| first.member() == second.member());
+
+            let mut line = Vec::new();
+
+            for (position, item) in (0_u64..).zip(items) {
+                item.split().divide_into(
+                    &mut line,
+                    item.line_total().minor_units(),
+                    pass(PASS_ITEMS + position),
+                );
+                // Both lists are sorted by member, and every member of the line
+                // is among `members`, so one walk finds every share.
+                let mut shares = line.iter().peekable();
+
+                for row in &mut members {
+                    if let Some(share) = shares.next_if(|share| share.member == row.member()) {
+                        // The line totals add up to the amount, so no sum
+                        // overflows.
+                        set_share(row, consumed(row) + share.amount);
+                    }
+                }
+            }
+
+            members
+        }
+    }
+}
+
+/// Sorts `members` by member, the order every division starts from.
+fn sort(members: &mut [MemberShare]) {
+    members.sort_unstable_by_key(MemberShare::member);
+}
+
+/// Divides `total` among `members` in proportion to what they consumed, none
+/// of which is negative, and puts each member's part of it in its place.
+fn divide_again(total: i64, members: &mut [MemberShare], rotation: u64) {
+    allocate(
+        total,
+        members,
+        |share| consumed(share).unsigned_abs(),
+        set_share,
+        rotation,
+    );
+}
+
+/// Where a payer is among the members of an expense.
+struct Involved {
+    position: usize,
+    /// Whether the payer consumed nothing, and so was not among them.
+    is_new: bool,
+}
+
+/// Records in `members`, sorted by member, that `payer` paid `amount`, adding
+/// them if they consumed nothing.
+fn involve(
+    members: &mut Vec<MemberShare>,
+    payer: MemberId,
+    amount: i64,
+    currency: CurrencyCode,
+) -> Involved {
+    let participant = members
+        .iter_mut()
+        .enumerate()
+        .find(|(_, share)| payer == share.member());
+
+    if let Some((position, share)) = participant {
+        set_paid(share, amount);
+
+        return Involved {
+            position,
+            is_new: false,
+        };
+    }
+
+    let position = members.partition_point(|share| share.member() < payer);
+    let mut share = unpaid_share(payer, 0, currency);
+    set_paid(&mut share, amount);
+    members.insert(position, share);
+
+    Involved {
+        position,
+        is_new: true,
+    }
 }
 
 /// Converts `amount` at `rate` into `currency`: `None` for an amount without
@@ -190,36 +266,86 @@ fn convert(
         .transpose()
 }
 
-/// What every participant owes every payer.
+/// Records in `members`, the participants, what every payer of `paid` paid,
+/// and returns what every participant owes every payer, by their positions in
+/// `members`.
 ///
 /// Each payer's amount is divided among the participants in proportion to
 /// what they have left to cover, payer by payer in member order. Every
 /// participant's debts then add up to their share and every payer's credits
 /// to what they paid, exactly: the last payer receives exactly what is left.
-fn debts(shares: &[Share], paid: &[Share], rotation: impl Fn(u64) -> u64) -> Vec<Debt> {
-    let mut remaining: Vec<i64> = shares.iter().map(|share| share.amount).collect();
-    let mut debts = Vec::new();
-    for (position, payment) in (0_u64..).zip(paid) {
-        if 0 == payment.amount {
-            continue;
-        }
-        let weights: Vec<u64> = remaining.iter().map(|left| left.unsigned_abs()).collect();
-        let portions = allocate(payment.amount, &weights, rotation(position));
-        for ((share, left), portion) in shares.iter().zip(&mut remaining).zip(portions) {
-            // A portion never exceeds what is left, so `left` stays ≥ 0.
-            *left -= portion;
-            if share.member != payment.member && 0 < portion {
-                debts.push(Debt {
-                    members: MemberPair {
-                        from: share.member,
-                        to: payment.member,
-                    },
-                    amount: portion,
-                });
+fn debts(
+    members: &mut Vec<MemberShare>,
+    paid: &[Share],
+    currency: CurrencyCode,
+    rotation: impl Fn(u64) -> u64,
+) -> Vec<Debt> {
+    let mut owed: Vec<Owed> = members
+        .iter()
+        .enumerate()
+        .map(|(position, share)| Owed {
+            position,
+            left: consumed(share),
+            portion: 0,
+        })
+        .collect();
+
+    for payment in paid {
+        let payer = involve(members, payment.member, payment.amount, currency);
+
+        if payer.is_new {
+            // The participants after the payer moved up by one.
+            let first = owed.partition_point(|part| part.position < payer.position);
+
+            for part in owed.iter_mut().skip(first) {
+                part.position += 1;
             }
         }
     }
+
+    let mut debts = Vec::with_capacity(paid.len() * owed.len());
+    let mut payments = (0_u64..)
+        .zip(paid)
+        .filter(|(_, payment)| 0 != payment.amount)
+        .peekable();
+
+    while let Some((position, payment)) = payments.next() {
+        let is_last = payments.peek().is_none();
+
+        if !is_last {
+            allocate(
+                payment.amount,
+                &mut owed,
+                |part| part.left.unsigned_abs(),
+                |part, portion| {
+                    // A portion never exceeds what is left, so `left` stays ≥ 0.
+                    part.left -= portion;
+                    part.portion = portion;
+                },
+                rotation(position),
+            );
+        }
+
+        let to = members.partition_point(|share| share.member() < payment.member);
+
+        for part in &owed {
+            let amount = if is_last { part.left } else { part.portion };
+
+            if to != part.position && 0 < amount {
+                debts.push(Debt::new(part.position, to, amount));
+            }
+        }
+    }
+
     debts
+}
+
+/// What a participant, at a position among the members, has left to cover, and
+/// their portion of the payment in turn.
+struct Owed {
+    position: usize,
+    left: i64,
+    portion: i64,
 }
 
 #[cfg(test)]

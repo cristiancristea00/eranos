@@ -66,8 +66,8 @@ pub(super) fn settle_paired(balances: &[OpenBalance], pairing: Pairing<'_>) -> V
 /// largest creditor the smaller of the two amounts; ties go to the lower
 /// member ID.
 fn largest_first(balances: &[OpenBalance]) -> Vec<Flow> {
-    let mut creditors: BinaryHeap<Outstanding> = BinaryHeap::new();
-    let mut debtors: BinaryHeap<Outstanding> = BinaryHeap::new();
+    let mut creditors: BinaryHeap<Outstanding> = BinaryHeap::with_capacity(balances.len());
+    let mut debtors: BinaryHeap<Outstanding> = BinaryHeap::with_capacity(balances.len());
     for &OpenBalance { member, net } in balances {
         let outstanding = Outstanding {
             member,
