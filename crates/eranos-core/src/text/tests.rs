@@ -36,8 +36,18 @@ fn blank_required_text_is_rejected_with_its_error() {
 /// A name nobody can see would show as an empty row, as a blank one would.
 #[test]
 fn text_of_invisible_characters_is_blank() {
-    // Zero-width spaces, a byte order mark, and a direction mark.
-    for invisible in ["\u{200b}", "\u{feff}\u{200b}", " \u{200e} "] {
+    // Zero-width spaces, a byte order mark, a direction mark, the Hangul
+    // filler, which is a letter, a variation selector alone, a code point
+    // reserved for an invisible character, and a noncharacter.
+    for invisible in [
+        "\u{200b}",
+        "\u{feff}\u{200b}",
+        " \u{200e} ",
+        "\u{3164}",
+        "\u{fe0f}",
+        "\u{e0080}",
+        "\u{ffff}",
+    ] {
         assert_eq!(required(invisible, Blank), Err(Blank), "{invisible:?}");
         assert_eq!(optional(invisible), None, "{invisible:?}");
     }

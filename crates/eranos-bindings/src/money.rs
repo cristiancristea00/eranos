@@ -76,7 +76,7 @@ impl FromCost for Cost {
     fn converted(amount: library::Money, rate: library::ExchangeRate) -> Self {
         Self::Converted {
             amount: Money::from_library(amount),
-            rate: rate.to_string().into(),
+            rate: Text::displayed(rate),
         }
     }
 }
@@ -131,6 +131,11 @@ impl Currency {
             .and_then(|number| *BY_NUMERIC_CODE.get(number)?)
             .map(Self)
             .ok_or_else(|| MoneyError::UnknownCurrency.into())
+    }
+
+    /// The library's currency.
+    pub(crate) const fn to_library(self) -> library::CurrencyCode {
+        self.0
     }
 
     /// Every currency the library lists, by code.

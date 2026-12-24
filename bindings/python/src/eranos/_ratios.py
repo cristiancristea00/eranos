@@ -79,7 +79,7 @@ class ExchangeRate(CheckedText):
 
         """
         with library_errors():
-            return money_of(generated.exchange_rate_convert(rate=str(self), amount=generated_money(amount), code=currency.code))
+            return money_of(generated.exchange_rate_convert(rate=str(self), amount=generated_money(amount), currency=currency.numeric_code))
 
 
 @final

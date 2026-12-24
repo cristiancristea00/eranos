@@ -26,7 +26,7 @@ public class ExchangeRate internal constructor(
     public fun convert(
         amount: Money,
         currency: CurrencyCode,
-    ): Money = converting { exchangeRateConvert(text, amount.generated, currency.code).converted() }
+    ): Money = converting { exchangeRateConvert(text, amount.generated, currency.numericCode).converted() }
 
     /** Whether [other] is of the same class, with the same text. */
     override fun equals(other: Any?): Boolean = other is ExchangeRate && text == other.text

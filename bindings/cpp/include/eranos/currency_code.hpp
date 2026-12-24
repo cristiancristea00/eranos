@@ -15,23 +15,22 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace eranos {
 
 namespace detail {
 
-[[nodiscard]] inline std::vector<std::optional<CurrencyCode>> currenciesByNumber() noexcept;
+class CurrencyTable;
 [[nodiscard]] inline CurrencyCode fromDetail(EranosCurrency const &value) noexcept;
-[[nodiscard]] inline std::unique_ptr<EranosCurrency> toDetail(CurrencyCode const &value) noexcept;
+[[nodiscard]] inline constexpr EranosCurrency const &toDetail(CurrencyCode const value) noexcept;
 
 } // namespace detail
 
-/// A currency of the ISO 4217 list, with what the library knows of it: only the library makes one.
+/// A currency of the ISO 4217 list: only the library makes one. It is a pointer to what the library knows of the currency, which the program holds
+/// once, so an amount and a copy of it carry no text.
 class CurrencyCode final {
   public:
     /// The currency of the ISO 4217 code @p code: "EUR".
@@ -49,30 +48,30 @@ class CurrencyCode final {
     /// The ISO 4217 code: "EUR".
     ///
     /// @return The code
-    [[nodiscard]] inline constexpr std::string const &code() const noexcept { return fields.code; }
+    [[nodiscard]] inline constexpr std::string const &code() const noexcept { return listed->code; }
 
     /// The English name: "Euro".
     ///
     /// @return The name
-    [[nodiscard]] inline constexpr std::string const &name() const noexcept { return fields.name; }
+    [[nodiscard]] inline constexpr std::string const &name() const noexcept { return listed->name; }
 
     /// The ISO 4217 numeric code: 978 for the euro.
     ///
     /// @return The numeric code
-    [[nodiscard]] inline constexpr std::int32_t numericCode() const noexcept { return fields.numericCode; }
+    [[nodiscard]] inline constexpr std::int32_t numericCode() const noexcept { return listed->numericCode; }
 
     /// The number of decimal places of its amounts: 2 for the euro, 0 for the yen.
     ///
     /// @return The decimal places
-    [[nodiscard]] inline constexpr std::uint8_t decimalPlaces() const noexcept { return fields.decimalPlaces; }
+    [[nodiscard]] inline constexpr std::uint8_t decimalPlaces() const noexcept { return listed->decimalPlaces; }
 
     /// Whether two currencies have one code.
     ///
     /// @param left A currency
     /// @param right Another currency
     /// @return Whether they are the same currency
-    [[nodiscard]] friend inline constexpr bool operator==(CurrencyCode const &left, CurrencyCode const &right) noexcept {
-        return left.fields.code == right.fields.code;
+    [[nodiscard]] friend inline constexpr bool operator==(CurrencyCode const left, CurrencyCode const right) noexcept {
+        return left.listed->numericCode == right.listed->numericCode;
     }
 
     /// How two currencies order, by code.
@@ -80,25 +79,29 @@ class CurrencyCode final {
     /// @param left A currency
     /// @param right Another currency
     /// @return Their order
-    [[nodiscard]] friend inline constexpr std::strong_ordering operator<=>(CurrencyCode const &left, CurrencyCode const &right) noexcept {
-        return left.fields.code <=> right.fields.code;
+    [[nodiscard]] friend inline constexpr std::strong_ordering operator<=>(CurrencyCode const left, CurrencyCode const right) noexcept {
+        return left.listed->code <=> right.listed->code;
     }
 
   private:
-    friend std::vector<std::optional<CurrencyCode>> detail::currenciesByNumber() noexcept;
+    friend class detail::CurrencyTable;
+    friend constexpr detail::EranosCurrency const &detail::toDetail(CurrencyCode const value) noexcept;
 
-    /// What the library knows of the currency.
-    struct Fields final {
+    /// What the library knows of a currency it lists.
+    struct Listed final {
       public:
         std::string code;
         std::string name;
+        /// The library's currency, which lives as long as the program.
+        detail::EranosCurrency const *currency{nullptr};
         std::int32_t numericCode{0};
         std::uint8_t decimalPlaces{0U};
     };
 
-    inline constexpr explicit CurrencyCode(Fields fields) noexcept : fields{std::move(fields)} {}
+    inline constexpr explicit CurrencyCode(Listed const &listed) noexcept : listed{&listed} {}
 
-    Fields fields{};
+    /// One of the entries of detail::CurrencyTable, never null.
+    Listed const *listed{nullptr};
 };
 
 inline std::expected<CurrencyCode, Error> CurrencyCode::of(std::string_view const code) noexcept {

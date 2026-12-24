@@ -57,7 +57,7 @@ export class Money {
      *   `tooManyDecimals` for more decimal places than the currency has
      */
     static parse(text: string, currency: CurrencyCode): Money {
-        return Money.converted(calling(() => internal.moneyParse(text, currency.code)));
+        return Money.converted(calling(() => internal.moneyParse(text, currency.numericCode)));
     }
 
     /**
@@ -74,7 +74,7 @@ export class Money {
      *   does not fit in 64-bit minor units
      */
     static fromNumber(value: number, currency: CurrencyCode): Money {
-        return Money.converted(calling(() => internal.moneyFromF64(value, currency.code)));
+        return Money.converted(calling(() => internal.moneyFromF64(value, currency.numericCode)));
     }
 
     /**

@@ -20,6 +20,10 @@ use crate::{
     PaymentAccountFailure,
 };
 
+fn euro() -> Currency {
+    CurrencyCode::EUR.into()
+}
+
 fn euros(minor_units: i64) -> Money {
     Money::from_library(library::Money::from_minor_units(
         minor_units,
@@ -168,21 +172,19 @@ fn the_built_in_category_is_named_by_the_nil_uuid() {
 }
 
 /// Amounts would be read or written another way than the library's, or a
-/// sum across currencies, past the range, or in an unknown currency would
-/// come back as an amount.
+/// sum across currencies or past the range would come back as an amount.
 #[test]
 fn amounts_parse_format_and_add_as_the_library_does() {
-    assert_eq!(money_parse("12.5", "EUR"), Ok(euros(1_250)));
-    assert!(is_unknown_currency(&money_parse("1", "XYZ")));
+    assert_eq!(money_parse("12.5", euro()), Ok(euros(1_250)));
     assert_matches!(
-        money_parse("twelve", "EUR"),
+        money_parse("twelve", euro()),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidAmount,
             ..
         })
     );
     assert_matches!(
-        money_parse("1.234", "EUR"),
+        money_parse("1.234", euro()),
         Err(EranosError::Money {
             failure: MoneyFailure::TooManyDecimals { .. },
             ..
@@ -235,25 +237,20 @@ fn rates_parse_and_convert_as_the_library_does() {
     );
 
     // 0.05 lei at 0.2 is one euro cent: 0.01 exactly.
-    assert_eq!(exchange_rate_convert("0.2", &lei(5), "EUR"), Ok(euros(1)));
+    assert_eq!(exchange_rate_convert("0.2", &lei(5), euro()), Ok(euros(1)));
 
     // 0.02 lei at 0.25 is half a euro cent, which rounds away from zero.
-    assert_eq!(exchange_rate_convert("0.25", &lei(2), "EUR"), Ok(euros(1)));
+    assert_eq!(exchange_rate_convert("0.25", &lei(2), euro()), Ok(euros(1)));
 
     assert_matches!(
-        exchange_rate_convert("rate", &lei(1), "EUR"),
+        exchange_rate_convert("rate", &lei(1), euro()),
         Err(EranosError::Money {
             failure: MoneyFailure::InvalidExchangeRate,
             ..
         })
     );
-    assert!(is_unknown_currency(&exchange_rate_convert(
-        "1",
-        &lei(1),
-        "XYZ"
-    )));
     assert_matches!(
-        exchange_rate_convert("2", &lei(i64::MAX), "EUR"),
+        exchange_rate_convert("2", &lei(i64::MAX), euro()),
         Err(EranosError::Money {
             failure: MoneyFailure::Overflow,
             ..
@@ -302,14 +299,12 @@ fn money_failure(failure: MoneyFailure, error: MoneyError) -> EranosError {
 }
 
 /// An app that holds amounts as doubles would get other cents in a binding
-/// than the library rounds to, or an amount back in an unknown currency or
-/// past the range.
+/// than the library rounds to, or an amount back that is past the range.
 #[test]
 fn amounts_convert_from_doubles_as_the_library_converts_them() {
-    assert_eq!(money_from_f64(1.005, "EUR"), Ok(euros(101)));
-    assert!(is_unknown_currency(&money_from_f64(1.0, "XYZ")));
+    assert_eq!(money_from_f64(1.005, euro()), Ok(euros(101)));
     assert_eq!(
-        money_from_f64(1e21, "EUR"),
+        money_from_f64(1e21, euro()),
         Err(money_failure(MoneyFailure::Overflow, MoneyError::Overflow))
     );
 }

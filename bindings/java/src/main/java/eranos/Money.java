@@ -76,7 +76,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      */
     public static Money parse(final String text, final CurrencyCode currency)
             throws EranosException {
-        return Converting.call(() -> converted(Eranos.moneyParse(text, currency.code())));
+        return Converting.call(() -> converted(Eranos.moneyParse(text, currency.numericCode())));
     }
 
     /**
@@ -95,7 +95,7 @@ public record Money(long minorUnits, CurrencyCode currency) {
      */
     public static Money fromDouble(final double value, final CurrencyCode currency)
             throws EranosException {
-        return Converting.call(() -> converted(Eranos.moneyFromF64(value, currency.code())));
+        return Converting.call(() -> converted(Eranos.moneyFromF64(value, currency.numericCode())));
     }
 
     /**

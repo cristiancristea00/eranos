@@ -245,26 +245,6 @@ pub mod ffi {
             }))
         }
 
-        /// `minor_units` of the currency of the ISO 4217 code `code`, which the library looks up.
-        ///
-        /// # Errors
-        ///
-        /// [`EranosError`] of the kind `Money` for a code the library does not list, and of the
-        /// kind `InvalidText` for text that is not UTF-8.
-        pub fn create_in(
-            minor_units: i64,
-            code: &DiplomatStr,
-        ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::currency_parse(crate::text(code)?)
-                .map(|currency| {
-                    Box::new(Self(eranos_bindings::Money {
-                        minor_units,
-                        currency,
-                    }))
-                })
-                .map_err(crate::failed)
-        }
-
         /// A copy of `object`, which lives apart from what lends it, and none of none.
         #[must_use]
         pub fn copy(object: Option<&Self>) -> Option<Box<Self>> {
@@ -294,7 +274,7 @@ pub mod ffi {
             text: &DiplomatStr,
             currency: &EranosCurrency,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::money_parse(crate::text(text)?, currency.0.code())
+            eranos_bindings::money_parse(crate::text(text)?, currency.0)
                 .map(|money| Box::new(Self(money)))
                 .map_err(crate::failed)
         }
@@ -312,7 +292,7 @@ pub mod ffi {
             value: f64,
             currency: &EranosCurrency,
         ) -> Result<Box<Self>, Box<EranosError>> {
-            eranos_bindings::money_from_f64(value, currency.0.code())
+            eranos_bindings::money_from_f64(value, currency.0)
                 .map(|money| Box::new(Self(money)))
                 .map_err(crate::failed)
         }
@@ -398,13 +378,12 @@ pub mod ffi {
             amount: &EranosMoney,
             currency: &DiplomatStr,
         ) -> Result<Box<EranosMoney>, Box<EranosError>> {
-            eranos_bindings::exchange_rate_convert(
-                crate::text(rate)?,
-                &amount.0,
-                crate::text(currency)?,
-            )
-            .map(|money| Box::new(EranosMoney(money)))
-            .map_err(crate::failed)
+            let currency =
+                eranos_bindings::currency_parse(crate::text(currency)?).map_err(crate::failed)?;
+
+            eranos_bindings::exchange_rate_convert(crate::text(rate)?, &amount.0, currency)
+                .map(|money| Box::new(EranosMoney(money)))
+                .map_err(crate::failed)
         }
     }
 

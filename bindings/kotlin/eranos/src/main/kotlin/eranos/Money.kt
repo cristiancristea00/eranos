@@ -95,7 +95,7 @@ public class Money(
         public fun parse(
             text: String,
             currency: CurrencyCode,
-        ): Money = converting { moneyParse(text, currency.code).converted() }
+        ): Money = converting { moneyParse(text, currency.numericCode).converted() }
 
         /**
          * The amount of the double [value] in [currency]: 1.005 in EUR is 1.01 EUR.
@@ -110,7 +110,7 @@ public class Money(
         public fun fromDouble(
             value: Double,
             currency: CurrencyCode,
-        ): Money = converting { moneyFromF64(value, currency.code).converted() }
+        ): Money = converting { moneyFromF64(value, currency.numericCode).converted() }
     }
 }
 

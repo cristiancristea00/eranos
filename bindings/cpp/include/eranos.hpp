@@ -8,6 +8,9 @@
 /// asynchronous one, whose name ends in Async and which returns a std::future of what the call returns: it runs on the
 /// group's worker thread, in the order of the calls.
 ///
+/// A value that only the library makes and whose text was moved out of it, such as an exchange rate or an IBAN, may only
+/// be destroyed or assigned: a call that is given its empty text ends the program.
+///
 /// The layer is split into parts by what they hold, under eranos/; this header includes every part, and then the
 /// conversions that the parts' functions call, which need every type complete.
 

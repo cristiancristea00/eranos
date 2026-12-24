@@ -39,19 +39,17 @@ pub(crate) fn category_id_uncategorised() -> Text {
     eranos_bindings::category_id_uncategorised()
 }
 
-/// The amount written `text` in the currency `code`: "12.50".
+/// The amount written `text` in `currency`: "12.50".
 ///
 /// # Errors
 ///
-/// `MoneyFailure::UnknownCurrency`, `MoneyFailure::InvalidAmount`, and
-/// `MoneyFailure::TooManyDecimals`.
+/// `MoneyFailure::InvalidAmount` and `MoneyFailure::TooManyDecimals`.
 #[uniffi::export]
-pub(crate) fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> {
-    eranos_bindings::money_parse(text, code)
+pub(crate) fn money_parse(text: &str, currency: Currency) -> Result<Money, EranosError> {
+    eranos_bindings::money_parse(text, currency)
 }
 
-/// The amount of the double `value` in the currency `code`: 1.005 in "EUR"
-/// is 1.01 EUR.
+/// The amount of the double `value` in `currency`: 1.005 in euros is 1.01 EUR.
 ///
 /// The library writes the double in its shortest decimal form, rounds it
 /// half away from zero to the currency's decimal places, and parses it, so
@@ -59,12 +57,12 @@ pub(crate) fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> 
 ///
 /// # Errors
 ///
-/// `MoneyFailure::UnknownCurrency`, `MoneyFailure::NotFinite` for NaN and the
-/// infinities, and `MoneyFailure::Overflow` for an amount that does not fit in
-/// 64-bit minor units.
+/// `MoneyFailure::NotFinite` for NaN and the infinities, and
+/// `MoneyFailure::Overflow` for an amount that does not fit in 64-bit minor
+/// units.
 #[uniffi::export]
-pub(crate) fn money_from_f64(value: f64, code: &str) -> Result<Money, EranosError> {
-    eranos_bindings::money_from_f64(value, code)
+pub(crate) fn money_from_f64(value: f64, currency: Currency) -> Result<Money, EranosError> {
+    eranos_bindings::money_from_f64(value, currency)
 }
 
 /// The amount as the library writes it: "12.50 EUR".
@@ -123,21 +121,19 @@ pub(crate) fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> 
     eranos_bindings::exchange_rate_from_f64(value)
 }
 
-/// `amount` converted at `rate` into the currency `code`, rounded to its
-/// minor unit, halves away from zero.
+/// `amount` converted at `rate` into `currency`, rounded to its minor unit,
+/// halves away from zero.
 ///
 /// # Errors
 ///
-/// `MoneyFailure::InvalidExchangeRate`,
-/// `MoneyFailure::UnknownCurrency` for a code the library does not list,
-/// and `MoneyFailure::Overflow`.
+/// `MoneyFailure::InvalidExchangeRate` and `MoneyFailure::Overflow`.
 #[uniffi::export]
 pub(crate) fn exchange_rate_convert(
     rate: &str,
     amount: &Money,
-    code: &str,
+    currency: Currency,
 ) -> Result<Money, EranosError> {
-    eranos_bindings::exchange_rate_convert(rate, amount, code)
+    eranos_bindings::exchange_rate_convert(rate, amount, currency)
 }
 
 /// The percentage written `text`, in basis points: "12.5" is 1 250.

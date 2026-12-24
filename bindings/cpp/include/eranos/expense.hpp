@@ -87,8 +87,8 @@ struct Discount final {
     ///
     /// @param value How the discount is expressed.
     /// @param scope What the discount is taken off.
-    inline constexpr explicit Discount(DiscountValue value, DiscountScope const scope = DiscountScope::LINE) noexcept
-        : value{std::move(value)}, scope{scope} {}
+    inline constexpr explicit Discount(DiscountValue const value, DiscountScope const scope = DiscountScope::LINE) noexcept
+        : value{value}, scope{scope} {}
 
     /// How the discount is expressed.
     DiscountValue value;
@@ -112,8 +112,8 @@ struct ExpenseItem final {
     /// @param name What was bought.
     /// @param unitPrice The price of one unit, in the expense's currency.
     /// @param split How the line's total divides.
-    inline constexpr ExpenseItem(std::string name, Money unitPrice, Split split) noexcept
-        : name{std::move(name)}, unitPrice{std::move(unitPrice)}, split{std::move(split)} {}
+    inline constexpr ExpenseItem(std::string name, Money const unitPrice, Split split) noexcept
+        : name{std::move(name)}, unitPrice{unitPrice}, split{std::move(split)} {}
 
     /// What was bought.
     std::string name;
@@ -176,8 +176,8 @@ struct TipRule final {
     ///
     /// @param value How the tip is expressed.
     /// @param distribution How the tip is shared among the participants.
-    inline constexpr explicit TipRule(TipValue value, TipDistribution const distribution = TipDistribution::PROPORTIONAL) noexcept
-        : value{std::move(value)}, distribution{distribution} {}
+    inline constexpr explicit TipRule(TipValue const value, TipDistribution const distribution = TipDistribution::PROPORTIONAL) noexcept
+        : value{value}, distribution{distribution} {}
 
     /// The no-tip rule, which an expense without a tip has: 0 % of the amount, shared proportionally.
     ///
@@ -336,10 +336,10 @@ struct Expense final {
     /// The record of its required fields with its tip and its category, for the conversion from the library's record, which holds both. Without it,
     /// each expense read would allocate the text of the built-in category's identifier, which is too long for a string to hold in place, only to
     /// replace it.
-    inline constexpr Expense(ExpenseId id, std::string name, Cost cost, Split payers, ExpenseSplit split, CalendarDate const date, TipRule tip,
+    inline constexpr Expense(ExpenseId id, std::string name, Cost cost, Split payers, ExpenseSplit split, CalendarDate const date, TipRule const tip,
                              CategoryId category) noexcept
-        : id{std::move(id)}, name{std::move(name)}, cost{std::move(cost)}, payers{std::move(payers)}, split{std::move(split)}, date{date},
-          tip{std::move(tip)}, category{std::move(category)} {}
+        : id{std::move(id)}, name{std::move(name)}, cost{std::move(cost)}, payers{std::move(payers)}, split{std::move(split)}, date{date}, tip{tip},
+          category{std::move(category)} {}
 };
 
 /// The line total of an item before its discount: its unit price times its quantity, rounded half away from zero to the currency's minor unit, as

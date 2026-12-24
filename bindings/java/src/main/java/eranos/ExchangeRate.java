@@ -63,7 +63,7 @@ public final class ExchangeRate {
                 () ->
                         Money.converted(
                                 Eranos.exchangeRateConvert(
-                                        text, amount.generated(), currency.code())));
+                                        text, amount.generated(), currency.numericCode())));
     }
 
     @Override

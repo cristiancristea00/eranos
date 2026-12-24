@@ -18,7 +18,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <utility>
 
 namespace eranos {
 
@@ -29,13 +28,13 @@ struct Money final {
     ///
     /// @param minorUnits The amount in minor units: cents for the euro, none for the yen
     /// @param currency The currency
-    inline constexpr Money(std::int64_t const minorUnits, CurrencyCode currency) noexcept : minorUnits{minorUnits}, currency{std::move(currency)} {}
+    inline constexpr Money(std::int64_t const minorUnits, CurrencyCode const currency) noexcept : minorUnits{minorUnits}, currency{currency} {}
 
     /// Zero in @p currency.
     ///
     /// @param currency The currency
     /// @return Zero minor units of the currency
-    [[nodiscard]] static inline constexpr Money zero(CurrencyCode currency) noexcept { return {0, std::move(currency)}; }
+    [[nodiscard]] static inline constexpr Money zero(CurrencyCode const currency) noexcept { return {0, currency}; }
 
     /// The amount written @p text in @p currency: "12.50", "12.5", or "-3".
     ///
@@ -43,7 +42,7 @@ struct Money final {
     /// @param currency The currency
     /// @return The amount, or an error of the kind ErrorKind::MONEY for text that is not an amount of the currency, and ErrorKind::INVALID_TEXT for
     ///   text that is not UTF-8
-    [[nodiscard]] static std::expected<Money, Error> parse(std::string_view const text, CurrencyCode const &currency) noexcept;
+    [[nodiscard]] static std::expected<Money, Error> parse(std::string_view const text, CurrencyCode const currency) noexcept;
 
     /// The amount of the double @p value in @p currency: 1.005 in EUR is 1.01 EUR. The library writes the double in its shortest decimal form,
     /// rounds it half away from zero to the currency's decimal places, and parses it, so every binding gets the same amount from the same double.
@@ -51,7 +50,7 @@ struct Money final {
     /// @param value The amount, as a double
     /// @param currency The currency
     /// @return The amount, or an error of the kind ErrorKind::MONEY for a value that is NaN or infinite, or an amount out of range
-    [[nodiscard]] static std::expected<Money, Error> fromDouble(double const value, CurrencyCode const &currency) noexcept;
+    [[nodiscard]] static std::expected<Money, Error> fromDouble(double const value, CurrencyCode const currency) noexcept;
 
     /// The amount in minor units: cents for the euro, none for the yen.
     std::int64_t minorUnits{0};
@@ -102,20 +101,21 @@ struct Money final {
 namespace detail {
 
 [[nodiscard]] inline Money fromDetail(EranosMoney const &value) noexcept;
-[[nodiscard]] inline Money amountIn(CurrencyCode const &currency, EranosMoney const &value) noexcept;
+[[nodiscard]] inline Money amountIn(CurrencyCode const currency, EranosMoney const &value) noexcept;
 [[nodiscard]] inline std::unique_ptr<EranosMoney> toDetail(Money const &value) noexcept;
 
 } // namespace detail
 
-inline std::expected<Money, Error> Money::parse(std::string_view const text, CurrencyCode const &currency) noexcept {
-    return detail::expectedOf(detail::EranosMoney::parse(text, *detail::toDetail(currency))).transform([&currency](auto const &amount) noexcept {
+inline std::expected<Money, Error> Money::parse(std::string_view const text, CurrencyCode const currency) noexcept {
+    return detail::expectedOf(detail::EranosMoney::parse(text, detail::toDetail(currency))).transform([currency](auto const &amount) noexcept {
         return detail::amountIn(currency, *amount);
     });
 }
 
-inline std::expected<Money, Error> Money::fromDouble(double const value, CurrencyCode const &currency) noexcept {
-    return detail::expectedOf(detail::EranosMoney::from_double(value, *detail::toDetail(currency)))
-        .transform([&currency](auto const &amount) noexcept { return detail::amountIn(currency, *amount); });
+inline std::expected<Money, Error> Money::fromDouble(double const value, CurrencyCode const currency) noexcept {
+    return detail::expectedOf(detail::EranosMoney::from_double(value, detail::toDetail(currency))).transform([currency](auto const &amount) noexcept {
+        return detail::amountIn(currency, *amount);
+    });
 }
 
 inline std::expected<Money, Error> Money::plus(Money const &other) const noexcept {

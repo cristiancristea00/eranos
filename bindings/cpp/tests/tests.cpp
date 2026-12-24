@@ -25,6 +25,7 @@
 #include <print>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -54,6 +55,35 @@ class Check final {
 
   private:
     std::vector<std::string> failures;
+};
+
+/// An amount in a static object that outlives every other: its destructor runs last, as the program ends, and reads the amount's currency, which
+/// the sanitizer reports if what the layer knows of the currencies was freed before.
+class LastAmount final {
+  public:
+    inline LastAmount() noexcept = default;
+    LastAmount(LastAmount const &) = delete;
+    LastAmount(LastAmount &&) = delete;
+    LastAmount &operator=(LastAmount const &) = delete;
+    LastAmount &operator=(LastAmount &&) = delete;
+
+    inline ~LastAmount() noexcept {
+        if (!amount || "EUR" != amount->currency.code()) [[unlikely]] {
+            std::abort();
+        }
+    }
+
+    /// Keeps the amount. The first call, which main() makes before any test reads a currency, makes the object, so that it is destroyed last.
+    ///
+    /// @param last The amount to keep, or none
+    static inline void keep(std::optional<Money> const last) noexcept {
+        static LastAmount kept{};
+
+        kept.amount = last;
+    }
+
+  private:
+    std::optional<Money> amount{std::nullopt};
 };
 
 /// The error @p result holds, or none when it holds a value.
@@ -183,6 +213,9 @@ void aCurrencyHoldsWhatTheLibraryKnowsOfIt(Check &check) noexcept {
     check.that(euro < yen && !(yen < euro), "currencies order by code");
 }
 
+// A list of entries holds an amount in most of them, so an amount that carried its currency's text would copy it for each.
+static_assert(std::is_trivially_copyable_v<Money> && sizeof(std::int64_t) + sizeof(void *) == sizeof(Money), "an amount is a number and a pointer");
+
 /// A list that missed a currency or came out of order would hide one from the currency pickers of an app.
 void everyCurrencyTheLibraryListsIsListedByCode(Check &check) noexcept {
     auto const all{CurrencyCode::all()};
@@ -195,6 +228,15 @@ void aCodeTheLibraryDoesNotListIsRefused(Check &check) noexcept {
     auto const unknown{refusal(CurrencyCode::of("XYZ"))};
     check.that(isFailure(unknown, ErrorKind::MONEY, Failure::MONEY_UNKNOWN_CURRENCY), "an unknown code is refused");
     check.that(unknown.has_value() && "unknown currency code" == unknown.value().message(), "the message names the failure, not the code");
+}
+
+/// An app that moved an error into its own type and then logged the one it had moved from would read through a null pointer.
+void anErrorHoldsItsFailureAfterAMove(Check &check) noexcept {
+    auto unknown{CurrencyCode::of("XYZ")};
+    auto const moved{std::move(unknown).error()};
+    // NOLINTNEXTLINE(bugprone-use-after-move): that the error still holds its failure is what the test checks.
+    auto const &left{unknown.error()};
+    check.that(ErrorKind::MONEY == left.kind() && moved.message() == left.message(), "both hold the failure");
 }
 
 /// Bytes that are not UTF-8, passed on, would reach the library as text it cannot hold.
@@ -1543,6 +1585,7 @@ constexpr std::array TESTS{
     Test{.name = "aCurrencyHoldsWhatTheLibraryKnowsOfIt", .body = aCurrencyHoldsWhatTheLibraryKnowsOfIt},
     Test{.name = "everyCurrencyTheLibraryListsIsListedByCode", .body = everyCurrencyTheLibraryListsIsListedByCode},
     Test{.name = "aCodeTheLibraryDoesNotListIsRefused", .body = aCodeTheLibraryDoesNotListIsRefused},
+    Test{.name = "anErrorHoldsItsFailureAfterAMove", .body = anErrorHoldsItsFailureAfterAMove},
     Test{.name = "textThatIsNotUtf8IsRefusedBeforeTheLibrarySeesIt", .body = textThatIsNotUtf8IsRefusedBeforeTheLibrarySeesIt},
     Test{.name = "anAmountParsesAndFormatsAsTheLibraryWritesIt", .body = anAmountParsesAndFormatsAsTheLibraryWritesIt},
     Test{.name = "anAmountAndAFailureCarryTheirCurrency", .body = anAmountAndAFailureCarryTheirCurrency},
@@ -1632,4 +1675,10 @@ constexpr std::array TESTS{
 } // namespace
 } // namespace eranos
 
-int main() noexcept { return 0UZ == eranos::runTests() ? EXIT_SUCCESS : EXIT_FAILURE; }
+int main() noexcept {
+    eranos::LastAmount::keep(std::nullopt);
+    auto const failed{eranos::runTests()};
+    eranos::LastAmount::keep(eranos::Money::zero(eranos::CurrencyCode::of("EUR").value()));
+
+    return 0UZ == failed ? EXIT_SUCCESS : EXIT_FAILURE;
+}

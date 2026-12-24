@@ -249,7 +249,7 @@ struct CurrencyRate final {
     ///
     /// @param currency The ISO 4217 code of the currency the rate converts from.
     /// @param rate The rate, as a decimal.
-    inline constexpr CurrencyRate(CurrencyCode currency, ExchangeRate rate) noexcept : currency{std::move(currency)}, rate{std::move(rate)} {}
+    inline constexpr CurrencyRate(CurrencyCode const currency, ExchangeRate rate) noexcept : currency{currency}, rate{std::move(rate)} {}
 
     /// The ISO 4217 code of the currency the rate converts from.
     CurrencyCode currency;

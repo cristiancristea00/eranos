@@ -32,7 +32,7 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     ///   that is not a decimal number, and ``MoneyFailure/tooManyDecimals(currency:allowed:)``
     ///   for more decimal places than the currency has.
     public init(parsing text: String, in currency: CurrencyCode) throws(EranosError) {
-        let money = try converting { try EranosGenerated.moneyParse(text: text, code: currency.code) }
+        let money = try converting { try EranosGenerated.moneyParse(text: text, currency: currency.generated.numericCode) }
         self.init(money)
     }
 
@@ -48,7 +48,7 @@ public struct Money: Hashable, Sendable, Codable, CustomStringConvertible {
     ///   infinities, and ``MoneyFailure/overflow`` for an amount that does not fit in 64-bit minor
     ///   units.
     public init(amount: Double, currency: CurrencyCode) throws(EranosError) {
-        let money = try converting { try EranosGenerated.moneyFromF64(value: amount, code: currency.code) }
+        let money = try converting { try EranosGenerated.moneyFromF64(value: amount, currency: currency.generated.numericCode) }
         self.init(money)
     }
 

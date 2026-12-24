@@ -64,22 +64,20 @@ pub fn category_id_uncategorised() -> Text {
 
 // --- Money -------------------------------------------------------------------
 
-/// The amount written `text` in the currency `code`: "12.50".
+/// The amount written `text` in `currency`: "12.50".
 ///
 /// # Errors
 ///
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency),
-/// [`MoneyFailure::InvalidAmount`](crate::MoneyFailure::InvalidAmount), and
+/// [`MoneyFailure::InvalidAmount`](crate::MoneyFailure::InvalidAmount) and
 /// [`MoneyFailure::TooManyDecimals`](crate::MoneyFailure::TooManyDecimals).
-pub fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> {
+pub fn money_parse(text: &str, currency: Currency) -> Result<Money, EranosError> {
     Ok(Money::from_library(library::Money::parse(
         text,
-        currency(code)?,
+        currency.to_library(),
     )?))
 }
 
-/// The amount of the double `value` in the currency `code`: 1.005 in "EUR"
-/// is 1.01 EUR.
+/// The amount of the double `value` in `currency`: 1.005 in euros is 1.01 EUR.
 ///
 /// The library writes the double in its shortest decimal form, rounds it
 /// half away from zero to the currency's decimal places, and parses it, so
@@ -87,15 +85,14 @@ pub fn money_parse(text: &str, code: &str) -> Result<Money, EranosError> {
 ///
 /// # Errors
 ///
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency),
 /// [`MoneyFailure::NotFinite`](crate::MoneyFailure::NotFinite) for NaN and
 /// the infinities, and
 /// [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow) for an amount
 /// that does not fit in 64-bit minor units.
-pub fn money_from_f64(value: f64, code: &str) -> Result<Money, EranosError> {
+pub fn money_from_f64(value: f64, currency: Currency) -> Result<Money, EranosError> {
     Ok(Money::from_library(library::Money::from_f64(
         value,
-        currency(code)?,
+        currency.to_library(),
     )?))
 }
 
@@ -160,18 +157,20 @@ pub fn exchange_rate_from_f64(value: f64) -> Result<String, EranosError> {
     Ok(library::ExchangeRate::from_f64(value)?.to_string())
 }
 
-/// `amount` converted at `rate` into the currency `code`, rounded to its
-/// minor unit, halves away from zero.
+/// `amount` converted at `rate` into `currency`, rounded to its minor unit,
+/// halves away from zero.
 ///
 /// # Errors
 ///
-/// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate),
-/// [`MoneyFailure::UnknownCurrency`](crate::MoneyFailure::UnknownCurrency) for
-/// a code the library does not list, and
-/// [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
-pub fn exchange_rate_convert(rate: &str, amount: &Money, code: &str) -> Result<Money, EranosError> {
+/// [`MoneyFailure::InvalidExchangeRate`](crate::MoneyFailure::InvalidExchangeRate)
+/// and [`MoneyFailure::Overflow`](crate::MoneyFailure::Overflow).
+pub fn exchange_rate_convert(
+    rate: &str,
+    amount: &Money,
+    currency: Currency,
+) -> Result<Money, EranosError> {
     Ok(Money::from_library(
-        exchange_rate(rate)?.convert(amount.to_library(), currency(code)?)?,
+        exchange_rate(rate)?.convert(amount.to_library(), currency.to_library())?,
     ))
 }
 

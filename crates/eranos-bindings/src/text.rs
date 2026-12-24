@@ -4,6 +4,7 @@ use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::io::Write as _;
 use std::ops::Deref;
 
 /// The most bytes of text a [`Text`] holds in place: a generated identifier
@@ -57,6 +58,23 @@ impl Text {
                 bytes.get(..usize::from(*length)).unwrap_or_default()
             }
         }
+    }
+
+    /// The text that `value` displays, written straight into its place if it
+    /// is short enough.
+    pub(crate) fn displayed(value: impl fmt::Display) -> Self {
+        let mut bytes = [0; IN_PLACE];
+        let mut unwritten = bytes.as_mut_slice();
+
+        if write!(unwritten, "{value}").is_err() {
+            return Self(Stored::Allocated(value.to_string().into()));
+        }
+
+        let length = IN_PLACE.saturating_sub(unwritten.len());
+        // The text fits in the array, so its length fits in a `u8`.
+        let length = u8::try_from(length).unwrap_or_default();
+
+        Self(Stored::InPlace { length, bytes })
     }
 
     /// `text`, held in place, if it is short enough.

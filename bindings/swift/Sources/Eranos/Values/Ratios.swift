@@ -71,7 +71,7 @@ public struct ExchangeRate: Hashable, Sendable, Codable, CustomStringConvertible
     ///   out of range.
     public func convert(_ amount: Money, into currency: CurrencyCode) throws(EranosError) -> Money {
         let converted = try converting {
-            try EranosGenerated.exchangeRateConvert(rate: self.text, amount: amount.generated, code: currency.code)
+            try EranosGenerated.exchangeRateConvert(rate: self.text, amount: amount.generated, currency: currency.generated.numericCode)
         }
 
         return .init(converted)

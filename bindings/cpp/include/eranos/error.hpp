@@ -30,8 +30,19 @@ namespace detail {
 /// A failure a call reports, which the call returns in its std::expected: the module that refused it, the library's message, the failure within
 /// the module, and what the failure holds, each present for the failures that hold it. Copying one copies no payload, so it cannot throw. What it
 /// holds is defined with the conversions, after every part, since it holds amounts and currencies, whose calls return errors.
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): a move has to copy, so none is declared.
 class Error final {
   public:
+    /// An error that holds what another does. A move copies too, so no error is ever left without what it holds.
+    Error(Error const &) noexcept = default;
+
+    /// Makes this error hold what another does.
+    ///
+    /// @return This error
+    Error &operator=(Error const &) noexcept = default;
+
+    inline ~Error() noexcept = default;
+
     /// The module that refused the call, or the core's own case.
     ///
     /// @return The kind

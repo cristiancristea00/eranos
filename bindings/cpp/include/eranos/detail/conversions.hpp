@@ -26,10 +26,12 @@
 #include "eranos/totals.hpp"
 #include "eranos/transfer.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <future>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -336,50 +338,77 @@ template <typename Value, typename Argument, typename Start, typename Convert>
     return promise.get_future();
 }
 
-/// Every currency the library lists, at the index of its number.
-[[nodiscard]] inline std::vector<std::optional<CurrencyCode>> currenciesByNumber() noexcept {
-    std::vector<std::optional<CurrencyCode>> table(1'000UZ);
-    auto const currencies{EranosCurrencyList::all()};
+/// What the library knows of every currency it lists, which the first use reads, so that an amount reads neither the code nor the name of its
+/// currency.
+class CurrencyTable final {
+  public:
+    /// The one table of the program, which is never freed: an amount that a static object holds is read as the program ends, after the static
+    /// objects made later are gone.
+    ///
+    /// @return The table
+    [[nodiscard]] static inline CurrencyTable const &shared() noexcept {
+        static CurrencyTable const &table{*std::make_unique<CurrencyTable const>().release()};
 
-    for (auto index{0UZ}; index < currencies->len(); ++index) {
-        auto const *const currency{currencies->get(index)};
-        auto const number{currency->numeric_code()};
-        table.at(static_cast<std::size_t>(number)) = CurrencyCode({
-            .code = currency->code(),
-            .name = currency->name(),
-            .numericCode = number,
-            .decimalPlaces = currency->decimal_places(),
-        });
+        return table;
     }
 
-    return table;
-}
+    /// Reads the library's list.
+    inline explicit CurrencyTable() noexcept {
+        positions.fill(UNLISTED);
+        entries.reserve(currencies->len());
 
-/// The currency of @p value, which the library made: the one of the library's list, which the first call reads, so that an amount reads neither
-/// its code nor its name.
-[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrency const &value) noexcept {
-    static std::vector<std::optional<CurrencyCode>> const LISTED{currenciesByNumber()};
+        for (auto index{0UZ}; index < currencies->len(); ++index) {
+            auto const *const currency{currencies->get(index)};
+            auto const number{currency->numeric_code()};
+            positions.at(static_cast<std::size_t>(number)) = static_cast<std::uint16_t>(index);
+            entries.push_back({
+                .code = currency->code(),
+                .name = currency->name(),
+                .currency = currency,
+                .numericCode = number,
+                .decimalPlaces = currency->decimal_places(),
+            });
+        }
+    }
 
-    return LISTED.at(static_cast<std::size_t>(value.numeric_code())).value();
-}
+    /// The currency of the ISO 4217 numeric code @p number, which the library lists.
+    [[nodiscard]] inline CurrencyCode numbered(std::int32_t const number) const noexcept {
+        return CurrencyCode(entries.at(positions.at(static_cast<std::size_t>(number))));
+    }
+
+  private:
+    /// How many numbers a numeric code of three digits can be.
+    static inline constexpr auto NUMERIC_CODES{1'000UZ};
+
+    /// The position of a number that no listed currency has: past the entries, so that looking it up ends the program.
+    static inline constexpr auto UNLISTED{std::numeric_limits<std::uint16_t>::max()};
+
+    /// The library's list, which owns the currencies that the entries point to.
+    std::unique_ptr<EranosCurrencyList> currencies{EranosCurrencyList::all()};
+
+    /// The currencies, by code.
+    std::vector<CurrencyCode::Listed> entries;
+
+    /// The position in the entries of each currency, at the index of its numeric code.
+    std::array<std::uint16_t, NUMERIC_CODES> positions{};
+};
+
+/// The currency of @p value, which the library made.
+[[nodiscard]] inline CurrencyCode fromDetail(EranosCurrency const &value) noexcept { return CurrencyTable::shared().numbered(value.numeric_code()); }
 
 /// The amount of @p value, which the library made.
 [[nodiscard]] inline Money fromDetail(EranosMoney const &value) noexcept { return {value.minor_units(), fromDetail(value.currency())}; }
 
 /// The amount of @p value, which the library made in @p currency: what it knows of the currency is what @p currency holds, so none of it is read
 /// again.
-[[nodiscard]] inline Money amountIn(CurrencyCode const &currency, EranosMoney const &value) noexcept { return {value.minor_units(), currency}; }
+[[nodiscard]] inline Money amountIn(CurrencyCode const currency, EranosMoney const &value) noexcept { return {value.minor_units(), currency}; }
 
 /// The library's currency of @p value.
-[[nodiscard]] inline std::unique_ptr<EranosCurrency> toDetail(CurrencyCode const &value) noexcept {
-    // A currency is one the library lists.
-    return known(EranosCurrency::of(value.code()));
-}
+[[nodiscard]] inline constexpr EranosCurrency const &toDetail(CurrencyCode const value) noexcept { return *value.listed->currency; }
 
 /// The generated amount of @p value.
 [[nodiscard]] inline std::unique_ptr<EranosMoney> toDetail(Money const &value) noexcept {
-    // A currency is one the library lists.
-    return known(EranosMoney::create_in(value.minorUnits, value.currency.code()));
+    return EranosMoney::create(value.minorUnits, toDetail(value.currency));
 }
 
 /// The rate written @p text, which the library wrote.

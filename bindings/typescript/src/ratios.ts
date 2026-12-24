@@ -77,7 +77,7 @@ export class ExchangeRate {
      * @throws {@link MoneyError} with the failure `overflow` for a result out of range
      */
     convert(amount: Money, currency: CurrencyCode): Money {
-        return Money.converted(calling(() => internal.exchangeRateConvert(this.text, amount.generated(), currency.code)));
+        return Money.converted(calling(() => internal.exchangeRateConvert(this.text, amount.generated(), currency.numericCode)));
     }
 
     /**

@@ -87,9 +87,10 @@ struct MemberSummary final {
     /// @param received What the member received in transfers.
     /// @param net What the member is owed, less what they owe: positive when they get money back.
     /// @param balance Where the member stands.
-    inline constexpr MemberSummary(MemberId member, Money paid, Money share, Money sent, Money received, Money net, Balance balance) noexcept
-        : member{std::move(member)}, paid{std::move(paid)}, share{std::move(share)}, sent{std::move(sent)}, received{std::move(received)},
-          net{std::move(net)}, balance{std::move(balance)} {}
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the amounts are in the order of the fields.
+    inline constexpr MemberSummary(MemberId member, Money const paid, Money const share, Money const sent, Money const received, Money const net,
+                                   Balance const balance) noexcept
+        : member{std::move(member)}, paid{paid}, share{share}, sent{sent}, received{received}, net{net}, balance{balance} {}
 
     /// The member's identifier.
     MemberId member;
@@ -127,7 +128,7 @@ struct CategoryTotal final {
     ///
     /// @param category The category's identifier.
     /// @param total The total.
-    inline constexpr CategoryTotal(CategoryId category, Money total) noexcept : category{std::move(category)}, total{std::move(total)} {}
+    inline constexpr CategoryTotal(CategoryId category, Money const total) noexcept : category{std::move(category)}, total{total} {}
 
     /// The category's identifier.
     CategoryId category;
@@ -176,9 +177,9 @@ struct Summary final {
     /// @param members Where every member stands.
     /// @param categoryTotals The total of every category.
     /// @param memberCategoryTotals The totals per category of every member.
-    inline constexpr Summary(Money totalSpent, std::vector<MemberSummary> members, std::vector<CategoryTotal> categoryTotals,
+    inline constexpr Summary(Money const totalSpent, std::vector<MemberSummary> members, std::vector<CategoryTotal> categoryTotals,
                              std::vector<MemberCategoryTotals> memberCategoryTotals) noexcept
-        : totalSpent{std::move(totalSpent)}, members{std::move(members)}, categoryTotals{std::move(categoryTotals)},
+        : totalSpent{totalSpent}, members{std::move(members)}, categoryTotals{std::move(categoryTotals)},
           memberCategoryTotals{std::move(memberCategoryTotals)} {}
 
     /// What the expenses add up to.
@@ -253,8 +254,9 @@ struct MemberShare final {
     /// @param member The member's identifier.
     /// @param paid What the member paid of it.
     /// @param share The member's share of it.
-    inline constexpr MemberShare(MemberId member, Money paid, Money share) noexcept
-        : member{std::move(member)}, paid{std::move(paid)}, share{std::move(share)} {}
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): what was paid, then the share, in the order of the fields.
+    inline constexpr MemberShare(MemberId member, Money const paid, Money const share) noexcept
+        : member{std::move(member)}, paid{paid}, share{share} {}
 
     /// The member's identifier.
     MemberId member;
@@ -281,8 +283,9 @@ struct ExpenseShares final {
     /// @param members Every member's part.
     /// @param total The amount with the tip.
     /// @param tip The tip.
-    inline constexpr ExpenseShares(std::vector<MemberShare> members, Money total, Money tip) noexcept
-        : members{std::move(members)}, total{std::move(total)}, tip{std::move(tip)} {}
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the total, then the tip it includes, in the order of the fields.
+    inline constexpr ExpenseShares(std::vector<MemberShare> members, Money const total, Money const tip) noexcept
+        : members{std::move(members)}, total{total}, tip{tip} {}
 
     /// Every member's part.
     std::vector<MemberShare> members;
@@ -309,8 +312,8 @@ struct Payment final {
     /// @param sender The identifier of the member who pays.
     /// @param receiver The identifier of the member who is paid.
     /// @param amount What is paid.
-    inline constexpr Payment(MemberId sender, MemberId receiver, Money amount) noexcept
-        : sender{std::move(sender)}, receiver{std::move(receiver)}, amount{std::move(amount)} {}
+    inline constexpr Payment(MemberId sender, MemberId receiver, Money const amount) noexcept
+        : sender{std::move(sender)}, receiver{std::move(receiver)}, amount{amount} {}
 
     /// The identifier of the member who pays.
     MemberId sender;

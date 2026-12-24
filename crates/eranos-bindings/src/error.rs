@@ -1206,11 +1206,8 @@ fn count(number: impl TryInto<i64>) -> i64 {
 }
 
 /// Identifiers, as the bindings carry them.
-fn identifiers(identifiers: &[impl ToString]) -> Vec<Text> {
-    identifiers
-        .iter()
-        .map(|identifier| identifier.to_string().into())
-        .collect()
+fn identifiers(identifiers: &[impl fmt::Display]) -> Vec<Text> {
+    identifiers.iter().map(Text::displayed).collect()
 }
 
 #[cfg(test)]

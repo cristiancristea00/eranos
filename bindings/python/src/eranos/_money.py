@@ -76,7 +76,7 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_parse(text=text, code=currency.code))
+            return money_of(generated.money_parse(text=text, currency=currency.numeric_code))
 
     @classmethod
     def from_float(cls, *, value: float, currency: CurrencyCode) -> Money:
@@ -98,7 +98,7 @@ class Money:
 
         """
         with _errors.library_errors():
-            return money_of(generated.money_from_f64(value=value, code=currency.code))
+            return money_of(generated.money_from_f64(value=value, currency=currency.numeric_code))
 
     def plus(self, other: Money) -> Money:
         """

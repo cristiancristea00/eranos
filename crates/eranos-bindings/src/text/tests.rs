@@ -24,7 +24,14 @@ fn texts() -> impl Iterator<Item = String> {
 #[test]
 fn a_text_reads_back_as_it_was_given() {
     for text in texts() {
-        for held in [Text::from(text.as_str()), Text::from(text.clone())] {
+        // A value that writes itself in two parts, as a decimal does.
+        let (start, end) = text.split_at(text.floor_char_boundary(text.len() / 2));
+
+        for held in [
+            Text::from(text.as_str()),
+            Text::from(text.clone()),
+            Text::displayed(format_args!("{start}{end}")),
+        ] {
             assert_eq!(held.as_str(), text);
             assert_eq!(held.as_bytes(), text.as_bytes());
             assert_eq!(held.to_string(), text);
@@ -40,6 +47,10 @@ fn a_text_reads_back_as_it_was_given() {
 fn an_identifier_is_held_in_place() {
     let identifier = Text::from(crate::identifier_generate());
     assert!(matches!(identifier.0, Stored::InPlace { .. }));
+    assert!(matches!(
+        Text::displayed(&identifier).0,
+        Stored::InPlace { .. }
+    ));
     assert!(matches!(
         Text::from("a".repeat(IN_PLACE + 1)).0,
         Stored::Allocated(_)
