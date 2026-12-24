@@ -46,8 +46,10 @@ pub(crate) struct Package {
     /// and for C++ no exceptions, so that a `throw` or a `try` in a header
     /// fails the build.
     dialect: &'static [&'static str],
-    /// The tests' source, from the package's directory.
-    tests: &'static str,
+    /// The tests, from the package's directory: one source per subject, the
+    /// support they share, and the list that runs them, its header declaring
+    /// every test.
+    tests: &'static [&'static str],
     /// The hand-written headers, from the package's directory: the layer
     /// the tests cover and the formatter checks.
     headers: &'static [&'static str],
@@ -64,7 +66,16 @@ pub(crate) const C_PACKAGE: Package = Package {
     language: "c",
     compiler: "clang",
     dialect: &["-std=c23"],
-    tests: "tests/tests.c",
+    tests: &[
+        "tests/asynchronous.c",
+        "tests/entries.c",
+        "tests/expense_group.c",
+        "tests/support.c",
+        "tests/support.h",
+        "tests/tests.c",
+        "tests/tests.h",
+        "tests/values.c",
+    ],
     headers: &[
         "include/eranos.h",
         "include/eranos/calendar.h",
@@ -108,7 +119,16 @@ pub(crate) const CPP_PACKAGE: Package = Package {
     language: "cpp",
     compiler: "clang++",
     dialect: &["-std=c++23", "-fno-exceptions"],
-    tests: "tests/tests.cpp",
+    tests: &[
+        "tests/asynchronous.cpp",
+        "tests/entries.cpp",
+        "tests/expense_group.cpp",
+        "tests/records.cpp",
+        "tests/support.hpp",
+        "tests/tests.cpp",
+        "tests/tests.hpp",
+        "tests/values.cpp",
+    ],
     headers: &[
         "include/eranos.hpp",
         "include/eranos/calendar.hpp",
@@ -251,6 +271,20 @@ fn sanitised(package: Package) -> Vec<&'static str> {
     flags
 }
 
+/// The sources among `files`, the ones that compile, in `package`'s language:
+/// a header is read where a source includes it.
+fn sources<'file>(
+    package: Package,
+    files: &'file [&'file str],
+) -> impl Iterator<Item = &'file str> {
+    let extension = format!(".{}", package.language);
+
+    files
+        .iter()
+        .copied()
+        .filter(move |file| file.ends_with(&extension))
+}
+
 /// The steps that build `package`'s tests with LLVM's compiler at `llvm`,
 /// under the sanitizers and with coverage, linked with the static library in
 /// `metadata`'s target directory; run them; and merge their profile for
@@ -267,9 +301,9 @@ pub(crate) fn tests(package: Package, llvm: &str, metadata: &Metadata) -> Vec<St
         "-Iinclude",
         "-isystem",
         "generated",
-        package.tests,
-        &library,
     ]);
+    arguments.extend(sources(package, package.tests));
+    arguments.push(&library);
     arguments.extend(SYSTEM_LIBRARIES);
     arguments.extend(["-o", "build/tests"]);
 
@@ -326,18 +360,9 @@ pub(crate) fn measured_tests(package: Package, llvm: &str, metadata: &Metadata) 
     let program = format!("{}/tests", package_directory(package, metadata).display());
     let mut arguments = package.dialect.to_vec();
 
-    arguments.extend([
-        "-g",
-        "-pthread",
-        "-Iinclude",
-        "-isystem",
-        "generated",
-        package.tests,
-        &library,
-        &search,
-        "-o",
-        &program,
-    ]);
+    arguments.extend(["-g", "-pthread", "-Iinclude", "-isystem", "generated"]);
+    arguments.extend(sources(package, package.tests));
+    arguments.extend([library.as_str(), &search, "-o", &program]);
 
     vec![
         Step::new(
@@ -602,7 +627,7 @@ fn check_coverage(package: Package, report: &str) -> Result<(), Failure> {
 /// layer's headers, the tests, and the ports.
 fn formatted(package: Package) -> Vec<&'static str> {
     let mut sources = package.headers.to_vec();
-    sources.push(package.tests);
+    sources.extend(package.tests);
     sources.extend(package.examples);
 
     sources
@@ -640,30 +665,25 @@ pub(crate) fn formats(llvm: &str) -> Vec<Action> {
 /// for each and runs on one, and fails when one of them does.
 #[must_use]
 pub(crate) fn checks(package: Package, llvm: &str) -> Vec<Action> {
-    let mut sources = vec!["--dry-run", "--Werror"];
-    sources.extend(formatted(package));
+    let mut format = vec!["--dry-run", "--Werror"];
+    format.extend(formatted(package));
 
-    let extension = format!(".{}", package.language);
     let tidy = format!("{llvm}/bin/clang-tidy");
     let lint = format!(
         "printf '%s\\n' \"$@\" | xargs -P \"$(getconf _NPROCESSORS_ONLN)\" -I {{}} \"$0\" --quiet {{}} -- \
          {} -pthread -Iinclude -isystem generated",
         package.dialect.join(" ")
     );
-    let mut programs = vec!["-c", &lint, &tidy, package.tests];
+    let mut programs = vec!["-c", &lint, &tidy];
 
-    programs.extend(
-        package
-            .examples
-            .iter()
-            .filter(|example| example.ends_with(&extension)),
-    );
+    programs.extend(sources(package, package.tests));
+    programs.extend(sources(package, package.examples));
 
     vec![
         Action::run(
             Phase::Lint,
             Step::new(
-                &sources,
+                &format,
                 &format!("the {} format", package.name),
                 &format!("{llvm}/bin/clang-format"),
             )

@@ -87,8 +87,8 @@ fn the_tests_build_with_warnings_as_errors_the_sanitizers_and_coverage() {
     assert_eq!(
         lines[0],
         format!(
-            "cd bindings/cpp && /LLVM_HOME/bin/clang++ -std=c++23 -fno-exceptions {flags} tests/tests.cpp /eranos/target/debug/liberanos_capi.a {} \
-             -o build/tests",
+            "cd bindings/cpp && /LLVM_HOME/bin/clang++ -std=c++23 -fno-exceptions {flags} tests/asynchronous.cpp tests/entries.cpp tests/expense_group.cpp tests/records.cpp \
+             tests/tests.cpp tests/values.cpp /eranos/target/debug/liberanos_capi.a {} -o build/tests",
             SYSTEM_LIBRARIES.join(" ")
         )
     );
@@ -182,6 +182,43 @@ fn the_lint_reads_each_package_in_its_builds_dialect() {
     }
 }
 
+/// Checks that `files`, a list of `package`, is every file of its
+/// `directory` but the linter's settings, and that the formatter reads each
+/// file and the linter each source.
+fn assert_checked(package: Package, directory: &str, files: &[&str]) {
+    let mut found: Vec<String> = fs::read_dir(
+        Path::new(WORKSPACE).join(package.directory).join(directory),
+    )
+    .map_or_default(|entries| {
+        entries
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| !name.starts_with('.'))
+            .map(|name| format!("{directory}/{name}"))
+            .collect()
+    });
+    found.sort();
+
+    assert_eq!(found, files, "{}", package.name);
+
+    let steps = plan::steps(&checks(package, "/LLVM_HOME"));
+    let format = words(&steps[0]);
+    let lint = words(&steps[1]);
+
+    for file in files {
+        assert!(format.iter().any(|word| word == file), "{file}");
+        assert_eq!(
+            lint.iter().any(|word| word == file),
+            file.ends_with(&format!(".{}", package.language)),
+            "{file}"
+        );
+    }
+}
+
+/// The words of `step`'s command line.
+fn words(step: &Step) -> Vec<String> {
+    step.command_line().split(' ').map(str::to_owned).collect()
+}
+
 /// A port the formatter skipped could drift from the package's style, one
 /// the linter skipped could hide what the tests' rules refuse, and one the
 /// list named but the directory lost would fail for a file no one wrote;
@@ -190,37 +227,73 @@ fn the_lint_reads_each_package_in_its_builds_dialect() {
 #[test]
 fn the_format_and_the_lint_check_every_port() {
     for package in [C_PACKAGE, CPP_PACKAGE] {
-        let mut found: Vec<String> = fs::read_dir(
-            Path::new(WORKSPACE)
-                .join(package.directory)
-                .join("examples"),
-        )
-        .map_or_default(|entries| {
-            entries
-                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-                .filter(|name| !name.starts_with('.'))
-                .map(|name| format!("examples/{name}"))
-                .collect()
-        });
-        found.sort();
+        assert_checked(package, "examples", package.examples);
+    }
+}
 
-        assert_eq!(found, package.examples, "{}", package.name);
+/// A file of tests missing from the list would never build, so its tests
+/// would run nowhere, and a header given to the compiler as a program would
+/// fail the build; the list is the files of each package's `tests` but the
+/// linter's settings, which the formatter reads whole, and the linter and
+/// both builds, under the sanitizers and on the instrumented library, by its
+/// sources.
+#[test]
+fn every_build_the_format_and_the_lint_read_every_file_of_the_tests() {
+    let metadata = Metadata::parse(METADATA).unwrap();
 
-        let words = |step: &Step| -> Vec<String> {
-            step.command_line().split(' ').map(str::to_owned).collect()
-        };
-        let steps = plan::steps(&checks(package, "/LLVM_HOME"));
-        let format = words(&steps[0]);
-        let lint = words(&steps[1]);
+    for package in [C_PACKAGE, CPP_PACKAGE] {
+        assert_checked(package, "tests", package.tests);
 
-        for example in package.examples {
-            assert!(format.iter().any(|word| word == example), "{example}");
-            assert_eq!(
-                lint.iter().any(|word| word == example),
-                example.ends_with(&format!(".{}", package.language)),
-                "{example}"
-            );
+        for build in [
+            &tests(package, "/LLVM_HOME", &metadata)[0],
+            &measured_tests(package, "/LLVM_HOME", &metadata)[0],
+        ] {
+            let compiled = words(build);
+
+            for file in package.tests {
+                assert_eq!(
+                    compiled.iter().any(|word| word == file),
+                    file.ends_with(&format!(".{}", package.language)),
+                    "{file}"
+                );
+            }
         }
+    }
+}
+
+/// A test that the list leaves out compiles, since the compiler warns of an
+/// unused function only where no other file can call it, and runs nowhere;
+/// the list of each package runs every test that its header declares, once.
+#[test]
+fn the_list_runs_every_test_its_header_declares() {
+    for package in [C_PACKAGE, CPP_PACKAGE] {
+        let read = |stem: &str| {
+            let file = package
+                .tests
+                .iter()
+                .find(|file| file.starts_with(stem))
+                .unwrap();
+
+            fs::read_to_string(Path::new(WORKSPACE).join(package.directory).join(file)).unwrap()
+        };
+        let header = read("tests/tests.h");
+        let list = read("tests/tests.c");
+
+        let mut declared: Vec<&str> = header
+            .lines()
+            .filter_map(|line| line.strip_prefix("void ")?.split('(').next())
+            .collect();
+        let mut run: Vec<&str> = list
+            .split(".body = ")
+            .skip(1)
+            .filter_map(|rest| rest.split([',', '}']).next())
+            .collect();
+
+        declared.sort_unstable();
+        run.sort_unstable();
+
+        assert_ne!(declared, Vec::<&str>::new(), "{}", package.name);
+        assert_eq!(declared, run, "{}", package.name);
     }
 }
 
