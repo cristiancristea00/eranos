@@ -46,7 +46,7 @@
         "esbuild": "0.28.2",
         "eslint": "10.17.0",
         "eslint-plugin-tsdoc": "0.5.4",
-        "minimatch": "11.0.22",
+        "minimatch": "11.0.25",
         "prettier": "3.10.3",
         "tsx": "4.23.16",
         "typedoc": "0.28.20",
